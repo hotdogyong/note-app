@@ -987,13 +987,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private func isPalm(_ touch: UITouch, for g: UIGestureRecognizer) -> Bool {
         guard g === selectPress, touch.type == .direct else { return false }
         pressTouch = touch
-        return pencilBusy || CACurrentMediaTime() - pencilUpAt < 0.8 || touch.majorRadius > 32
+        // v12.17.7（使用者：長按圓盤很難出來）：手指用力按 majorRadius 常常超過 32 → 改 40；放開 Pencil 後 0.8 → 0.45 秒
+        return pencilBusy || CACurrentMediaTime() - pencilUpAt < 0.45 || touch.majorRadius > Self.palmRadius
     }
+
+    /// 觸碰的半徑超過這個就當成手掌（點）
+    static let palmRadius: CGFloat = 40
 
     /// 長按就要跳一圈按鈕的那一刻：手掌一開始碰到的面積常常很小、之後才變大，所以再看一次
     private var pressLooksLikePalm: Bool {
-        if pencilBusy || CACurrentMediaTime() - pencilUpAt < 0.8 { return true }
-        if let t = pressTouch, t.majorRadius > 32 { return true }
+        if pencilBusy || CACurrentMediaTime() - pencilUpAt < 0.45 { return true }
+        if let t = pressTouch, t.majorRadius > Self.palmRadius { return true }
         return false
     }
 
@@ -3203,13 +3207,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if cropMode && radialMenu == nil { return }       // 剪刀開著（v12.15.1）：長按不跳一圈按鈕，免得拉框時跳出來
         // 一圈按鈕開著（v12.4）：手指不放開，滑到哪一顆就選哪一顆；放開就執行或收起來
         if let menu = radialMenu {
+            // v12.17.7（使用者：手掌壓著跳出圓盤，放開時誤觸「匯入檔案」）：圓盤開著時發現是手掌
+            // （碰到的面積變大、多一個接觸點），放開只收起來，不執行任何一顆
+            if g.numberOfTouches > 1 || (pressTouch?.majorRadius ?? 0) > Self.palmRadius { radialPalm = true }
             switch g.state {
             case .changed:
-                menu.track(g.location(in: self))
+                if !radialPalm { menu.track(g.location(in: self)) }
             case .ended:
                 setScrolling(true)
                 radialMenu = nil
-                menu.finish(at: g.location(in: self))
+                if radialPalm {
+                    menu.close()
+                } else {
+                    menu.finish(at: g.location(in: self))
+                }
             case .cancelled, .failed:
                 setScrolling(true)
                 radialMenu = nil
@@ -3266,9 +3277,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // MARK: 長按空白處的一圈按鈕（v12.3，仿 GUGA）
 
     private weak var radialMenu: RadialMenuView?
+    private var radialPalm = false                          // 這次的圓盤被手掌碰過：放開不執行（v12.17.7）
     private var insertLocation: CGPoint?                    // 長按的位置：選到的圖片、貼上的東西放在這裡
 
     private func showRadialMenu(at p: CGPoint) {
+        radialPalm = false
         radialMenu?.removeFromSuperview()
         hidePasteButton()
         insertLocation = p

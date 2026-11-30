@@ -447,7 +447,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 view.isHidden = hiddenMarks.contains(f.id)
             }
             if let title = frameTitles[f.id] {
-                let w = title.fittingWidth(max: max(body.width, 60))
+                // v12.17.8：縮小時標題不要被擠成「…」（以前最寬只到區塊在畫面上的寬度）
+                let w = title.fittingWidth(max: max(body.width, 320))
                 title.frame = CGRect(x: body.minX, y: body.minY - 34, width: w, height: 30)
                 title.isHidden = hiddenMarks.contains(f.id)
                 bringSubviewToFront(title)

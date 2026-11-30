@@ -1056,6 +1056,10 @@ final class TextBoxView: UIView, UITextViewDelegate {
     // 外框樣式、連線（v12.13.0；TextLinks.swift）
     private let styleLayer = CAShapeLayer()          // 外框（填滿或只有線）
     private let bandLayer = CAShapeLayer()           // 「上面一條」
+    private let greekLayer = CAShapeLayer()          // 字太小時代替字的灰條（v12.17.8）
+    private var lastHeight: (key: String, h: CGFloat)?   // 上一次真的排版出來的高度（頁面座標）：灰條時沿用，不用再排版
+    /// 畫面上的字小於這個（點）就畫灰條、不排版（v12.17.8，照 Heptabase：縮小時看不清楚的字不要真的畫）
+    static let greekBelow: CGFloat = 5.5
     private var dots: [UIView] = []                  // 四邊的點：0 上、1 右、2 下、3 左；往外拉＝連到另一個文字方塊
     var onLink: ((Int, UIGestureRecognizer.State, CGPoint) -> Void)?   // 哪一邊、手勢的狀態、手指在頁面視圖上的位置
     var onRelayout: (() -> Void)?                    // 位置、大小變了（連線要跟著重畫）
@@ -1107,6 +1111,34 @@ final class TextBoxView: UIView, UITextViewDelegate {
         textView.selectedRange = selection
     }
 
+    /// 灰條（v12.17.8）：每一行一條圓角條，長度照那一行大概的字數；最後一行短一點
+    static func greekBars(in rect: CGRect, inset: CGPoint, box: TextBox, scale s: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        let lineH = max(box.fontSize * s * 1.4, 0.5)
+        let barH = max(box.fontSize * s * 0.55, 0.5)
+        let usable = max(rect.width - inset.x * 2, 1)
+        let rows = max(1, Int(((rect.height - inset.y * 2) / lineH).rounded()))
+        // 每一段（換行分開）大概多寬：中日文一個字約 1 個字高，英數約 0.55 個
+        var widths: [CGFloat] = []
+        for para in box.text.components(separatedBy: "\n") {
+            var w: CGFloat = 0
+            for ch in para.unicodeScalars { w += ch.value > 0x2E80 ? 1 : 0.55 }
+            w *= box.fontSize * s
+            if w <= usable { widths.append(max(w, usable * 0.15)) } else {
+                var rest = w
+                while rest > usable { widths.append(usable); rest -= usable }
+                widths.append(max(rest, usable * 0.15))
+            }
+        }
+        for i in 0 ..< rows {
+            let w = i < widths.count ? widths[i] : usable * 0.6
+            let y = rect.minY + inset.y + CGFloat(i) * lineH + (lineH - barH) / 2
+            let bar = CGRect(x: rect.minX + inset.x, y: y, width: min(w, usable), height: barH)
+            path.addRoundedRect(in: bar, cornerWidth: barH / 2, cornerHeight: barH / 2)
+        }
+        return path
+    }
+
     static func font(for box: TextBox, scale: CGFloat) -> UIFont {
         let size = max(box.fontSize * scale, 1)
         return box.bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size)
@@ -1148,6 +1180,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
         layer.insertSublayer(styleLayer, at: 1)                    // 在字的下面
         bandLayer.strokeColor = nil
         layer.insertSublayer(bandLayer, at: 2)
+        greekLayer.strokeColor = nil
+        layer.addSublayer(greekLayer)
         borderLayer.fillColor = nil
         borderLayer.strokeColor = UIColor.systemBlue.cgColor
         borderLayer.lineWidth = 1.5
@@ -1325,10 +1359,12 @@ final class TextBoxView: UIView, UITextViewDelegate {
         textView.textContainerInset = UIEdgeInsets(top: iy, left: ix, bottom: iy, right: ix)
         // 實際文字的大小
         let editing = textView.isFirstResponder
+        // 字小到看不清楚（縮得很小的白板）：畫灰條，不排版、不排數學式（v12.17.8）
+        let greek = !editing && !isActive && box.sticky != true && box.fontSize * s < Self.greekBelow
         // 數學式：不在編輯時，有排好的圖片就用圖片的大小
         var mathImage: UIImage?
         // Markdown 方塊也用排好的圖（v12.9）；螢光筆也是（v12.17.6）
-        if !editing && (MathRenderer.needsRender(box) || MathRenderer.containsMath(textView.text)) {
+        if !greek && !editing && (MathRenderer.needsRender(box) || MathRenderer.containsMath(textView.text)) {
             let request = MathRenderer.request(for: box, pageWidth: wrapPage)
             if let image = MathRenderer.shared.cached(request) {
                 mathImage = image
@@ -1345,9 +1381,32 @@ final class TextBoxView: UIView, UITextViewDelegate {
                 }
             }
         }
-        let contentW = box.width * s + ix * 2
-        let fit = textView.sizeThatFits(CGSize(width: contentW, height: .greatestFiniteMagnitude)).height
-        var contentH = max(fit, font.lineHeight + iy * 2)
+        var displayW = box.width * s
+        // v12.17.8（使用者：本來排好的字縮小之後跑到第二行）：寬度是照 100% 量的，字變小時系統的字寬不完全照比例，
+        // 一行剛好放得下的字就被擠到下一行。自動寬度、本來就是一行裝得下的方塊：照畫面上的字再量一次
+        if !greek, mathImage == nil, box.fixedWidth == nil, abs(s - 1) > 0.01, measured.width < maxWidth - 2 {
+            let shown = ((textView.text.isEmpty ? (placeholder.text ?? "") : textView.text) as NSString)
+                .boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
+                              options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
+            displayW = max(displayW, ceil(shown.width) + 2)
+        }
+        let contentW = displayW + ix * 2
+        var contentH: CGFloat
+        let heightKey = "\(box.text.hashValue)|\(box.width)|\(box.fontSize)|\(box.isMarkdown)"
+        if greek {
+            // 灰條：高度用上一次真的排版的；沒有就用字粗估（不經過 UITextView，快很多）
+            if let last = lastHeight, last.key == heightKey {
+                contentH = last.h * s
+            } else {
+                let est = (box.text as NSString).boundingRect(with: CGSize(width: max(box.width, 1), height: .greatestFiniteMagnitude),
+                                                              options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                                              attributes: [.font: Self.font(for: box, scale: 1)], context: nil)
+                contentH = max(est.height, box.fontSize * 1.2) * s + iy * 2
+            }
+        } else {
+            let fit = textView.sizeThatFits(CGSize(width: contentW, height: .greatestFiniteMagnitude)).height
+            contentH = max(fit, font.lineHeight + iy * 2)
+        }
         if box.sticky == true {
             loadInkIfNeeded()
             contentH = max(contentH, (inkBottom + 10) * s, Self.stickyMinHeight * s)   // 手寫的地方
@@ -1355,9 +1414,11 @@ final class TextBoxView: UIView, UITextViewDelegate {
         if let image = mathImage {
             contentH = image.size.height / MathRenderer.scaleFactor * s + iy * 2
         }
+        if !greek && !editing { lastHeight = (heightKey, contentH / s) }
         textView.textColor = mathImage == nil ? box.color : .clear
         mathView.isHidden = mathImage == nil
         mathView.image = mathImage
+        if greek { textView.isHidden = true }
         if editing {
             // 輸入中：整張頁面都是書寫區，文字用留白推到方塊的位置（寫到頁面右邊才換行）。
             // 白板（v12.5）：整張白板太大，書寫區只到方塊附近（左、上多留一點，右邊到換行的寬度，往下約 900 點）
@@ -1402,9 +1463,12 @@ final class TextBoxView: UIView, UITextViewDelegate {
         layoutInk(s)
         // 外框樣式（v12.13.0）
         let styleShape = box.shape ?? 1
+        let greekPath: CGPath? = greek ? Self.greekBars(in: contentRect, inset: CGPoint(x: ix, y: iy), box: box, scale: s) : nil
         frameRect = box.fill == nil ? contentRect : TextBoxStyle.frame(content: contentRect, shape: styleShape, scale: s)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        greekLayer.path = greekPath
+        greekLayer.fillColor = box.color.withAlphaComponent(0.38).cgColor
         if let rgb = box.fill {
             let outline = TextBoxStyle.path(frameRect, shape: styleShape, scale: s).cgPath
             let tint = TextBoxStyle.color(rgb).cgColor

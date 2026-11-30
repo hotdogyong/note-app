@@ -7163,6 +7163,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     static let overviewBelow: CGFloat = 0.15
     private(set) var inkOverview = false
     private var overviewRegion: CGRect?                       // 目前那張清楚的筆跡圖的範圍（頁面座標）
+    private var overviewPending: CGRect?                      // 正在背景畫的那一張的範圍（畫面一直重排時不要一直重來）
     private var overviewToken = 0
     private lazy var overviewPencil: UILongPressGestureRecognizer = {
         let g = UILongPressGestureRecognizer(target: self, action: #selector(overviewPencilDown(_:)))
@@ -7191,6 +7192,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         if inkOverview, !force, let r = overviewRegion, r.contains(visible) { return }
+        if !force, let p = overviewPending, p.contains(visible) { return }   // 蓋得住的那張已經在畫了
         let s = pv.bounds.width / max(page.spec.width, 1)
         guard s > 0 else { return }
         let full = CGRect(x: 0, y: 0, width: page.spec.width, height: page.spec.height)
@@ -7199,14 +7201,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let px = min(s * 2, 1)                                 // 螢幕上 1 點 = 2 像素，夠清楚
         overviewToken += 1
         let token = overviewToken
+        overviewPending = region
         let ink = DrawingBox(drawing: pv.canvas.drawing)
         overviewPencil.isEnabled = true
         Task { @MainActor [weak self, weak pv] in
             let image = await Task.detached(priority: .userInitiated) {
                 NotebookView.renderInkOffMain(ink.drawing, region: region, pxPerPt: px)
             }.value
-            guard let self = self, let pv = pv, self.overviewToken == token,
-                  self.boardPercent < Self.overviewBelow, !self.boardPinching else { return }
+            guard let self = self, let pv = pv, self.overviewToken == token else { return }
+            self.overviewPending = nil
+            guard self.boardPercent < Self.overviewBelow, !self.boardPinching else { return }
             pv.showPinchInk(image, region: region)
             pv.canvas.isHidden = true
             self.inkOverview = true
@@ -7216,6 +7220,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     private func exitInkOverview(_ pv: NotePageView) {
         overviewToken += 1                                     // 還在畫的圖不要了
+        overviewPending = nil
         inkOverview = false
         overviewRegion = nil
         overviewPencil.isEnabled = false

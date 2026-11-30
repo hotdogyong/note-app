@@ -126,8 +126,13 @@
 - 匯出、縮圖裡的便利貼：展開會擋到課本（看那一塊的像素＋PDF 的字）、筆跡、其他方塊、圖片就畫成小圖示。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
-## 7. 目前狀態（2026-11-27）
+## 7. 目前狀態（2026-11-30）
 
+- **v12.17.7 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.7.ipa`**：
+  - 分數線延長（使用者：分數線畫不夠長，延長要能直接接上）：`finishPenStroke` 一開始看 `NotebookView.mergedLine`：剛畫的是直線（`straightEnds`，4 點以上）、顏色和筆種一樣、在某條直線（最近 120 筆內）的延長線上（側向 5 點或線寬 1.2 倍內、方向差 11° 內）、碰到端點（間隙 8 點內）、真的往外延伸 → 兩條換成一條（照舊那條的粗細，一步復原）。停筆設定的「圖形」關掉就不併。場景 `fracmerge`。
+  - 圖多的筆記本變慢：頁面圖片改用 `ImageDisplay`（PageViews.swift）：ImageIO 在背景解碼成顯示大小（長邊 = 頁面上的長邊 ×3，256～2400 像素），NSCache 上限 160 MB；以前每張原圖在主執行緒讀、第一次畫才解碼、快取沒上限。匯出、裁剪仍用 `Store.loadImage` 原圖。筆跡多的頁還沒處理（要知道是哪本、什麼動作慢）。
+  - 長按圓盤（使用者：很難叫出來、手掌壓著反而跳出來然後誤觸匯入檔案）：手掌門檻 `palmRadius` 32→40、放開 Pencil 後 0.8→0.45 秒；圓盤開著時碰到的面積 > 40 或多一個接觸點 → `radialPalm`，放開只收起來、不執行。手勢只能實機測。
+  - Heptabase 創辦人那篇臉書貼文：fb.watch 要登入，只讀得到標題，影片看不到。
 - **v12.17.6 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.6.ipa`**：畫記改成選單（使用者：要像框一樣有選單；藍色不顯眼）：`TextBox.underlineStyle`（0 底線、1 粗、2 雙、3 螢光筆）、`underlineRGB`；`underline` 改成 true／false／nil（nil＝預設：一般方塊沒有、Markdown 標題黃色螢光筆）；`UnderlineMark`（effective、attributes、css、選單色塊）。一般方塊畫整段、Markdown 方塊畫 # ～ ### 標題（藍線拿掉）。螢光筆用網頁畫下半截（`needsRender` 含螢光筆，系統字不畫底色，不然會從圖後面透出整行色塊）；`layoutRevision` 9。Claude 連線 `underline` 收 single／thick／double／marker／none＋`underlineColor`。iEM「拉氏轉換與反轉換」已用連線加過一般底線（underline=true、樣子預設）。
 - **v12.17.5 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.5.ipa`**：標題畫記（使用者：iEM 白板的標題要能加底線）：`TextBox.underline`；文字工具列 B 旁邊多一顆 U（`toggleTextUnderline`）；畫面（`TextBoxView.applyUnderline`）、數學式排版（`Request.underline`、`#box.u` 穿過 KaTeX 的 .base）、匯出都有；Markdown 的 # ～ ### 標題自動天藍 #73B8FF 底線（跟字一樣寬）、`++底線++` 語法（`==螢光==` 本來就有）；`layoutRevision` 改 8。Claude 連線的方塊、batch update、edit 都收 `underline`，連接器說明也寫了。場景 `underline`。
 - **v12.17.4 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.4.ipa`**：使用者說還有很近的（上標那幾行，例如 $e^{-iEt/\hbar}$、$|\Psi|^2$）→ 有上下標的 `.base` 也上下留 0.18em（分數那類維持 0.32em）、Markdown 段落間距 0.35→0.42em；`layoutRevision` 改 7。場景 `mathgap` 放了使用者 griffiths 白板上的兩個方塊。

@@ -204,6 +204,50 @@ enum SelfTest {
                 }
             case "markdown":
                 library.openNotebook = library.addMarkdownNotebook(in: nil)
+            case "lod22", "lod8":
+                // v12.17.8（照 Heptabase）：大白板縮小：字太小畫灰條、區塊標題不被擠掉、縮很小時筆跡用圖；大標題縮小不換行
+                let meta = library.addBoard(in: nil, title: "縮放測試白板", width: 100 * 842, height: 100 * 595)
+                var data = Store.loadNotebook(meta.id)
+                if var page = data.rows.first?.pages.first {
+                    let cx = page.spec.width / 2, cy = page.spec.height / 2
+                    var texts: [TextBox] = []
+                    var title = TextBox()
+                    title.text = "不定積分"
+                    title.fontSize = 48
+                    title.x = cx - 1400
+                    title.y = cy - 900
+                    title.width = 200
+                    texts.append(title)
+                    let samples = ["微分和積分是線性運算子", "性質：$\\int (f+g)\\,dx = \\int f\\,dx + \\int g\\,dx$",
+                                   "分部積分 $\\int u\\,dv = uv - \\int v\\,du$", "高斯定律：封閉曲面的電通量等於包住的電荷除以 ε₀",
+                                   "定態薛丁格方程式", "秩—零度定理：rank + nullity = n"]
+                    for i in 0 ..< 40 {
+                        var b = TextBox()
+                        b.text = samples[i % samples.count] + (i % 3 == 0 ? "\n第二行的說明文字，比較長一點點" : "")
+                        b.fontSize = 18
+                        b.x = cx - 1400 + CGFloat(i % 5) * 600
+                        b.y = cy - 700 + CGFloat(i / 5) * 220
+                        b.width = 360
+                        b.fixedWidth = 360
+                        b.fill = i % 2 == 0 ? [0.451, 0.722, 1.0] : nil
+                        b.fillMode = 2
+                        b.shape = 1
+                        texts.append(b)
+                    }
+                    page.texts = texts
+                    data.rows[0].pages[0] = page
+                    data.frames = [
+                        BoardFrame(name: "第一章 不定積分", x: cx - 1450, y: cy - 750, width: 1150, height: 900, color: 4),
+                        BoardFrame(name: "第二章 定積分與應用", x: cx - 250, y: cy - 750, width: 1150, height: 900, color: 2),
+                        BoardFrame(name: "第三章 線性代數", x: cx + 950, y: cy - 750, width: 1150, height: 900, color: 6)
+                    ]
+                    Store.saveNotebook(data, id: meta.id)
+                    let strokes = BoardTileCheck.makeStrokes(count: 3000, markers: 30,
+                                                             origin: CGPoint(x: cx - 1400, y: cy + 1000),
+                                                             spread: CGSize(width: 3000, height: 1200))
+                    Store.saveDrawing(PKDrawing(strokes: strokes), pageID: page.id)
+                }
+                library.openNotebook = library.notebook(meta.id) ?? meta
             case "fracmerge":
                 library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
             case "underline":
@@ -311,6 +355,20 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "lod22" || scene == "lod8", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            let percent: CGFloat = scene == "lod22" ? 0.22 : 0.08
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                guard let view = view else { return }
+                view.selfTestZoom(percent: percent)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak view] in
+                    guard let view = view else { return }
+                    show(String(format: "縮到 %.0f%%：筆跡用圖 %@（8%% 應該是、22%% 應該不是）", view.boardPercent * 100,
+                                view.inkOverview ? "是" : "不是"))
+                }
+            }
+            return
+        }
         if scene == "fracmerge", !view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in

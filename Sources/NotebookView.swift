@@ -538,6 +538,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let s = pv.bounds.width / max(page.spec.width, 1)
         guard s > 0 else { return }
         if !force, pv.isDrawing { return }                    // 正在寫字：寫完再說
+        if !boardPinching { refreshInkOverview() }             // 縮得很小：筆跡用預先畫好的圖（v12.17.8）
         let v = pv.convert(bounds, from: self)
         let visible = CGRect(x: v.minX / s, y: v.minY / s, width: v.width / s, height: v.height / s)
         if !force, let current = pv.canvasWindow, current.contains(visible),
@@ -7152,6 +7153,94 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 白板的內容改了（任何能復原的動作）：筆跡圖要重畫（找空檔再畫，見 refreshOverviewWhenIdle）
     @objc private func boardContentChanged() {
         overviewDirty = true
+        if inkOverview { refreshInkOverview(force: true) }    // 縮很小時復原、重做：筆跡圖重畫
+    }
+
+    // MARK: 縮得很小時筆跡用預先畫好的圖（v12.17.8，照 Heptabase：縮小時不要真的重畫每一筆）
+    // 白板縮到 15% 以下：畫布藏起來，換成一張在背景畫好的筆跡圖（清楚度剛好夠這個大小）。
+    // 移動到圖外面、復原重做：重畫一張；放大到 15% 以上：畫布回來。藏起來時不能寫字，Pencil 一碰就切回來並提示
+
+    static let overviewBelow: CGFloat = 0.15
+    private(set) var inkOverview = false
+    private var overviewRegion: CGRect?                       // 目前那張清楚的筆跡圖的範圍（頁面座標）
+    private var overviewToken = 0
+    private lazy var overviewPencil: UILongPressGestureRecognizer = {
+        let g = UILongPressGestureRecognizer(target: self, action: #selector(overviewPencilDown(_:)))
+        g.minimumPressDuration = 0
+        g.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        g.cancelsTouchesInView = false
+        g.isEnabled = false
+        addGestureRecognizer(g)
+        return g
+    }()
+
+    /// 自動測試（lod22、lod8，v12.17.8）：以畫面中間為準縮到白板的 percent
+    func selfTestZoom(percent: CGFloat) {
+        let c = CGPoint(x: bounds.midX, y: bounds.midY)
+        captureZoomAnchors(at: c)
+        zoomLive(to: boardZoom100 * percent, at: c)
+        finishZoom()
+    }
+
+    /// 看現在的縮放決定要不要用筆跡圖；要的話，圖蓋不住畫面就在背景重畫一張
+    func refreshInkOverview(force: Bool = false) {
+        guard isBoard, let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { return }
+        guard boardPercent < Self.overviewBelow else {
+            if inkOverview { exitInkOverview(pv) }
+            return
+        }
+        if inkOverview, !force, let r = overviewRegion, r.contains(visible) { return }
+        let s = pv.bounds.width / max(page.spec.width, 1)
+        guard s > 0 else { return }
+        let full = CGRect(x: 0, y: 0, width: page.spec.width, height: page.spec.height)
+        let region = visible.insetBy(dx: -visible.width * 0.4, dy: -visible.height * 0.4).intersection(full)
+        guard !region.isNull, region.width > 1, region.height > 1 else { return }
+        let px = min(s * 2, 1)                                 // 螢幕上 1 點 = 2 像素，夠清楚
+        overviewToken += 1
+        let token = overviewToken
+        let ink = DrawingBox(drawing: pv.canvas.drawing)
+        overviewPencil.isEnabled = true
+        Task { @MainActor [weak self, weak pv] in
+            let image = await Task.detached(priority: .userInitiated) {
+                NotebookView.renderInkOffMain(ink.drawing, region: region, pxPerPt: px)
+            }.value
+            guard let self = self, let pv = pv, self.overviewToken == token,
+                  self.boardPercent < Self.overviewBelow, !self.boardPinching else { return }
+            pv.showPinchInk(image, region: region)
+            pv.canvas.isHidden = true
+            self.inkOverview = true
+            self.overviewRegion = region
+        }
+    }
+
+    private func exitInkOverview(_ pv: NotePageView) {
+        overviewToken += 1                                     // 還在畫的圖不要了
+        inkOverview = false
+        overviewRegion = nil
+        overviewPencil.isEnabled = false
+        pv.canvas.isHidden = false
+        pv.hidePinchInk(after: 0.3)
+    }
+
+    /// 縮很小時 Pencil 碰到：畫布回來（這一筆寫不進去），請使用者再寫一次
+    @objc private func overviewPencilDown(_ g: UILongPressGestureRecognizer) {
+        guard g.state == .began, inkOverview, let page = model.notebook.rows.first?.pages.first,
+              let pv = pageViews[page.id] else { return }
+        exitInkOverview(pv)
+        showMessage("pencil.tip", "白板縮得很小時是預覽：已經可以寫了，再寫一次")
+    }
+
+    /// 背景畫筆跡圖（PKDrawing 本身可以在背景產生圖片）
+    nonisolated static func renderInkOffMain(_ drawing: PKDrawing, region: CGRect, pxPerPt: CGFloat) -> UIImage {
+        let size = CGSize(width: max(1, (region.width * pxPerPt).rounded()), height: max(1, (region.height * pxPerPt).rounded()))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            guard !drawing.strokes.isEmpty else { return }
+            drawing.image(from: region, scale: max(pxPerPt, 0.02)).draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     /// 縮放放手 1.5 秒後：內容改過的話，趁沒在寫字、捲動、縮放時重畫筆跡圖
@@ -7277,7 +7366,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         outer.clipsToBounds = false                            // 縮小時，原本在畫面外的東西也看得到
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return }
         let current = model.page(page.id) ?? page
-        if let ink = pinchInk(for: pv, page: current) {
+        if inkOverview, let ink = pinchInk(for: pv, page: current) {
+            // 已經是「筆跡用圖」（畫布藏起來了）：整張圖照用，不挖洞
+            pv.showPinchInk(ink.image, region: ink.region)
+            if let v = boardVisibleRect() {
+                pv.pinchGrid(area: v.insetBy(dx: -v.width, dy: -v.height).intersection(ink.region))
+            }
+        } else if let ink = pinchInk(for: pv, page: current) {
             // 畫布那一塊（清楚的筆跡）在筆跡圖上清掉，免得兩份疊在一起
             let s = pv.bounds.width / max(current.spec.width, 1)
             let k = ink.image.size.width / max(ink.region.width, 1)
@@ -7322,11 +7417,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         outer.layer.sublayerTransform = CATransform3DIdentity
         CATransaction.commit()
         outer.clipsToBounds = true
+        // v12.17.8：放手時縮得很小：先把畫布藏起來、用整張筆跡圖（不挖洞），畫布就不用重畫一大片筆跡
+        let toOverview = isBoard && pinchLastZoom / max(boardZoom100, 0.0001) < Self.overviewBelow
+        if toOverview, let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id], let c = overviewCache {
+            pv.showPinchInk(c.image, region: c.region)
+            pv.canvas.isHidden = true
+            inkOverview = true
+            overviewRegion = nil                               // 這張是縮放用的低解析度圖：等一下換清楚的
+        }
         zoomLive(to: pinchLastZoom, at: pinchLastPoint)        // 真的換到新的大小（只重排這一次）
         boardPinching = false
         if isBoard, let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] {
             pv.endPinchGrid()
-            pv.hidePinchInk(after: 0.35)                       // 畫布換好位置、畫好之前，外圍先用筆跡圖墊著
+            if !inkOverview { pv.hidePinchInk(after: 0.35) }  // 畫布換好位置、畫好之前，外圍先用筆跡圖墊著
         }
         if selectedFrameID != nil { frameBar.isHidden = false }
         if selectedPinID != nil { pinBar.isHidden = false }
@@ -7372,6 +7475,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     private func finishZoom() {
+        if isBoard { refreshInkOverview() }
         updatePageZoomHUD()
         isPinching = false
         updateLoadedPages()
@@ -9356,4 +9460,10 @@ extension NotebookView: UIDropInteractionDelegate {
         guard !rows.isEmpty else { return }
         _ = remoteInsertRows(rows, at: index, message: "插入了 \(rows.count) 頁：從第 \(index + 1) 頁開始")
     }
+}
+
+
+/// PKDrawing 交給背景畫圖用（只讀，不會被改）
+struct DrawingBox: @unchecked Sendable {
+    let drawing: PKDrawing
 }

@@ -6,6 +6,7 @@ import ObjectiveC
 import PDFKit
 import UniformTypeIdentifiers
 import WebKit
+import ImageIO
 
 // PageViews.swift：頁面：PageRowView（一列）、NoteCanvas、NotePageView（一頁）、紙膠帶、紙張與封面的畫法、拉動新增的圓圈、PDF、匯出與縮圖
 // （筆記 App 的一部分；版本號與檔案清單在 ContentView.swift 開頭）
@@ -547,12 +548,12 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             if let existing = imageViews[box.id] {
                 view = existing
                 // 換了圖檔（裁剪、復原裁剪；v12.15.1）：重新讀圖
-                if let old = imageBoxes[box.id], old.file != box.file { view.image = Store.loadImage(box.file, pageID: page.id) }
+                if let old = imageBoxes[box.id], old.file != box.file { ImageDisplay.show(box, pageID: page.id, in: view) }
             } else {
                 view = UIImageView()
                 view.isUserInteractionEnabled = false        // 不攔觸控：Pencil 照常可以在圖片上寫
                 view.contentMode = .scaleToFill
-                view.image = Store.loadImage(box.file, pageID: page.id)
+                ImageDisplay.show(box, pageID: page.id, in: view)   // v12.17.7：背景解碼、照顯示大小縮小
                 imageViews[box.id] = view
             }
             let layerChanged = imageBoxes[box.id]?.above != box.above || view.superview == nil
@@ -2154,5 +2155,68 @@ enum Thumbnail {
 final class FoldButton: UIButton {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         bounds.insetBy(dx: -8, dy: -8).contains(point)
+    }
+}
+
+
+/// 頁面上的圖片怎麼顯示（v12.17.7，使用者：筆跡、圖片多的筆記本變慢）。
+/// 以前每張圖都用原圖（最大 2400 像素）在主執行緒讀、第一次畫的時候才解碼，快取也沒上限：
+/// 圖一多，捲動、打開頁面都會卡，記憶體也越吃越多。現在：
+/// - 在背景讀、解碼好才放上去（主執行緒不等）
+/// - 照圖片在頁面上的大小縮小（夠放大 3 倍看），小卡片不會解碼一張大圖
+/// - 快取有上限（約 160 MB），用不到的自己清掉
+/// 匯出、裁剪、選取時的大圖還是用 Store.loadImage 的原圖
+enum ImageDisplay {
+    nonisolated(unsafe) private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.totalCostLimit = 160 * 1024 * 1024
+        return c
+    }()
+
+    /// 這張圖要解碼到多大（長邊像素）
+    static func pixelSize(_ box: ImageBox) -> Int {
+        let side = box.isMini ? ImageBox.miniSide : max(box.width, box.height)
+        return Int(min(max(side * 3, 256), 2400))
+    }
+
+    @MainActor
+    static func show(_ box: ImageBox, pageID: UUID, in view: UIImageView) {
+        let size = pixelSize(box)
+        let key = "\(box.file)@\(size)" as NSString
+        view.accessibilityIdentifier = key as String              // 記著這個 view 現在要的是哪一張（換圖之後舊的結果不要放上去）
+        if let hit = cache.object(forKey: key) {
+            view.image = hit
+            return
+        }
+        if let full = Store.imageCache[box.file] {              // 剛貼上、剛裁剪的：記憶體裡已經有原圖，先用
+            view.image = full
+        }
+        let url = Store.imagesDir(pageID).appendingPathComponent(box.file)
+        let file = box.file
+        let wanted = key as String
+        Task { @MainActor [weak view] in
+            let image = await Task.detached(priority: .userInitiated) { decode(url, maxPixel: size) }.value
+            guard let view = view else { return }
+            guard let image = image else {
+                if view.image == nil { view.image = Store.loadImage(file, pageID: pageID) }   // 讀不到就照舊的方法
+                return
+            }
+            let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+            cache.setObject(image, forKey: wanted as NSString, cost: cost)
+            if view.accessibilityIdentifier == wanted { view.image = image }
+        }
+    }
+
+    /// 用 ImageIO 直接讀成縮小、已解碼的圖（不會先把整張大圖讀進記憶體）
+    nonisolated static func decode(_ url: URL, maxPixel: Int) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg)
     }
 }

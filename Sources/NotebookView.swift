@@ -9055,6 +9055,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let drawing = pv.canvas.drawing
         guard drawing.strokes.count == countBefore + 1, let drawn = drawing.strokes.last,
               !isHighlighter(drawn) else { return }
+        // v12.17.7（使用者：分數線畫不夠長，延長要能直接接上）：接在一條直線的端點、方向一樣的短直線 → 兩條併成一條
+        if dash == 0, snapOn(.shapes), let merged = Self.mergedLine(drawn, in: drawing, before: countBefore) {
+            var joined = drawing
+            joined.strokes.removeLast()
+            joined.strokes[merged.index] = merged.stroke
+            ShapeSnapper.setDrawing(joined, on: pv.canvas)       // 一步：雙指點一下回到兩條分開的樣子
+            return
+        }
         var points: [CGPoint]?
         var isLine = false                                          // 變出來的是直線還是圖形（決定要不要跳出調整框）
         if let p = pending, p.pageID == pv.page.id {
@@ -9090,6 +9098,81 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if snapOn(isLine ? SnapSettings.Item.lineEditor : SnapSettings.Item.shapeEditor) {
             showSelection(on: pv, indices: Array(countBefore..<snapped.strokes.count), allowLine: pieces.count == 1)
         }
+    }
+
+    /// 自動測試（fracmerge，v12.17.7）：一條太短的分數線，從右端再畫一小段延長 → 應該併成一條；
+    /// 另外一條旁邊的斜線（方向不一樣）不能被併進去
+    func selfTestFractionMerge() -> String {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return "沒有頁面" }
+        let ink = PKInk(.pen, color: .white)
+        let bar = ShapeSnapper.makeStroke(points: ShapeSnapper.linePoints(CGPoint(x: 100, y: 200), CGPoint(x: 160, y: 200)),
+                                          ink: ink, template: nil, width: 3)
+        let slant = ShapeSnapper.makeStroke(points: ShapeSnapper.linePoints(CGPoint(x: 100, y: 320), CGPoint(x: 160, y: 300)),
+                                            ink: ink, template: nil, width: 3)
+        pv.canvas.drawing = PKDrawing(strokes: [bar, slant])
+        // 延長分數線：從右端（165, 201）畫到（230, 199）
+        let more = ShapeSnapper.makeStroke(points: ShapeSnapper.linePoints(CGPoint(x: 165, y: 201), CGPoint(x: 230, y: 199)),
+                                           ink: ink, template: nil, width: 3)
+        pv.canvas.drawing = PKDrawing(strokes: [bar, slant, more])
+        finishPenStroke(on: pv, countBefore: 2)
+        let after1 = pv.canvas.drawing.strokes
+        let ends1 = Self.straightEnds(after1[0], minLength: 1)
+        // 斜線旁邊畫一條水平線（方向差太多）：不能併
+        let flat = ShapeSnapper.makeStroke(points: ShapeSnapper.linePoints(CGPoint(x: 165, y: 300), CGPoint(x: 230, y: 300)),
+                                           ink: ink, template: nil, width: 3)
+        pv.canvas.drawing = PKDrawing(strokes: after1 + [flat])
+        finishPenStroke(on: pv, countBefore: after1.count)
+        let after2 = pv.canvas.drawing.strokes
+        let e = ends1.map { String(format: "%.0f→%.0f", min($0.0.x, $0.1.x), max($0.0.x, $0.1.x)) } ?? "?"
+        return "分數線延長：3 筆 → \(after1.count) 筆（應該 2），第一條變成 x \(e)（應該 100→230）\n"
+            + "方向不一樣的：\(after1.count + 1) 筆 → \(after2.count) 筆（應該不變）"
+    }
+
+    /// 一筆幾乎是直線的話回傳兩端（頁面座標）；minLength 以下不算
+    static func straightEnds(_ stroke: PKStroke, minLength: CGFloat) -> (CGPoint, CGPoint)? {
+        let pts = stroke.path.interpolatedPoints(by: .distance(2)).map { $0.location.applying(stroke.transform) }
+        guard let a = pts.first, let b = pts.last else { return nil }
+        let length = hypot(b.x - a.x, b.y - a.y)
+        guard length >= minLength else { return nil }
+        let deviation = pts.map { ShapeSnapper.distance($0, lineFrom: a, to: b) }.max() ?? 0
+        return deviation <= max(2.5, 0.08 * length) ? (a, b) : nil
+    }
+
+    /// 剛畫的這一筆能不能接到某一條直線的延長線上：回傳那一條的位置和併好的整條（頁面座標）。
+    /// 條件：剛畫的是直線、顏色一樣、兩端都在那條直線的延長線附近、碰到（或很接近）它的端點、真的往外延伸
+    static func mergedLine(_ drawn: PKStroke, in drawing: PKDrawing, before count: Int) -> (index: Int, stroke: PKStroke)? {
+        guard count > 0, let (p, q) = straightEnds(drawn, minLength: 4) else { return nil }
+        let color = drawn.ink.color.cgColor.components ?? []
+        func sameColor(_ c: UIColor) -> Bool {
+            let o = c.cgColor.components ?? []
+            guard o.count == color.count else { return false }
+            return zip(o, color).allSatisfy { abs($0 - $1) < 0.12 }
+        }
+        for i in stride(from: count - 1, through: max(0, count - 120), by: -1) {
+            let old = drawing.strokes[i]
+            guard !isHighlighter(old), old.ink.inkType == drawn.ink.inkType, sameColor(old.ink.color),
+                  let (a, b) = straightEnds(old, minLength: 10) else { continue }
+            let len = hypot(b.x - a.x, b.y - a.y)
+            let ux = (b.x - a.x) / len, uy = (b.y - a.y) / len
+            func along(_ r: CGPoint) -> CGFloat { (r.x - a.x) * ux + (r.y - a.y) * uy }
+            func side(_ r: CGPoint) -> CGFloat { (r.x - a.x) * uy - (r.y - a.y) * ux }
+            let width = old.path.isEmpty ? 3 : old.path[old.path.count / 2].size.width
+            let tolerance = max(5, width * 1.2)
+            guard abs(side(p)) <= tolerance, abs(side(q)) <= tolerance * 1.5 else { continue }
+            let t1 = along(p), t2 = along(q)
+            let lo = min(t1, t2), hi = max(t1, t2)
+            let gap = max(lo - len, -hi)                     // > 0：兩條沒碰到，中間空多少
+            guard gap <= 8 else { continue }
+            guard hi > len + 3 || lo < -3 else { continue }  // 要真的往外延伸（畫在原本那條上面不算）
+            let tilt = abs(side(q) - side(p)) / max(hi - lo, 1)
+            guard tilt < 0.2 else { continue }               // 方向差不多（約 11° 以內）
+            let start = min(0, lo), end = max(len, hi)
+            let A = CGPoint(x: a.x + ux * start, y: a.y + uy * start)
+            let B = CGPoint(x: a.x + ux * end, y: a.y + uy * end)
+            let stroke = ShapeSnapper.makeStroke(points: ShapeSnapper.linePoints(A, B), ink: old.ink, template: old, width: 4)
+            return (i, stroke)
+        }
+        return nil
     }
 
     /// 停筆的設定（「⋯ → 停筆」或首頁的設定）：這本筆記本有自己的設定就用它，沒有用共用的

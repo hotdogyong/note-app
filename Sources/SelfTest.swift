@@ -204,6 +204,8 @@ enum SelfTest {
                 }
             case "markdown":
                 library.openNotebook = library.addMarkdownNotebook(in: nil)
+            case "fracmerge":
+                library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
             case "underline":
                 // v12.17.5：標題畫記：一般方塊的底線、有數學式的方塊底線、Markdown 標題的天藍底線、==螢光==、++底線++
                 var page = NotePage()
@@ -309,6 +311,14 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "fracmerge", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                guard let view = view else { return }
+                show(view.selfTestFractionMerge())
+            }
+            return
+        }
         if scene == "underline", !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in view?.selfTestSelectFirstText() }

@@ -9262,9 +9262,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pv.canvas.drawing = PKDrawing(strokes: after1 + [flat])
         finishPenStroke(on: pv, countBefore: after1.count)
         let after2 = pv.canvas.drawing.strokes
+        // 「得」的彳：一撇接著一撇，幾乎在同一條斜線上、頭尾碰到：不能併（v12.17.9）
+        let pie1 = ShapeSnapper.makeStroke(points: ShapeSnapper.linePoints(CGPoint(x: 330, y: 400), CGPoint(x: 310, y: 420)),
+                                           ink: ink, template: nil, width: 3)
+        let pie2 = ShapeSnapper.makeStroke(points: ShapeSnapper.linePoints(CGPoint(x: 312, y: 423), CGPoint(x: 288, y: 447)),
+                                           ink: ink, template: nil, width: 3)
+        pv.canvas.drawing = PKDrawing(strokes: after2 + [pie1, pie2])
+        finishPenStroke(on: pv, countBefore: after2.count + 1)
+        let after3 = pv.canvas.drawing.strokes
         let e = ends1.map { String(format: "%.0f→%.0f", min($0.0.x, $0.1.x), max($0.0.x, $0.1.x)) } ?? "?"
         return "分數線延長：3 筆 → \(after1.count) 筆（應該 2），第一條變成 x \(e)（應該 100→230）\n"
-            + "方向不一樣的：\(after1.count + 1) 筆 → \(after2.count) 筆（應該不變）"
+            + "方向不一樣的：\(after1.count + 1) 筆 → \(after2.count) 筆（應該不變）\n"
+            + "「得」的兩撇（斜的、頭尾相接）：\(after2.count + 2) 筆 → \(after3.count) 筆（應該不變）"
     }
 
     /// 一筆幾乎是直線的話回傳兩端（頁面座標）；minLength 以下不算
@@ -9281,6 +9290,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 條件：剛畫的是直線、顏色一樣、兩端都在那條直線的延長線附近、碰到（或很接近）它的端點、真的往外延伸
     static func mergedLine(_ drawn: PKStroke, in drawing: PKDrawing, before count: Int) -> (index: Int, stroke: PKStroke)? {
         guard count > 0, let (p, q) = straightEnds(drawn, minLength: 4) else { return nil }
+        // v12.17.9（使用者：寫「得」左邊的彳，兩撇被當成接筆併成一條）：只併接近水平的線（分數線），
+        // 兩條都要在水平 ±6° 以內；斜的、直的筆畫一律不併
+        let flat: CGFloat = 0.105                              // tan 6°
+        guard abs(q.y - p.y) <= flat * abs(q.x - p.x) else { return nil }
         let color = drawn.ink.color.cgColor.components ?? []
         func sameColor(_ c: UIColor) -> Bool {
             let o = c.cgColor.components ?? []
@@ -9293,6 +9306,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                   let (a, b) = straightEnds(old, minLength: 10) else { continue }
             let len = hypot(b.x - a.x, b.y - a.y)
             let ux = (b.x - a.x) / len, uy = (b.y - a.y) / len
+            guard abs(uy) <= flat, len >= 15 else { continue }  // 原本那條也要是水平、不能太短（字裡的短橫）
             func along(_ r: CGPoint) -> CGFloat { (r.x - a.x) * ux + (r.y - a.y) * uy }
             func side(_ r: CGPoint) -> CGFloat { (r.x - a.x) * uy - (r.y - a.y) * ux }
             let width = old.path.isEmpty ? 3 : old.path[old.path.count / 2].size.width

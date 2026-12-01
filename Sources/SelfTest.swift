@@ -204,7 +204,7 @@ enum SelfTest {
                 }
             case "markdown":
                 library.openNotebook = library.addMarkdownNotebook(in: nil)
-            case "lod22", "lod8":
+            case "lod22", "lod8", "selresize":
                 // v12.17.8（照 Heptabase）：大白板縮小：字太小畫灰條、區塊標題不被擠掉、縮很小時筆跡用圖；大標題縮小不換行
                 let meta = library.addBoard(in: nil, title: "縮放測試白板", width: 100 * 842, height: 100 * 595)
                 var data = Store.loadNotebook(meta.id)
@@ -242,9 +242,13 @@ enum SelfTest {
                         BoardFrame(name: "第三章 線性代數", x: cx + 950, y: cy - 750, width: 1150, height: 900, color: 6)
                     ]
                     Store.saveNotebook(data, id: meta.id)
-                    let strokes = BoardTileCheck.makeStrokes(count: 3000, markers: 30,
-                                                             origin: CGPoint(x: cx - 1400, y: cy + 1000),
-                                                             spread: CGSize(width: 3000, height: 1200))
+                    // selresize：筆跡放在畫面正中間（選一塊來拉大），數量多一點像使用者的大白板
+                    let resize = scene == "selresize"
+                    let strokes = BoardTileCheck.makeStrokes(count: resize ? 8000 : 3000, markers: 30,
+                                                             origin: resize ? CGPoint(x: cx - 1500, y: cy - 1000)
+                                                                            : CGPoint(x: cx - 1400, y: cy + 1000),
+                                                             spread: resize ? CGSize(width: 3000, height: 2000)
+                                                                            : CGSize(width: 3000, height: 1200))
                     Store.saveDrawing(PKDrawing(strokes: strokes), pageID: page.id)
                 }
                 library.openNotebook = library.notebook(meta.id) ?? meta
@@ -365,6 +369,17 @@ enum SelfTest {
                     guard let view = view else { return }
                     show(String(format: "縮到 %.0f%%：筆跡用圖 %@（8%% 應該是、22%% 應該不是）", view.boardPercent * 100,
                                 view.inkOverview ? "是" : "不是"))
+                }
+            }
+            return
+        }
+        if scene == "selresize", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                guard let view = view else { return }
+                view.selfTestZoom(percent: 0.57)            // 使用者截圖的縮放
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                    view?.selfTestSelectionResize { show($0) }
                 }
             }
             return

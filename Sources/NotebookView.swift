@@ -7176,6 +7176,23 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }()
 
     /// 自動測試（lod22、lod8，v12.17.8）：以畫面中間為準縮到白板的 percent
+    /// 場景 selresize：選畫面中間一小塊的筆跡，假裝拖右下角放大 1.6 倍
+    func selfTestSelectionResize(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        let box = CGRect(x: visible.midX - visible.width * 0.2, y: visible.midY - visible.height * 0.15,
+                         width: visible.width * 0.2, height: visible.height * 0.15)
+        let strokes = pv.canvas.drawing.strokes
+        let picked = strokes.indices.filter { box.contains(strokes[$0].renderBounds) }
+        guard !picked.isEmpty else { done("畫面中間沒有筆跡（全部 \(strokes.count) 筆）"); return }
+        showSelection(on: pv, indices: picked)
+        guard let editor = shapeEditor else { done("選取框沒出來"); return }
+        editor.layoutIfNeeded()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak editor] in
+            editor?.selfTestResize(to: 1.6, steps: 40) { done("選了 \(picked.count) 筆／白板共 \(strokes.count) 筆。" + $0) }
+        }
+    }
+
     func selfTestZoom(percent: CGFloat) {
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
         captureZoomAnchors(at: c)

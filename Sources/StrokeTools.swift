@@ -776,7 +776,8 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     // 移動時：畫布上先拿掉選取的筆跡，改用一張圖跟著手指（不會跟不上，拖出頁面也看得到）
     private var dragBase: PKDrawing?
     private var preview: UIImageView?
-    private var previewOrigin = CGPoint.zero
+    private var previewRect = CGRect.zero
+    private var previewStart = CGAffineTransform.identity
 
     /// 單獨一條螢光筆的四角框可以自由拉長拉寬；其他（手寫）一律等比例
     private var uniformScale: Bool {
@@ -1304,7 +1305,13 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
                     resize(handle: i, to: p)
                 }
             }
-            apply(commit: false)
+            beginMovePreview()
+            if preview != nil {
+                movePreview()
+                previewImages()
+            } else {
+                apply(commit: false)                       // 沒有筆跡（只選到圖片、文字）
+            }
             setNeedsLayout()
         case .ended, .cancelled, .failed:
             host?.stopAutoScroll()
@@ -1376,6 +1383,65 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         }
         boxSize = CGSize(width: newWidth, height: newHeight)
         boxCenter = pagePoint(local: localCenter, center: startCenter, angle: startAngle)
+    }
+
+    // MARK: 模擬器自動測試（場景 selresize）：假裝拖右下角放大 k 倍
+
+    func selfTestResize(to k: CGFloat, steps: Int, done: @escaping (String) -> Void) {
+        let pts = handlePoints()
+        guard pts.count >= 3, !lineMode else { done("選取框沒有四個角"); return }
+        let i = 2
+        drag = .resize(i)
+        startCenter = boxCenter
+        startSize = boxSize
+        startAngle = angle
+        startPoint = pts[i]
+        startA = lineA
+        startB = lineB
+        scrollShift = 0
+        scrollShiftX = 0
+        moved = true
+        startDrawing = pageView?.canvas.drawing ?? PKDrawing()
+        let fixed = pts[0]
+        let target = CGPoint(x: fixed.x + (pts[i].x - fixed.x) * k, y: fixed.y + (pts[i].y - fixed.y) * k)
+        selfTestStep(1, of: steps, target: target, times: [], done: done)
+    }
+
+    private func selfTestStep(_ n: Int, of steps: Int, target: CGPoint, times: [Double],
+                              done: @escaping (String) -> Void) {
+        let t = CGFloat(n) / CGFloat(steps)
+        let p = CGPoint(x: startPoint.x + (target.x - startPoint.x) * t, y: startPoint.y + (target.y - startPoint.y) * t)
+        let t0 = CACurrentMediaTime()
+        resize(handle: 2, to: p)
+        beginMovePreview()
+        if preview != nil { movePreview(); previewImages() } else { apply(commit: false) }
+        setNeedsLayout()
+        layoutIfNeeded()
+        let all = times + [(CACurrentMediaTime() - t0) * 1000]
+        if n < steps {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) { [weak self] in
+                self?.selfTestStep(n + 1, of: steps, target: target, times: all, done: done)
+            }
+            return
+        }
+        // 預覽圖的位置 vs 放手後筆跡真正的位置（畫面點）
+        let s = scale
+        let real = currentStrokes().reduce(CGRect.null) { $0.union($1.renderBounds) }
+        let usedImage = preview != nil
+        var diff: CGFloat = -1
+        if let iv = preview, !real.isNull {
+            let f = iv.frame
+            diff = max(abs(f.minX - real.minX * s), abs(f.minY - real.minY * s),
+                       abs(f.maxX - real.maxX * s), abs(f.maxY - real.maxY * s))
+        }
+        let canvasHidden = (pageView?.canvas.drawing.strokes.count ?? 0) < startDrawing.strokes.count
+        apply(commit: true)
+        drag = .idle
+        let after = pageView?.canvas.drawing.strokes.count ?? 0
+        let avg = all.dropFirst().reduce(0, +) / Double(max(all.count - 1, 1))
+        done(String(format: "拖右下角放大：%d 格，第一格（拍照）%.1f ms，之後每格平均 %.2f ms、最慢 %.2f ms；拖的時候用圖 %@、畫布先藏起選到的 %@；預覽和放手後差 %.1f 點；放手後筆數 %d（原本 %d）",
+                    all.count, all.first ?? 0, avg, all.dropFirst().max() ?? 0,
+                    usedImage ? "是" : "不是", canvasHidden ? "是" : "不是", diff, after, startDrawing.strokes.count))
     }
 
     /// 直線拖端點：另一端固定；接近水平、垂直或 45 度時（3 度以內）自動對齊
@@ -1549,6 +1615,8 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
 
     /// 拖曳中直接更新；放手時登記一次復原
     /// 開始移動：畫布上拿掉選取的筆跡，換成一張跟著手指走的圖
+    /// 移動、縮放、旋轉都一樣：拖的時候只變形這張圖（以前縮放、旋轉每一格都把整張畫布的筆跡換掉，
+    /// 大白板 PencilKit 要整張重畫，放手後才慢慢動過去）；放手才真的寫回筆跡
     private func beginMovePreview() {
         guard dragBase == nil, let pv = pageView else { return }
         let strokes = currentStrokes()
@@ -1557,8 +1625,12 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         let s = scale
         var image = UIImage()
         let d = PKDrawing(strokes: strokes)
+        // 放大時圖會被拉大：先畫 2 倍清楚一點（最長邊 4096 像素為限）
+        let base = s * max(traitCollection.displayScale, 1)
+        let px = max(rect.width, rect.height) * base
+        let imgScale = base * min(2, max(1, 4096 / max(px, 1)))
         UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
-            image = d.image(from: rect, scale: s * max(traitCollection.displayScale, 1))
+            image = d.image(from: rect, scale: imgScale)
         }
         let full = pv.canvas.drawing
         var hidden = full
@@ -1566,24 +1638,36 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         dragBase = full
         pv.replaceSilently(hidden, updateBaseline: false)
         let iv = UIImageView(image: image)
-        iv.frame = CGRect(x: rect.minX * s, y: rect.minY * s, width: rect.width * s, height: rect.height * s)
+        iv.layer.anchorPoint = .zero
+        iv.bounds = CGRect(x: 0, y: 0, width: rect.width * s, height: rect.height * s)
+        iv.layer.position = CGPoint(x: rect.minX * s, y: rect.minY * s)
         insertSubview(iv, at: 0)
         preview = iv
-        // 照片是在框已經被拖動一小段之後才拍的：扣掉這一段，回到按下去時的位置
-        previewOrigin = CGPoint(x: iv.frame.minX - (boxCenter.x - startCenter.x) * s,
-                                y: iv.frame.minY - (boxCenter.y - startCenter.y) * s)
+        previewRect = rect
+        previewStart = currentTransform     // 照片是這個狀態拍的；之後只套「從這裡到現在」的變換
     }
 
     private func movePreview() {
         guard let iv = preview else { return }
         let s = scale
-        iv.frame.origin = CGPoint(x: previewOrigin.x + (boxCenter.x - startCenter.x) * s,
-                                  y: previewOrigin.y + (boxCenter.y - startCenter.y) * s)
+        // 頁面上的變換 D（拍照時 → 現在），換成以圖左上角為原點、畫面座標的變換
+        let D = previewStart.inverted().concatenating(currentTransform)
+        let o = previewRect.origin
+        let q = o.applying(D)
+        iv.transform = CGAffineTransform(a: D.a, b: D.b, c: D.c, d: D.d,
+                                         tx: (q.x - o.x) * s, ty: (q.y - o.y) * s)
     }
 
     /// 結束移動的預覽（restore = true：把畫布放回原本完整的樣子）
     func endMovePreview(restore: Bool) {
-        preview?.removeFromSuperview()
+        if let iv = preview {
+            if restore {
+                iv.removeFromSuperview()
+            } else {
+                // 寫回後 PencilKit 要一點時間才畫出來：圖多留一下蓋著，不會閃一下空白
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak iv] in iv?.removeFromSuperview() }
+            }
+        }
         preview = nil
         if restore, let base = dragBase { pageView?.replaceSilently(base, updateBaseline: false) }
         if restore { resetImages() }

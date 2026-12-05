@@ -680,7 +680,7 @@ final class PasteTextView: UITextView {
             if HTMLListText.hasMarkdownTable(text),
                let owner = sequence(first: superview, next: { $0?.superview }).compactMap({ $0 as? TextBoxView }).first,
                !owner.box.isMarkdown {
-                owner.box.markdown = true
+                owner.turnOnMarkdown()
             }
             insertText(text)                         // 取代選取的文字，或插在游標的位置
             delegate?.textViewDidChange?(self)       // 確定文字方塊有收到（重複通知也沒關係）
@@ -1128,6 +1128,8 @@ enum HTMLListText {
 /// 頁面上的一個文字方塊（用 UITextView 顯示；選取時可以用 Apple Pencil 直接寫字，iPad 會轉成文字）
 final class TextBoxView: UIView, UITextViewDelegate {
     private(set) var box: TextBox
+    /// 貼上有表格時打開 Markdown 排版（v12.17.10；PasteTextView 呼叫）
+    func turnOnMarkdown() { box.markdown = true }
     let pageID: UUID
     private let pageWidth: CGFloat
     var wrapWidth: CGFloat?                          // 自動換行以多寬的頁面為準（白板用；沒設定就是頁寬）

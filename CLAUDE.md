@@ -103,6 +103,7 @@
 | `SelfTest.swift` | 模擬器自動測試的場景（`RemoteSelfTest`：App 自己連自己的區網服務） |
 | `RemoteAccess.swift` | 讓 Mac 上的 Claude 透過區網讀寫筆記：服務、配對、API、設定裡的開關（Mac 端 `tools/noteapp.py`） |
 | `RemoteTools.swift` | 進階工具：批次 batch、實際大小 measure、放圖 images、搜尋 search、打開跳頁 open、手寫辨識 ocr |
+| `Backup.swift` | 備份到選的資料夾（Google 雲端硬碟）：zip、每天自動、匯出一份 |
 
 ## 5.1 直接讀寫使用者 iPad 上的筆記（v12.17.0 起）
 
@@ -127,6 +128,17 @@
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
 ## 7. 目前狀態（2026-12-05）
+
+- **v12.17.10 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.10.ipa`**（使用者因為圓盤問題退回過舊版，可能沒裝過 12.17.8、12.17.9）：
+  - 圓盤（使用者：很難壓出來、滑不到「貼上」）：碰到時不再看面積（只看 Pencil 寫字中／放開 0.45 秒內）；`palmRadius` 40 → 60；圓盤開著時認定手掌就直接收起來（以前是停止跟手、放開不執行＝滑不動）。
+  - 貼 AI 回覆的表格：`HTMLListText.convert` 也處理 `<table>` → Markdown `|` 表格（`markdownTable`）；`hasMarkdownTable` 有表格 → 圓盤「貼上」新增的方塊是 Markdown（固定寬度）、貼進現有方塊會打開 Markdown（`TextBoxView.turnOnMarkdown`）。AI「拷貝」鈕給的 Markdown 原文也一樣。
+  - 字級：選單到 200，＋和輸入到 400。
+  - 文字工具列第二顆＝貼上（`pasteIntoActiveText`：沒在輸入就接在最後、先換行）。
+  - 拉點接到別的方塊／圖片：`linkTarget` 外擴畫面 32 點、選最近的（以前要放在方塊裡面）。
+  - 網址捷徑（使用者：白板放開 GPT、Claude 對話的捷徑）：`TextBox.url`；圓盤「貼上」剪貼簿是網址 → 捷徑（ChatGPT 綠、Claude 橘）；「跳轉」外圈「網址」自己輸入；點一下 `UIApplication.open`（有裝 App 會開 App）。分享連結開的可能是分享版而不是原對話，要實機確認。
+  - 隨手記：新頁預設跟外面那頁同大小、同方向（白板還是橫的 A4）；抽屜工具列多調色盤＝變更範本；改過的頁 `NotePage.templated` 不會被換回去（直橫可以混）。
+  - 備份（`Backup.swift`，設定 → 備份）：選「檔案」裡 Google 雲端硬碟的資料夾（書籤）；整個 `Store.dir` 用 `NSFileCoordinator .forUploading` 壓成 zip 放進去；每天自動一次（回前景 20 秒後、超過 24 小時）、立即備份、匯出一份（分享選單）；只留最近 7 份「筆記軟體備份-*.zip」；暫存空間不夠就不做。
+  - 場景 `pastetable`。實機要測：圓盤叫出／滑動／手掌；Google 雲端硬碟能不能選資料夾、自動備份；捷徑開 App；表格貼上。
 
 - **v12.17.9 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.9.ipa`**：
   - 選取框縮放、旋轉很慢（使用者：調大小時放手後圖形才慢慢動過去）：以前每一格都把整張畫布的筆跡換掉、PencilKit 整張重畫。現在跟移動一樣用一張圖（`beginMovePreview` 拍照時記 `previewStart`、`previewRect`；`movePreview` 套「拍照時 → 現在」的變換；圖最多畫 2 倍清楚、最長邊 4096），放手才寫回，圖多留 0.35 秒蓋著不閃。場景 `selresize`（8000 筆的白板、57%、選 41 筆拉大 1.6 倍）：之後每格 0.34 ms、預覽和放手後差 0.1 點；但第一格（從畫布拿掉選到的筆跡）模擬器 1.1 秒，移動本來也這樣，實機要看。

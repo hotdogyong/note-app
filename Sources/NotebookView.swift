@@ -166,6 +166,87 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         showMessage("arrow.turn.down.right", "放好了：點一下就會跳過去（要移動或刪掉用套索圈它）")
     }
 
+    // MARK: 網址捷徑（v12.17.10，使用者：白板上放開 GPT、Claude App 對話的捷徑）
+
+    /// 整段只有一個 http(s) 網址才算
+    static func linkURL(_ text: String) -> URL? {
+        guard !text.isEmpty, !text.contains(where: { $0.isWhitespace }),
+              let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+              scheme == "https" || scheme == "http", url.host != nil else { return nil }
+        return url
+    }
+
+    /// 捷徑上的字：認得的 AI 對話寫名字，其他寫網域
+    static func linkLabel(_ url: URL) -> String {
+        let host = (url.host ?? "").lowercased()
+        if host.hasSuffix("chatgpt.com") || host.hasSuffix("openai.com") { return "ChatGPT 對話" }
+        if host.hasSuffix("claude.ai") { return "Claude 對話" }
+        if host.hasSuffix("gemini.google.com") { return "Gemini 對話" }
+        if host.hasSuffix("notion.so") || host.hasSuffix("notion.site") { return "Notion" }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    /// 捷徑的底色：ChatGPT 綠、Claude 橘、其他藍綠
+    static func linkColor(_ url: URL) -> [Double] {
+        let host = (url.host ?? "").lowercased()
+        if host.hasSuffix("chatgpt.com") || host.hasSuffix("openai.com") { return [0.06, 0.64, 0.5] }
+        if host.hasSuffix("claude.ai") { return [0.85, 0.47, 0.34] }
+        return [0.2, 0.55, 0.62]
+    }
+
+    func placeLink(_ url: URL, label: String, at p: CGPoint?) {
+        let point = p ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        createText(at: point)
+        guard activeText != nil else { return }
+        updateActive { box in
+            box.text = "↗ " + label
+            box.url = url.absoluteString
+            box.fill = Self.linkColor(url)
+            box.fillMode = 0
+            box.shape = 2
+            box.rgba = [1, 1, 1, 1]
+            box.bold = true
+        }
+        endTextSelection()
+        showMessage("link", "放好了：點一下就會打開（長按選取可以移動、改名字）")
+    }
+
+    /// 點網址捷徑：有裝 App 的（ChatGPT、Claude）系統會直接開 App，沒有就開 Safari
+    func openLink(_ text: String) {
+        guard let url = URL(string: text) else { return }
+        UIApplication.shared.open(url, options: [:]) { [weak self] ok in
+            if !ok { self?.showMessage("exclamationmark.triangle", "打不開這個網址") }
+        }
+    }
+
+    /// 長按「跳轉」外圈的「網址」：自己輸入（剪貼簿裡是網址就先填好）
+    func promptLink(at p: CGPoint) {
+        let alert = UIAlertController(title: "網址捷徑",
+                                      message: "貼上 ChatGPT、Claude 等的對話連結（App 裡「分享 → 拷貝連結」），點捷徑就會打開",
+                                      preferredStyle: .alert)
+        let clip = UIPasteboard.general.hasStrings ? UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        alert.addTextField { field in
+            field.placeholder = "https://…"
+            field.keyboardType = .URL
+            field.autocapitalizationType = .none
+            if let c = clip, Self.linkURL(c) != nil { field.text = c }
+        }
+        alert.addTextField { field in field.placeholder = "名字（可以不填）" }
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        alert.addAction(UIAlertAction(title: "放上去", style: .default) { [weak self, weak alert] _ in
+            guard let self = self else { return }
+            let raw = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let fixed = raw.lowercased().hasPrefix("http") ? raw : "https://" + raw
+            guard let url = Self.linkURL(fixed) else {
+                self.showMessage("link", "網址看起來不對")
+                return
+            }
+            let name = alert?.textFields?.last?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            self.placeLink(url, label: name.isEmpty ? Self.linkLabel(url) : name, at: p)
+        })
+        Presenter.present(alert)
+    }
+
     /// 某一頁是第幾頁（主頁）；旁頁寫「第 N 頁的旁頁」
     static func pageLabel(_ pageID: UUID, in rows: [PageRow]) -> String {
         for (i, row) in rows.enumerated() {
@@ -989,11 +1070,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard g === selectPress, touch.type == .direct else { return false }
         pressTouch = touch
         // v12.17.7（使用者：長按圓盤很難出來）：手指用力按 majorRadius 常常超過 32 → 改 40；放開 Pencil 後 0.8 → 0.45 秒
-        return pencilBusy || CACurrentMediaTime() - pencilUpAt < 0.45 || touch.majorRadius > Self.palmRadius
+        // v12.17.10（使用者：圓盤很難壓出來）：一碰到就看面積太嚴，手指用力按也會超過 → 碰到時只看 Pencil，面積到跳出來那一刻再看
+        return pencilBusy || CACurrentMediaTime() - pencilUpAt < 0.45
     }
 
-    /// 觸碰的半徑超過這個就當成手掌（點）
-    static let palmRadius: CGFloat = 40
+    /// 觸碰的半徑超過這個就當成手掌（v12.17.10：40 → 60；手指按著滑動時會壓扁變大，40 常常被誤認）
+    static let palmRadius: CGFloat = 60
 
     /// 長按就要跳一圈按鈕的那一刻：手掌一開始碰到的面積常常很小、之後才變大，所以再看一次
     private var pressLooksLikePalm: Bool {
@@ -1451,6 +1533,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 followJump(jump)
                 return
             }
+            if tv !== activeText, let link = tv.box.url {
+                endTextSelection()
+                openLink(link)
+                return
+            }
             if tv !== activeText {
                 dismissShapeEditor()
                 activate(tv, edit: false)
@@ -1814,7 +1901,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 右邊還有地方就在頁邊換行（改成固定寬度，之後移動也不會再重新換行）；太靠右、放不下幾個字就整個往左移
     private func keepInsidePage(_ tv: TextBoxView) {
         guard !isBoard, let pv = pageViews[tv.pageID], !tv.box.isMarkdownPage, tv.box.sticky != true,
-              tv.box.jump == nil else { return }
+              tv.box.jump == nil, tv.box.url == nil else { return }
         let pageW = pv.page.spec.width
         let frame = tv.linkRect
         let limit = pageW - 6
@@ -2774,15 +2861,27 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 頁面上可以接線的東西（文字方塊、圖片、卡片）裡，pp 落在哪一個上面（頁面座標）
+    /// v12.17.10（使用者：拉到另一個方塊的點上也要能接線）：以前要放在方塊裡面（外擴 8 點）才算，放在邊上的點常常沒接到 →
+    /// 外擴到畫面上 32 點（含四邊的點），好幾個都在範圍內時選離手指最近的
     private func linkTarget(at pp: CGPoint, on pv: NotePageView, except: UUID) -> (id: UUID, rect: CGRect)? {
+        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
+        let pad = max(8, 32 / s)
+        var best: (id: UUID, rect: CGRect, d: CGFloat)?
+        func consider(_ id: UUID, _ r: CGRect) {
+            guard r.insetBy(dx: -pad, dy: -pad).contains(pp) else { return }
+            let dx = max(r.minX - pp.x, 0, pp.x - r.maxX)
+            let dy = max(r.minY - pp.y, 0, pp.y - r.maxY)
+            let d = hypot(dx, dy)
+            if best == nil || d < best!.d { best = (id, r, d) }
+        }
         for other in pv.textViews.values where other.box.id != except && !other.box.isMarkdownPage {
-            if other.linkRect.insetBy(dx: -8, dy: -8).contains(pp) { return (other.box.id, other.linkRect) }
+            consider(other.box.id, other.linkRect)
         }
         for image in model.images(of: pv.page.id).reversed() where image.id != except {
             let r = image.isMini ? image.miniRect : CGRect(x: image.x, y: image.y, width: image.width, height: image.height)
-            if r.insetBy(dx: -8, dy: -8).contains(pp) { return (image.id, r) }
+            consider(image.id, r)
         }
-        return nil
+        return best.map { ($0.id, $0.rect) }
     }
 
     /// 從四邊的點往外拉（文字方塊、圖片共用）。point：手指在那一頁視圖上的位置
@@ -2970,24 +3069,41 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         updateActive { $0.rgba = [Double(r), Double(g), Double(b), 1] }
     }
 
+    /// 文字工具列的「貼上」（v12.17.10）：還沒在輸入就先進入輸入、游標放最後面，再照輸入框的貼上（條列補編號、表格變 Markdown）
+    func pasteIntoActiveText() {
+        guard let tv = activeText else { return }
+        let board = UIPasteboard.general
+        guard board.hasStrings else {
+            showMessage("doc.on.clipboard", "剪貼簿裡沒有文字")
+            return
+        }
+        let field = tv.textView
+        if !field.isFirstResponder {
+            field.becomeFirstResponder()
+            let end = field.endOfDocument
+            field.selectedTextRange = field.textRange(from: end, to: end)
+        }
+        field.paste(nil)
+    }
+
     func changeTextSize(_ delta: CGFloat) {
         guard let tv = activeText, let page = model.page(tv.pageID) else { return }
         let k = pageScaleFactor(page.spec)
-        updateActive { $0.fontSize = min(max($0.fontSize + delta * k, 8 * k), 96 * k) }
+        updateActive { $0.fontSize = min(max($0.fontSize + delta * k, 8 * k), 400 * k) }
     }
 
     /// 直接設成某個字級（以 A4 為準；v12.16.6）
     func setTextSize(_ size: CGFloat) {
         guard let tv = activeText, let page = model.page(tv.pageID) else { return }
         let k = pageScaleFactor(page.spec)
-        updateActive { $0.fontSize = min(max(size, 4), 200) * k }
+        updateActive { $0.fontSize = min(max(size, 4), 400) * k }
     }
 
     /// 字級「輸入數字…」：數字鍵盤，可以有小數（v12.16.6）
     func promptTextSize() {
         guard let tv = activeText else { return }
         let current = displaySize(tv)
-        let alert = UIAlertController(title: "字級", message: "以 A4 的大小為準，4～200", preferredStyle: .alert)
+        let alert = UIAlertController(title: "字級", message: "以 A4 的大小為準，4～400", preferredStyle: .alert)
         alert.addTextField { field in
             field.text = "\(current)"
             field.keyboardType = .decimalPad
@@ -3210,10 +3326,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let menu = radialMenu {
             // v12.17.7（使用者：手掌壓著跳出圓盤，放開時誤觸「匯入檔案」）：圓盤開著時發現是手掌
             // （碰到的面積變大、多一個接觸點），放開只收起來，不執行任何一顆
-            if g.numberOfTouches > 1 || (pressTouch?.majorRadius ?? 0) > Self.palmRadius { radialPalm = true }
+            // v12.17.10（使用者：滑不到圓盤上的按鈕）：以前面積超過 40 就停止跟著手指 → 門檻 60；
+            // 認定是手掌時直接把圓盤收起來（看得出來被取消了），不會停在那裡滑不動
+            if !radialPalm, g.numberOfTouches > 1 || (pressTouch?.majorRadius ?? 0) > Self.palmRadius {
+                radialPalm = true
+                setScrolling(true)
+                radialMenu = nil
+                menu.close()
+                return
+            }
             switch g.state {
             case .changed:
-                if !radialPalm { menu.track(g.location(in: self)) }
+                menu.track(g.location(in: self))
             case .ended:
                 setScrolling(true)
                 radialMenu = nil
@@ -3242,7 +3366,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 選取中的文字方塊旁邊（拉四個角改大小、拉灰點）：不要跳一圈按鈕（v12.16.2，使用者：收縮的時候會跳圓盤）
         if let tv = activeText, tv.convert(tv.bounds, to: self).insetBy(dx: -44, dy: -44).contains(p) { return }
         // 跳轉捷徑、收起來的便利貼（v12.15.12，使用者：捷徑要可以移動）：點一下是跳過去／打開，長按才是選取（選取後可以拖）
-        if let tv = textBox(at: p), tv !== activeText, tv.box.jump != nil || tv.box.isFolded {
+        if let tv = textBox(at: p), tv !== activeText, tv.box.jump != nil || tv.box.url != nil || tv.box.isFolded {
             hidePasteButton()
             dismissShapeEditor()
             activate(tv, edit: false)
@@ -3328,12 +3452,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         } else {
             // 筆記本裡（v12.15.11）：跳轉捷徑（這一本的別頁，或別本）
             items.append(RadialMenuView.Item(symbol: "arrow.turn.down.right", title: "跳轉", tint: UIColor.systemBlue,
-                                             action: { [weak self] in self?.model.jumpRequest = JumpPick(point: p) }))
+                                             action: { [weak self] in self?.model.jumpRequest = JumpPick(point: p) },
+                                             outerSymbol: "link", outerTitle: "網址", outerTint: UIColor.systemTeal,
+                                             outerAction: { [weak self] in self?.promptLink(at: p) }))
         }
         if isBoard {
             // 白板（v12.15.12，使用者：新卡片那一格拿掉，換成跳轉）：跳到這張白板的圖釘、區塊，或別本的某一頁（開成浮動視窗）
             items.append(RadialMenuView.Item(symbol: "arrow.turn.down.right", title: "跳轉", tint: UIColor.systemBlue,
-                                             action: { [weak self] in self?.model.jumpRequest = JumpPick(point: p) }))
+                                             action: { [weak self] in self?.model.jumpRequest = JumpPick(point: p) },
+                                             outerSymbol: "link", outerTitle: "網址", outerTint: UIColor.systemTeal,
+                                             outerAction: { [weak self] in self?.promptLink(at: p) }))
         } else {
             items.append(RadialMenuView.Item(symbol: "character.textbox", title: "新卡片", tint: UIColor.systemOrange,
                                              action: { [weak self] in self?.createText(at: p) }))
@@ -3349,6 +3477,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let board = UIPasteboard.general
         let external = board.changeCount != Self.ownPasteboardChange
         if external, !board.hasImages, board.hasStrings {
+            // v12.17.10（使用者：白板上放開 ChatGPT、Claude 對話的捷徑）：拷貝的是一個網址 → 變成網址捷徑
+            if let plain = board.string?.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines),
+               let link = Self.linkURL(plain) {
+                placeLink(link, label: Self.linkLabel(link), at: p)
+                return
+            }
             let text = ClipboardText.listAwareString() ?? board.string ?? ""     // 條列的編號補回來
             let trimmed = text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
             if !trimmed.isEmpty {
@@ -3373,6 +3507,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         box.x = min(max(local.x / s, 0), max(pv.page.spec.width - 40, 0))
         box.y = min(max(local.y / s, 0), max(pv.page.spec.height - 30, 0))
         box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !pv.page.isDarkBackground)
+        // v12.17.10（使用者：貼 AI 回覆的表格貼不了）：有表格 → Markdown 方塊（排成表格），寬度固定、不超出頁面
+        if HTMLListText.hasMarkdownTable(string) {
+            let k = pageScaleFactor(pv.page.spec)
+            box.markdown = true
+            box.fixedWidth = max(min(pv.page.spec.width - box.x - 20 * k, 640 * k), 120 * k)
+            box.width = box.fixedWidth ?? box.width
+        }
         let before = model.texts(of: pv.page.id)
         model.setTexts(before + [box], pageID: pv.page.id)
         pv.syncTexts(model.texts(of: pv.page.id))
@@ -6994,6 +7135,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     notebook.rows[r].pages[p].spec.flat = old.flat           // 白板的大頁面還是白板
                     resized.append(page.id)
                 }
+                notebook.rows[r].pages[p].templated = true
                 touched.append(page.id)
             }
         }
@@ -7176,6 +7318,50 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }()
 
     /// 自動測試（lod22、lod8，v12.17.8）：以畫面中間為準縮到白板的 percent
+    /// 場景 pastetable（v12.17.10）：AI 回覆的表格（網頁格式、Markdown 原文）、網址捷徑、文字工具列的貼上、備份
+    func selfTestPasteTable(_ done: @escaping (String) -> Void) {
+        guard let pv = pageViews.values.first else { done("沒有頁面"); return }
+        var out: [String] = []
+        let html = "<p>比較三種方法：</p><table><thead><tr><th>方法</th><th>優點</th><th>缺點</th></tr></thead><tbody><tr><td>分離變數</td><td>簡單</td><td>只適用<br>規則邊界</td></tr><tr><td>格林函數</td><td>通用</td><td>積分難算</td></tr></tbody></table><p>結論：先試分離變數。</p>"
+        UIPasteboard.general.items = [["public.html": html, "public.utf8-plain-text": "方法 優點 缺點"]]
+        let p1 = pv.convert(CGPoint(x: 40, y: 40), to: self)
+        pasteFromMenu(at: p1)
+        let t1 = model.texts(of: pv.page.id).last
+        out.append("網頁表格 → Markdown 方塊：\(t1?.isMarkdown == true ? "是" : "不是")")
+        // Markdown 原文（Claude、ChatGPT 的「拷貝」鈕）
+        UIPasteboard.general.string = "| 量 | 符號 |\n| --- | --- |\n| 能量 | $E$ |\n| 動量 | $p$ |"
+        let p2 = pv.convert(CGPoint(x: 40, y: 330), to: self)
+        pasteFromMenu(at: p2)
+        let t2 = model.texts(of: pv.page.id).last
+        out.append("Markdown 原文表格 → Markdown 方塊：\(t2?.isMarkdown == true ? "是" : "不是")")
+        // 網址 → 捷徑
+        UIPasteboard.general.string = "https://claude.ai/chat/0f1e2d3c-test"
+        let p3 = pv.convert(CGPoint(x: 330, y: 330), to: self)
+        pasteFromMenu(at: p3)
+        let t3 = model.texts(of: pv.page.id).last
+        out.append("網址 → 捷徑：\(t3?.url != nil ? "是（\(t3?.text ?? "")）" : "不是")")
+        // 文字工具列的貼上：選一個方塊，按貼上
+        UIPasteboard.general.string = "（貼上鈕貼進來的）"
+        if let id = t2?.id, let tv = pv.textViews[id] {
+            activate(tv, edit: false)
+            pasteIntoActiveText()
+            out.append("工具列貼上：\(tv.box.text.hasSuffix("（貼上鈕貼進來的）") ? "有貼進去" : "沒貼進去")")
+            tv.textView.resignFirstResponder()
+        }
+        // 備份：壓整個資料夾放到暫存的一個資料夾
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("備份測試", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        Store.finishPendingSaves()
+        // 測試：直接在這裡做（App 裡是背景做）
+        let r = BackupManager.makeBackup(source: Store.dir, folder: folder)
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        switch r {
+        case .success(let info): out.append("備份：成功，\(info)；資料夾裡 \(files.count) 個檔：\(files.joined(separator: "、"))")
+        case .failure(let m): out.append("備份：失敗 \(m)")
+        }
+        done(out.joined(separator: "\n"))
+    }
+
     /// 場景 selresize：選畫面中間一小塊的筆跡，假裝拖右下角放大 1.6 倍
     func selfTestSelectionResize(_ done: @escaping (String) -> Void) {
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],

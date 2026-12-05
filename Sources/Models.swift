@@ -216,6 +216,7 @@ struct NotePage: Codable, Hashable, Identifiable {
     var modified: Date? = nil       // 文字、圖片、紙膠帶最後改的時間（v12.9.2；筆跡看筆跡檔的修改時間）
     var links: [BoxLink]? = nil     // 文字方塊之間的連線（v12.13.0；TextLinks.swift）
     var clips: [PageClip]? = nil    // 剪去白板的範圍（v12.15.1）：頁面上畫灰色虛線框，書籤面板列出來
+    var templated: Bool? = nil      // 用「變更範本」改過（v12.17.10）：隨手記拉出來時不再換成外面那本的紙和大小
 
     var paperStyle: PaperStyle { paper ?? PaperStyle() }
 }
@@ -376,6 +377,7 @@ struct TextBox: Codable, Hashable, Identifiable {
     var shape: Int? = nil            // 0 方、1 圓角、2 圓頭
     var tidyLevel: Int? = nil        // 一鍵整理排在第幾層（v12.15.0；-1＝沒接線）。再整理時用來算回原本的字級
     var jump: PageJump? = nil        // 跳轉捷徑（v12.15.11）：點一下跳到那一頁（別本的話開成分頁）
+    var url: String? = nil           // 網址捷徑（v12.17.10）：點一下打開（ChatGPT、Claude 的對話連結會開 App）
     var sticky: Bool? = nil          // 便利貼（v12.15.11）：黃底的方塊，可以收成一個小圖示
     var folded: Bool? = nil          // 便利貼收起來了
     var ink: Data? = nil             // 便利貼上手寫的字（v12.15.12）：PKDrawing，座標從便利貼左上角算起

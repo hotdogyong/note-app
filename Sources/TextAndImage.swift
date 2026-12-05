@@ -672,7 +672,16 @@ final class ScrollYield: NSObject, UIGestureRecognizerDelegate {
 /// 帶格式的那一份才有。貼上時先看帶格式的那一份有沒有條列，有的話把編號補回來再貼。
 final class PasteTextView: UITextView {
     override func paste(_ sender: Any?) {
-        if let text = ClipboardText.listAwareString(), !text.isEmpty {
+        var found = ClipboardText.listAwareString()
+        // AI 的「拷貝」鈕給的是 Markdown 原文（| 表格）：也自己貼，才能順便把方塊改成 Markdown
+        if found == nil, let plain = UIPasteboard.general.string, HTMLListText.hasMarkdownTable(plain) { found = plain }
+        if let text = found, !text.isEmpty {
+            // v12.17.10（使用者：表格貼不了）：貼進來的有表格 → 這個方塊打開 Markdown 排版，輸入完就排成表格
+            if HTMLListText.hasMarkdownTable(text),
+               let owner = sequence(first: superview, next: { $0?.superview }).compactMap({ $0 as? TextBoxView }).first,
+               !owner.box.isMarkdown {
+                owner.box.markdown = true
+            }
             insertText(text)                         // 取代選取的文字，或插在游標的位置
             delegate?.textViewDidChange?(self)       // 確定文字方塊有收到（重複通知也沒關係）
             return
@@ -875,7 +884,9 @@ enum HTMLListText {
 
     /// 沒有條列（<li>）就回傳 nil，照原本的方式貼
     static func convert(_ html: String) -> String? {
-        guard html.lowercased().contains("<li") else { return nil }
+        let lower = html.lowercased()
+        // v12.17.10（使用者：貼 AI 回覆的表格貼不了）：有表格也自己轉，表格變成 Markdown 的 | 表格
+        guard lower.contains("<li") || lower.contains("<table") else { return nil }
         let chars = Array(html)
         let count = chars.count
         var builder = Builder()
@@ -883,13 +894,22 @@ enum HTMLListText {
         var numberStack: [Int] = []           // 每一層下一項的編號
         var skip = 0                          // 在 <style>、<script>、<head>、<title> 裡：內容不要
         var pre = 0                           // 在 <pre> 裡：空白、換行照原樣
+        var tableRows: [[String]] = []        // 表格：收好的每一列
+        var row: [String]?                    // 正在收的這一列
+        var cell: String?                     // 正在收的這一格
+        var tableDepth = 0
         var i = 0
         while i < count {
             if chars[i] != "<" {
                 var j = i
                 while j < count, chars[j] != "<" { j += 1 }
                 if skip == 0 {
-                    builder.add(decodeEntities(String(chars[i..<j])), keep: pre > 0)
+                    let piece = decodeEntities(String(chars[i..<j]))
+                    if cell != nil {
+                        cell! += piece                 // 表格的一格：先收起來，整列收完再排成「| a | b |」
+                    } else {
+                        builder.add(piece, keep: pre > 0)
+                    }
                 }
                 i = j
                 continue
@@ -923,6 +943,44 @@ enum HTMLListText {
             }
             if skip > 0 { continue }
             let inList = !orderedStack.isEmpty
+            if tableDepth > 0 || name == "table" {
+                switch name {
+                case "table":
+                    if closing {
+                        tableDepth = max(0, tableDepth - 1)
+                        if tableDepth == 0 {
+                            if let r = row, !r.isEmpty { tableRows.append(r) }
+                            row = nil
+                            cell = nil
+                            builder.paragraph()
+                            for line in markdownTable(tableRows) {
+                                builder.add(line, keep: true)
+                                builder.flush()
+                            }
+                            builder.paragraph()
+                            tableRows = []
+                        }
+                    } else {
+                        tableDepth += 1
+                    }
+                case "tr":
+                    if let r = row, !r.isEmpty { tableRows.append(r) }
+                    row = closing ? nil : []
+                case "td", "th":
+                    if closing {
+                        if let c = cell { row = (row ?? []) + [c] }
+                        cell = nil
+                    } else {
+                        if let c = cell { row = (row ?? []) + [c] }   // 上一格沒有關
+                        cell = ""
+                    }
+                case "br", "p", "div", "li":
+                    if cell != nil, !(cell!.hasSuffix(" ")) { cell! += " " }   // 格子裡不能換行：換成空白
+                default:
+                    break
+                }
+                continue
+            }
             switch name {
             case "br":
                 builder.forceBreak()
@@ -976,6 +1034,37 @@ enum HTMLListText {
         while let last = cleaned.last, last.isEmpty { cleaned.removeLast() }
         let result = cleaned.joined(separator: "\n")
         return result.isEmpty ? nil : result
+    }
+
+    /// 收好的表格 → Markdown 表格：第一列當標題，下面一列 | --- |；格子裡的 | 換成全形
+    static func markdownTable(_ rows: [[String]]) -> [String] {
+        let clean = rows.map { r in
+            r.map { c -> String in
+                let t = c.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "|", with: "｜")
+                return t.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            }
+        }.filter { !$0.isEmpty }
+        guard let width = clean.map({ $0.count }).max(), width > 0 else { return [] }
+        func line(_ r: [String]) -> String {
+            let padded = r + Array(repeating: "", count: width - r.count)
+            return "| " + padded.joined(separator: " | ") + " |"
+        }
+        var out = [line(clean[0]), "|" + Array(repeating: " --- |", count: width).joined()]
+        for r in clean.dropFirst() { out.append(line(r)) }
+        return out
+    }
+
+    /// 文字裡有沒有 Markdown 表格（一行 | 開頭，下一行是 | --- |）：有的話貼成 Markdown 方塊才排得出表格
+    static func hasMarkdownTable(_ text: String) -> Bool {
+        let lines = text.components(separatedBy: "\n")
+        guard lines.count >= 2 else { return false }
+        for k in 0 ..< lines.count - 1 {
+            let a = lines[k].trimmingCharacters(in: .whitespaces)
+            let b = lines[k + 1].trimmingCharacters(in: .whitespaces)
+            guard a.hasPrefix("|"), b.contains("---") else { continue }
+            if b.allSatisfy({ "|-: ".contains($0) }) { return true }
+        }
+        return false
     }
 
     /// <ol start="3"> 的 3；沒寫就是 1
@@ -2272,6 +2361,8 @@ final class TextBar: UIView {
         move.isUserInteractionEnabled = true
         move.addGestureRecognizer(UIPanGestureRecognizer(target: host, action: #selector(NotebookView.textMovePan(_:))))
         items.append(move)
+        // 貼上（v12.17.10，使用者：點兩下方塊後工具列就要有貼上，不用等出現游標再長按）：貼在游標的位置，沒在輸入就接在最後面
+        items.append(button("doc.on.clipboard") { [weak host] in host?.pasteIntoActiveText() })
 
         let colors: [(String, UIColor)] = [
             ("白", .white), ("黑", .black),
@@ -2290,7 +2381,7 @@ final class TextBar: UIView {
         sizeButton.tintColor = .white
         sizeButton.titleLabel?.font = .monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
         // v12.16.6（使用者：字級要能點數字選、也能輸入）：點一下跳出常用字級，最下面「輸入數字…」
-        let presets: [Int] = [16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72]
+        let presets: [Int] = [16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72, 88, 104, 128, 160, 200]   // v12.17.10：上限加大
         sizeButton.menu = UIMenu(title: "字級（以 A4 為準）", children: [
             UIMenu(options: .displayInline, children: presets.map { n in
                 UIAction(title: "\(n)") { [weak host] _ in host?.setTextSize(CGFloat(n)) }

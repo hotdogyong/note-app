@@ -1442,6 +1442,13 @@ struct NotebookEditorView: View {
                 } label: {
                     Image(systemName: "arrow.left.doc.on.clipboard")
                 }
+                // v12.17.10（使用者：隨手記要能選範本；預設跟外面那本同方向，要改去範本改）：這一頁換紙張、大小、直橫
+                Button {
+                    model.documentView?.flushAll()
+                    showTemplate = true
+                } label: {
+                    Image(systemName: "paintpalette")
+                }
             }
         }
         .frame(maxWidth: .infinity)

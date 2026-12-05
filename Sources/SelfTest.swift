@@ -254,6 +254,8 @@ enum SelfTest {
                 library.openNotebook = library.notebook(meta.id) ?? meta
             case "fracmerge":
                 library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
+            case "pastetable":
+                library.openNotebook = library.addNotebook(in: nil, title: "貼上測試")
             case "underline":
                 // v12.17.5：標題畫記：一般方塊的底線、有數學式的方塊底線、Markdown 標題的天藍底線、==螢光==、++底線++
                 var page = NotePage()
@@ -370,6 +372,13 @@ enum SelfTest {
                     show(String(format: "縮到 %.0f%%：筆跡用圖 %@（8%% 應該是、22%% 應該不是）", view.boardPercent * 100,
                                 view.inkOverview ? "是" : "不是"))
                 }
+            }
+            return
+        }
+        if scene == "pastetable", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                view?.selfTestPasteTable { show($0) }
             }
             return
         }

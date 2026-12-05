@@ -1,0 +1,320 @@
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+// Backup.swift（v12.17.10，使用者：希望這些東西能備份到我的 Google 雲端）
+// 不在 App 裡登入 Google：使用者在「檔案」App 的 Google 雲端硬碟（或任何位置）選一個資料夾，
+// App 把整個資料夾（我的 iPad／筆記軟體）壓成一個 zip 放進去，Google 雲端硬碟 App 會自己上傳。
+// ・每天自動一次（打開 App 20 秒後，離上次超過 24 小時才做）；也可以按「立即備份」。
+// ・那個資料夾只留最近 7 份（只動自己做的「筆記軟體備份-…zip」，別的檔案不碰）。
+// ・壓縮要先在 iPad 上暫存一份 zip：剩餘空間不夠就不做、跳說明（使用者的 iPad 空間很緊）。
+// ・也可以「匯出一份…」用分享選單存到任何地方（Google 雲端硬碟 App 不能選資料夾時的備案）。
+
+@MainActor
+final class BackupManager: ObservableObject {
+    static let shared = BackupManager()
+
+    private let bookmarkKey = "backupFolderBookmark"
+    private let autoKey = "backupAuto"
+    private let lastKey = "backupLastDate"
+    private let lastInfoKey = "backupLastInfo"
+    nonisolated static let keep = 7
+    nonisolated static let prefix = "筆記軟體備份-"
+
+    @Published var folderName: String?
+    @Published var auto: Bool {
+        didSet { UserDefaults.standard.set(auto, forKey: autoKey) }
+    }
+    @Published var running = false
+    @Published var status = ""
+    @Published var lastInfo: String
+
+    private init() {
+        auto = UserDefaults.standard.object(forKey: autoKey) as? Bool ?? true
+        lastInfo = UserDefaults.standard.string(forKey: lastInfoKey) ?? ""
+        folderName = resolveFolder()?.lastPathComponent
+    }
+
+    var lastDate: Date? { UserDefaults.standard.object(forKey: lastKey) as? Date }
+
+    // MARK: 資料夾
+
+    private func resolveFolder() -> URL? {
+        guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else {
+            return nil
+        }
+        if stale {
+            let ok = url.startAccessingSecurityScopedResource()
+            if let fresh = try? url.bookmarkData() { UserDefaults.standard.set(fresh, forKey: bookmarkKey) }
+            if ok { url.stopAccessingSecurityScopedResource() }
+        }
+        return url
+    }
+
+    /// 「選擇資料夾」選好了
+    func chooseFolder(_ url: URL) {
+        let ok = url.startAccessingSecurityScopedResource()
+        defer { if ok { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try url.bookmarkData()
+            UserDefaults.standard.set(data, forKey: bookmarkKey)
+            folderName = url.lastPathComponent
+            status = "已選好：之後備份會放進「\(url.lastPathComponent)」"
+        } catch {
+            status = "記不住這個資料夾（\(error.localizedDescription)）。可以改用「匯出一份…」"
+        }
+    }
+
+    func clearFolder() {
+        UserDefaults.standard.removeObject(forKey: bookmarkKey)
+        folderName = nil
+        status = ""
+    }
+
+    // MARK: 備份
+
+    /// App 打開後：開著自動備份、選過資料夾、離上次超過 24 小時 → 20 秒後做一次
+    func scheduleAutoBackup() {
+        guard auto, folderName != nil else { return }
+        if let last = lastDate, Date().timeIntervalSince(last) < 24 * 3600 { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            guard let self = self, UIApplication.shared.applicationState == .active else { return }
+            if let last = self.lastDate, Date().timeIntervalSince(last) < 24 * 3600 { return }
+            self.backupNow(automatic: true)
+        }
+    }
+
+    func backupNow(automatic: Bool = false) {
+        guard !running else { return }
+        guard let folder = resolveFolder() else {
+            status = "還沒選備份的資料夾"
+            return
+        }
+        running = true
+        status = "正在壓縮…"
+        Store.finishPendingSaves()                       // 正在存的先存完
+        let source = Store.dir
+        let task = UIApplication.shared.beginBackgroundTask(withName: "backup", expirationHandler: nil)
+        Task.detached(priority: .utility) {
+            let result = Self.makeBackup(source: source, folder: folder)
+            await MainActor.run {
+                let manager = BackupManager.shared
+                manager.running = false
+                switch result {
+                case .success(let info):
+                    let now = Date()
+                    UserDefaults.standard.set(now, forKey: manager.lastKey)
+                    let f = DateFormatter()
+                    f.dateFormat = "M/d HH:mm"
+                    manager.lastInfo = "\(f.string(from: now))　\(info)"
+                    UserDefaults.standard.set(manager.lastInfo, forKey: manager.lastInfoKey)
+                    manager.status = automatic ? "今天的自動備份完成" : "備份完成"
+                case .failure(let message):
+                    manager.status = message
+                    if automatic {
+                        // 自動備份失敗：跳一次提醒（不然不會知道）
+                        let alert = UIAlertController(title: "自動備份沒有成功", message: message, preferredStyle: .alert)
+                        alert.addAction(UIAlertAction(title: "好", style: .default))
+                        Presenter.present(alert)
+                    }
+                }
+                UIApplication.shared.endBackgroundTask(task)
+            }
+        }
+    }
+
+    enum Outcome: Sendable {
+        case success(String)
+        case failure(String)
+    }
+
+    /// 整個資料夾的大小（位元組）
+    nonisolated static func folderSize(_ url: URL) -> Int64 {
+        guard let e = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]) else { return 0 }
+        var total: Int64 = 0
+        for case let file as URL in e {
+            let v = try? file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+            if v?.isRegularFile == true { total += Int64(v?.fileSize ?? 0) }
+        }
+        return total
+    }
+
+    nonisolated static func sizeText(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    nonisolated static func fileName() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd-HHmm"
+        return prefix + f.string(from: Date()) + ".zip"
+    }
+
+    /// 壓成 zip（系統的檔案協調器，「準備上傳」就會給一個 zip），回傳暫存的 zip 位置
+    nonisolated static func makeZip(source: URL) -> Result<URL, BackupError> {
+        // 先看空間：zip 最多跟原本差不多大，再多留 300 MB
+        let size = folderSize(source)
+        let free = (try? source.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage ?? 0
+        if free > 0, free < size + 300_000_000 {
+            return .failure(BackupError("iPad 剩餘空間不夠暫存備份（要約 \(sizeText(size + 300_000_000))，剩 \(sizeText(free))）。先清一點空間再備份"))
+        }
+        let ok = source.startAccessingSecurityScopedResource()
+        defer { if ok { source.stopAccessingSecurityScopedResource() } }
+        var made: URL?
+        var copyError: Error?
+        var coordError: NSError?
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(fileName())
+        try? FileManager.default.removeItem(at: temp)
+        NSFileCoordinator().coordinate(readingItemAt: source, options: [.forUploading], error: &coordError) { zip in
+            do {
+                try FileManager.default.moveItem(at: zip, to: temp)   // 這個 zip 離開這裡就會被刪掉：先搬走
+                made = temp
+            } catch {
+                do {
+                    try FileManager.default.copyItem(at: zip, to: temp)
+                    made = temp
+                } catch let e {
+                    copyError = e
+                }
+            }
+        }
+        if let made = made { return .success(made) }
+        let why = coordError?.localizedDescription ?? copyError?.localizedDescription ?? "不知道的原因"
+        return .failure(BackupError("壓縮失敗：\(why)"))
+    }
+
+    struct BackupError: Error, Sendable {
+        let message: String
+        init(_ m: String) { message = m }
+    }
+
+    /// 壓縮 → 搬進選的資料夾 → 資料夾裡只留最近 7 份
+    nonisolated static func makeBackup(source: URL, folder: URL) -> Outcome {
+        let zip: URL
+        switch makeZip(source: source) {
+        case .success(let u): zip = u
+        case .failure(let e): return .failure(e.message)
+        }
+        defer { try? FileManager.default.removeItem(at: zip) }
+        let zipSize = (try? zip.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Int64($0) } ?? 0
+        let ok = folder.startAccessingSecurityScopedResource()
+        defer { if ok { folder.stopAccessingSecurityScopedResource() } }
+        let target = folder.appendingPathComponent(zip.lastPathComponent)
+        var coordError: NSError?
+        var writeError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: target, options: [.forReplacing], error: &coordError) { dest in
+            do {
+                try? FileManager.default.removeItem(at: dest)
+                try FileManager.default.copyItem(at: zip, to: dest)
+            } catch {
+                writeError = error
+            }
+        }
+        if let e: Error = writeError ?? (coordError as Error?) {
+            return .failure("放不進備份的資料夾：\(e.localizedDescription)。可以重新選資料夾，或用「匯出一份…」")
+        }
+        // 只留最近 7 份（只看自己做的備份檔）
+        if let list = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+            let mine = list.filter { $0.lastPathComponent.hasPrefix(prefix) && $0.pathExtension == "zip" }
+                .sorted { $0.lastPathComponent > $1.lastPathComponent }
+            for old in mine.dropFirst(keep) {
+                NSFileCoordinator().coordinate(writingItemAt: old, options: [.forDeleting], error: nil) { url in
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+        }
+        return .success("\(sizeText(zipSize))，放在「\(folder.lastPathComponent)」")
+    }
+
+    /// 「匯出一份…」：壓好之後用分享選單（可以選「儲存到檔案」→ Google 雲端硬碟，或 Google 雲端硬碟 App）
+    func exportOnce() {
+        guard !running else { return }
+        running = true
+        status = "正在壓縮…"
+        Store.finishPendingSaves()
+        let source = Store.dir
+        Task.detached(priority: .userInitiated) {
+            let result = Self.makeZip(source: source)
+            await MainActor.run {
+                let manager = BackupManager.shared
+                manager.running = false
+                switch result {
+                case .success(let zip):
+                    manager.status = ""
+                    let share = UIActivityViewController(activityItems: [zip], applicationActivities: nil)
+                    share.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: zip) }
+                    if let pop = share.popoverPresentationController,
+                       let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+                       let view = scene.windows.first?.rootViewController?.view {
+                        pop.sourceView = view
+                        pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+                        pop.permittedArrowDirections = []
+                    }
+                    Presenter.present(share)
+                case .failure(let e):
+                    manager.status = e.message
+                }
+            }
+        }
+    }
+}
+
+/// 設定裡的「備份」
+struct BackupSection: View {
+    @ObservedObject private var backup = BackupManager.shared
+    @State private var picking = false
+
+    var body: some View {
+        Section {
+            Button {
+                picking = true
+            } label: {
+                HStack {
+                    Label("備份到的資料夾", systemImage: "externaldrive.badge.icloud")
+                    Spacer()
+                    Text(backup.folderName ?? "還沒選").foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            if backup.folderName != nil {
+                Toggle("每天自動備份一次", isOn: $backup.auto)
+                Button {
+                    backup.backupNow()
+                } label: {
+                    HStack {
+                        Label("立即備份", systemImage: "arrow.up.doc")
+                        if backup.running { Spacer(); ProgressView() }
+                    }
+                }
+                .disabled(backup.running)
+            }
+            Button {
+                backup.exportOnce()
+            } label: {
+                Label("匯出一份…（分享選單）", systemImage: "square.and.arrow.up")
+            }
+            .disabled(backup.running)
+            if !backup.lastInfo.isEmpty {
+                HStack {
+                    Text("上次備份")
+                    Spacer()
+                    Text(backup.lastInfo).foregroundStyle(.secondary).font(.footnote).multilineTextAlignment(.trailing)
+                }
+            }
+            if !backup.status.isEmpty {
+                Text(backup.status).font(.footnote).foregroundStyle(.secondary)
+            }
+            if backup.folderName != nil {
+                Button("不要備份到這個資料夾", role: .destructive) { backup.clearFolder() }
+            }
+        } header: {
+            Text("備份")
+        } footer: {
+            Text("在「檔案」選 Google 雲端硬碟裡的一個資料夾（要先裝 Google 雲端硬碟 App，並在「檔案」的位置打開它）。每次把整個筆記軟體的資料壓成一個 zip 放進去，Google 雲端硬碟會自己上傳；那個資料夾只留最近 \(BackupManager.keep) 份。要還原：把 zip 下載回來解壓，放回「我的 iPad／筆記軟體」。")
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.folder]) { result in
+            if case .success(let url) = result { backup.chooseFolder(url) }
+        }
+    }
+}

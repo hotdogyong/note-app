@@ -55,12 +55,17 @@ enum Drafts {
 
     /// 拉出隨手記：這一次主題還在就接著用；沒有就在最後面加一張新的白頁。
     /// paper：外面那本目前這頁的紙（v12.16.1，使用者：預設跟旁邊那本一樣的底色和格線）
-    static func open(for parent: NotebookMeta, paper wanted: PaperStyle? = nil) -> NotebookMeta? {
+    /// spec：外面那本目前這頁的大小（v12.17.10，使用者：直的頁面就拉直的）；白板（大頁面）或沒有就用橫的 A4
+    static func open(for parent: NotebookMeta, paper wanted: PaperStyle? = nil, spec outer: PageSpec? = nil) -> NotebookMeta? {
         guard let library = library else { return nil }
         let draft = library.draftNotebook(for: parent)
         var all = sessions
         var data = Store.loadNotebook(draft.id)
         let newPaper = wanted ?? paper
+        var newSpec = pageSize
+        if let o = outer, o.flat != true, o.width > 0, o.height > 0, max(o.width, o.height) <= 3000 {
+            newSpec = PageSpec(width: o.width, height: o.height)
+        }
         if var s = all[parent.id.uuidString], s.draft == draft.id,
            let start = data.rows.firstIndex(where: { $0.pages.contains { $0.id == s.startPage } }) {
             s.lastUsed = Date()
@@ -68,17 +73,19 @@ enum Drafts {
             sessions = all
             // 這次主題裡還沒寫的頁：換成外面那本現在的紙
             var changed = false
-            for r in start ..< data.rows.count {
-                for p in data.rows[r].pages.indices where data.rows[r].pages[p].paper != newPaper && isBlank(data.rows[r].pages[p]) {
-                    data.rows[r].pages[p].paper = newPaper
-                    changed = true
-                }
+            // 只換「最後一頁、還沒寫」的：中間的頁可能是自己用範本改過的，不要動（直橫混在一起沒關係）
+            if let r = data.rows.indices.last, r >= start, let p = data.rows[r].pages.indices.first,
+               isBlank(data.rows[r].pages[p]), data.rows[r].pages[p].templated != true,
+               data.rows[r].pages[p].paper != newPaper || data.rows[r].pages[p].spec != newSpec {
+                data.rows[r].pages[p].paper = newPaper
+                data.rows[r].pages[p].spec = newSpec
+                changed = true
             }
             if changed { Store.saveNotebook(data, id: draft.id) }
             return draft
         }
         var row = PageRow()
-        row.pages[0].spec = pageSize
+        row.pages[0].spec = newSpec
         row.pages[0].paper = newPaper
         data.rows.append(row)
         data.lastPage = row.pages[0].id                       // 打開時直接在這張新的白頁
@@ -280,11 +287,13 @@ struct DraftDrawerLayer: View {
     private func beginReveal() {
         parent.documentView?.flushAll()
         // 外面那本目前這頁看起來的紙（舊的頁沒存紙張＝預設的深灰方格，要用 paperStyle 才拿得到）
-        let paper = (parent.currentPageID.flatMap { parent.page($0) } ?? parent.notebook.rows.first?.pages.first)?.paperStyle
+        let outerPage = parent.currentPageID.flatMap { parent.page($0) } ?? parent.notebook.rows.first?.pages.first
+        let paper = outerPage?.paperStyle
+        let spec = parent.isBoard ? nil : outerPage?.spec
         if draft == nil || draft?.draftOf != parent.meta.id {
-            draft = Drafts.open(for: parent.meta, paper: paper)
+            draft = Drafts.open(for: parent.meta, paper: paper, spec: spec)
         } else {
-            _ = Drafts.open(for: parent.meta, paper: paper)
+            _ = Drafts.open(for: parent.meta, paper: paper, spec: spec)
         }
         Drafts.parentDoc = parent.documentView
         shown = true

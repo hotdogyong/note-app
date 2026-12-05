@@ -1530,7 +1530,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             // 方塊的左上角在它佔的範圍裡的相對位置不變
             next.box.x = next.rect.minX + (item.box.x - item.rect.minX) * k
             next.box.y = next.rect.minY + (item.box.y - item.rect.minY) * k
-            next.box.fontSize = min(max(item.box.fontSize * k, 4), 400)
+            next.box.fontSize = min(max(item.box.fontSize * k, 4), 1200)
             next.box.width = item.box.width * k
             if let fixed = item.box.fixedWidth { next.box.fixedWidth = fixed * k }
             return next

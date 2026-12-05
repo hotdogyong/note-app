@@ -3082,6 +3082,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             field.becomeFirstResponder()
             let end = field.endOfDocument
             field.selectedTextRange = field.textRange(from: end, to: end)
+            // 接在最後面：原本有字就先換一行（不然會黏在最後一行，例如表格的最後一列）
+            if !field.text.isEmpty, !field.text.hasSuffix("\n") { field.insertText("\n") }
         }
         field.paste(nil)
     }
@@ -7345,7 +7347,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let id = t2?.id, let tv = pv.textViews[id] {
             activate(tv, edit: false)
             pasteIntoActiveText()
-            out.append("工具列貼上：\(tv.box.text.hasSuffix("（貼上鈕貼進來的）") ? "有貼進去" : "沒貼進去")")
+            let now = tv.textView.text ?? ""
+            out.append("工具列貼上：\(now.hasSuffix("\n（貼上鈕貼進來的）") ? "有貼進去、在新的一行" : "不對：…" + String(now.suffix(20)))")
             tv.textView.resignFirstResponder()
         }
         // 備份：壓整個資料夾放到暫存的一個資料夾

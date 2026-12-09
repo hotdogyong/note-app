@@ -480,12 +480,13 @@ enum VoiceWords {
             }.filter { !$0.isEmpty })
         }
         list.append(contentsOf: fixes.map { $0.1 }.filter { !$0.isEmpty })
+        list.append(contentsOf: UserDefaults.standard.stringArray(forKey: "voiceAutoTerms") ?? [])   // 從筆記自動學到的（VoiceLearn）
         var seen = Set<String>()
         return list.filter { seen.insert($0).inserted }
     }
 
     /// 定稿的一句：照詞庫改字；句號拿掉（使用者：句子通常不用句號，逗號照留）——句尾的去掉，中間的換成逗號
-    static func clean(_ raw: String) -> String {
+    static func clean(_ raw: String, math: Bool = true) -> String {
         var t = raw
         for (from, to) in fixes { t = t.replacingOccurrences(of: from, with: to) }
         t = t.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -494,7 +495,7 @@ enum VoiceWords {
             t = t.trimmingCharacters(in: .whitespaces)
         }
         t = t.replacingOccurrences(of: "。", with: "，")
-        if SpokenMath.enabled { t = SpokenMath.convert(t) }      // 口述的數學式轉 LaTeX（v12.17.15）
+        if math && SpokenMath.enabled { t = SpokenMath.convert(t) }      // 口述的數學式轉 LaTeX（v12.17.15）
         return t
     }
 }
@@ -503,13 +504,35 @@ enum VoiceWords {
 struct VoiceWordsSheet: View {
     @State private var text = VoiceWords.text
     @AppStorage(SpokenMath.key) private var mathOn = true
+    @AppStorage(VoicePolish.key) private var aiOn = true
+    @State private var autoTerms = VoiceLearn.autoTerms
+    @State private var showAuto = false
     let close: () -> Void
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 10) {
+                Toggle("AI 整理語音（Apple 智慧：拿掉贅字、改口、術語、數學式）", isOn: $aiOn)
+                    .font(.callout)
+                if aiOn, let why = VoicePolish.unavailableReason() {
+                    Text("現在不能用：\(why)。會改用下面的規則轉換").font(.caption).foregroundStyle(.orange)
+                }
                 Toggle("數學式自動轉 LaTeX（「x 平方加 y 平方」→ $x^2+y^2$）", isOn: $mathOn)
                     .font(.callout)
+                HStack {
+                    Button(showAuto ? "收起" : "從筆記自動學到的詞：\(autoTerms.count) 個") { showAuto.toggle() }
+                    Spacer()
+                    Button("重新掃描") { VoiceLearn.scanNow(); autoTerms = VoiceLearn.autoTerms }
+                    Button("清掉", role: .destructive) { VoiceLearn.clearAuto(); autoTerms = [] }
+                }
+                .font(.callout)
+                if showAuto {
+                    ScrollView {
+                        Text(autoTerms.isEmpty ? "（還沒有：App 進背景時一天掃一次所有方塊的「中文（英文）」和 Markdown 標題）" : autoTerms.joined(separator: "、"))
+                            .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 120)
+                }
                 Text("一行一個。只寫一個詞：提醒辨識器這個詞常出現。寫「聽錯的 → 正確的」：辨識出來後自動改掉（最確實）。")
                     .font(.callout)
                     .foregroundStyle(.secondary)

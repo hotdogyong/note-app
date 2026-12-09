@@ -140,6 +140,9 @@ enum SpokenMath {
         return out
     }
 
+    /// 開關開著才轉（AI 逾時退回規則時用）
+    static func convertIfOn(_ text: String) -> String { enabled ? convert(text) : text }
+
     /// 一句話：數學的那幾段換成 $…$
     static func convert(_ text: String) -> String {
         guard !text.contains("$") else { return text }       // 已經有數學式就不動

@@ -1972,6 +1972,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         textDrag.isEnabled = !editing && !tv.box.isLocked    // 選取：直接拖方塊（固定的不行）
         textCursorPress.isEnabled = editing              // 輸入中：按住拖動游標
         positionTextBar()
+        // v12.17.16 從修改學：語音打出來的字被使用者改掉 → 問要不要加進語音詞庫
+        if !editing, voiceMode == nil, let s = VoiceLearn.suggestion(box: tv.box.id, now: tv.box.text) {
+            VoiceLearn.ask(s.0, s.1)
+        }
     }
 
     @objc private func handleDoubleTap(_ g: UITapGestureRecognizer) {
@@ -2410,7 +2414,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 定稿的一句
     private func voiceFinal(_ raw: String) {
-        let text = VoiceWords.clean(raw)                   // 詞庫改字、拿掉句號（v12.16.2）
+        // v12.17.16：AI 整理（Apple 智慧）：先放規則整理的字（淡淡的），整理好再換掉；不能用就照規則轉換
+        var aiOn = VoicePolish.enabled
+        if aiOn, let why = VoicePolish.unavailableReason() {
+            aiOn = false
+            if !VoicePolish.warned {
+                VoicePolish.warned = true
+                voiceBar.show(status: "AI 整理不能用（\(why)），改用規則轉換")
+            }
+        }
+        let base = VoiceWords.clean(raw, math: !aiOn)      // 詞庫改字、拿掉句號（v12.16.2）；有 AI 時數學式交給 AI
+        let text = VoicePolish.dropFillers(base)
         voiceBar.show(text: "")
         guard !text.isEmpty, let mode = voiceMode else { return }
         switch mode {
@@ -2420,7 +2434,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             if !tv.textView.isFirstResponder { tv.textView.becomeFirstResponder() }
             let before = tv.textView.text ?? ""
             let needsSpace = !before.isEmpty && !(before.last?.isWhitespace ?? true) && (text.first?.isASCII ?? false)
+            let start = tv.textView.selectedRange.location + (needsSpace ? 1 : 0)
+            let normal = tv.textView.typingAttributes
             tv.textView.insertText((needsSpace ? " " : "") + text)
+            let range = NSRange(location: start, length: (text as NSString).length)
+            VoiceLearn.record(box: id, inserted: text, fullText: tv.textView.text ?? "")
+            if aiOn, NSMaxRange(range) <= tv.textView.textStorage.length {
+                tv.textView.textStorage.addAttribute(.foregroundColor, value: UIColor.systemGray, range: range)
+                tv.textView.typingAttributes = normal
+                Task { [weak self, weak tv] in
+                    let polished = await VoicePolish.polish(base)
+                    guard let self = self, let tv = tv else { return }
+                    self.voiceReplaceInBox(tv, range: range, old: text, new: polished ?? SpokenMath.convertIfOn(text), normal: normal)
+                }
+            }
         case .notes(let pageID, let x, let y):
             guard let pv = pageViews[pageID] else { return }
             // 太長的話換行：最寬到畫面的一半（白板放大縮小時也不會伸到筆盒底下）
@@ -2442,10 +2469,52 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             texts.append(box)
             setTextsRecorded(texts, pageID: pageID)            // 每一句一步復原
             voiceLastBox = box.id
+            VoiceLearn.record(box: box.id, inserted: text, fullText: text)
+            if aiOn {
+                pv.textViews[box.id]?.alpha = 0.45                  // 整理中：淡淡的
+                let maxW = bounds.width * 0.5 / s
+                Task { [weak self] in
+                    let polished = await VoicePolish.polish(base)
+                    self?.voiceReplaceNote(box.id, pageID: pageID, old: text, new: polished ?? SpokenMath.convertIfOn(text), maxWidth: maxW)
+                }
+            }
             let frame = PageRenderer.textFrameRect(box, page: pv.page)
             voiceMode = .notes(pageID: pageID, x: x, y: frame.maxY + gap)
             reveal(pageID: pageID, pageRect: frame)
         }
+    }
+
+    /// AI 整理好了（或逾時退回規則）：一句一個方塊的那個方塊換字
+    private func voiceReplaceNote(_ id: UUID, pageID: UUID, old: String, new: String, maxWidth: CGFloat) {
+        guard let pv = pageViews[pageID] else { return }
+        pv.textViews[id]?.alpha = 1
+        var texts = model.texts(of: pageID)
+        guard new != old, let i = texts.firstIndex(where: { $0.id == id }), texts[i].text == old else { return }
+        var box = voiceNoteBox(new, at: CGPoint(x: texts[i].x, y: texts[i].y), page: pv.page, maxWidth: maxWidth, topEdge: true)
+        box.id = id
+        box.x = texts[i].x
+        texts[i] = box
+        model.setTexts(texts, pageID: pageID)
+        pv.syncTexts(texts)
+        VoiceLearn.replace(box: id, old: old, new: new, fullText: new)
+    }
+
+    /// AI 整理好了：打進方塊的那一段換掉（使用者已經改過那一段就不動），顏色恢復
+    private func voiceReplaceInBox(_ tv: TextBoxView, range: NSRange, old: String, new: String, normal: [NSAttributedString.Key: Any]) {
+        let tvw = tv.textView
+        guard NSMaxRange(range) <= tvw.textStorage.length else { return }
+        let color = normal[.foregroundColor] ?? UIColor.label
+        tvw.textStorage.addAttribute(.foregroundColor, value: color, range: range)
+        guard new != old, (tvw.text as NSString).substring(with: range) == old else { return }
+        let sel = tvw.selectedRange
+        tvw.selectedRange = range
+        tvw.typingAttributes = normal
+        tvw.insertText(new)
+        let delta = (new as NSString).length - range.length
+        if sel.location >= NSMaxRange(range) {
+            tvw.selectedRange = NSRange(location: sel.location + delta, length: 0)
+        }
+        VoiceLearn.replace(box: tv.box.id, old: old, new: new, fullText: tvw.text ?? "")
     }
 
     /// 一句話變成一個方塊：字級、顏色、外框跟點兩下新增的一樣；太長的話換行
@@ -8050,6 +8119,44 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         case .failure(let m): out.append("備份：失敗 \(m)")
         }
         done(out.joined(separator: "\n"))
+    }
+
+    /// 場景 voicepolish（v12.17.16）：AI 整理（模擬器多半沒有 Apple 智慧 → 確認退回規則）、從修改學、從筆記學
+    func selfTestVoicePolish(_ done: @escaping (String) -> Void) {
+        guard let pv = pageViews.values.first else { done("沒有頁面"); return }
+        let samples = ["嗯，這一題先算電場", "答案是三，不對，是四", "那個 x 平方加 y 平方等於 r 平方",
+                       "呃 E 等於 q 除以四 pi epsilon 零 r 平方", "漢米爾頓量的特徵直"]
+        Task { [weak self] in
+            guard let self = self else { return }
+            var out: [String] = ["Apple 智慧：" + (VoicePolish.unavailableReason() ?? "可以用")]
+            for raw in samples {
+                let base = VoiceWords.clean(raw, math: false)
+                let ai = await VoicePolish.polish(base)
+                let shown = ai ?? SpokenMath.convertIfOn(VoicePolish.dropFillers(base))
+                out.append("\(raw) ⇒ \(shown)\(ai == nil ? "（規則）" : "（AI）")")
+            }
+            // 從修改學：語音打出「量子力學的能代結構」，使用者改成「能帶」
+            var b = TextBox()
+            b.text = "量子力學的能代結構"
+            b.x = 30; b.y = 420; b.width = 300; b.fontSize = 18; b.rgba = [1, 1, 1, 1]
+            var texts = self.model.texts(of: pv.page.id)
+            texts.append(b)
+            self.model.setTexts(texts, pageID: pv.page.id)
+            pv.syncTexts(texts)
+            VoiceLearn.record(box: b.id, inserted: b.text, fullText: b.text)
+            if let s = VoiceLearn.suggestion(box: b.id, now: "量子力學的能帶結構") {
+                out.append("改字 → 提示：以後「\(s.0)」自動改成「\(s.1)」？")
+                _ = VoiceWords.add(["\(s.0) → \(s.1)"])
+                out.append("按「好」之後詞庫有：\(VoiceWords.fixes.contains { $0.0 == s.0 && $0.1 == s.1 } ? "有" : "沒有")；「量子力學的能代」⇒ \(VoiceWords.clean("量子力學的能代"))")
+                VoiceLearn.ask(s.0, s.1)                     // 截圖看提示的樣子
+            } else {
+                out.append("改字 → 沒有提示（不對）")
+            }
+            // 從筆記學
+            let t = VoiceLearn.terms(in: "## 延展電子態是什麼？\n### ▍延展態（extended state）\n布洛赫波（Bloch wave）是…")
+            out.append("從筆記抽詞：" + t.joined(separator: "、"))
+            done(out.joined(separator: "\n"))
+        }
     }
 
     /// 場景 voicemath（v12.17.15）：一串假的辨識結果 → VoiceWords.clean（詞庫改字＋數學式轉 LaTeX），結果放進一個方塊排版

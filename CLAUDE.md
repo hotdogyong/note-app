@@ -130,6 +130,8 @@
 
 ## 7. 目前狀態（2026-12-09）
 
+- **v12.17.26 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.26.ipa`**（含 v12.17.25）：圖片拉角放大縮小也出粉紅對齊線（`NotebookView.imageSnapScale`、`ImageSnap.alignScale`）：對角固定，拖的那個角的橫、直邊靠近別張圖或文字方塊的邊、中線（畫面 10 點內）→ 等比例調到剛好對齊；放手收線。整組縮放也有。場景 `imagescale`。
+
 - **v12.17.24 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.24.ipa`**（含 v12.17.22、23）：
   - 線上的字選單（線工具列「格式」鈕＝textformat）：常用（範例、例如、因為、所以…）、最近用過（`LinkLabelRecent`，6 個）、自己輸入、字的大小（`BoxLink.labelFontSize`，小 10／中 13／大 17／特大 22）、拿掉。主幹或分支照點的位置；寫字、改大小後放不下就把整束目標往外推（`pushBundleForLabel`，主幹字＋分支最長字都算），一步復原。連線 `labelSize`。
   - 成組圖片：第一下選整組（代表框 `ImageBox.groupProxyFile`、`proxyGroup`，只能移動、等比例縮放；工具列＝拆開整組、刪除整組），選整組時再點一下＝選那一張（`selectGroupMember`）。

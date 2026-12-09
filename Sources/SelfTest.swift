@@ -254,6 +254,8 @@ enum SelfTest {
                 library.openNotebook = library.notebook(meta.id) ?? meta
             case "fracmerge":
                 library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
+            case "voicepolish":
+                library.openNotebook = library.addNotebook(in: nil, title: "語音整理測試")
             case "voicemath":
                 library.openNotebook = library.addNotebook(in: nil, title: "語音數學測試")
             case "pastehtml":
@@ -423,6 +425,13 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak view] in
                 view?.selfTestVideo { show($0) }
+            }
+            return
+        }
+        if scene == "voicepolish", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                view?.selfTestVoicePolish { show($0) }
             }
             return
         }

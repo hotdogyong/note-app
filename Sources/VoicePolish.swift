@@ -1,0 +1,237 @@
+import Foundation
+import FoundationModels
+import UIKit
+
+/// AI 整理語音（v12.17.16；使用者選 Apple 智慧，像 Typeless）：每一句定稿後交給 iPad 內建的模型
+/// 拿掉贅字、處理改口、照詞庫修正術語、口述數學式轉 $…$。不能用（沒開 Apple 智慧、不支援、模型還沒下載）
+/// 或超過 3 秒就退回規則轉換（VoiceWords.clean＋SpokenMath）。全部在 iPad 上跑，不上傳。
+@Generable
+struct PolishedSentence {
+    @Guide(description: "整理好的這一句（繁體中文台灣用語；數學式用 $…$ 包起來）")
+    var text: String
+}
+
+@MainActor
+enum VoicePolish {
+    static let key = "voiceAIPolish"
+    static var enabled: Bool {
+        get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+    static var warned = false                      // 不能用的原因只在膠囊上提示一次
+
+    /// nil＝可以用；不然是不能用的原因
+    static func unavailableReason() -> String? {
+        let model = SystemLanguageModel.default
+        switch model.availability {
+        case .available:
+            if !model.supportedLanguages.contains(where: { $0.languageCode?.identifier == "zh" }) {
+                return "Apple 智慧還不支援中文"
+            }
+            return nil
+        case .unavailable(let why):
+            switch why {
+            case .appleIntelligenceNotEnabled: return "沒開 Apple 智慧（設定 → Apple 智慧與 Siri）"
+            case .deviceNotEligible: return "這台 iPad 不支援 Apple 智慧"
+            case .modelNotReady: return "Apple 智慧的模型還在下載"
+            @unknown default: return "Apple 智慧現在不能用"
+            }
+        }
+    }
+
+    static func instructions() -> String {
+        let terms = VoiceWords.hints.prefix(220).joined(separator: "、")
+        let fixes = VoiceWords.fixes.prefix(80).map { "\($0.0)→\($0.1)" }.joined(separator: "、")
+        return """
+        你負責整理語音聽寫的一句話，使用者是物理系學生，在寫物理、數學筆記。
+        規則：
+        1. 拿掉贅字和口頭禪（嗯、呃、那個、就是、然後然後、對對對）。
+        2. 處理改口：「三，不對，是四」只留「四」；「先算 x，啊不是，先算 y」只留「先算 y」。
+        3. 術語照下面的詞庫寫；聽錯的照「聽錯→正確」改。
+        4. 口述的數學式改成 LaTeX，用 $…$ 包起來。例：「x 平方加 y 平方」→ $x^2+y^2$；「E 等於 q 除以四 pi epsilon 零 r 平方」→ $E=\\frac{q}{4\\pi\\epsilon_0 r^2}$。不是數學式的中文照留。
+        5. 不要改意思、不要加內容、不要回答問題、不要加句號。用繁體中文台灣用語。
+        詞庫：\(terms)
+        聽錯→正確：\(fixes)
+        """
+    }
+
+    /// 整理一句；不能用、失敗、超過 3 秒就回 nil（呼叫的人照規則轉換的結果）
+    static func polish(_ sentence: String) async -> String? {
+        guard enabled, unavailableReason() == nil else { return nil }
+        let rules = instructions()
+        let result: String? = await withTaskGroup(of: String?.self) { group in
+            group.addTask {
+                // session 只在這個工作裡建立、用完就丟，不跨 actor 傳
+                let session = LanguageModelSession(instructions: rules)
+                do {
+                    let r = try await session.respond(to: sentence, generating: PolishedSentence.self)
+                    return r.content.text
+                } catch {
+                    return nil
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard var t = result?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        // 太離譜（比原文長很多＝自己加了內容）就不用
+        if t.count > sentence.count * 2 + 24 { return nil }
+        while let last = t.last, "。．".contains(last) { t.removeLast() }
+        return t
+    }
+
+    /// 沒有 AI 時的小規則：句首、逗號後的「嗯」「呃」拿掉
+    static func dropFillers(_ s: String) -> String {
+        var t = s
+        for f in ["嗯，", "呃，", "嗯 ", "呃 ", "嗯", "呃"] {
+            if t.hasPrefix(f) { t.removeFirst(f.count) }
+            t = t.replacingOccurrences(of: "，" + f, with: "，")
+        }
+        return t.trimmingCharacters(in: .whitespaces)
+    }
+}
+
+// MARK: - 自動學習（全部存在 iPad）
+
+@MainActor
+enum VoiceLearn {
+    // 從修改學：語音打出來的字（方塊 → 語音產生的片段），使用者之後改掉 → 問要不要加進詞庫
+    private static var produced: [UUID: [String]] = [:]
+    private static var snapshot: [UUID: String] = [:]
+    static let ignoredKey = "voiceLearnIgnored"
+
+    static func record(box: UUID, inserted: String, fullText: String) {
+        produced[box, default: []].append(inserted)
+        snapshot[box] = fullText
+    }
+
+    static func forget(_ box: UUID) {
+        produced[box] = nil
+        snapshot[box] = nil
+    }
+
+    /// 整理好之後換掉了：記的是換過的
+    static func replace(box: UUID, old: String, new: String, fullText: String) {
+        if var list = produced[box], let i = list.lastIndex(of: old) { list[i] = new; produced[box] = list }
+        snapshot[box] = fullText
+    }
+
+    /// 編輯結束：跟語音打完時比，找出被換掉的片段（1～8 字）
+    static func suggestion(box: UUID, now: String) -> (String, String)? {
+        guard let before = snapshot[box], let pieces = produced[box], before != now else { return nil }
+        snapshot[box] = now
+        let a = Array(before), b = Array(now)
+        var pre = 0
+        while pre < a.count, pre < b.count, a[pre] == b[pre] { pre += 1 }
+        var suf = 0
+        while suf < a.count - pre, suf < b.count - pre, a[a.count - 1 - suf] == b[b.count - 1 - suf] { suf += 1 }
+        var from = Array(a[pre ..< (a.count - suf)])
+        var to = Array(b[pre ..< (b.count - suf)])
+        // 擴到詞的邊界：前後各補到中文字（只換一個字時，「特徵直」→「特徵值」要整個詞）
+        let stops: Set<Character> = ["的", "是", "在", "和", "與", "了", "也", "就", "都", "把", "被", "從", "對", "向", "為", "而", "及", "或", "跟"]
+        var lo = pre
+        while lo > 0, from.count < 3, isWordChar(a[lo - 1]), !stops.contains(a[lo - 1]) {
+            lo -= 1; from.insert(a[lo], at: 0); to.insert(a[lo], at: 0)
+        }
+        var hiA = a.count - suf
+        while hiA < a.count, from.count < 2, isWordChar(a[hiA]), !stops.contains(a[hiA]) {
+            from.append(a[hiA]); to.append(a[hiA]); hiA += 1
+        }
+        let f = String(from).trimmingCharacters(in: .whitespaces)
+        let t = String(to).trimmingCharacters(in: .whitespaces)
+        guard (1...8).contains(f.count), (1...8).contains(t.count), f != t,
+              f.contains(where: isWordChar), t.contains(where: isWordChar),
+              !f.contains("$"), !t.contains("$"),
+              pieces.contains(where: { $0.contains(f) }) else { return nil }
+        let ignored = UserDefaults.standard.stringArray(forKey: ignoredKey) ?? []
+        if ignored.contains("\(f)→\(t)") { return nil }
+        if VoiceWords.fixes.contains(where: { $0.0 == f }) { return nil }
+        return (f, t)
+    }
+
+    static func isWordChar(_ c: Character) -> Bool {
+        c.isLetter && !c.isWhitespace
+    }
+
+    static func ignore(_ f: String, _ t: String) {
+        var list = UserDefaults.standard.stringArray(forKey: ignoredKey) ?? []
+        list.append("\(f)→\(t)")
+        UserDefaults.standard.set(list, forKey: ignoredKey)
+    }
+
+    /// 跳小提示：以後「f」自動改成「t」？
+    static func ask(_ f: String, _ t: String) {
+        let alert = UIAlertController(title: "語音詞庫", message: "以後「\(f)」自動改成「\(t)」？", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "不要", style: .cancel) { _ in ignore(f, t) })
+        alert.addAction(UIAlertAction(title: "好", style: .default) { _ in _ = VoiceWords.add(["\(f) → \(t)"]) })
+        Presenter.present(alert)
+    }
+
+    // 從筆記學：所有文字方塊的「中文（英文）」和 Markdown 標題 → 自動的提示清單（跟使用者自己的詞庫分開存）
+    static let autoKey = "voiceAutoTerms"
+    static let autoDateKey = "voiceAutoTermsDate"
+
+    static var autoTerms: [String] {
+        get { UserDefaults.standard.stringArray(forKey: autoKey) ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: autoKey) }
+    }
+
+    static func clearAuto() {
+        autoTerms = []
+        UserDefaults.standard.removeObject(forKey: autoDateKey)
+    }
+
+    /// 一天最多一次（App 進背景時）
+    static func scanIfDue() {
+        if let last = UserDefaults.standard.object(forKey: autoDateKey) as? Date, Date().timeIntervalSince(last) < 20 * 3600 { return }
+        scanNow()
+    }
+
+    @discardableResult
+    static func scanNow() -> Int {
+        var found: [String] = []
+        var seen = Set<String>()
+        for meta in Store.libraryCache.notebooks where meta.deletedAt == nil {
+            let data = Store.loadNotebook(meta.id)
+            for row in data.rows {
+                for page in row.pages {
+                    for t in page.texts ?? [] {
+                        for term in terms(in: t.text) where seen.insert(term).inserted { found.append(term) }
+                    }
+                }
+            }
+        }
+        let mine = Set(VoiceWords.hints)
+        autoTerms = Array(found.filter { !mine.contains($0) }.prefix(400))
+        UserDefaults.standard.set(Date(), forKey: autoDateKey)
+        return autoTerms.count
+    }
+
+    /// 一段文字裡的術語：「中文（英文）」的中文、Markdown 標題（# ～ ###，去掉符號、括號裡的英文）
+    static func terms(in text: String) -> [String] {
+        var out: [String] = []
+        let ns = text as NSString
+        if let re = try? NSRegularExpression(pattern: "([\\p{Han}]{2,10})\\s*[（(]\\s*[A-Za-z][A-Za-z0-9 '\\-]{1,40}[）)]") {
+            for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+                out.append(ns.substring(with: m.range(at: 1)))
+            }
+        }
+        for line in text.components(separatedBy: "\n") {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard t.hasPrefix("#") else { continue }
+            var h = t.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)
+            h = h.replacingOccurrences(of: "▍", with: "").replacingOccurrences(of: "*", with: "")
+            if let p = h.firstIndex(where: { $0 == "（" || $0 == "(" }) { h = String(h[..<p]) }
+            h = h.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "？?：:。")))
+            if (2...12).contains(h.count), !h.contains("$"), h.contains(where: { ("\u{4E00}"..."\u{9FFF}").contains(String($0)) }) {
+                out.append(h)
+            }
+        }
+        return out
+    }
+}

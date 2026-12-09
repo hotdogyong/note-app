@@ -1,4 +1,3 @@
 board
-linklabel
+imagetext
 imagesnap
-video

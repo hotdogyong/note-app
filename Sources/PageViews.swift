@@ -583,7 +583,10 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         let seen = convert(window?.bounds ?? .zero, from: nil).insetBy(dx: -200, dy: -200)
         for (id, box) in imageBoxes {
             guard let view = imageViews[id], view.frame.intersects(seen) else { continue }
-            ensureTextOverlay(box, view: view)
+            // 圖上的字（v12.17.30）：先在背景找好每個字的位置，長按時馬上能選
+            if !box.isMini, box.link == nil, box.url == nil {
+                ImageGlyphCache.read(file: box.file, url: Store.imagesDir(page.id).appendingPathComponent(box.file))
+            }
             let size = ImageDisplay.pixelSize(box, factor: f)
             if size > (decodedSize[id] ?? 0) {
                 ImageDisplay.show(box, pageID: page.id, in: view, size: size)

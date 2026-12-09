@@ -1393,6 +1393,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return false
         }
         if let v = touch.view, v.isDescendant(of: pasteButton) { return false }
+        if let pill = imageTextPill, let v = touch.view, v.isDescendant(of: pill) { return false }   // 圖上選字的拷貝鈕
         if let viewer = imageViewer, let v = touch.view, v.isDescendant(of: viewer) { return false }   // 彈出的大圖
         if let menu = radialMenu, let v = touch.view, v.isDescendant(of: menu) { return false }   // 長按跳出的一圈按鈕
         if let v = touch.view, v.isDescendant(of: cropBar) { return false }      // 截圖選單上的按鈕
@@ -1790,6 +1791,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 告訴其他開著的畫面（白板 ↔ 浮動視窗）：點了這裡，它們選取中的東西要結束（v12.15.2：視窗裡的空文字方塊點白板不會消失）
         NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
         hidePasteButton()
+        if imageTextSel != nil { clearImageTextSelection(); return }   // 圖上選字中：點別的地方＝取消
         let p = g.location(in: self)
         if textSelectMode { return }                           // 選取文字中（v12.15.11）：點擊交給 PDF 的文字
         if cropMode {
@@ -4015,6 +4017,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // 手指長按筆跡：選取（隨時都可以重新叫出選取框）
     // 手指長按：按在筆跡上 → 選取；按在空白處 → 跳出「貼上」
     @objc private func handleSelectPress(_ g: UILongPressGestureRecognizer) {
+        // 圖上選字中（v12.17.30）：拖曳延伸、放手出現拷貝
+        if imageTextPressing {
+            switch g.state {
+            case .changed:
+                if let sel = imageTextSel, let v = sel.view { sel.extend(to: v.convert(g.location(in: self), from: self)) }
+            default:
+                imageTextPressing = false
+                setScrolling(true)
+                if g.state == .ended { showImageTextPill() } else { clearImageTextSelection() }
+            }
+            return
+        }
         if cropMode && radialMenu == nil { return }       // 剪刀開著（v12.15.1）：長按不跳一圈按鈕，免得拉框時跳出來
         // 一圈按鈕開著（v12.4）：手指不放開，滑到哪一顆就選哪一顆；放開就執行或收起來
         if let menu = radialMenu {
@@ -4082,9 +4096,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             selectImage(hit.1, on: hit.0)
             return
         }
-        // 長按一般圖片（v12.17.22，使用者：圖上不要跳圓盤，直接長壓往右選字）：不跳圓盤，交給圖上的選字層
-        if imageHit(at: p) != nil, stroke(at: p) == nil {
+        // 長按一般圖片（v12.17.22，使用者：圖上不要跳圓盤，直接長壓往右選字）：選手指下面那個字，拖曳延伸
+        if let hit = imageHit(at: p), stroke(at: p) == nil {
             hidePasteButton()
+            beginImageTextSelection(hit, at: p)
             return
         }
         if let hit = stroke(at: p) {
@@ -5569,6 +5584,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         CATransaction.commit()
     }
     var lastScaleGuides = 0
+    // 圖上選字（v12.17.30）
+    private var imageTextSel: ImageTextSelection?
+    private var imageTextPressing = false
+    private var imageTextPill: UIView?
 
     /// 文字方塊拉寬窄時對齊（v12.17.27）：回傳吸過去之後的 x、寬度
     func textResizeSnap(_ tv: TextBoxView, x: CGFloat, width: CGFloat, right: Bool) -> (x: CGFloat, width: CGFloat) {
@@ -5913,10 +5932,108 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     // MARK: 圖片上的字（v12.17.21；ImageText.swift）
 
-    /// 選字（v12.17.22）：圖上本來就能選字了（ImageTextOverlay），這裡只收起選取框、說明怎麼用
+    /// 選字：收起選取框、說明怎麼用（v12.17.30 起長按圖片就是選字）
     func imageLiveText() {
         endImageSelection()
-        showMessage("text.viewfinder", "在圖上的字長按、往右拉就能選取、拷貝")
+        showMessage("text.viewfinder", "在圖上的字長按、往右拉就能選取，放手按「拷貝」")
+    }
+
+    /// 長按圖片：選手指下面那個字（還沒辨識好就先辨識，手指還按著的話好了就開始）
+    private func beginImageTextSelection(_ hit: (NotePageView, ImageBox), at p: CGPoint) {
+        clearImageTextSelection()
+        let (pv, box) = hit
+        guard !box.isMini, box.link == nil, box.url == nil, let view = pv.imageViews[box.id] else { return }
+        endImageSelection()
+        dismissShapeEditor()
+        imageTextPressing = true
+        setScrolling(false)
+        let start = { [weak self, weak view] (lines: [[ImageGlyph]]) in
+            guard let self = self, let view = view, self.imageTextPressing, self.imageTextSel == nil else { return }
+            if lines.isEmpty {
+                self.imageTextPressing = false
+                self.setScrolling(true)
+                self.showMessage("text.viewfinder", "這張圖上找不到字")
+                return
+            }
+            guard let sel = ImageTextSelection(view: view, boxID: box.id, lines: lines, at: view.convert(p, from: self)) else {
+                self.imageTextPressing = false
+                self.setScrolling(true)
+                self.showMessage("text.viewfinder", "長按在字上面才會選字")
+                return
+            }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            self.imageTextSel = sel
+        }
+        if let lines = ImageGlyphCache.cached(box.file) {
+            start(lines)
+        } else {
+            showMessage("text.viewfinder", "正在找圖上的字…")
+            ImageGlyphCache.read(file: box.file, url: Store.imagesDir(pv.page.id).appendingPathComponent(box.file), start)
+        }
+    }
+
+    /// 放手：選取的上面出現「拷貝」「全選」
+    private func showImageTextPill() {
+        imageTextPill?.removeFromSuperview()
+        guard let sel = imageTextSel, let v = sel.view else { return }
+        let union = sel.rects.reduce(CGRect.null) { $0.union($1) }
+        guard !union.isNull else { return }
+        let r = v.convert(union, to: self)
+        let pill = UIView()
+        pill.backgroundColor = UIColor(white: 0.16, alpha: 0.96)
+        pill.layer.cornerRadius = 20
+        pill.layer.shadowOpacity = 0.3
+        pill.layer.shadowRadius = 8
+        pill.layer.shadowOffset = CGSize(width: 0, height: 3)
+        var x: CGFloat = 6
+        for (title, action) in [("拷貝", { [weak self] in self?.copyImageText() }),
+                                ("全選", { [weak self] in self?.imageTextSel?.selectAll(); self?.showImageTextPill() }),
+                                ("變成文字方塊", { [weak self] in self?.imageTextToBox() })] as [(String, () -> Void)] {
+            let b = UIButton(type: .system)
+            b.setTitle(title, for: .normal)
+            b.setTitleColor(.white, for: .normal)
+            b.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+            b.addAction(UIAction { _ in action() }, for: .touchUpInside)
+            let w = b.intrinsicContentSize.width + 22
+            b.frame = CGRect(x: x, y: 0, width: w, height: 40)
+            x += w
+            pill.addSubview(b)
+        }
+        let size = CGSize(width: x + 6, height: 40)
+        var y = r.minY - size.height - 10
+        if y < safeAreaInsets.top + 60 { y = r.maxY + 10 }
+        let px = min(max(r.midX - size.width / 2, 10), bounds.width - size.width - 10)
+        pill.frame = CGRect(origin: CGPoint(x: px, y: y), size: size)
+        addSubview(pill)
+        imageTextPill = pill
+    }
+
+    private func copyImageText() {
+        guard let text = imageTextSel?.text, !text.isEmpty else { return }
+        UIPasteboard.general.string = text
+        Self.ownPasteboardChange = UIPasteboard.general.changeCount
+        clearImageTextSelection()
+        showMessage("doc.on.doc", "已拷貝：" + (text.count > 24 ? String(text.prefix(24)) + "…" : text))
+    }
+
+    /// 選到的字放成一個文字方塊（圖的右邊）
+    private func imageTextToBox() {
+        guard let sel = imageTextSel, !sel.text.isEmpty else { return }
+        let text = sel.text
+        for pv in pageViews.values {
+            if let box = model.images(of: pv.page.id).first(where: { $0.id == sel.boxID }) {
+                clearImageTextSelection()
+                placeRecognized([RecognizedLine(text: text, height: 0.05, top: 0, left: 0)], beside: box, pageID: pv.page.id)
+                return
+            }
+        }
+    }
+
+    func clearImageTextSelection() {
+        imageTextSel?.remove()
+        imageTextSel = nil
+        imageTextPill?.removeFromSuperview()
+        imageTextPill = nil
     }
 
     /// 變成文字方塊：辨識整張圖，勾選要的行
@@ -5998,11 +6115,28 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.placeRecognized(Array(lines.prefix(2)), beside: b, pageID: page.id)
             let added = self.model.texts(of: page.id).map { $0.text }
             out.append("加進白板的方塊：" + added.joined(separator: "、"))
-            done(out.joined(separator: "\n"))
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                let sheet = UIHostingController(rootView: ImageTextSheet(lines: lines) { _ in })
-                sheet.modalPresentationStyle = .formSheet
-                Presenter.present(sheet)
+            // v12.17.30：自己做的選字。長按標題開頭 → 拖到標題後面 → 放手出現拷貝
+            ImageGlyphCache.read(file: file, url: Store.imagesDir(page.id).appendingPathComponent(file)) { [weak self] glyphs in
+                guard let self = self, let view = pv.imageViews[b.id] else { done(out.joined(separator: "\n")); return }
+                out.append("找到 \(glyphs.count) 行、\(glyphs.reduce(0) { $0 + $1.count }) 個字的位置")
+                let size = view.bounds.size
+                func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { self.convert(CGPoint(x: x * size.width, y: y * size.height), from: view) }
+                self.beginImageTextSelection((pv, b), at: at(0.07, 0.15))
+                if let sel = self.imageTextSel, let v = sel.view {
+                    out.append("長按：選到「\(sel.text)」")
+                    sel.extend(to: v.convert(at(0.62, 0.15), from: self))
+                    out.append("拖到標題後面：「\(sel.text)」")
+                    sel.extend(to: v.convert(at(0.45, 0.47), from: self))
+                    out.append("再往下拖到第二行中間（跨行）：「\(sel.text.replacingOccurrences(of: "\n", with: "⏎"))」")
+                    sel.extend(to: v.convert(at(0.62, 0.15), from: self))
+                    self.imageTextPressing = false
+                    self.setScrolling(true)
+                    self.showImageTextPill()
+                    out.append("放手：拷貝鈕 \(self.imageTextPill == nil ? "沒有" : "有")")
+                } else {
+                    out.append("長按沒有選到字")
+                }
+                done(out.joined(separator: "\n"))
             }
         }
     }
@@ -8613,6 +8747,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if imageTextPill != nil, !imageTextPressing { clearImageTextSelection() }   // 捲動了：拷貝鈕會對不上，收起來
         guard scrollView === outer else { return }
         if cropMode, outer.isDragging, cropRectView != nil { clearCropRect() }   // 截圖中捲動：框跟不上，拿掉
         endTextIfScrolledAway()

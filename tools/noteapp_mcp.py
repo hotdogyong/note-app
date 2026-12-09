@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 import noteapp  # noqa: E402
 
 SERVER_NAME = "noteapp"
-SERVER_VERSION = "1.2.0"
+SERVER_VERSION = "1.3.0"
 
 INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體（自己做的 App，用來準備研究所考試：物理、線性代數、工程數學）。
 條件：iPad 上筆記軟體開在前景、設定裡「讓 Claude 連進來」打開、跟這台 Mac 在同一個網路。連不到時照錯誤訊息請使用者檢查，不要一直重試。
@@ -39,6 +39,7 @@ INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體�
 - 要放圖（例如畫好的圖表、示意圖）用 notes_add_image，給 Mac 上圖片檔的路徑。
 - 標題要醒目：一般方塊用 underline（marker 螢光筆最顯眼，或 single／thick／double）＋ underlineColor；Markdown 方塊用 ### 標題（預設黃色螢光筆，可用 underline／underlineColor 改），句子中間要強調用 ==螢光== 或 ++底線++。
 - 工具列做得到的，連線也做得到（v12.17.14）：notes_edit_text／notes_batch 的 update 可以開關 markdown、sticky（便利貼）、folded（便利貼收起）、url（網址捷徑；空字串拿掉）、fixedWidth（數字＝固定寬度、false＝自動寬度）、branchFolded（心智圖收起分支）、fill／fillMode／shape（外框底色）、locked。batch 的 update 給圖片 id 就是改圖（x、y、width 等比例）；group（[[圖片 id…]]）把圖接成一組、ungroup 拆開；updateLinks 改連線的箭頭、路線、顏色、虛線；unlink 刪連線。大綱用 notes_edit_outline（改名、換上一層、指到別頁）、notes_delete_outline（底下的一起刪）；紙張、白板底色和格線用 notes_set_paper。
+- 語音詞庫（使用者語音輸入用）：notes_voice_words 讀、notes_voice_words_update 加詞（一行一個；「聽錯 → 正確」會自動改字）。物理、數學的譯名要跟使用者筆記一致（例如 哈密頓量、厄米共軛、對易子）。
 - 刪除或修改使用者自己寫的方塊之前，一定要先問使用者。加頁在打開中的筆記本會清掉「上一步」的紀錄，要先跟使用者說。
 - 跟使用者講話一律繁體中文（台灣用語）。"""
 
@@ -190,6 +191,13 @@ TOOLS = [
          "paper": {"description": "空白／點狀紙／方格紙／直線窄／直線寬（或 blank／dot／grid／narrow／wide）"},
          "paperColor": {"description": "深灰／白色／米黃（或 dark／white／cream）"}},
          "required": ["notebook"]}},
+    {"name": "notes_voice_words", "description": "讀使用者的語音詞庫（一行一個詞；「聽錯 → 正確」是自動改字）和「數學式自動轉 LaTeX」開關",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "notes_voice_words_update", "description": "改語音詞庫：add 加幾行（不重複）、remove 拿掉幾行、text 整份換掉（少用）、mathLaTeX 開關",
+     "inputSchema": {"type": "object", "properties": {
+         "add": {"type": "array", "items": {"type": "string"}, "description": "要加的行，例如「布洛赫波」或「布洛和波 → 布洛赫波」"},
+         "remove": {"type": "array", "items": {"type": "string"}},
+         "text": {"type": "string"}, "mathLaTeX": {"type": "boolean"}}}},
     {"name": "notes_measure", "description": "量這頁每個方塊在畫面上的實際大小（含排好的數學式）。筆記本要開著",
      "inputSchema": {"type": "object", "properties": {"notebook": NOTEBOOK, "page": PAGE}, "required": ["notebook"]}},
     {"name": "notes_add_image", "description": "把 Mac 上的一張圖（PNG／JPEG）放進某一頁",
@@ -297,6 +305,10 @@ def run_tool(name, args):
         body = pick(args, ["page", "delete", "deleteImages", "update", "move", "group", "ungroup", "updateLinks",
                            "unlink", "add", "links", "x", "y", "gap"])
         return text_result(api("POST", "/notebooks/%s/batch" % nb(args), body))
+    if name == "notes_voice_words":
+        return text_result(api("GET", "/voice/words"))
+    if name == "notes_voice_words_update":
+        return text_result(api("PUT", "/voice/words", pick(args, ["add", "remove", "text", "mathLaTeX"])))
     if name == "notes_edit_outline":
         body = {k: args[k] for k in ["title", "parent", "page"] if k in args}
         item = urllib.parse.quote(str(args.get("item", "")), safe="")

@@ -8052,6 +8052,29 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         done(out.joined(separator: "\n"))
     }
 
+    /// 場景 voicemath（v12.17.15）：一串假的辨識結果 → VoiceWords.clean（詞庫改字＋數學式轉 LaTeX），結果放進一個方塊排版
+    func selfTestVoiceMath(_ done: @escaping (String) -> Void) {
+        guard let pv = pageViews.values.first else { done("沒有頁面"); return }
+        let samples = SpokenMath.samples + ["漢米爾頓量作用在本正態上"]
+        let lines = samples.map { "• " + VoiceWords.clean($0) }
+        var b = TextBox()
+        b.text = lines.joined(separator: "\n")
+        b.fontSize = 15
+        b.x = 30
+        b.y = 30
+        b.fixedWidth = 535
+        b.width = 535
+        b.rgba = [1, 1, 1, 1]
+        var texts = model.texts(of: pv.page.id)
+        texts.append(b)
+        model.setTexts(texts, pageID: pv.page.id)
+        pv.syncTexts(texts)
+        let words = VoiceWords.text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty && !$0.hasPrefix("#") }
+        var out = ["詞庫 \(words.count) 行、有哈密頓量：\(words.contains("哈密頓量") ? "是" : "不是")、提示 \(VoiceWords.hints.count) 個"]
+        out += zip(samples, lines).map { "\($0) ⇒ \($1.dropFirst(2))" }
+        done(out.joined(separator: "\n"))
+    }
+
     /// 場景 pastehtml（v12.17.14）：模擬 Claude 網頁回覆的 HTML（h2、h3、粗體、空段落、KaTeX）→ Markdown 方塊；純文字的空白行
     func selfTestPasteHTML(_ done: @escaping (String) -> Void) {
         guard let pv = pageViews.values.first else { done("沒有頁面"); return }

@@ -1112,6 +1112,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("notebookBackdrop") private var backdrop = "dark"
     @State private var showDataLocation = false
+    @State private var showVoiceWords = false
 
     var body: some View {
         NavigationStack {
@@ -1144,6 +1145,11 @@ struct SettingsSheet: View {
                     } label: {
                         Label("停筆的預設", systemImage: "wand.and.stars")
                     }
+                    Button {
+                        showVoiceWords = true
+                    } label: {
+                        Label("語音詞庫", systemImage: "character.book.closed")     // v12.17.15：跟語音膠囊上同一個編輯畫面
+                    }
                 } header: {
                     Text("筆記本的習慣")
                 }
@@ -1172,6 +1178,9 @@ struct SettingsSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
                 }
+            }
+            .sheet(isPresented: $showVoiceWords) {
+                VoiceWordsSheet(close: { showVoiceWords = false })
             }
             .sheet(isPresented: $showDataLocation) {
                 DataLocationSheet()

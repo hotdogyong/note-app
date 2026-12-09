@@ -130,6 +130,13 @@
 
 ## 7. 目前狀態（2026-12-09）
 
+- **v12.17.24 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.24.ipa`**（含 v12.17.22、23）：
+  - 線上的字選單（線工具列「格式」鈕＝textformat）：常用（範例、例如、因為、所以…）、最近用過（`LinkLabelRecent`，6 個）、自己輸入、字的大小（`BoxLink.labelFontSize`，小 10／中 13／大 17／特大 22）、拿掉。主幹或分支照點的位置；寫字、改大小後放不下就把整束目標往外推（`pushBundleForLabel`，主幹字＋分支最長字都算），一步復原。連線 `labelSize`。
+  - 成組圖片：第一下選整組（代表框 `ImageBox.groupProxyFile`、`proxyGroup`，只能移動、等比例縮放；工具列＝拆開整組、刪除整組），選整組時再點一下＝選那一張（`selectGroupMember`）。
+  - 圖上的字：每張看得到的圖蓋 `ImageTextOverlay`（畫布上面，只有手指碰到字才接，Pencil 穿過），長按字往右拉選取；長按圖不跳圓盤。分析用原圖檔、`ImageTextCache` 一次一張。
+  - 影片視窗放在 window 最上層（筆記本關掉一起關）；YouTube 的全螢幕改成自己的「放大到整個畫面」（系統全螢幕關掉）。
+  - 實機要測：圖上長按選字（模擬器沒有原況文字）、影片放大／關掉、整組選取的拖動和再點一下。
+
 - **v12.17.21 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.21.ipa`**（含 v12.17.18～20）：
   - 圖片上的字（`ImageText.swift`）：圖片工具列黃色「文字」鈕 →「選字」（VisionKit `ImageAnalysisInteraction`，用原圖分析；收起選取框、點別的地方結束 `LiveTextOnImage.stop`）、「變成文字方塊…」（Vision zh-Hant＋en，勾選列表，字最高的標「可能是標題」，排在圖右邊、預設框和字級，一步復原）。場景 `imagetext`。
   - 線上的字（`BoxLink.label`、`trunkLabel`）：線工具列多一顆 Aa（點的位置在主幹＝主幹的字、分岔後＝自己的）；點字本身也能改；打 `\n` 換行（只有單行輸入框）。`BoxLinkPath.layout` 整頁一起排：同一個方塊同一邊出來的直角線成一束、共用轉彎點（中間點最近的那個，至少 40 點，主幹有字再推到放得下）；字底下墊紙色。畫面、匯出都畫。連線 `label`、`trunkLabel`（或 `labelOnTrunk`），連接器 1.4.0。數學式字還沒做。場景 `linklabel`。

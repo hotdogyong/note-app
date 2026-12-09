@@ -2938,15 +2938,24 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 線上的字直接設成這個（選單的常用、最近用過；nil＝拿掉）
-    func setSelectedLinkLabel(_ value: String?, trunk given: Bool? = nil) {
+    /// preset＝選單上的常用字：線換成那個字的固定顏色；不是主幹的話改成直線（v12.17.33）
+    func setSelectedLinkLabel(_ value: String?, trunk given: Bool? = nil, preset: Bool = false) {
         guard !readOnly, let c = selectedLinkContext(trunk: given) else { return }
+        let color = preset ? value.flatMap { LinkBar.presetColors[$0] } : nil
         changeSelectedLinkLabel(c) { links in
             for i in links.indices {
                 if c.trunk {
                     if links[i].id == c.owner.id { links[i].trunkLabel = value }
                     else if c.bundle.contains(where: { $0.id == links[i].id }) { links[i].trunkLabel = nil }
+                    if let color = color, c.bundle.contains(where: { $0.id == links[i].id }) { links[i].rgb = color }
                 } else if links[i].id == c.link.id {
                     links[i].label = value
+                    if preset, value != nil {
+                        if let color = color { links[i].rgb = color }
+                        links[i].route = 1
+                        links[i].arrow = nil                                   // 尾端箭頭
+                        if value == "範例", links[i].labelFontSize == nil { links[i].labelFontSize = 17 }   // 跟使用者的範例截圖一樣大
+                    }
                 }
             }
         }
@@ -5751,10 +5760,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 let q = laid.points[laid.points.count - 2]
                 let mid = CGPoint(x: (q.x + last.x) / 2 - 20, y: (q.y + last.y) / 2)
                 self.selectLink(links[5], on: pv, at: self.convert(mid, from: pv))
-                self.setSelectedLinkLabel("範例")
-                self.setSelectedLinkLabelSize(17)
+                self.setSelectedLinkLabel("範例", preset: true)
                 let l = self.model.links(of: id).first { $0.id == links[5].id }
-                out.append("常用「範例」：\(l?.label ?? "沒有")、大小 \(Int(l?.labelFontSize ?? 0))、最近用過不受影響：\(LinkLabelRecent.list.isEmpty ? "是" : "否")")
+                out.append("常用「範例」：\(l?.label ?? "沒有")、大小 \(Int(l?.labelFontSize ?? 0))、藍色 \(l?.rgb == LinkBar.presetColors["範例"] ? "是" : "否")、直線 \(l?.route == 1 ? "是" : "否")")
             }
             // 右下角放匯出的樣子（線、字也要畫）
             let export = PageRenderer.renderCrop(self.model.page(id) ?? page, crop: CGRect(x: ox - 20 * k, y: oy - 20 * k, width: 640 * k, height: 860 * k))
@@ -5897,24 +5905,35 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         d.strokes.append(line(CGPoint(x: b.x + 40, y: b.y + 140), CGPoint(x: b.x + 200, y: b.y + 100), .systemYellow))
         d.strokes.append(line(CGPoint(x: b.x + 30, y: b.y + 230), CGPoint(x: b.x + 300, y: b.y + 230), .white))   // 圖外面
         pv.setDrawingRecorded(d)
+        print("imageink 第 1 步完成：pv.setDrawingRecorded(d)")
         let before = pv.canvas.drawing.strokes.map { $0.renderBounds }
         selectImage(b, on: pv)
+        print("imageink 第 2 步完成：selectImage(b, on: pv)")
         // 拖
         inkOnImageBegin(b)
+        print("imageink 第 3 步完成：inkOnImageBegin(b)")
         var m = b
         m.x += 160; m.y += 60
         inkOnImageFollow(m, commit: false)
+        print("imageink 第 4 步完成：inkOnImageFollow(m, commit: false)")
         let previewOK = inkPreview != nil && pv.canvas.drawing.strokes.count == 1
         imageEdited(m, commit: true)
+        print("imageink 第 5 步完成：imageEdited(m, commit: true)")
         inkOnImageFollow(m, commit: true)
+        print("imageink 第 6 步完成：inkOnImageFollow(m, commit: true)")
         // 拉大 1.5 倍（左上角固定）
         inkOnImageBegin(m)
+        print("imageink 第 7 步完成：inkOnImageBegin(m)")
         var big = m
         big.width *= 1.5; big.height *= 1.5
         inkOnImageFollow(big, commit: false)
+        print("imageink 第 8 步完成：inkOnImageFollow(big, commit: false)")
         imageEdited(big, commit: true)
+        print("imageink 第 9 步完成：imageEdited(big, commit: true)")
         inkOnImageFollow(big, commit: true)
+        print("imageink 第 10 步完成：inkOnImageFollow(big, commit: true)")
         endImageSelection()
+        print("imageink 第 11 步完成：endImageSelection()")
         let after = pv.canvas.drawing.strokes.map { $0.renderBounds }
         var out = ["拖的時候：拿出來變成圖跟著動 \(previewOK ? "是" : "否")"]
         if after.count == 3 {
@@ -5967,7 +5986,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         selectImage(boxes[1], on: pv)
         // 左上角固定，拉到下緣比大圖下緣高 3 點
         var b = boxes[1]
-        let fixed = CGPoint(x: b.x, y: b.y)
+        let fixed = CGPoint(x: b.x + 0.0007, y: b.y - 0.0004)   // 實機的固定角常常差一點點小數（v12.17.33 跳走的原因）
         let wantH = big.y + big.height - 3 - b.y
         b.height = wantH; b.width = wantH * 16 / 9
         imageSnapScale(&b, fixed: fixed)
@@ -5980,7 +5999,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         let bottom = b.y + b.height, bigBottom = big.y + big.height
         var out = [String(format: "拉角放大：下緣 %.1f、大圖下緣 %.1f（差 %.1f，應該 0）", bottom, bigBottom, bottom - bigBottom)]
-        out.append(String(format: "比例 %.4f（16:9 = 0.5625）；左上角沒動：%@", b.height / b.width, (b.x == fixed.x && b.y == fixed.y) ? "是" : "否"))
+        out.append(String(format: "比例 %.4f（16:9 = 0.5625）；左上角沒動：%@", b.height / b.width, (abs(b.x - fixed.x) < 0.01 && abs(b.y - fixed.y) < 0.01) ? "是" : "否"))
         out.append("輔助線：\(lastScaleGuides) 條（應該至少 1 條）")
         // v12.17.27：大圖下面一個固定寬度的文字方塊，把右邊拉到比大圖右緣少 4 點 → 吸到對齊
         endImageSelection()
@@ -6257,6 +6276,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 let base = s * (window?.screen.scale ?? 2) * max(zoom, 1)
                 let px = max(rect.width, rect.height) * base
                 let scale = base * min(2, max(1, 4096 / max(px, 1)))
+                if SelfTest.scene != nil { print("筆跡預覽：範圍 \(rect)、倍數 \(scale)、zoom \(zoom)、s \(s)") }
                 var image = UIImage()
                 UITraitCollection(userInterfaceStyle: .light).performAsCurrent { image = d.image(from: rect, scale: scale) }
                 var hidden = full

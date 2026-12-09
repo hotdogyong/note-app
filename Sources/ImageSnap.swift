@@ -46,7 +46,9 @@ enum ImageSnap {
 
     /// 縮放時的對齊（v12.17.25）：對角固定，拖的那個角的橫、直兩條邊靠近別的東西的邊或中線 → 等比例調成剛好對齊
     static func alignScale(_ m: CGRect, fixed f: CGPoint, others: [CGRect], threshold t: CGFloat) -> (rect: CGRect, lines: [(CGPoint, CGPoint)]) {
-        let mc = CGPoint(x: f.x == m.minX ? m.maxX : m.minX, y: f.y == m.minY ? m.maxY : m.minY)
+        // 拖的那個角＝離固定角最遠的那個（v12.17.33：以前用「剛好等於」判斷，小數差一點就判錯，圖跳到固定角的另一邊）
+        let mc = CGPoint(x: abs(f.x - m.minX) <= abs(f.x - m.maxX) ? m.maxX : m.minX,
+                         y: abs(f.y - m.minY) <= abs(f.y - m.maxY) ? m.maxY : m.minY)
         let ratio = m.height / max(m.width, 0.001)
         var best: (d: CGFloat, width: CGFloat)?
         for r in others {

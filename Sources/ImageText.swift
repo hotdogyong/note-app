@@ -50,6 +50,8 @@ final class ImageTextOverlay: UIView {
         super.init(frame: frame)
         backgroundColor = .clear
         interaction.preferredInteractionTypes = .textSelection
+        // v12.17.28（使用者：縮小時每張圖都有一顆圓圓的鈕疊在一起）：系統的原況文字鈕不跟著縮放，藏起來；長按選字不需要它
+        interaction.isSupplementaryInterfaceHidden = true
         addInteraction(interaction)
     }
 

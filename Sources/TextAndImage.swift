@@ -379,6 +379,7 @@ final class ImageEditorView: UIView, EdgeDragging {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        host?.refreshGroupOutline(box)                      // 縮放、捲動後一組的虛線框跟著重畫（v12.17.13）
         if let pv = pageView { frame = pv.bounds }
         let s = max(scale, 0.0001)
         let pts = corners.map { toView($0) }
@@ -1159,6 +1160,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private var mathPending: String?                 // 正在等排版的那一份
     /// 有數學式但畫面上還是原文（還沒排好或排版失敗）：大小不準（v12.17.1，Claude 量實際大小用）
     var mathNotShown: Bool { MathRenderer.needsRender(box) && mathView.isHidden }
+    /// 排好的圖在方塊裡的位置（沒有用排好的圖就 nil；割刀用來對準高度，v12.17.13）
+    var renderedFrame: CGRect? { mathView.isHidden || mathView.image == nil ? nil : mathView.frame }
     private var scale: CGFloat = 1
     var onChange: (() -> Void)?
     var onEditingChanged: (() -> Void)?
@@ -2219,6 +2222,19 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
       var r = b.getBoundingClientRect();
       return [Math.ceil(r.width), Math.ceil(r.height)];
     }
+    // 割刀（v12.17.13）：每個切點前面那一段排出來有多高（第一個是整段），用來把筆劃的高度對到真的行
+    async function measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline) {
+      var lines = text.split('\\n');
+      var out = [];
+      var full = await renderBox(text, width, fixed, size, color, bold, align, md, underline);
+      out.push(full[1]);
+      for (var i = 0; i < cuts.length; i++) {
+        var pre = lines.slice(0, cuts[i]).join('\\n');
+        var r = await renderBox(pre, width, fixed, size, color, bold, align, md, underline);
+        out.push(r[1]);
+      }
+      return out;
+    }
     </script></body></html>
     """
 
@@ -2276,6 +2292,33 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             }
             self.pump()
         }
+    }
+
+    /// 割刀用：量每個切點以前的高度（像素，跟整段的高度比就是比例）。網頁在排別的東西時先等一下
+    func measureCuts(_ r: Request, cuts: [Int]) async -> [CGFloat]? {
+        for _ in 0 ..< 80 {
+            if !busy, pageLoaded, webView != nil { break }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        guard !busy, pageLoaded, let web = ensureWebView() else { return nil }
+        busy = true
+        defer {
+            busy = false
+            pump()
+        }
+        let f = Self.scaleFactor
+        let layoutWidth = r.width * f
+        web.frame = CGRect(x: 0, y: Self.webTop, width: layoutWidth + 40, height: 3000)
+        let args: [String: Any] = [
+            "text": r.text, "cuts": cuts, "width": Double(layoutWidth), "fixed": r.fixed,
+            "size": Double(r.fontSize * f), "color": r.color, "bold": r.bold, "align": r.align, "md": r.markdown,
+            "underline": r.underline
+        ]
+        guard let value = try? await web.callAsyncJavaScript(
+            "return await measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline);",
+            arguments: args, in: nil, contentWorld: .page),
+              let arr = value as? [Any] else { return nil }
+        return arr.map { CGFloat(($0 as? NSNumber)?.doubleValue ?? 0) }
     }
 
     private func resetWebView() {

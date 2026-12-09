@@ -5952,6 +5952,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.history.undo()
             let pv2 = self.pageViews[page.id]
             let undone = pv2?.canvas.drawing.strokes.map { $0.renderBounds } ?? []
+            print("上一步後筆跡：\(undone.map { "(\(Int($0.midX)),\(Int($0.midY)))" })；原本 \(before.map { "(\(Int($0.midX)),\(Int($0.midY)))" })；存檔 \(Store.loadDrawing(page.id).strokes.map { Int($0.renderBounds.midX) })")
             let imgBack = self.model.images(of: page.id).first.map { abs($0.x - b.x) < 0.5 && abs($0.width - b.width) < 0.5 } ?? false
             out.append("上一步一次：圖回去 \(imgBack ? "是" : "否")、紅線回去 \(undone.count == 3 && abs(undone[0].midX - before[0].midX) < 0.5 ? "是" : "否")")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -6327,6 +6328,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         inkOnImageCancel()
         let inkU = inkUndo
         inkUndo = nil
+        if SelfTest.scene != nil { print("結束圖片選取：筆跡復原紀錄 \(inkU == nil ? "沒有" : "有 \(inkU!.original.strokes.count) 筆")") }
         proxyGroup = nil
         groupOutline.path = nil
         groupStart = [:]

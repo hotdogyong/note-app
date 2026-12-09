@@ -1658,7 +1658,8 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         // 放大時圖會被拉大：先畫 2 倍清楚一點（最長邊 4096 像素為限）
         let base = s * max(traitCollection.displayScale, 1)
         let px = max(rect.width, rect.height) * base
-        let imgScale = base * min(2, max(1, 4096 / max(px, 1)))
+        // 最長邊不超過 4096 像素（顯示卡上限 8192，超過 App 會被關掉）
+        let imgScale = min(base * min(2, max(1, 4096 / max(px, 1))), 4096 / max(rect.width, rect.height, 1))
         UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
             image = d.image(from: rect, scale: imgScale)
         }

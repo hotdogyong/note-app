@@ -6274,9 +6274,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 let d = PKDrawing(strokes: ink.indices.map { full.strokes[$0] })
                 let rect = ink.rect.insetBy(dx: -2, dy: -2)
                 let base = s * (window?.screen.scale ?? 2) * max(zoom, 1)
-                let px = max(rect.width, rect.height) * base
-                let scale = base * min(2, max(1, 4096 / max(px, 1)))
-                if SelfTest.scene != nil { print("筆跡預覽：範圍 \(rect)、倍數 \(scale)、zoom \(zoom)、s \(s)") }
+                // 最長邊不超過 4096 像素（v12.17.33：以前白板放大時倍數變 93、圖寬 16384 超過顯示卡上限，App 直接被關掉）
+                let scale = max(0.05, min(base, 4096 / max(rect.width, rect.height, 1)))
+                if SelfTest.scene != nil { print("筆跡預覽：範圍 \(rect)、倍數 \(scale)") }
                 var image = UIImage()
                 UITraitCollection(userInterfaceStyle: .light).performAsCurrent { image = d.image(from: rect, scale: scale) }
                 var hidden = full

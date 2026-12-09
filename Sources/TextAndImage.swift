@@ -627,6 +627,7 @@ final class ImageEditorView: UIView, EdgeDragging {
                 let nc = CGPoint(x: fixedCorner.x + d.x * k / 2, y: fixedCorner.y + d.y * k / 2)
                 box.x = nc.x - box.width / 2
                 box.y = nc.y - box.height / 2
+                host?.imageSnapScale(&box, fixed: fixedCorner)   // v12.17.25：放大縮小也出對齊線、吸過去
             case .rotate:
                 var angle = startBox.rotation + atan2(p.y - c.y, p.x - c.x) - startAngle
                 // 接近 0°、90°、180°、270° 自動對齊
@@ -713,6 +714,7 @@ final class ImageEditorView: UIView, EdgeDragging {
                 if g.state == .ended, modeAt(v) == pressed { host?.cardButton(index, box: box) }
                 return
             }
+            if pressed == .scale { host?.clearImageSnap() }
             if pressed == .move, let host = host {
                 if let snapped = host.imageSnapEnd(box, ended: g.state == .ended) {
                     box = snapped                             // 同寬（同高）、等比例、緊接著（v12.17.12）

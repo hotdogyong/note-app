@@ -270,6 +270,8 @@ enum SelfTest {
                 library.openNotebook = library.addBoard(in: nil, title: "圖片文字測試", width: 20 * 842, height: 20 * 595)
             case "linklabel":
                 library.openNotebook = library.addBoard(in: nil, title: "連線字測試", width: 20 * 842, height: 20 * 595)
+            case "imagescale":
+                library.openNotebook = library.addBoard(in: nil, title: "圖片縮放對齊", width: 20 * 842, height: 20 * 595)
             case "imagesnap":
                 library.openNotebook = library.addBoard(in: nil, title: "圖片吸附測試", width: 20 * 842, height: 20 * 595)
             case "textsplit":
@@ -424,6 +426,13 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
                 view?.selfTestLinkLabel { show($0) }
+            }
+            return
+        }
+        if scene == "imagescale", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                view?.selfTestImageScale { show($0) }
             }
             return
         }

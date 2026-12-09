@@ -1,2 +1,3 @@
 board
-linklabel
+imagescale
+imagesnap

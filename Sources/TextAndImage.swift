@@ -260,8 +260,12 @@ final class ImageEditorView: UIView, EdgeDragging {
         bar.layer.cornerRadius = 22
         // 第一個：固定（鎖住後不能移動、縮放、旋轉，再按一次解開）
         if isGroupProxy {
-            // 整組：拆開、刪除整組
+            // 整組：拆開、拷貝、剪下、複製一份、疊放、刪除整組（v12.17.27）
             for (symbol, tint, action) in [("rectangle.badge.minus", UIColor.systemTeal, { [weak self] in self?.host?.ungroupWholeGroup() }),
+                                           ("doc.on.doc", UIColor.white, { [weak self] in self?.host?.copyWholeGroup(cut: false) }),
+                                           ("scissors", UIColor.white, { [weak self] in self?.host?.copyWholeGroup(cut: true) }),
+                                           ("plus.square.on.square", UIColor.white, { [weak self] in self?.host?.duplicateWholeGroup() }),
+                                           ("square.3.layers.3d", UIColor.white, { [weak self] in self?.host?.toggleWholeGroupLayer() }),
                                            ("trash", UIColor.systemRed, { [weak self] in self?.host?.deleteWholeGroup() })] as [(String, UIColor, () -> Void)] {
                 let b = UIButton(type: .system)
                 b.setImage(UIImage(systemName: symbol), for: .normal)
@@ -1544,7 +1548,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private var handles: [UIView] = []           // 四個角：0 左上、1 右上、2 右下、3 左下
     private var resizeStart: TextBox?
     private let handleYield = ScrollYield()
-    var onResize: ((CGFloat, CGFloat) -> Void)?  // 拖角時：新的 x、新的寬度（頁面座標）
+    var onResize: ((CGFloat, CGFloat, Bool) -> Void)?  // 拖角時：新的 x、新的寬度（頁面座標）、拖的是右邊嗎
+    var onResizeEnd: (() -> Void)?
 
     private func makeHandles() {
         guard handles.isEmpty else { return }
@@ -1608,13 +1613,14 @@ final class TextBoxView: UIView, UITextViewDelegate {
             let dx = g.translation(in: sv).x / s
             let minW: CGFloat = 16
             if i == 1 || i == 2 {
-                onResize?(start.x, max(minW, min(start.width + dx, pageWidth - start.x - 8 - Self.insetX * 2)))
+                onResize?(start.x, max(minW, min(start.width + dx, pageWidth - start.x - 8 - Self.insetX * 2)), true)
             } else {
                 let newX = min(max(start.x + dx, 0), start.x + start.width - minW)
-                onResize?(newX, start.width + (start.x - newX))
+                onResize?(newX, start.width + (start.x - newX), false)
             }
         default:
             resizeStart = nil
+            onResizeEnd?()
         }
     }
 

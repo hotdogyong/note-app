@@ -172,3 +172,233 @@ struct ImageTextSheet: View {
         }
     }
 }
+
+// MARK: - 自己做的圖上選字（v12.17.30，使用者：長壓滑過去那行就選起來，再出現拷貝）
+// 系統的原況文字層在白板上一直搶不到手指（畫布、捲動、長按都在它上面或旁邊），改成自己來：
+// Vision 找出每一個字的位置（背景先做好、一個檔案一次），長按圖片 → 選到手指下面那個字，拖曳 → 延伸（可以跨行），放手 → 拷貝、全選。
+
+/// 圖上的一個字：位置是佔整張圖的比例（左上角是 0,0）
+struct ImageGlyph: Sendable {
+    let ch: String
+    let r: CGRect
+}
+
+enum ImageGlyphReader {
+    /// 每一行的每一個字（由上而下）
+    nonisolated static func read(_ cg: CGImage) -> [[ImageGlyph]] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.recognitionLanguages = ["zh-Hant", "en-US"]
+        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+        do { try handler.perform([request]) } catch { return [] }
+        var lines: [[ImageGlyph]] = []
+        for o in request.results ?? [] {
+            guard let cand = o.topCandidates(1).first, !cand.string.isEmpty else { continue }
+            let s = cand.string
+            let lb = o.boundingBox
+            let line = CGRect(x: lb.minX, y: 1 - lb.maxY, width: lb.width, height: lb.height)
+            var glyphs: [ImageGlyph] = []
+            var i = s.startIndex
+            while i < s.endIndex {
+                let j = s.index(after: i)
+                var r: CGRect?
+                if let b = (try? cand.boundingBox(for: i..<j))?.boundingBox {
+                    r = CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height)
+                }
+                glyphs.append(ImageGlyph(ch: String(s[i..<j]), r: r ?? .null))
+                i = j
+            }
+            // 有的字拿不到位置、或每個字都回整行（中文常這樣）→ 照字寬比例平均分（中文 1、英數 0.55、空白 0.35）
+            let n = glyphs.count
+            let wide = glyphs.filter { !$0.r.isNull && $0.r.width > line.width * 0.6 }.count
+            if n > 1, glyphs.contains(where: { $0.r.isNull }) || wide > n / 2 {
+                func weight(_ c: String) -> CGFloat {
+                    guard let u = c.unicodeScalars.first else { return 1 }
+                    if c == " " { return 0.35 }
+                    return u.isASCII ? 0.55 : 1
+                }
+                let total = glyphs.reduce(0) { $0 + weight($1.ch) }
+                var x = line.minX
+                glyphs = glyphs.map { g in
+                    let w = line.width * weight(g.ch) / max(total, 0.001)
+                    defer { x += w }
+                    return ImageGlyph(ch: g.ch, r: CGRect(x: x, y: line.minY, width: w, height: line.height))
+                }
+            } else if n == 1, glyphs[0].r.isNull {
+                glyphs = [ImageGlyph(ch: glyphs[0].ch, r: line)]
+            }
+            lines.append(glyphs)
+        }
+        func box(_ l: [ImageGlyph]) -> CGRect { l.reduce(CGRect.null) { $0.union($1.r) } }
+        return lines.sorted { a, b in
+            let ra = box(a), rb = box(b)
+            return abs(ra.midY - rb.midY) > min(ra.height, rb.height) / 2 ? ra.midY < rb.midY : ra.minX < rb.minX
+        }
+    }
+}
+
+/// 每個圖檔辨識一次（背景、一次一張）
+@MainActor
+enum ImageGlyphCache {
+    private static var done: [String: [[ImageGlyph]]] = [:]
+    private static var waiting: [String: [([[ImageGlyph]]) -> Void]] = [:]
+    private static var queue: [(String, URL)] = []
+    private static var running = false
+
+    static func cached(_ file: String) -> [[ImageGlyph]]? { done[file] }
+
+    static func read(file: String, url: URL, _ got: (([[ImageGlyph]]) -> Void)? = nil) {
+        if let d = done[file] { got?(d); return }
+        if let got = got { waiting[file, default: []].append(got) }
+        if queue.contains(where: { $0.0 == file }) { return }
+        queue.append((file, url))
+        next()
+    }
+
+    private static func next() {
+        guard !running, !queue.isEmpty else { return }
+        running = true
+        let (file, url) = queue.removeFirst()
+        Task.detached(priority: .utility) {
+            var result: [[ImageGlyph]] = []
+            if let image = UIImage(contentsOfFile: url.path), let cg = image.cgImage {
+                result = ImageGlyphReader.read(cg)
+            }
+            await MainActor.run {
+                done[file] = result
+                running = false
+                for f in waiting.removeValue(forKey: file) ?? [] { f(result) }
+                next()
+            }
+        }
+    }
+}
+
+/// 一次選字：選在哪張圖、從哪個字到哪個字；反白畫在圖片上
+@MainActor
+final class ImageTextSelection {
+    typealias Caret = (line: Int, index: Int)
+    let boxID: UUID
+    weak var view: UIView?
+    let lines: [[ImageGlyph]]
+    var anchor: Caret
+    var focus: Caret
+    private let layer = CAShapeLayer()
+
+    init?(view: UIView, boxID: UUID, lines: [[ImageGlyph]], at p: CGPoint) {
+        self.view = view
+        self.boxID = boxID
+        self.lines = lines.filter { !$0.isEmpty }
+        guard !self.lines.isEmpty else { return nil }
+        anchor = (0, 0)
+        focus = (0, 0)
+        guard let c = Self.charAt(p, in: view.bounds.size, lines: self.lines) else { return nil }
+        anchor = (c.line, c.index)
+        focus = (c.line, c.index + 1)
+        layer.fillColor = UIColor.systemBlue.withAlphaComponent(0.32).cgColor
+        layer.strokeColor = UIColor.systemBlue.withAlphaComponent(0.8).cgColor
+        layer.lineWidth = 1
+        layer.zPosition = 5
+        view.layer.addSublayer(layer)
+        redraw()
+    }
+
+    private static func lineBox(_ l: [ImageGlyph]) -> CGRect { l.reduce(CGRect.null) { $0.union($1.r) } }
+
+    /// 手指下面（或最近）的那一行
+    private static func lineAt(_ n: CGPoint, lines: [[ImageGlyph]]) -> Int {
+        var best = 0
+        var bestD = CGFloat.greatestFiniteMagnitude
+        for (i, l) in lines.enumerated() {
+            let r = lineBox(l)
+            let dy = n.y < r.minY ? r.minY - n.y : (n.y > r.maxY ? n.y - r.maxY : 0)
+            let dx = n.x < r.minX ? r.minX - n.x : (n.x > r.maxX ? n.x - r.maxX : 0)
+            let d = dy * 4 + dx
+            if d < bestD { bestD = d; best = i }
+        }
+        return best
+    }
+
+    /// 長按時手指下面的字（離字太遠＝nil，不開始選）
+    static func charAt(_ p: CGPoint, in size: CGSize, lines: [[ImageGlyph]]) -> Caret? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let n = CGPoint(x: p.x / size.width, y: p.y / size.height)
+        let li = lineAt(n, lines: lines)
+        let r = lineBox(lines[li])
+        let pad = r.height * 0.8
+        guard r.insetBy(dx: -pad, dy: -pad).contains(n) else { return nil }
+        let i = lines[li].firstIndex { $0.r.maxX >= n.x } ?? lines[li].count - 1
+        return (li, i)
+    }
+
+    /// 拖曳中：游標停在哪兩個字中間
+    func caret(at p: CGPoint) -> Caret {
+        guard let v = view, v.bounds.width > 0 else { return focus }
+        let n = CGPoint(x: p.x / v.bounds.width, y: p.y / v.bounds.height)
+        let li = Self.lineAt(n, lines: lines)
+        let i = lines[li].filter { $0.r.midX < n.x }.count
+        return (li, i)
+    }
+
+    func extend(to p: CGPoint) {
+        var c = caret(at: p)
+        // 往回拖越過起點：起點那個字也要留著
+        if c.line == anchor.line, c.index == anchor.index { c.index = anchor.index + 1 }
+        focus = c
+        redraw()
+    }
+
+    private var range: (Caret, Caret) {
+        let a = anchor, f = focus
+        if f.line < a.line || (f.line == a.line && f.index < a.index) {
+            return (f, (a.line, min(a.index + 1, lines[a.line].count)))
+        }
+        return (a, f)
+    }
+
+    func selectAll() {
+        anchor = (0, 0)
+        focus = (lines.count - 1, lines[lines.count - 1].count)
+        redraw()
+    }
+
+    var text: String {
+        let (lo, hi) = range
+        var parts: [String] = []
+        for l in lo.line ... hi.line {
+            let s = l == lo.line ? lo.index : 0
+            let e = l == hi.line ? hi.index : lines[l].count
+            guard s < e else { continue }
+            parts.append(lines[l][s ..< e].map { $0.ch }.joined())
+        }
+        return parts.joined(separator: "\n")
+    }
+
+    /// 反白的範圍（圖片的座標）
+    var rects: [CGRect] {
+        guard let v = view else { return [] }
+        let (lo, hi) = range
+        var out: [CGRect] = []
+        for l in lo.line ... hi.line {
+            let s = l == lo.line ? lo.index : 0
+            let e = l == hi.line ? hi.index : lines[l].count
+            guard s < e else { continue }
+            let r = lines[l][s ..< e].reduce(CGRect.null) { $0.union($1.r) }
+            out.append(CGRect(x: r.minX * v.bounds.width, y: r.minY * v.bounds.height,
+                              width: r.width * v.bounds.width, height: r.height * v.bounds.height).insetBy(dx: -1.5, dy: -2))
+        }
+        return out
+    }
+
+    func redraw() {
+        let path = UIBezierPath()
+        for r in rects { path.append(UIBezierPath(roundedRect: r, cornerRadius: 3)) }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.path = path.cgPath
+        CATransaction.commit()
+    }
+
+    func remove() { layer.removeFromSuperlayer() }
+}

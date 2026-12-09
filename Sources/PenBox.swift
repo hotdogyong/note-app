@@ -777,11 +777,7 @@ struct PenBoxView: View {
             if !box.collapsed {
                 if box.reversed {
                     // 反轉：橡皮擦、套索、紙膠帶 → 粗細 → 筆
-                    eraserButton
-                    lassoButton
-                    toolButton(.tape, symbol: "bandage")
-                    toolButton(.cutter, symbol: "scissors")
-                    if box.onBoard { toolButton(.frame, symbol: "rectangle.dashed") }
+                    toolScroller
                     groupDivider
                     widthButton
                     penGroup
@@ -789,11 +785,7 @@ struct PenBoxView: View {
                     penGroup
                     widthButton
                     groupDivider
-                    eraserButton
-                    lassoButton
-                    toolButton(.tape, symbol: "bandage")          // 紙膠帶
-                    toolButton(.cutter, symbol: "scissors")       // 割刀：劃開文字方塊（v12.17.12）
-                    if box.onBoard { toolButton(.frame, symbol: "rectangle.dashed") }   // 區塊（白板）
+                    toolScroller
                 }
             }
         }
@@ -824,6 +816,36 @@ struct PenBoxView: View {
 
     /// 筆盒上最多直接排幾支筆；超過的用滑的（v12.11.0：以前筆越加筆盒越長）
     static let visiblePens = 10
+    /// 下面那一段工具（橡皮擦、套索、紙膠帶、割刀、區塊）直接排 3 個，其他用滑的
+    /// （v12.17.30，使用者：工具列太長把左下角的 100% 遮住了）
+    static let visibleTools = 3
+
+    @ViewBuilder
+    private var toolButtons: some View {
+        eraserButton.id(PenSelection.eraser)
+        lassoButton.id(PenSelection.lasso)
+        toolButton(.tape, symbol: "bandage").id(PenSelection.tape)          // 紙膠帶
+        toolButton(.cutter, symbol: "scissors").id(PenSelection.cutter)     // 割刀：劃開文字方塊（v12.17.12）
+        if box.onBoard { toolButton(.frame, symbol: "rectangle.dashed").id(PenSelection.frame) }   // 區塊（白板）
+    }
+
+    private var toolScroller: some View {
+        let vertical = box.dock.isVertical
+        let length = CGFloat(Self.visibleTools) * 44 - 4 + 18          // 露出第 4 個的一小截，看得出來可以滑
+        let cross: Edge.Set = vertical ? .horizontal : .vertical
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        return ScrollViewReader { proxy in
+            ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
+                layout { toolButtons }
+                    .padding(cross, 8)
+            }
+            .frame(width: vertical ? 56 : length, height: vertical ? length : 56)
+            .padding(cross, -8)
+            .onChange(of: box.selection) { _, selection in               // 選到下面看不到的工具：捲過去
+                withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(selection) }
+            }
+        }
+    }
 
     @ViewBuilder
     private var penButtons: some View {

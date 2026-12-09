@@ -44,6 +44,36 @@ enum ImageSnap {
         return best.map { ($0.rect, $0.target) }
     }
 
+    /// 縮放時的對齊（v12.17.25）：對角固定，拖的那個角的橫、直兩條邊靠近別的東西的邊或中線 → 等比例調成剛好對齊
+    static func alignScale(_ m: CGRect, fixed f: CGPoint, others: [CGRect], threshold t: CGFloat) -> (rect: CGRect, lines: [(CGPoint, CGPoint)]) {
+        let mc = CGPoint(x: f.x == m.minX ? m.maxX : m.minX, y: f.y == m.minY ? m.maxY : m.minY)
+        let ratio = m.height / max(m.width, 0.001)
+        var best: (d: CGFloat, width: CGFloat)?
+        for r in others {
+            for b in [r.minX, r.midX, r.maxX] where abs(mc.x - b) < t && abs(b - f.x) > 20 && (b - f.x) * (mc.x - f.x) > 0 {
+                if best == nil || abs(mc.x - b) < best!.d { best = (abs(mc.x - b), abs(b - f.x)) }
+            }
+            for b in [r.minY, r.midY, r.maxY] where abs(mc.y - b) < t && abs(b - f.y) > 20 && (b - f.y) * (mc.y - f.y) > 0 {
+                if best == nil || abs(mc.y - b) < best!.d { best = (abs(mc.y - b), abs(b - f.y) / ratio) }
+            }
+        }
+        var out = m
+        if let b = best {
+            let w = b.width, h = w * ratio
+            out = CGRect(x: mc.x > f.x ? f.x : f.x - w, y: mc.y > f.y ? f.y : f.y - h, width: w, height: h)
+        }
+        // 畫線：調好之後拖的那個角的兩條邊，跟哪個東西剛好對齊就畫
+        let nc = CGPoint(x: mc.x > f.x ? out.maxX : out.minX, y: mc.y > f.y ? out.maxY : out.minY)
+        var lines: [(CGPoint, CGPoint)] = []
+        if let r = others.first(where: { o in [o.minX, o.midX, o.maxX].contains { abs($0 - nc.x) < 0.5 } }) {
+            lines.append((CGPoint(x: nc.x, y: min(out.minY, r.minY) - 12), CGPoint(x: nc.x, y: max(out.maxY, r.maxY) + 12)))
+        }
+        if let r = others.first(where: { o in [o.minY, o.midY, o.maxY].contains { abs($0 - nc.y) < 0.5 } }) {
+            lines.append((CGPoint(x: min(out.minX, r.minX) - 12, y: nc.y), CGPoint(x: max(out.maxX, r.maxX) + 12, y: nc.y)))
+        }
+        return (out, lines)
+    }
+
     /// 一般對齊：要平移多少、要畫哪幾條細線（線的兩端，頁面座標）
     static func align(_ m: CGRect, others: [CGRect], threshold t: CGFloat) -> (dx: CGFloat, dy: CGFloat, lines: [(CGPoint, CGPoint)]) {
         var bestX: (d: CGFloat, shift: CGFloat, at: CGFloat, r: CGRect)?

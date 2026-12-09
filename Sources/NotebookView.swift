@@ -5453,6 +5453,42 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         showMessage("rectangle.badge.minus", "拆開了：這張不再跟著那一組動")
     }
 
+    /// 拉角放大縮小（v12.17.25，使用者：圖片放大的時候也要有輔助線）：拖的那個角對齊別張圖、文字方塊的邊或中線
+    func imageSnapScale(_ box: inout ImageBox, fixed: CGPoint) {
+        guard ImageSnap.enabled, let pv = imageEditor?.pageView, box.rotation == 0, !box.isMini else { clearImageSnap(); return }
+        let k = pagePerScreenPoint(pv)
+        let group = box.file == ImageBox.groupProxyFile ? proxyGroup?.gid : box.groupID
+        let others = model.images(of: pv.page.id).filter {
+            $0.id != box.id && $0.rotation == 0 && !$0.isMini && (group == nil || $0.groupID != group)
+        }.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let texts = pv.textViews.values.filter { !$0.isHidden }.map { v -> CGRect in
+            let f = v.frame
+            return CGRect(x: f.minX / s, y: f.minY / s, width: f.width / s, height: f.height / s)
+        }
+        let m = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+        let a = ImageSnap.alignScale(m, fixed: fixed, others: others + texts, threshold: 8 * k)
+        box.x = a.rect.minX; box.y = a.rect.minY; box.width = a.rect.width; box.height = a.rect.height
+        lastScaleGuides = a.lines.count
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        snapLayer.path = nil
+        pendingSnap = nil
+        if a.lines.isEmpty {
+            guideLayer.path = nil
+        } else {
+            if guideLayer.superlayer == nil { layer.addSublayer(guideLayer) }
+            let path = UIBezierPath()
+            for line in a.lines {
+                path.move(to: screenPoint(line.0, in: pv))
+                path.addLine(to: screenPoint(line.1, in: pv))
+            }
+            guideLayer.path = path.cgPath
+        }
+        CATransaction.commit()
+    }
+    var lastScaleGuides = 0
+
     func clearImageSnap() {
         pendingSnap = nil
         pendingSnapTarget = nil
@@ -5672,6 +5708,49 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             out.append(String(format: "左邊：%.1f、%.1f、%.1f", r[0].x, r[1].x, r[2].x))
             out.append(String(format: "比例：%.4f、%.4f（16:9 = 0.5625）", r[1].height / r[1].width, r[2].height / r[2].width))
         }
+        done(out.joined(separator: "\n"))
+    }
+
+    /// 場景 imagescale（v12.17.25）：左邊一張大圖，右邊一張小圖；拉小圖右下角，下緣離大圖下緣 5 點 → 吸到剛好對齊、出輔助線
+    func selfTestImageScale(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        var boxes: [ImageBox] = []
+        for (i, c) in [UIColor.systemTeal, .systemOrange].enumerated() {
+            let img = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 900)).image { ctx in
+                c.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 1600, height: 900))
+                ("圖 \(i + 1)" as NSString).draw(at: CGPoint(x: 80, y: 360), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 160), .foregroundColor: UIColor.white])
+            }
+            guard let file = Store.saveImage(img, pageID: page.id) else { continue }
+            var b = ImageBox(file: file)
+            b.width = i == 0 ? 480 : 240
+            b.height = b.width * 9 / 16
+            b.x = visible.minX + 80 + CGFloat(i) * 540
+            b.y = visible.minY + 160
+            boxes.append(b)
+        }
+        guard boxes.count == 2 else { done("圖存不了"); return }
+        model.setImages(boxes, pageID: page.id)
+        pv.syncImages(boxes)
+        let big = boxes[0]
+        selectImage(boxes[1], on: pv)
+        // 左上角固定，拉到下緣比大圖下緣高 5 點
+        var b = boxes[1]
+        let fixed = CGPoint(x: b.x, y: b.y)
+        let wantH = big.y + big.height - 5 - b.y
+        b.height = wantH; b.width = wantH * 16 / 9
+        imageSnapScale(&b, fixed: fixed)
+        imageEdited(b, commit: true)
+        endImageSelection()
+        if let now = model.images(of: page.id).first(where: { $0.id == b.id }) {
+            selectImage(now, on: pv)
+            var again = now
+            imageSnapScale(&again, fixed: fixed)   // 截圖看得到輔助線
+        }
+        let bottom = b.y + b.height, bigBottom = big.y + big.height
+        var out = [String(format: "拉角放大：下緣 %.1f、大圖下緣 %.1f（差 %.1f，應該 0）", bottom, bigBottom, bottom - bigBottom)]
+        out.append(String(format: "比例 %.4f（16:9 = 0.5625）；左上角沒動：%@", b.height / b.width, (b.x == fixed.x && b.y == fixed.y) ? "是" : "否"))
+        out.append("輔助線：\(lastScaleGuides) 條（應該至少 1 條）")
         done(out.joined(separator: "\n"))
     }
 

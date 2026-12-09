@@ -4753,6 +4753,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let editor = ImageEditorView(box: box, pageView: pv, host: self)
         pv.addSubview(editor)
         imageEditor = editor
+        refreshGroupOutline(box)
         // 拖到別頁時圖片不會被蓋住（v12.16.2）：這一頁放到這一列最上層，這一列放到所有列最上層
         if !isBoard, let rv = pv.superview {
             rv.bringSubviewToFront(pv)
@@ -4792,6 +4793,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return l
     }()
     private var pendingSnap: CGRect?
+    private var pendingSnapTarget: UUID?
+    private var groupStart: [UUID: ImageBox] = [:]          // 拖、縮放一組時：其他張開始時的樣子
+    private let groupOutline: CAShapeLayer = {
+        let l = CAShapeLayer()
+        l.strokeColor = UIColor.systemTeal.cgColor
+        l.fillColor = nil
+        l.lineWidth = 1.5
+        l.lineDashPattern = [5, 4]
+        l.zPosition = 49
+        return l
+    }()
 
     /// 頁面座標 → 這個畫面
     private func screenRect(_ r: CGRect, in pv: NotePageView) -> CGRect {
@@ -4815,11 +4827,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func imageSnapMove(_ box: inout ImageBox) {
         guard ImageSnap.enabled, let pv = imageEditor?.pageView, box.rotation == 0, !box.isMini else { clearImageSnap(); return }
         let k = pagePerScreenPoint(pv)
-        let others = model.images(of: pv.page.id).filter { $0.id != box.id && $0.rotation == 0 && !$0.isMini }
-            .map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+        let group = box.groupID
+        let candidates = model.images(of: pv.page.id).filter {
+            $0.id != box.id && $0.rotation == 0 && !$0.isMini && (group == nil || $0.groupID != group)
+        }
+        let others = candidates.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
         let m = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
-        if let hit = ImageSnap.attach(m, others: others, threshold: 40 * k, gap: ImageSnap.gap * pageScaleFactor(pv.page.spec)) {
+        // 拖的是一組（還有別張跟著動）：只對齊，不接（接上會縮放，整組對不起來）
+        let dragsGroup = !groupStart.isEmpty
+        if !dragsGroup, let hit = ImageSnap.attach(m, others: others, threshold: 40 * k, gap: ImageSnap.gap * pageScaleFactor(pv.page.spec)) {
             pendingSnap = hit.rect
+            pendingSnapTarget = candidates.first { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) == hit.target }?.id
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             if snapLayer.superlayer == nil { layer.addSublayer(snapLayer) }
@@ -4859,6 +4877,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 放手：有藍框就變成那個位置大小（同寬或同高、等比例）；回傳 nil＝不用改
     func imageSnapEnd(_ box: ImageBox, ended: Bool) -> ImageBox? {
         let target = pendingSnap
+        let targetID = pendingSnapTarget
         clearImageSnap()
         guard ended, let r = target else { return nil }
         var b = box
@@ -4866,11 +4885,103 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         b.y = r.minY
         b.width = r.width
         b.height = r.height
+        // 接上＝變成同一組（v12.17.12）：接到一組裡的哪一張，就加入那一組
+        if let tid = targetID, let pv = imageEditor?.pageView {
+            var images = model.images(of: pv.page.id)
+            if let ti = images.firstIndex(where: { $0.id == tid }) {
+                let gid = images[ti].groupID ?? UUID()
+                images[ti].groupID = gid
+                b.groupID = gid
+                if let mi = images.firstIndex(where: { $0.id == b.id }) { images[mi] = b }
+                model.setImages(images, pageID: pv.page.id)
+                pv.syncImages(images)
+                showMessage("rectangle.split.1x2", "接起來了，變成一組（拖一張整組一起動；工具列可以拆開）")
+                DispatchQueue.main.async { [weak self] in self?.refreshGroupOutline(b) }
+            }
+        }
         return b
+    }
+
+    // MARK: 一組圖片（v12.17.12）
+
+    func imageGroupBegin(_ box: ImageBox) {
+        groupStart = [:]
+        guard let gid = box.groupID, let pv = imageEditor?.pageView else { return }
+        for m in model.images(of: pv.page.id) where m.groupID == gid && m.id != box.id { groupStart[m.id] = m }
+    }
+
+    /// 拖或縮放一組裡的一張：其他張跟著平移（或對同一個固定角等比例縮放）
+    func imageGroupFollow(start: ImageBox, now: ImageBox, anchor: CGPoint?, commit: Bool) {
+        guard let pv = imageEditor?.pageView else { return }
+        if !groupStart.isEmpty {
+            var moved: [ImageBox] = []
+            for (_, m0) in groupStart {
+                var m = m0
+                if let f = anchor, start.width > 0.001 {
+                    let k = now.width / start.width
+                    m.x = f.x + (m0.x - f.x) * k
+                    m.y = f.y + (m0.y - f.y) * k
+                    m.width = m0.width * k
+                    m.height = m0.height * k
+                } else {
+                    m.x = m0.x + now.x - start.x
+                    m.y = m0.y + now.y - start.y
+                }
+                moved.append(m)
+            }
+            if commit {
+                var images = model.images(of: pv.page.id)
+                for m in moved { if let i = images.firstIndex(where: { $0.id == m.id }) { images[i] = m } }
+                model.setImages(images, pageID: pv.page.id)
+                pv.syncImages(images)
+            } else {
+                for m in moved { pv.layoutImage(m) }
+            }
+        }
+        if commit { groupStart = [:] }
+        refreshGroupOutline(now, live: commit ? nil : groupStart.isEmpty ? nil : (start, now, anchor))
+    }
+
+    /// 選取框框住整組（細的藍綠虛線）
+    func refreshGroupOutline(_ box: ImageBox?, live: (ImageBox, ImageBox, CGPoint?)? = nil) {
+        guard let b = box, let gid = b.groupID, let pv = imageEditor?.pageView else { groupOutline.path = nil; return }
+        var union = CGRect(x: b.x, y: b.y, width: b.width, height: b.height)
+        for m in model.images(of: pv.page.id) where m.groupID == gid && m.id != b.id {
+            var r = CGRect(x: m.x, y: m.y, width: m.width, height: m.height)
+            if let lv = live, let m0 = groupStart[m.id] {
+                let start = lv.0, now = lv.1
+                if let f = lv.2, start.width > 0.001 {
+                    let k = now.width / start.width
+                    r = CGRect(x: f.x + (m0.x - f.x) * k, y: f.y + (m0.y - f.y) * k, width: m0.width * k, height: m0.height * k)
+                } else {
+                    r = CGRect(x: m0.x + now.x - start.x, y: m0.y + now.y - start.y, width: m0.width, height: m0.height)
+                }
+            }
+            union = union.union(r)
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if groupOutline.superlayer == nil { layer.addSublayer(groupOutline) }
+        groupOutline.path = UIBezierPath(rect: screenRect(union, in: pv).insetBy(dx: -6, dy: -6)).cgPath
+        CATransaction.commit()
+    }
+
+    /// 圖片工具列的「拆開」：這張離開這一組（剩一張的組也解散）
+    func ungroupImage() {
+        guard let editor = imageEditor, let pv = editor.pageView, let gid = editor.box.groupID else { return }
+        var images = model.images(of: pv.page.id)
+        if let i = images.firstIndex(where: { $0.id == editor.box.id }) { images[i].groupID = nil }
+        let rest = images.indices.filter { images[$0].groupID == gid }
+        if rest.count == 1 { images[rest[0]].groupID = nil }
+        model.setImages(images, pageID: pv.page.id)
+        pv.syncImages(images)
+        if let mine = images.first(where: { $0.id == editor.box.id }) { selectImage(mine, on: pv) }
+        showMessage("rectangle.badge.minus", "拆開了：這張不再跟著那一組動")
     }
 
     func clearImageSnap() {
         pendingSnap = nil
+        pendingSnapTarget = nil
         snapLayer.path = nil
         guideLayer.path = nil
     }
@@ -4955,7 +5066,26 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             imageEdited(snapped, commit: true)
             endImageSelection()
         }
-        let final = model.images(of: page.id)
+        // 接好後拖第一張往右 100、往下 50：三張要一起動
+        let beforeDrag = model.images(of: page.id)
+        if let first = beforeDrag.first(where: { $0.id == boxes[0].id }) {
+            selectImage(first, on: pv)
+            imageGroupBegin(first)
+            var moved = first
+            moved.x += 100
+            moved.y += 50
+            imageEdited(moved, commit: true)
+            imageGroupFollow(start: first, now: moved, anchor: nil, commit: true)
+            endImageSelection()
+        }
+        let afterDrag = model.images(of: page.id)
+        let shifted = boxes.map { b -> String in
+            guard let a = beforeDrag.first(where: { $0.id == b.id }), let c = afterDrag.first(where: { $0.id == b.id }) else { return "?" }
+            return String(format: "(%.0f,%.0f)", c.x - a.x, c.y - a.y)
+        }
+        out.append("同一組：\(Set(afterDrag.compactMap { $0.groupID }).count == 1 && afterDrag.allSatisfy { $0.groupID != nil } ? "是" : "不是")；拖第一張後每張移動 \(shifted.joined(separator: "、"))（應該都 (100,50)）")
+        if let any = afterDrag.first(where: { $0.id == boxes[1].id }) { selectImage(any, on: pv) }   // 截圖看整組的虛線框
+        let final = afterDrag
         let r = boxes.compactMap { b in final.first { $0.id == b.id } }
         if r.count == 3 {
             out.append(String(format: "寬度：%.1f、%.1f、%.1f（應該都一樣）", r[0].width, r[1].width, r[2].width))
@@ -4968,6 +5098,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 結束圖片選取：這段期間的改動合成一步復原
     func endImageSelection() {
+        groupOutline.path = nil
+        groupStart = [:]
         if let editor = imageEditor {
             editor.removeFromSuperview()
             imageEditor = nil
@@ -5106,6 +5238,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         copy.x += 20
         copy.y += 20
         var images = model.images(of: pv.page.id)
+        // 一組（v12.17.12）：整組一起複製，變成新的一組
+        if let gid = editor.box.groupID {
+            let newGroup = UUID()
+            copy.groupID = newGroup
+            for m in images where m.groupID == gid && m.id != editor.box.id {
+                var c = m
+                c.id = UUID()
+                c.groupID = newGroup
+                c.x += 20
+                c.y += 20
+                images.append(c)
+            }
+        }
         images.append(copy)
         model.setImages(images, pageID: pv.page.id)
         pv.syncImages(images)

@@ -130,6 +130,10 @@
 
 ## 7. 目前狀態（2026-12-09）
 
+- **v12.17.17**：白板、筆記本放大後圖片糊（使用者：AI 回覆的截圖字邊緣糊）→ `ImageDisplay.pixelSize(box, factor:)` 照實際螢幕像素（長邊 × `NotePageView.screenPixelFactor()` × 1.25）取級距 256～4096；`finishZoom`、`didMoveToWindow` 呼叫 `refreshImageResolution()` 在背景重新解碼（舊圖先留著，縮小不降）。場景 `imagesharp`。
+- **v12.17.16 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.16.ipa`**：語音 AI 整理（`VoicePolish.swift`：Foundation Models `@Generable PolishedSentence`、詞庫放 instructions、3 秒逾時、不能用的原因在膠囊提示一次並退回規則；先放淡色字，整理好再換掉）；從修改學（`VoiceLearn.record/suggestion/ask`，編輯結束比對 1～8 字的替換，好＝加進詞庫、不要＝記住不再問）；從筆記學（App 進背景一天一次掃「中文（英文）」和 Markdown 標題 → `voiceAutoTerms`，跟使用者詞庫分開，詞庫畫面可看、重新掃描、清掉）。詞庫畫面有「AI 整理語音」開關。模擬器沒有 Apple 智慧（模型還在下載）→ 退回規則正常。場景 `voicepolish`。**實機要測：Apple 智慧的繁中品質、速度（3 秒內）、改口、贅字。**
+- **v12.17.15 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.15.ipa`**：口述數學式轉 LaTeX（`SpokenMath.swift`：規則解析，要有英文／希臘字母或阿拉伯數字＋運算、整段能解析才轉；開關 `voiceMathLaTeX`）；預設詞庫 `tools/voice_terms.txt`（bundle 資源，`VoiceWords.ensureDefaults` 依 `defaultsVersion` 合併一次；改了檔案要把版本加一）；設定加「語音詞庫」；連線 GET／PUT `/voice/words`（text、add、remove、mathLaTeX），noteapp.py `voice`、連接器 1.3.0（notes_voice_words、notes_voice_words_update）。SpeechTranscriber 本來就有用 contextualStrings。場景 `voicemath`。
+
 - **v12.17.14 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.14.ipa`**（含 v12.17.13，沒單獨給使用者裝）：
   - 貼上 AI 回覆（使用者：多餘空行、標題層級沒了）：`HTMLListText.convert` 遇到 h1～h6、strong／b、em／i、code、pre、hr、blockquote、KaTeX 也自己轉成 Markdown（KaTeX 取 `<annotation encoding="application/x-tex">`，`.katex-display` 包 $$，`.katex-html` 排好的字丟掉；條列用「- 」）；`tidyBlankLines`（只有空白的行＝空行、連續留一行、頭尾拿掉，``` 和 $$ 裡不動）用在網頁、RTF、純文字三條路；`wantsMarkdown`（表格、# 標題、**粗體**、---、> 、```）→ 新方塊或貼進的方塊打開 Markdown。場景 `pastehtml`。
   - Claude 連線補齊修改（見 5.1）。

@@ -204,7 +204,7 @@ enum SelfTest {
                 }
             case "markdown":
                 library.openNotebook = library.addMarkdownNotebook(in: nil)
-            case "lod22", "lod8", "selresize":
+            case "lod22", "lod8", "selresize", "pinchjump":
                 // v12.17.8（照 Heptabase）：大白板縮小：字太小畫灰條、區塊標題不被擠掉、縮很小時筆跡用圖；大標題縮小不換行
                 let meta = library.addBoard(in: nil, title: "縮放測試白板", width: 100 * 842, height: 100 * 595)
                 var data = Store.loadNotebook(meta.id)
@@ -256,6 +256,8 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
             case "pastetable":
                 library.openNotebook = library.addNotebook(in: nil, title: "貼上測試")
+            case "textsplit":
+                library.openNotebook = library.addNotebook(in: nil, title: "切割測試")
             case "video":
                 library.openNotebook = library.addNotebook(in: nil, title: "影片測試")
             case "underline":
@@ -363,6 +365,17 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "pinchjump", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                guard let view = view else { return }
+                view.selfTestZoom(percent: 0.5)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                    view?.selfTestPinchJump { show($0) }
+                }
+            }
+            return
+        }
         if scene == "lod22" || scene == "lod8", view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             let percent: CGFloat = scene == "lod22" ? 0.22 : 0.08
@@ -374,6 +387,13 @@ enum SelfTest {
                     show(String(format: "縮到 %.0f%%：筆跡用圖 %@（8%% 應該是、22%% 應該不是）", view.boardPercent * 100,
                                 view.inkOverview ? "是" : "不是"))
                 }
+            }
+            return
+        }
+        if scene == "textsplit", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak view] in
+                view?.selfTestTextSplit { show($0) }
             }
             return
         }

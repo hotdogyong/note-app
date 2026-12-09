@@ -359,6 +359,15 @@ func uiColor(hex: Int) -> UIColor {
             blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
 }
 
+/// 文字方塊的外觀（v12.17.12：便利貼開關記住原本的樣子）
+struct SavedLook: Codable, Hashable {
+    var fill: [Double]?
+    var fillMode: Int?
+    var shape: Int?
+    var rgba: [Double]
+    var fixedWidth: CGFloat?
+}
+
 /// 文字方塊（位置、寬度、字的大小都是頁面座標）
 struct TextBox: Codable, Hashable, Identifiable {
     var id = UUID()
@@ -386,6 +395,7 @@ struct TextBox: Codable, Hashable, Identifiable {
     var underline: Bool? = nil       // 畫記開關（v12.17.5）：true 有、false 沒有、nil 預設（一般方塊沒有；Markdown 方塊的標題是黃色螢光筆）
     var underlineStyle: Int? = nil   // 畫記的樣子（v12.17.6）：nil／0 底線、1 粗底線、2 雙底線、3 螢光筆
     var underlineRGB: [Double]? = nil // 畫記的顏色；nil＝跟字一樣
+    var lookBeforeSticky: SavedLook? = nil   // 變成便利貼之前的樣子（v12.17.12）：變回一般方塊時還原
 
     var isLocked: Bool { locked ?? false }
     var isFolded: Bool { (sticky ?? false) && (folded ?? false) }

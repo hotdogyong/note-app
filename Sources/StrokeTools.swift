@@ -950,6 +950,8 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         // 圈到兩個以上的文字方塊（v12.14.0）：一鍵整理（連線多的上色、字放大；見 NotebookView.tidyTexts）
         if baseTexts.count >= 2 {
             makeButton("wand.and.stars", tint: .systemYellow).addTarget(self, action: #selector(tidyTapped), for: .touchUpInside)
+            // 合成一塊（v12.17.12）：由上到下接起來，中間空一行
+            makeButton("rectangle.compress.vertical", tint: .systemTeal).addTarget(self, action: #selector(mergeTapped), for: .touchUpInside)
         }
         // 隨手記裡（v12.16.0）：放進外面那本筆記本
         if host?.model.meta.draftOf != nil {
@@ -977,6 +979,13 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             moreButton.menu = UIMenu(children: more)
             moreButton.showsMenuAsPrimaryAction = true
         }
+    }
+
+    @objc private func mergeTapped() {
+        guard let pv = pageView, let host = host else { return }
+        let ids = Set(baseTexts.map { $0.box.id })
+        let pageID = pv.page.id
+        DispatchQueue.main.async { host.mergeTexts(ids, pageID: pageID) }
     }
 
     @objc private func tidyTapped() {

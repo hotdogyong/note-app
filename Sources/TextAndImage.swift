@@ -2349,6 +2349,8 @@ final class TextBar: UIView {
     let styleButton = UIButton(type: .system)                // 卡片樣式（v12.13.0）
     private let stickyButton = UIButton(type: .system)       // 便利貼：收起來／變成便利貼（v12.15.11）
     private let voiceButton = UIButton(type: .system)        // 語音：講的話打進這個方塊（v12.16.0）
+    private let foldButton = UIButton(type: .system)         // 便利貼收起來（v12.17.12：跟便利貼開關分開，只有便利貼時出現）
+    private let splitButton = UIButton(type: .system)        // 切割（v12.17.12）：游標處、每一段、每個標題
 
     init(host: NotebookView) {
         self.host = host
@@ -2408,9 +2410,17 @@ final class TextBar: UIView {
         styleButton.addAction(UIAction { [weak host] _ in host?.showTextStyle() }, for: .touchUpInside)
         styleButton.setImage(UIImage(systemName: "paintpalette"), for: .normal)
         items.append(styleButton)                                  // 卡片樣式：外框的顏色、形狀（v12.13.0）
-        stickyButton.addAction(UIAction { [weak host] _ in host?.toggleStickyFold() }, for: .touchUpInside)
+        stickyButton.addAction(UIAction { [weak host] _ in host?.toggleSticky() }, for: .touchUpInside)
         stickyButton.setImage(UIImage(systemName: "note.text"), for: .normal)
-        items.append(stickyButton)                                 // 便利貼：收起來（v12.15.11）
+        items.append(stickyButton)                                 // 便利貼 開／關（v12.17.12）
+        foldButton.addAction(UIAction { [weak host] _ in host?.foldSticky() }, for: .touchUpInside)
+        foldButton.setImage(UIImage(systemName: "arrow.down.right.and.arrow.up.left"), for: .normal)
+        foldButton.tintColor = .systemYellow
+        items.append(foldButton)                                   // 便利貼收起來（只有便利貼時）
+        splitButton.setImage(UIImage(systemName: "square.split.1x2"), for: .normal)
+        splitButton.tintColor = .white
+        splitButton.showsMenuAsPrimaryAction = true                // 選單在 refresh 裡做（自動連線的開關要顯示目前狀態）
+        items.append(splitButton)
         voiceButton.addAction(UIAction { [weak host] _ in host?.toggleVoiceForActiveText() }, for: .touchUpInside)
         // 長按麥克風：語音詞庫（v12.16.2）
         voiceButton.menu = UIMenu(children: [UIAction(title: "語音詞庫…", image: UIImage(systemName: "character.book.closed")) { _ in
@@ -2440,6 +2450,7 @@ final class TextBar: UIView {
         items.append(done)
 
         for item in items { addSubview(item) }
+        foldButton.isHidden = true
         setVoice(false)
     }
 
@@ -2457,6 +2468,15 @@ final class TextBar: UIView {
         b.tintColor = .white
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return b
+    }
+
+    private var lastBox: TextBox?
+    private var lastSize = 20
+
+    /// 照顯示中的按鈕數算的寬度（每顆約 37.5 點，分隔線 12 點）
+    var preferredWidth: CGFloat {
+        let shown = items.filter { !$0.isHidden && $0.tag != 900 }.count
+        return CGFloat(shown) * 37.5 + 12
     }
 
     /// 依目前文字方塊的樣式更新按鈕（size：以 A4 為準的字級）
@@ -2482,9 +2502,27 @@ final class TextBar: UIView {
         ])
         markdownButton.tintColor = box.isMarkdown ? .systemYellow : .white
         styleButton.tintColor = box.fill != nil ? .systemYellow : .white
-        stickyButton.setImage(UIImage(systemName: box.sticky == true ? "arrow.down.right.and.arrow.up.left" : "note.text"),
-                              for: .normal)
+        stickyButton.setImage(UIImage(systemName: "note.text"), for: .normal)
         stickyButton.tintColor = box.sticky == true ? .systemYellow : .white
+        if foldButton.isHidden != (box.sticky != true) {
+            foldButton.isHidden = box.sticky != true
+            host?.setNeedsLayout()
+            setNeedsLayout()
+        }
+        let link = NotebookView.splitAutoLink
+        splitButton.menu = UIMenu(title: "切開這個方塊", children: [
+            UIAction(title: "在游標處切開", image: UIImage(systemName: "text.cursor")) { [weak host = self.host] _ in host?.splitActiveText(.cursor) },
+            UIAction(title: "每一段切一塊（空行分段）", image: UIImage(systemName: "text.justify.left")) { [weak host = self.host] _ in host?.splitActiveText(.paragraphs) },
+            UIAction(title: "每個標題切一塊（# ## ###）", image: UIImage(systemName: "number")) { [weak host = self.host] _ in host?.splitActiveText(.headings) },
+            UIMenu(options: .displayInline, children: [
+                UIAction(title: "切完依順序自動連線", image: UIImage(systemName: "arrow.down.to.line"), state: link ? .on : .off) { [weak self] _ in
+                    NotebookView.splitAutoLink.toggle()
+                    if let b = self?.lastBox { self?.refresh(b, size: self?.lastSize ?? 20) }
+                }
+            ])
+        ])
+        lastBox = box
+        lastSize = size
         let alignSymbol = ["text.alignleft", "text.aligncenter", "text.alignright"][min(max(box.align, 0), 2)]
         alignButton.setImage(UIImage(systemName: alignSymbol), for: .normal)
         alignButton.tintColor = .white
@@ -2504,11 +2542,12 @@ final class TextBar: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let dividers = items.filter { $0.tag == 900 }.count
+        let shown = items.filter { !$0.isHidden }
+        let dividers = shown.filter { $0.tag == 900 }.count
         let gap: CGFloat = 12
-        let w = (bounds.width - CGFloat(dividers) * gap) / CGFloat(max(items.count - dividers, 1))
+        let w = (bounds.width - CGFloat(dividers) * gap) / CGFloat(max(shown.count - dividers, 1))
         var x: CGFloat = 0
-        for item in items {
+        for item in shown {
             if item.tag == 900 {
                 item.frame = CGRect(x: x + gap / 2 - 0.5, y: 10, width: 1, height: bounds.height - 20)
                 x += gap

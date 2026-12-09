@@ -199,28 +199,16 @@ final class VideoPlayerPanel: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// 直接打開 YouTube 的嵌入網頁，帶 Referer（YouTube 2025 起要求 App 裡的嵌入要說明來源，不然出錯誤 152／153）
     private func load(start: Int) {
-        let html = """
-        <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-        <style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}#p{position:absolute;left:0;top:0;width:100%;height:100%}</style>
-        </head><body><div id="p"></div>
-        <script>
-        var player=null;
-        window.__t=0; window.__err=0;
-        function onYouTubeIframeAPIReady(){
-          player=new YT.Player('p',{host:'https://www.youtube-nocookie.com',videoId:'\(videoID)',
-            playerVars:{playsinline:1,start:\(start),rel:0,origin:'\(Self.origin)'},
-            events:{onReady:function(e){ e.target.playVideo(); },
-                    onError:function(e){ window.__err=e.data; }}});
-          setInterval(function(){ if(player&&player.getCurrentTime){ window.__t=player.getCurrentTime(); } },1000);
-        }
-        function seekTo(s){ if(player&&player.seekTo){ player.seekTo(s,true); player.playVideo(); } }
-        </script>
-        <script src="https://www.youtube.com/iframe_api"></script>
-        </body></html>
-        """
+        var comps = URLComponents(string: "https://www.youtube-nocookie.com/embed/\(videoID)")!
+        comps.queryItems = [URLQueryItem(name: "playsinline", value: "1"), URLQueryItem(name: "autoplay", value: "1"),
+                            URLQueryItem(name: "rel", value: "0"), URLQueryItem(name: "start", value: "\(start)"),
+                            URLQueryItem(name: "origin", value: Self.origin)]
+        var r = URLRequest(url: comps.url!)
+        r.setValue(Self.origin + "/", forHTTPHeaderField: "Referer")
         current = start
-        web.loadHTMLString(html, baseURL: URL(string: Self.origin + "/"))
+        web.load(r)
     }
 
     /// 每 1.5 秒問一次網頁：看到第幾秒、有沒有錯誤（不用訊息通道，Swift 6 比較單純）
@@ -240,16 +228,27 @@ final class VideoPlayerPanel: UIView {
     private var reportedError = false
 
     private func ask() {
-        web.callAsyncJavaScript("return [window.__t || 0, window.__err || 0];", arguments: [:], in: nil, in: .page) { result in
+        let js = """
+        var v = document.querySelector('video'); var e = document.querySelector('.ytp-error'); var code = 0;
+        if (e && e.offsetParent !== null) { var m = (e.innerText || '').match(/(\\d{3})/); code = m ? parseInt(m[1]) : 150; }
+        return [v ? v.currentTime : 0, code, (e ? e.innerText : '').slice(0, 80)];
+        """
+        web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { result in
             var t: Double = 0
             var err = 0
-            if case .success(let value) = result, let arr = value as? [Any], arr.count == 2 {
+            var text = ""
+            if case .success(let value) = result, let arr = value as? [Any], arr.count == 3 {
                 t = (arr[0] as? NSNumber)?.doubleValue ?? 0
                 err = (arr[1] as? NSNumber)?.intValue ?? 0
+                text = arr[2] as? String ?? ""
             }
             let time = t
             let code = err
-            Task { @MainActor [weak self] in self?.update(time: time, error: code) }
+            let msg = text
+            Task { @MainActor [weak self] in
+                self?.errorText = msg
+                self?.update(time: time, error: code)
+            }
         }
     }
 
@@ -268,9 +267,10 @@ final class VideoPlayerPanel: UIView {
     }
 
     private(set) var lastError = 0
+    var errorText = ""
 
     func seek(to seconds: Int) {
-        web.evaluateJavaScript("seekTo(\(seconds))", completionHandler: nil)
+        web.evaluateJavaScript("var v=document.querySelector('video'); if(v){ v.currentTime=\(seconds); v.play(); }", completionHandler: nil)
     }
 
     override func layoutSubviews() {

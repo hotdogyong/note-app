@@ -283,6 +283,19 @@ final class ImageEditorView: UIView, EdgeDragging {
             // 卡片（v12.12.3）：改卡片下面顯示的名稱（不會改到筆記本的檔名）
             all.insert(("pencil", .white, { [weak self] in self?.host?.editCardCaption() }), at: 0)
         }
+        if box.link == nil {
+            // 圖片上的字（v12.17.21）：選字（原況文字）、變成文字方塊
+            let b = UIButton(type: .system)
+            b.setImage(UIImage(systemName: "text.viewfinder"), for: .normal)
+            b.tintColor = .systemYellow
+            b.showsMenuAsPrimaryAction = true
+            b.menu = UIMenu(title: "圖片上的字", children: [
+                UIAction(title: "選字（長按選取、拷貝）", image: UIImage(systemName: "character.cursor.ibeam")) { [weak self] _ in self?.host?.imageLiveText() },
+                UIAction(title: "變成文字方塊…", image: UIImage(systemName: "text.badge.plus")) { [weak self] _ in self?.host?.imageTextToBoxes() }
+            ])
+            bar.addSubview(b)
+            barItems.append(b)
+        }
         for item in all {
             let b = UIButton(type: .system)
             b.setImage(UIImage(systemName: item.0), for: .normal)
@@ -431,6 +444,11 @@ final class ImageEditorView: UIView, EdgeDragging {
             if let win = window {
                 let bottom = convert(CGPoint(x: 0, y: barY + 44), to: nil).y
                 if bottom > win.bounds.height - 20 { barY = g.minY - 4 - 14 - 44 }
+                // 整組比畫面還大（上下都放不下）：放在畫面下緣上面，至少看得到
+                let top = convert(CGPoint(x: 0, y: barY), to: nil).y
+                if top < 70 || top > win.bounds.height - 64 {
+                    barY = convert(CGPoint(x: 0, y: win.bounds.height - 120), from: nil).y
+                }
             }
         }
         bar.frame = CGRect(x: midX - w / 2, y: barY, width: w, height: 44)

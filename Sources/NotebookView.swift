@@ -1784,6 +1784,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
         hidePasteButton()
         let p = g.location(in: self)
+        if LiveTextOnImage.isOn {                              // 圖片選字中（v12.17.21）：點別的地方結束
+            if LiveTextOnImage.contains(p, in: self) { return }
+            LiveTextOnImage.stop()
+            return
+        }
         if textSelectMode { return }                           // 選取文字中（v12.15.11）：點擊交給 PDF 的文字
         if cropMode {
             if let r = cropRectView, r.insetBy(dx: -12, dy: -12).contains(p) { return }
@@ -5456,6 +5461,107 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             out.append(String(format: "比例：%.4f、%.4f（16:9 = 0.5625）", r[1].height / r[1].width, r[2].height / r[2].width))
         }
         done(out.joined(separator: "\n"))
+    }
+
+    // MARK: 圖片上的字（v12.17.21；ImageText.swift）
+
+    /// 選字：收起選取框（不然會擋住圖），在那張圖上開原況文字
+    func imageLiveText() {
+        guard let editor = imageEditor, let pv = editor.pageView, let iv = pv.imageViews[editor.box.id],
+              let original = Store.loadImage(editor.box.file, pageID: pv.page.id) else { return }
+        endImageSelection()
+        showMessage("text.viewfinder", "分析圖上的字…")
+        LiveTextOnImage.start(on: iv, original: original) { [weak self] problem in
+            self?.showMessage("text.viewfinder", problem ?? "長按字就能選取、拷貝；點別的地方結束")
+        }
+    }
+
+    /// 變成文字方塊：辨識整張圖，勾選要的行
+    func imageTextToBoxes() {
+        guard let editor = imageEditor, let pv = editor.pageView,
+              let original = Store.loadImage(editor.box.file, pageID: pv.page.id), let cg = original.cgImage else { return }
+        let box = editor.box
+        let pageID = pv.page.id
+        showMessage("text.viewfinder", "辨識圖上的字…")
+        Task { @MainActor [weak self] in
+            let lines = await ImageTextReader.lines(cg)
+            guard let self = self else { return }
+            guard !lines.isEmpty else { self.showMessage("text.viewfinder", "這張圖上找不到字"); return }
+            let sheet = UIHostingController(rootView: ImageTextSheet(lines: lines) { [weak self] chosen in
+                self?.placeRecognized(chosen, beside: box, pageID: pageID)
+            })
+            sheet.modalPresentationStyle = .formSheet
+            Presenter.present(sheet)
+        }
+    }
+
+    /// 勾好的行排在圖右邊，由上而下；用預設的框、字級、顏色。一步復原
+    func placeRecognized(_ lines: [RecognizedLine], beside image: ImageBox, pageID: UUID) {
+        guard !readOnly, !lines.isEmpty, let page = model.page(pageID) else { return }
+        let k = pageScaleFactor(page.spec)
+        let dark = page.isDarkBackground
+        let style = TextStyleDefault.load(dark: dark)
+        var texts = model.texts(of: pageID)
+        var y = image.y
+        let x = min(image.x + image.width + 24 * k, max(page.spec.width - 120 * k, 0))
+        for line in lines {
+            var box = TextBox()
+            box.text = line.text
+            box.fontSize = TextDefaults.size(model.meta.id) * k
+            box.bold = TextDefaults.bold(model.meta.id)
+            box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !dark)
+            if style.fill != nil {
+                box.fill = style.fill
+                box.fillMode = style.fillMode
+                box.shape = style.shape
+                box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
+            }
+            box.x = x
+            box.y = y
+            texts.append(box)
+            y += box.fontSize * 2.2
+        }
+        setTextsRecorded(texts, pageID: pageID)
+        showMessage("text.badge.plus", "加了 \(lines.count) 個文字方塊。不要的話按復原 ↶")
+    }
+
+    /// 場景 imagetext（v12.17.21）：白板放一張畫出來的課程截圖，辨識 → 把標題和第一行變成方塊，再打開勾選列表截圖
+    func selfTestImageText(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        let shot = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 900), format: {
+            let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { ctx in
+            UIColor(red: 0.1, green: 0.2, blue: 0.15, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 1600, height: 900))
+            ("二階常係數PDE的求解" as NSString).draw(at: CGPoint(x: 80, y: 70),
+                withAttributes: [.font: UIFont.boldSystemFont(ofSize: 96), .foregroundColor: UIColor.white])
+            for (i, t) in ["1. 先假設解的形式 u = e^(ax+by)", "2. 代入得到特徵方程", "3. 依判別式分成三種情況"].enumerated() {
+                (t as NSString).draw(at: CGPoint(x: 100, y: 280 + CGFloat(i) * 110),
+                    withAttributes: [.font: UIFont.systemFont(ofSize: 54), .foregroundColor: UIColor(white: 0.92, alpha: 1)])
+            }
+        }
+        guard let file = Store.saveImage(shot, pageID: page.id), let cg = shot.cgImage else { done("存不了圖"); return }
+        var b = ImageBox(file: file)
+        b.width = 560
+        b.height = 315
+        b.x = visible.minX + 60
+        b.y = visible.minY + 140
+        model.setImages([b], pageID: page.id)
+        pv.syncImages([b])
+        Task { @MainActor [weak self] in
+            let lines = await ImageTextReader.lines(cg)
+            guard let self = self else { return }
+            var out = ["辨識到 \(lines.count) 行：" + lines.map { $0.text }.joined(separator: "／")]
+            self.placeRecognized(Array(lines.prefix(2)), beside: b, pageID: page.id)
+            let added = self.model.texts(of: page.id).map { $0.text }
+            out.append("加進白板的方塊：" + added.joined(separator: "、"))
+            done(out.joined(separator: "\n"))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                let sheet = UIHostingController(rootView: ImageTextSheet(lines: lines) { _ in })
+                sheet.modalPresentationStyle = .formSheet
+                Presenter.present(sheet)
+            }
+        }
     }
 
     /// 結束圖片選取：這段期間的改動合成一步復原

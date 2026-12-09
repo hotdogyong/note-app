@@ -266,6 +266,8 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "貼上測試")
             case "cutmd":
                 library.openNotebook = library.addBoard(in: nil, title: "割刀對準測試", width: 20 * 842, height: 20 * 595)
+            case "imagetext":
+                library.openNotebook = library.addBoard(in: nil, title: "圖片文字測試", width: 20 * 842, height: 20 * 595)
             case "linklabel":
                 library.openNotebook = library.addBoard(in: nil, title: "連線字測試", width: 20 * 842, height: 20 * 595)
             case "imagesnap":
@@ -408,6 +410,13 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
                 view?.selfTestCutMarkdown { show($0) }
+            }
+            return
+        }
+        if scene == "imagetext", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                view?.selfTestImageText { show($0) }
             }
             return
         }

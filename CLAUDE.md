@@ -130,6 +130,15 @@
 
 ## 7. 目前狀態（2026-12-09）
 
+- **v12.17.34 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.34.ipa`**（含 v12.17.30～33；31、32 會閃退，沒給使用者裝）：
+  - 圖上選字改成自己做（`ImageGlyphReader`、`ImageGlyphCache`、`ImageTextSelection`，ImageText.swift）：Vision 逐字位置（不準就照字寬比例分），字框上下照整行；手指長按圖上的字 → 選一個字，拖曳延伸（可跨行），放開出膠囊：拷貝、全選、變成文字方塊（`handleSelectPress` 開頭的 `imageTextPressing`）。系統的原況文字層不再建。場景 `imagetext`。
+  - 筆盒下半段只顯示 3 個工具、其他用滑的（`PenBox.visibleTools`、`toolScroller`，選到的自動捲過去），不再擋到左下角的百分比。
+  - 寫在圖上的筆跡跟著圖移動、縮放（`inkOnImageBegin`／`Follow`／`Cancel`：60% 以上面積在圖裡的筆；拖的時候拍成一張圖跟著動，放手才改筆跡；`endImageSelection` 跟圖片合成一步復原）。預覽圖最長邊 4096 像素（v12.17.31／32 白板放大時倍數 93、圖寬 16384 超過顯示卡上限 8192 → 閃退；選取框的預覽也一起加上限）。場景 `imageink`（場景的筆跡要用 `replaceSilently`，同一個事件裡 `setDrawingRecorded` 會跟拖圖併成一步）。
+  - 圖片拉角放大跳到另一邊（使用者回報）：`ImageSnap.alignScale` 以前用「剛好等於」判斷拖哪個角，小數差一點就判錯 → 改成離固定角最遠的角。場景 `imagescale` 故意給固定角小數誤差。
+  - 線上常用字固定顏色（`LinkBar.presetColors`，選單有色點）：選了會換顏色、改直線、尾端箭頭；「範例」＝藍色 #54A0FF、字 17。場景 `linklabel`。
+  - CI：`simctl launch --console-pty` 把 App 的輸出存進 `<場景>.launch.txt`，閃退報告存成 `crash-*.txt`（ci-shots 分支）。
+  - 實機要測：圖上長按字拖曳選取、拷貝；筆盒下半段滑動；圖上筆跡跟著拖／放大、一次上一步；圖片拉角不跳；「範例」藍色直線。
+
 - **v12.17.29 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.29.ipa`**（含 v12.17.27、28）：
   - 文字方塊拉寬窄也有對齊線（`textResizeSnap`，拖的那一邊靠近別的方塊、圖片的邊或中線，畫面 10 點內吸過去；`TextBoxView.onResize` 多傳拖哪一邊、`onResizeEnd` 收線）。
   - 選整組圖片時工具列：拆開、拷貝、剪下、複製一份、上下層、刪除（`copyWholeGroup`：App 裡貼上是新的一組、系統剪貼簿放拼好的一張圖；`duplicateWholeGroup`；`toggleWholeGroupLayer`）。套索貼上的一組也換成新的 groupID。

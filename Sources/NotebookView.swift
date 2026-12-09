@@ -5584,6 +5584,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         CATransaction.commit()
     }
     var lastScaleGuides = 0
+    // 寫在圖上的筆跡跟著圖移動、縮放（v12.17.31，使用者：圖移動的時候上面的筆跡可以一起移嗎）
+    private var inkOnImage: (pageID: UUID, indices: [Int], start: ImageBox, rect: CGRect)?
+    private var inkPreview: UIImageView?
+    private var inkPreviewRect = CGRect.zero
+    private var inkBase: PKDrawing?
+    private var inkUndo: (pageID: UUID, original: PKDrawing)?   // 這次選取期間第一次動之前的筆跡（跟圖片合成一步復原）
     // 圖上選字（v12.17.30）
     private var imageTextSel: ImageTextSelection?
     private var imageTextPressing = false
@@ -5864,6 +5870,72 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         done(out.joined(separator: "\n"))
     }
 
+    /// 場景 imageink（v12.17.31）：圖上畫兩筆、圖外一筆，拖圖往右 160、往下 60，再拉大 1.5 倍；圖上的跟著動，圖外的不動；上一步一次回去
+    func selfTestImageInk(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        let img = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 900)).image { ctx in
+            UIColor.systemTeal.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 1600, height: 900))
+        }
+        guard let file = Store.saveImage(img, pageID: page.id) else { done("圖存不了"); return }
+        var b = ImageBox(file: file)
+        b.width = 320; b.height = 180
+        b.x = visible.minX + 80; b.y = visible.minY + 180
+        model.setImages([b], pageID: page.id)
+        pv.syncImages([b])
+        func line(_ a: CGPoint, _ c: CGPoint, _ color: UIColor) -> PKStroke {
+            var pts: [PKStrokePoint] = []
+            for i in 0 ... 30 {
+                let t = CGFloat(i) / 30
+                pts.append(PKStrokePoint(location: CGPoint(x: a.x + (c.x - a.x) * t, y: a.y + (c.y - a.y) * t), timeOffset: TimeInterval(i) * 0.01,
+                                         size: CGSize(width: 5, height: 5), opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2))
+            }
+            return PKStroke(ink: PKInk(.pen, color: color), path: PKStrokePath(controlPoints: pts, creationDate: Date()))
+        }
+        var d = pv.canvas.drawing
+        d.strokes.append(line(CGPoint(x: b.x + 30, y: b.y + 40), CGPoint(x: b.x + 280, y: b.y + 60), .systemRed))
+        d.strokes.append(line(CGPoint(x: b.x + 40, y: b.y + 140), CGPoint(x: b.x + 200, y: b.y + 100), .systemYellow))
+        d.strokes.append(line(CGPoint(x: b.x + 30, y: b.y + 230), CGPoint(x: b.x + 300, y: b.y + 230), .white))   // 圖外面
+        pv.setDrawingRecorded(d)
+        let before = pv.canvas.drawing.strokes.map { $0.renderBounds }
+        selectImage(b, on: pv)
+        // 拖
+        inkOnImageBegin(b)
+        var m = b
+        m.x += 160; m.y += 60
+        inkOnImageFollow(m, commit: false)
+        let previewOK = inkPreview != nil && pv.canvas.drawing.strokes.count == 1
+        imageEdited(m, commit: true)
+        inkOnImageFollow(m, commit: true)
+        // 拉大 1.5 倍（左上角固定）
+        inkOnImageBegin(m)
+        var big = m
+        big.width *= 1.5; big.height *= 1.5
+        inkOnImageFollow(big, commit: false)
+        imageEdited(big, commit: true)
+        inkOnImageFollow(big, commit: true)
+        endImageSelection()
+        let after = pv.canvas.drawing.strokes.map { $0.renderBounds }
+        var out = ["拖的時候：拿出來變成圖跟著動 \(previewOK ? "是" : "否")"]
+        if after.count == 3 {
+            // 預期：圖上的點 p → big.origin + (p - b.origin) * 1.5 + (160,60)*... 先平移再以新左上角放大
+            func expect(_ p: CGPoint) -> CGPoint { CGPoint(x: big.x + (p.x + 160 - m.x) * 1.5, y: big.y + (p.y + 60 - m.y) * 1.5) }
+            let e0 = expect(CGPoint(x: before[0].midX, y: before[0].midY))
+            out.append(String(format: "紅線中心 (%.0f, %.0f)，應該 (%.0f, %.0f)", after[0].midX, after[0].midY, e0.x, e0.y))
+            out.append(String(format: "紅線長度 %.0f（原本 %.0f，×1.5 ≈ %.0f）", after[0].width, before[0].width, before[0].width * 1.5))
+            out.append(String(format: "圖外的白線沒動：%@", abs(after[2].midX - before[2].midX) < 0.5 && abs(after[2].midY - before[2].midY) < 0.5 ? "是" : "否"))
+        } else {
+            out.append("筆跡數量不對：\(after.count)")
+        }
+        // 上一步一次：圖和筆跡都回去；再重做
+        history.undo()
+        let undone = pv.canvas.drawing.strokes.map { $0.renderBounds }
+        let imgBack = model.images(of: page.id).first.map { abs($0.x - b.x) < 0.5 && abs($0.width - b.width) < 0.5 } ?? false
+        out.append("上一步一次：圖回去 \(imgBack ? "是" : "否")、紅線回去 \(undone.count == 3 && abs(undone[0].midX - before[0].midX) < 0.5 ? "是" : "否")")
+        history.redo()
+        done(out.joined(separator: "\n"))
+    }
+
     /// 場景 imagescale（v12.17.25）：左邊一張大圖，右邊一張小圖；拉小圖右下角，下緣離大圖下緣 5 點 → 吸到剛好對齊、出輔助線
     func selfTestImageScale(_ done: @escaping (String) -> Void) {
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
@@ -6141,8 +6213,94 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 開始拖（或縮放）圖片：記下大部分畫在圖上的筆跡（至少六成在圖裡面）
+    func inkOnImageBegin(_ box: ImageBox) {
+        inkOnImageCancel()
+        guard let pv = imageEditor?.pageView, !box.isMini, box.link == nil else { return }
+        let r = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+        var idx: [Int] = []
+        var u = CGRect.null
+        for (i, s) in pv.canvas.drawing.strokes.enumerated() {
+            let b = s.renderBounds
+            guard b.intersects(r) else { continue }
+            let inter = b.intersection(r)
+            guard inter.width * inter.height >= 0.6 * max(b.width * b.height, 0.0001) else { continue }
+            idx.append(i)
+            u = u.union(b)
+        }
+        guard !idx.isEmpty else { return }
+        inkOnImage = (pv.page.id, idx, box, u)
+    }
+
+    private func inkTransform(_ s: ImageBox, _ n: ImageBox) -> CGAffineTransform {
+        let k = s.width > 0.001 ? n.width / s.width : 1
+        return CGAffineTransform(translationX: n.x, y: n.y).scaledBy(x: k, y: k).translatedBy(x: -s.x, y: -s.y)
+    }
+
+    /// 拖曳中：那幾筆拿出來變成一張圖跟著動（整張畫布不用一直重畫）；放手：寫回新的位置
+    func inkOnImageFollow(_ now: ImageBox, commit: Bool) {
+        guard let ink = inkOnImage, let pv = pageViews[ink.pageID] else { return }
+        let t = inkTransform(ink.start, now)
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        if !commit {
+            if inkPreview == nil {
+                let full = pv.canvas.drawing
+                guard ink.indices.allSatisfy({ full.strokes.indices.contains($0) }) else { inkOnImage = nil; return }
+                let d = PKDrawing(strokes: ink.indices.map { full.strokes[$0] })
+                let rect = ink.rect.insetBy(dx: -2, dy: -2)
+                let base = s * (window?.screen.scale ?? 2) * max(zoom, 1)
+                let px = max(rect.width, rect.height) * base
+                let scale = base * min(2, max(1, 4096 / max(px, 1)))
+                var image = UIImage()
+                UITraitCollection(userInterfaceStyle: .light).performAsCurrent { image = d.image(from: rect, scale: scale) }
+                var hidden = full
+                for i in ink.indices.sorted(by: >) { hidden.strokes.remove(at: i) }
+                inkBase = full
+                if inkUndo == nil { inkUndo = (ink.pageID, full) }
+                pv.replaceSilently(hidden, updateBaseline: false)
+                let iv = UIImageView(image: image)
+                iv.layer.anchorPoint = .zero
+                pv.insertSubview(iv, aboveSubview: pv.canvas)
+                inkPreview = iv
+                inkPreviewRect = rect
+            }
+            let r = inkPreviewRect.applying(t)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            inkPreview?.bounds = CGRect(x: 0, y: 0, width: r.width * s, height: r.height * s)
+            inkPreview?.layer.position = CGPoint(x: r.minX * s, y: r.minY * s)
+            CATransaction.commit()
+            return
+        }
+        guard let base = inkBase else { inkOnImage = nil; return }
+        var updated = base
+        for i in ink.indices where updated.strokes.indices.contains(i) {
+            updated.strokes[i].transform = updated.strokes[i].transform.concatenating(t)
+        }
+        pv.replaceSilently(updated, updateBaseline: true)
+        let preview = inkPreview
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { preview?.removeFromSuperview() }   // 畫布畫好之前先蓋著，不閃
+        inkPreview = nil
+        inkBase = nil
+        inkOnImage = nil
+    }
+
+    /// 沒放成（搬到別頁、拖回原位）：筆跡放回原本的地方
+    func inkOnImageCancel() {
+        if let base = inkBase, let ink = inkOnImage, let pv = pageViews[ink.pageID] {
+            pv.replaceSilently(base, updateBaseline: false)
+        }
+        inkPreview?.removeFromSuperview()
+        inkPreview = nil
+        inkBase = nil
+        inkOnImage = nil
+    }
+
     /// 結束圖片選取：這段期間的改動合成一步復原
     func endImageSelection() {
+        inkOnImageCancel()
+        let inkU = inkUndo
+        inkUndo = nil
         proxyGroup = nil
         groupOutline.path = nil
         groupStart = [:]
@@ -6153,11 +6311,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let snap = imageSnapshot else { return }
         imageSnapshot = nil
         let now = model.images(of: snap.pageID)
-        if now != snap.images {
+        if now != snap.images || inkU != nil {
             let pageID = snap.pageID
             let old = snap.images
             history.registerUndo(withTarget: self) { notebook in
                 notebook.restoreImages(pageID: pageID, to: old)
+                if let u = inkU { notebook.restoreDrawing(pageID: u.pageID, to: u.original) }   // 跟著圖動的筆跡一起回去
             }
         }
     }

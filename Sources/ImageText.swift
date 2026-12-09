@@ -209,10 +209,18 @@ enum ImageGlyphReader {
                 glyphs.append(ImageGlyph(ch: String(s[i..<j]), r: r ?? .null))
                 i = j
             }
-            // 有的字拿不到位置、或每個字都回整行（中文常這樣）→ 照字寬比例平均分（中文 1、英數 0.55、空白 0.35）
+            // 上下一律用整行的範圍（Vision 每個字的框有時候上下亂跳，v12.17.30 截圖：第二行的字框伸到標題上）；
+            // 左右照 Vision 的。拿不到位置、每個字都回整行（中文常這樣）、左右不是由左到右排的、跑出整行外面
+            // → 照字寬比例平均分（中文 1、英數 0.55、空白 0.35）
             let n = glyphs.count
             let wide = glyphs.filter { !$0.r.isNull && $0.r.width > line.width * 0.6 }.count
-            if n > 1, glyphs.contains(where: { $0.r.isNull }) || wide > n / 2 {
+            var ordered = true
+            var lastMid = -CGFloat.greatestFiniteMagnitude
+            for g in glyphs where !g.r.isNull {
+                if g.r.midX < lastMid - 0.002 || g.r.minX < line.minX - 0.02 || g.r.maxX > line.maxX + 0.02 { ordered = false }
+                lastMid = g.r.midX
+            }
+            if n > 1, glyphs.contains(where: { $0.r.isNull }) || wide > n / 2 || !ordered {
                 func weight(_ c: String) -> CGFloat {
                     guard let u = c.unicodeScalars.first else { return 1 }
                     if c == " " { return 0.35 }
@@ -227,6 +235,8 @@ enum ImageGlyphReader {
                 }
             } else if n == 1, glyphs[0].r.isNull {
                 glyphs = [ImageGlyph(ch: glyphs[0].ch, r: line)]
+            } else {
+                glyphs = glyphs.map { ImageGlyph(ch: $0.ch, r: CGRect(x: $0.r.minX, y: line.minY, width: $0.r.width, height: line.height)) }
             }
             lines.append(glyphs)
         }

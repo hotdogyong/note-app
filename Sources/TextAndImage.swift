@@ -417,11 +417,23 @@ final class ImageEditorView: UIView, EdgeDragging {
         rotateIcon.bounds = CGRect(x: 0, y: 0, width: 30, height: 30)
         rotateIcon.center = toView(rotateHandle)
         // 工具列放在圖片下面（裁剪中換成「取消、完成」）
-        let maxY = max(pts.map { $0.y }.max() ?? 0, toView(sideDots[2]).y + 8)
-        let midX = pts.map { $0.x }.reduce(0, +) / 4
+        var maxY = max(pts.map { $0.y }.max() ?? 0, toView(sideDots[2]).y + 8)
+        var midX = pts.map { $0.x }.reduce(0, +) / 4
         let w: CGFloat = CGFloat(barItems.count) * 50
         bar.isHidden = cropping
-        bar.frame = CGRect(x: midX - w / 2, y: maxY + 14, width: w, height: 44)
+        var barY = maxY + 14
+        // v12.17.20（使用者：成組的圖，工具列壓在組裡另一張圖上）：照整組的外框放，下面放不下就放整組上面
+        let groupRect = box.groupID != nil ? host?.groupRectInPage : nil
+        if let g = groupRect, !cropping {
+            midX = g.midX
+            maxY = g.maxY + 4
+            barY = maxY + 14
+            if let win = window {
+                let bottom = convert(CGPoint(x: 0, y: barY + 44), to: nil).y
+                if bottom > win.bounds.height - 20 { barY = g.minY - 4 - 14 - 44 }
+            }
+        }
+        bar.frame = CGRect(x: midX - w / 2, y: barY, width: w, height: 44)
         for (i, b) in barItems.enumerated() {
             b.frame = CGRect(x: CGFloat(i) * 50, y: 0, width: 50, height: 44)
         }
@@ -450,6 +462,10 @@ final class ImageEditorView: UIView, EdgeDragging {
         if hasToolPill {
             toolPill.bounds = CGRect(origin: CGPoint.zero, size: Self.pillSize)
             toolPill.center = toView(toolPillCenter)
+            if groupRect != nil {
+                // 成組：裁剪、放大看接在工具列右邊，不疊在圖上
+                toolPill.center = CGPoint(x: bar.frame.maxX + 10 + Self.pillSize.width / 2, y: bar.frame.midY)
+            }
             cropIcon.frame = CGRect(x: 4, y: 0, width: 38, height: Self.pillSize.height)
             expandIcon.frame = CGRect(x: 42, y: 0, width: 38, height: Self.pillSize.height)
             bringSubviewToFront(toolPill)
@@ -463,6 +479,7 @@ final class ImageEditorView: UIView, EdgeDragging {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         if !bar.isHidden && bar.frame.contains(point) { return true }
         if !cropBar.isHidden && cropBar.frame.contains(point) { return true }
+        if !toolPill.isHidden && toolPill.frame.contains(point) { return true }
         return modeAt(point) != Mode.idle
     }
 
@@ -490,7 +507,10 @@ final class ImageEditorView: UIView, EdgeDragging {
             let c = sourceButtonCenter
             if hypot((p.x - c.x) * s, (p.y - c.y) * s) <= max(sourceSide / 2 + 6, 18) { return .sourceOpen }
         }
-        if hasToolPill {
+        if hasToolPill, box.groupID != nil, host?.groupRectInPage != nil, !toolPill.isHidden {
+            // 成組時膠囊在工具列旁邊（畫面座標）
+            if toolPill.frame.contains(v) { return v.x < toolPill.frame.midX ? .crop : .expand }
+        } else if hasToolPill {
             let c = toolPillCenter
             let dx = (p.x - c.x) * s
             let dy = (p.y - c.y) * s

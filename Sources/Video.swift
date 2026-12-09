@@ -180,6 +180,9 @@ final class VideoPlayerPanel: UIView {
         self.videoID = videoID
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
+        // v12.17.20（使用者：按 YouTube 的全螢幕鈕跳「瀏覽器不支援全螢幕」）：打開元素全螢幕、子母畫面
+        config.preferences.isElementFullscreenEnabled = true
+        config.allowsPictureInPictureMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsPictureInPictureMediaPlayback = true
         config.websiteDataStore = .default()                 // 網頁模式可以登入 YouTube，登入一次會記住
@@ -228,7 +231,8 @@ final class VideoPlayerPanel: UIView {
         let buttons: [(String, Selector)] = [("xmark", #selector(closeTapped)),
                                              ("arrow.up.forward.app", #selector(openTapped)),
                                              ("timer", #selector(stampTapped)),
-                                             ("person.crop.circle", #selector(fullTapped))]   // 網頁模式：顯示完整網頁（登入）
+                                             ("person.crop.circle", #selector(fullTapped)),   // 網頁模式：顯示完整網頁（登入）
+                                             ("arrow.up.left.and.arrow.down.right", #selector(zoomTapped))]   // 放大到整個筆記本畫面／回原本大小
         for (i, item) in buttons.enumerated() {
             let b = UIButton(type: .system)
             b.setImage(UIImage(systemName: item.0), for: .normal)
@@ -244,6 +248,7 @@ final class VideoPlayerPanel: UIView {
         grip.isUserInteractionEnabled = true
         grip.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(resize(_:))))
         addSubview(grip)
+        watchFullscreen()
         load(start: start)
     }
 
@@ -354,8 +359,12 @@ final class VideoPlayerPanel: UIView {
         bar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: h)
         web.frame = CGRect(x: 0, y: h, width: bounds.width, height: bounds.height - h)
         bar.viewWithTag(103)?.isHidden = !webMode
-        for i in 0 ..< 4 {
-            bar.viewWithTag(100 + i)?.frame = CGRect(x: bounds.width - CGFloat(i + 1) * 44, y: 0, width: 44, height: h)
+        // 由右往左排；人像鈕只有網頁模式才有，藏起來時不佔位置
+        var slot = 0
+        for tag in [100, 101, 102, 104, 103] {
+            guard let b = bar.viewWithTag(tag), !b.isHidden else { continue }
+            slot += 1
+            b.frame = CGRect(x: bounds.width - CGFloat(slot) * 44, y: 0, width: 44, height: h)
         }
         grip.frame = CGRect(x: bounds.width - 34, y: bounds.height - 34, width: 30, height: 30)
     }
@@ -376,6 +385,51 @@ final class VideoPlayerPanel: UIView {
         g.setTranslation(.zero, in: sv)
         let w = min(max(frame.width + d.x, 240), sv.bounds.width)
         frame.size = CGSize(width: w, height: w * 9 / 16 + Self.barHeight)
+    }
+
+    /// 放大前的位置大小（nil＝沒有放大）
+    private var frameBeforeZoom: CGRect?
+    private var fullscreenWatch: NSKeyValueObservation?
+    private var frameBeforeFullscreen: CGRect?
+
+    @objc private func zoomTapped() {
+        guard let sv = superview else { return }
+        let button = bar.viewWithTag(104) as? UIButton
+        UIView.animate(withDuration: 0.25) {
+            if let old = self.frameBeforeZoom {
+                self.frame = old
+                self.frameBeforeZoom = nil
+                button?.setImage(UIImage(systemName: "arrow.up.left.and.arrow.down.right"), for: .normal)
+            } else {
+                self.frameBeforeZoom = self.frame
+                self.frame = sv.bounds.inset(by: sv.safeAreaInsets).insetBy(dx: 8, dy: 8)
+                button?.setImage(UIImage(systemName: "arrow.down.right.and.arrow.up.left"), for: .normal)
+            }
+            self.layoutIfNeeded()
+        }
+    }
+
+    /// 系統全螢幕進出：進去前記位置和秒數，出來後放回原本的位置
+    func watchFullscreen() {
+        fullscreenWatch = web.observe(\.fullscreenState, options: [.new]) { [weak self] web, _ in
+            let state = web.fullscreenState
+            Task { @MainActor in
+                guard let self = self else { return }
+                switch state {
+                case .enteringFullscreen, .inFullscreen:
+                    if self.frameBeforeFullscreen == nil { self.frameBeforeFullscreen = self.frame }
+                    if self.current > 0 { YouTube.saveTime(self.videoID, self.current) }
+                case .notInFullscreen:
+                    if let f = self.frameBeforeFullscreen {
+                        self.frame = f
+                        self.frameBeforeFullscreen = nil
+                        self.setNeedsLayout()
+                    }
+                    if self.current > 0 { YouTube.saveTime(self.videoID, self.current) }
+                default: break
+                }
+            }
+        }
     }
 
     @objc private func closeTapped() {

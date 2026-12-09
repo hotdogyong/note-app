@@ -1875,6 +1875,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
             return
         }
+        // 點到線上的字（v12.17.20）：選取那條線、直接改字
+        for pv in pageViews.values {
+            let local = pv.convert(p, from: self)
+            guard pv.bounds.contains(local), let hit = pv.linkLabelHit(at: local) else { continue }
+            endTextSelection()
+            dismissShapeEditor()
+            selectLink(hit.0, on: pv, at: p)
+            editSelectedLinkLabel(trunk: hit.1)
+            return
+        }
         // 點到文字方塊之間的連線（v12.14.0）：選取它，跳出小工具列（顏色、樣子、箭頭、走法、刪除）
         if let hit = linkHit(at: p) {
             endTextSelection()
@@ -2299,6 +2309,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let box = tv.box
         // 有連線的方塊：面板多一顆「一鍵整理」（跟它連在一起的全部）
         var tidy: (() -> Void)?
+        var align: (() -> Void)?
         if tv.linked {
             let pageID = tv.pageID
             let start = box.id
@@ -2307,15 +2318,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 self.stylePanel?.dismiss(animated: true)
                 self.tidyTexts(self.connectedTexts(from: start, pageID: pageID), pageID: pageID)
             }
+            align = { [weak self] in
+                guard let self = self else { return }
+                self.stylePanel?.dismiss(animated: true)
+                self.alignTexts(self.connectedTexts(from: start, pageID: pageID), pageID: pageID)
+            }
         }
         let dark = pageViews[tv.pageID]?.page.isDarkBackground ?? false
-        let panel = TextStylePanel(fill: box.fill, mode: box.fillMode ?? 0, shape: box.shape ?? 1, dark: dark, tidy: tidy) { [weak self] fill, mode, shape in
+        let panel = TextStylePanel(fill: box.fill, mode: box.fillMode ?? 0, shape: box.shape ?? 1, dark: dark, tidy: tidy, align: align) { [weak self] fill, mode, shape in
             self?.applyTextStyle(fill: fill, mode: mode, shape: shape)
         }
         let vc = UIHostingController(rootView: panel)
         stylePanel = vc
         vc.modalPresentationStyle = .popover
-        vc.preferredContentSize = CGSize(width: 300, height: tidy == nil ? 560 : 610)   // v12.16.2：以前太矮，上下被切掉；放不下時面板裡可以滑
+        vc.preferredContentSize = CGSize(width: 300, height: tidy == nil ? 560 : 660)   // v12.16.2：以前太矮，上下被切掉；放不下時面板裡可以滑
         if let pop = vc.popoverPresentationController {
             pop.sourceView = textBar
             pop.sourceRect = textBar.styleButton.frame
@@ -2860,6 +2876,44 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         linkBar.refresh(links[i])
     }
 
+    /// 改線上的字（v12.17.20）。trunk：nil＝看點的位置在主幹還是自己那段
+    func editSelectedLinkLabel(trunk given: Bool? = nil) {
+        guard !readOnly, let chosen = selectedLink, let pv = pageViews[chosen.pageID],
+              let link = model.links(of: chosen.pageID).first(where: { $0.id == chosen.id }) else { return }
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let laid = pv.laidLinks[link.id]
+        let trunk = given ?? laid.map { BoxLinkPath.onTrunk($0, CGPoint(x: chosen.at.x * s, y: chosen.at.y * s)) } ?? false
+        // 同一束（同一個方塊、同一邊出來）：主幹的字存在畫出來的那一條（沒有就存在點到的這條）
+        let bundle = model.links(of: chosen.pageID).filter { $0.from == link.from && $0.fromSide == link.fromSide && ($0.route ?? 0) == 0 }
+        let owner = trunk ? (bundle.first { $0.trunkLabel?.isEmpty == false } ?? link) : link
+        let current = trunk ? (owner.trunkLabel ?? "") : (link.label ?? "")
+        let alert = UIAlertController(title: trunk ? "主幹上的字" : "這條線上的字",
+                                      message: trunk ? "同一個方塊、同一邊出來的幾條線，分岔前共用的那段。清空＝拿掉" : "清空＝拿掉",
+                                      preferredStyle: .alert)
+        alert.addTextField { field in
+            field.text = current
+            field.placeholder = trunk ? "例如：依據判別式" : "例如：Δ>0"
+            field.clearButtonMode = .whileEditing
+        }
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        alert.addAction(UIAlertAction(title: "好", style: .default) { [weak self, weak alert] _ in
+            guard let self = self else { return }
+            let raw = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let value: String? = raw.isEmpty ? nil : raw.replacingOccurrences(of: "\\n", with: "\n")   // 打 \n 換行
+            var links = self.model.links(of: chosen.pageID)
+            for i in links.indices {
+                if trunk {
+                    if links[i].id == owner.id { links[i].trunkLabel = value }
+                    else if bundle.contains(where: { $0.id == links[i].id }) { links[i].trunkLabel = nil }
+                } else if links[i].id == link.id {
+                    links[i].label = value
+                }
+            }
+            self.setLinksRecorded(links, pageID: chosen.pageID)
+        })
+        Presenter.present(alert)
+    }
+
     func deleteSelectedLink() {
         guard let chosen = selectedLink else { return }
         var links = model.links(of: chosen.pageID)
@@ -3184,6 +3238,137 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         setTextsRecorded(texts, pageID: pageID)
         setLinksRecorded(links, pageID: pageID)
         showMessage("wand.and.stars", "整理了 \(chosen.count) 個方塊：分成 \(maxDepth + 1) 層，照層級排好位置。不喜歡按復原 ↶")
+    }
+
+    /// 排整齊（v12.17.20，使用者：只想排整齊，例如 PDE 跟中間的 Neumann 對齊，不要改格式）：
+    /// 根不動；每個方塊的子方塊照原本在哪一側（左右或上下）各排成一欄（一列），靠父方塊那一邊對齊，
+    /// 跟父方塊的距離照原本最近的那個；上下順序照原本、間距平均（保留原本的總長，最少 8 點）；
+    /// 子方塊是奇數個時中間那個跟父方塊同高，偶數個時整群的中間跟父方塊同高。字、顏色、外框、寬度、線接的邊都不動。一步復原
+    func alignTexts(_ ids: Set<UUID>, pageID: UUID) {
+        guard !readOnly, let page = model.page(pageID) else { return }
+        endTextSelection()
+        dismissShapeEditor()
+        deselectLink()
+        var texts = model.texts(of: pageID)
+        let links = model.links(of: pageID)
+        let chosen = Set(texts.filter { ids.contains($0.id) && !$0.isMarkdownPage }.map { $0.id })
+        let inner = links.filter { chosen.contains($0.from) && chosen.contains($0.to) && $0.from != $0.to }
+        guard chosen.count >= 2, !inner.isEmpty else {
+            showMessage("align.horizontal.left", "圈到的文字方塊之間沒有連線，沒有東西可以排")
+            return
+        }
+        var original: [UUID: CGRect] = [:]
+        for t in texts where chosen.contains(t.id) { original[t.id] = PageRenderer.textFrameRect(t, page: page) }
+        var neighbors: [UUID: [UUID]] = [:]
+        var indegree: [UUID: Int] = [:]
+        var outLinks: [UUID: [BoxLink]] = [:]
+        for link in inner {
+            neighbors[link.from, default: []].append(link.to)
+            neighbors[link.to, default: []].append(link.from)
+            indegree[link.to, default: 0] += 1
+            outLinks[link.from, default: []].append(link)
+        }
+        // 每一群找根（沒有線指向它、接最多線），從根往外一層一層
+        var children: [UUID: [UUID]] = [:]
+        var roots: [UUID] = []
+        var seen = Set<UUID>()
+        for id in chosen.sorted(by: { (original[$0]?.minY ?? 0) < (original[$1]?.minY ?? 0) }) where neighbors[id] != nil && !seen.contains(id) {
+            var group: Set<UUID> = [id]
+            var stack = [id]
+            while let x = stack.popLast() {
+                for o in neighbors[x] ?? [] where group.insert(o).inserted { stack.append(o) }
+            }
+            seen.formUnion(group)
+            let root = group.max { a, b in
+                let ka = ((indegree[a] ?? 0) == 0 ? 1 : 0, neighbors[a]?.count ?? 0)
+                let kb = ((indegree[b] ?? 0) == 0 ? 1 : 0, neighbors[b]?.count ?? 0)
+                return ka.0 != kb.0 ? ka.0 < kb.0 : ka.1 < kb.1
+            } ?? id
+            roots.append(root)
+            var visited: Set<UUID> = [root]
+            var queue = [root]
+            var head = 0
+            while head < queue.count {
+                let x = queue[head]
+                head += 1
+                for o in neighbors[x] ?? [] where visited.insert(o).inserted {
+                    children[x, default: []].append(o)
+                    queue.append(o)
+                }
+            }
+        }
+        var placed: [UUID: CGRect] = [:]
+        func place(_ parent: UUID) {
+            guard let p = placed[parent], let p0 = original[parent] else { return }
+            let kids = children[parent] ?? []
+            // 這個方塊的線大多是上下接的 → 子方塊排成一列；不然排成一欄
+            let vertical = (outLinks[parent] ?? []).filter { $0.fromSide == 0 || $0.fromSide == 2 }.count * 2 > (outLinks[parent] ?? []).count
+            var sides: [CGFloat: [UUID]] = [:]
+            for k in kids {
+                guard let r = original[k] else { continue }
+                let side: CGFloat = vertical ? (r.midY >= p0.midY ? 1 : -1) : (r.midX >= p0.midX ? 1 : -1)
+                sides[side, default: []].append(k)
+            }
+            for (side, group) in sides {
+                let ordered = group.sorted { vertical ? original[$0]!.midX < original[$1]!.midX : original[$0]!.midY < original[$1]!.midY }
+                let rects = ordered.map { original[$0]! }
+                // 跟父方塊的距離：原本最近的那個
+                let gap: CGFloat = vertical
+                    ? (side > 0 ? rects.map { $0.minY - p0.maxY }.min()! : rects.map { p0.minY - $0.maxY }.min()!)
+                    : (side > 0 ? rects.map { $0.minX - p0.maxX }.min()! : rects.map { p0.minX - $0.maxX }.min()!)
+                let gapMain = max(gap, 16)
+                let lengths = rects.map { vertical ? $0.width : $0.height }
+                let total = lengths.reduce(0, +)
+                let first = vertical ? rects.map { $0.minX }.min()! : rects.map { $0.minY }.min()!
+                let last = vertical ? rects.map { $0.maxX }.max()! : rects.map { $0.maxY }.max()!
+                let between = ordered.count > 1 ? max((last - first - total) / CGFloat(ordered.count - 1), 8) : 0
+                var offsets: [CGFloat] = []
+                var cursor: CGFloat = 0
+                for l in lengths {
+                    offsets.append(cursor)
+                    cursor += l + between
+                }
+                let span = cursor - between
+                let pivot: CGFloat
+                if ordered.count % 2 == 1 {
+                    let m = ordered.count / 2
+                    pivot = offsets[m] + lengths[m] / 2
+                } else {
+                    pivot = span / 2
+                }
+                let center = vertical ? p.midX : p.midY
+                for (i, k) in ordered.enumerated() {
+                    let r = rects[i]
+                    let along = center - pivot + offsets[i]
+                    let rect: CGRect
+                    if vertical {
+                        let y = side > 0 ? p.maxY + gapMain : p.minY - gapMain - r.height
+                        rect = CGRect(x: along, y: y, width: r.width, height: r.height)
+                    } else {
+                        let x = side > 0 ? p.maxX + gapMain : p.minX - gapMain - r.width
+                        rect = CGRect(x: x, y: along, width: r.width, height: r.height)
+                    }
+                    placed[k] = rect
+                    place(k)
+                }
+            }
+        }
+        for root in roots {
+            placed[root] = original[root]
+            place(root)
+        }
+        var moved = 0
+        for i in texts.indices {
+            guard let target = placed[texts[i].id], let before = original[texts[i].id] else { continue }
+            let dx = target.minX - before.minX
+            let dy = target.minY - before.minY
+            if abs(dx) < 0.25 && abs(dy) < 0.25 { continue }
+            texts[i].x = ((max(texts[i].x + dx, 0)) * 2).rounded() / 2
+            texts[i].y = ((max(texts[i].y + dy, 0)) * 2).rounded() / 2
+            moved += 1
+        }
+        setTextsRecorded(texts, pageID: pageID)
+        showMessage("align.horizontal.left", moved == 0 ? "已經是整齊的了" : "排整齊了 \(moved) 個方塊（樣子沒改）。不喜歡按復原 ↶")
     }
 
     private func applyTextStyle(fill: [Double]?, mode: Int, shape: Int) {
@@ -5038,9 +5223,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 選取框框住整組（細的藍綠虛線）
     private var groupLive: (ImageBox, ImageBox, CGPoint?)?
 
+    /// 選到的圖所在那一組的外框（頁面 view 的座標；沒有組＝nil），工具列照這個放（v12.17.20）
+    private(set) var groupRectInPage: CGRect?
+
     func refreshGroupOutline(_ box: ImageBox?, live given: (ImageBox, ImageBox, CGPoint?)? = nil) {
         let live = given ?? (groupStart.isEmpty ? nil : groupLive)     // 拖動中重排版：沿用最後一次的位置
-        guard let b = box, let gid = b.groupID, let pv = imageEditor?.pageView else { groupOutline.path = nil; return }
+        guard let b = box, let gid = b.groupID, let pv = imageEditor?.pageView else { groupOutline.path = nil; groupRectInPage = nil; return }
         var union = CGRect(x: b.x, y: b.y, width: b.width, height: b.height)
         for m in model.images(of: pv.page.id) where m.groupID == gid && m.id != b.id {
             var r = CGRect(x: m.x, y: m.y, width: m.width, height: m.height)
@@ -5058,9 +5246,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         // v12.17.13（使用者截圖：虛線框跑到旁邊）：框畫在頁面裡（跟著捲動、縮放），以前畫在螢幕上，捲動後就留在原地
-        if groupOutline.superlayer !== pv.layer { pv.layer.addSublayer(groupOutline) }
+        // v12.17.20：虛線框放在選取框底下（以前蓋在工具列、把手上面）；選取框一律在頁面最上層
+        if let editor = imageEditor, editor.superview === pv {
+            if groupOutline.superlayer !== pv.layer || (pv.layer.sublayers?.firstIndex(of: groupOutline) ?? 0) > (pv.layer.sublayers?.firstIndex(of: editor.layer) ?? 0) {
+                groupOutline.removeFromSuperlayer()
+                pv.layer.insertSublayer(groupOutline, below: editor.layer)
+            }
+            if pv.subviews.last !== editor { pv.bringSubviewToFront(editor) }
+        } else if groupOutline.superlayer !== pv.layer {
+            pv.layer.addSublayer(groupOutline)
+        }
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         let r = CGRect(x: union.minX * s, y: union.minY * s, width: union.width * s, height: union.height * s)
+        groupRectInPage = r
         groupOutline.path = UIBezierPath(rect: r.insetBy(dx: -4, dy: -4)).cgPath
         CATransaction.commit()
     }
@@ -5126,6 +5324,70 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         showMessage("rectangle.split.1x2", column ? "排成一欄（同寬）" : "排成一列（同高）")
     }
 
+    /// 場景 linklabel（v12.17.20）：上面「二階 PDE」連三條線（主幹寫「依據判別式」、一條分支寫「Δ>0」），三條要共用一個轉彎點；
+    /// 下面 PDE → Dirichlet／Neumann／Robin（都在右邊、間距不平均、有底色）做「排整齊」，樣子不能變、PDE 跟 Neumann 同高
+    func selfTestLinkLabel(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        let id = page.id
+        let k = pageScaleFactor(page.spec)
+        let ox = visible.minX + 60 * k, oy = visible.minY + 140 * k
+        func make(_ text: String, _ dx: CGFloat, _ dy: CGFloat, fill: [Double]? = nil) -> TextBox {
+            var box = TextBox()
+            box.text = text
+            box.fontSize = 20 * k
+            box.x = ox + dx * k
+            box.y = oy + dy * k
+            box.rgba = page.isDarkBackground ? [1, 1, 1, 1] : [0, 0, 0, 1]
+            if let fill = fill {
+                box.fill = fill
+                box.fillMode = 2
+                box.shape = 1
+            }
+            return box
+        }
+        let blue = TextBoxStyle.palette[12]
+        let root = make("二階 PDE", 0, 120, fill: blue)
+        let kids = [make("雙曲線型", 300, 0, fill: blue), make("拋物線型", 330, 120, fill: blue), make("橢圓型", 310, 260, fill: blue)]
+        let pde = make("PDE", 0, 560, fill: blue)
+        let bc = [make("Dirichlet", 220, 450, fill: blue), make("Neumann", 280, 540, fill: blue), make("Robin", 230, 700, fill: blue)]
+        var links = kids.map { BoxLink(from: root.id, fromSide: 1, to: $0.id, toSide: 3) }
+        links[1].trunkLabel = "依據判別式"
+        links[0].label = "Δ>0"
+        links += bc.map { BoxLink(from: pde.id, fromSide: 1, to: $0.id, toSide: 3) }
+        model.setTexts(model.texts(of: id) + [root] + kids + [pde] + bc, pageID: id)
+        model.setLinks(links, pageID: id)
+        pv.syncTexts(model.texts(of: id))
+        pv.syncLinks(links)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self = self, let page = self.model.page(id) else { return }
+            var out: [String] = []
+            pv.layoutLinks()
+            let bends = Set(links.prefix(3).compactMap { pv.laidLinks[$0.id]?.trunkEnd.map { Int($0.x.rounded()) } })
+            out.append("上面三條的轉彎點：\(bends.count) 個（應該 1 個）；主幹字：\(links.prefix(3).contains { pv.laidLinks[$0.id]?.trunkLabel != nil } ? "有" : "沒有")；Δ>0：\(pv.laidLinks[links[0].id]?.label != nil ? "有" : "沒有")")
+            let before = self.model.texts(of: id).filter { t in ([pde] + bc).contains { $0.id == t.id } }
+            self.alignTexts(Set(([pde] + bc).map { $0.id }), pageID: id)
+            let after = self.model.texts(of: id).filter { t in ([pde] + bc).contains { $0.id == t.id } }
+            func strip(_ t: TextBox) -> TextBox { var c = t; c.x = 0; c.y = 0; return c }
+            let same = before.map(strip) == after.map(strip)
+            let rects = Dictionary(uniqueKeysWithValues: after.map { ($0.id, PageRenderer.textFrameRect($0, page: page)) })
+            if let p = rects[pde.id], let d = rects[bc[0].id], let n = rects[bc[1].id], let r = rects[bc[2].id] {
+                out.append("排整齊：樣子\(same ? "沒變（對）" : "變了（不對）")；三個都在右邊：\([d, n, r].allSatisfy { $0.minX > p.maxX } ? "是" : "不是")")
+                out.append(String(format: "左邊 x：%.1f、%.1f、%.1f；間距 %.1f、%.1f；PDE 中線 %.1f、Neumann 中線 %.1f", d.minX, n.minX, r.minX,
+                                  n.minY - d.maxY, r.minY - n.maxY, p.midY, n.midY))
+            }
+            // 右下角放匯出的樣子（線、字也要畫）
+            let export = PageRenderer.renderCrop(page, crop: CGRect(x: ox - 20 * k, y: oy - 20 * k, width: 640 * k, height: 860 * k))
+            let iv = UIImageView(image: export)
+            iv.contentMode = .scaleAspectFit
+            iv.frame = CGRect(x: self.bounds.width - 330, y: self.bounds.height - 470, width: 300, height: 400)
+            iv.layer.borderColor = UIColor.systemYellow.cgColor
+            iv.layer.borderWidth = 2
+            self.addSubview(iv)
+            done(out.joined(separator: "\n"))
+        }
+    }
+
     /// 場景 imagesnap：三張 16:9 大小不一樣的圖，假裝把第二、第三張拖到第一張下面
     func selfTestImageSnap(_ done: @escaping (String) -> Void) {
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
@@ -5183,7 +5445,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return String(format: "(%.0f,%.0f)", c.x - a.x, c.y - a.y)
         }
         out.append("同一組：\(Set(afterDrag.compactMap { $0.groupID }).count == 1 && afterDrag.allSatisfy { $0.groupID != nil } ? "是" : "不是")；拖第一張後每張移動 \(shifted.joined(separator: "、"))（應該都 (100,50)）")
-        if let any = afterDrag.first(where: { $0.id == boxes[1].id }) { selectImage(any, on: pv) }   // 截圖看整組的虛線框
+        // 選組裡最上面那張（v12.17.20）：工具列要在整組外面，不能壓在下面那兩張上
+        if let top = afterDrag.first(where: { $0.id == boxes[0].id }) { selectImage(top, on: pv) }
         let final = afterDrag
         let r = boxes.compactMap { b in final.first { $0.id == b.id } }
         if r.count == 3 {

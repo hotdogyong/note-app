@@ -23,6 +23,19 @@ struct BoxLink: Codable, Hashable, Identifiable {
     var width: Double? = nil
     var arrow: Int? = nil      // 0 尾端有箭頭、1 沒有箭頭、2 兩端都有
     var route: Int? = nil      // 0 直角轉彎、1 直線、2 曲線
+    // 線上的字（v12.17.20）：label＝這條線自己的（畫在分岔後自己那段，沒有成束就畫在整條線中間）；
+    // trunkLabel＝同一束（同一個方塊、同一邊出來、直角轉彎）共用主幹上的字，一束只畫第一個
+    var label: String? = nil
+    var trunkLabel: String? = nil
+}
+
+/// 一條線排好的樣子（畫面座標）
+struct LaidLink {
+    var path: CGPath
+    var points: [CGPoint]                // 折線（判斷點在主幹還是分支、放字用）
+    var trunkEnd: CGPoint? = nil         // 有成束：主幹從起點到這裡
+    var label: CGRect? = nil             // 自己的字放在哪
+    var trunkLabel: CGRect? = nil        // 這條負責畫主幹的字：放在哪
 }
 
 /// 存成預設的文字方塊樣式（存在 UserDefaults；名稱是 textDefault 開頭，會跟著設定備份）
@@ -216,6 +229,10 @@ enum BoxLinkPath {
     }
 
     /// 箭頭：尖端在 tip，指向 d（單位向量）
+    static func addArrowPublic(to path: CGMutablePath, tip: CGPoint, direction d: CGPoint, scale: CGFloat) {
+        addArrow(to: path, tip: tip, direction: d, scale: scale)
+    }
+
     private static func addArrow(to path: CGMutablePath, tip: CGPoint, direction d: CGPoint, scale: CGFloat) {
         let size = 9 * scale
         let back = CGPoint(x: -d.x * size, y: -d.y * size)
@@ -255,6 +272,10 @@ enum BoxLinkPath {
 
     /// 直角轉彎的線（不含箭頭）
     private static func elbow(from a: CGPoint, fromSide: Int, to b: CGPoint, toSide: Int, scale: CGFloat) -> CGPath {
+        rounded(elbowPoints(from: a, fromSide: fromSide, to: b, toSide: toSide, scale: scale), scale: scale)
+    }
+
+    static func elbowPoints(from a: CGPoint, fromSide: Int, to b: CGPoint, toSide: Int, scale: CGFloat) -> [CGPoint] {
         let lead = 16 * scale
         let na = normal(fromSide)
         let nb = normal(toSide)
@@ -295,7 +316,11 @@ enum BoxLinkPath {
         }
         points.append(q)
         points.append(b)
-        // 拿掉重複的點、同一條線上中間的點
+        return clean(points)
+    }
+
+    /// 拿掉重複的點、同一條線上中間的點
+    static func clean(_ points: [CGPoint]) -> [CGPoint] {
         var clean: [CGPoint] = []
         for p in points {
             if let last = clean.last, hypot(last.x - p.x, last.y - p.y) < 0.5 { continue }
@@ -308,6 +333,11 @@ enum BoxLinkPath {
             }
             clean.append(p)
         }
+        return clean
+    }
+
+    /// 折線，轉角是圓的
+    static func rounded(_ clean: [CGPoint], scale: CGFloat) -> CGPath {
         let path = CGMutablePath()
         guard clean.count >= 2 else { return path }
         path.move(to: clean[0])
@@ -322,11 +352,183 @@ enum BoxLinkPath {
     }
 }
 
+extension BoxLinkPath {
+    static let labelFontSize: CGFloat = 13
+
+    static func labelFont(scale: CGFloat) -> UIFont { UIFont.systemFont(ofSize: max(labelFontSize * scale, 1), weight: .medium) }
+
+    /// 字（含左右上下一點空白）的大小
+    static func labelSize(_ text: String, scale: CGFloat) -> CGSize {
+        let r = (text as NSString).boundingRect(with: CGSize(width: 100000, height: 100000), options: .usesLineFragmentOrigin,
+                                                attributes: [.font: labelFont(scale: scale)], context: nil)
+        return CGSize(width: ceil(r.width) + 10 * scale, height: ceil(r.height) + 4 * scale)
+    }
+
+    /// 把字放在一段線上：橫的段放在線上（線從字後面斷開），直的段橫著放在線旁邊
+    private static func labelRect(on seg: (CGPoint, CGPoint), at t: CGFloat, size: CGSize, scale: CGFloat) -> CGRect {
+        let p = CGPoint(x: seg.0.x + (seg.1.x - seg.0.x) * t, y: seg.0.y + (seg.1.y - seg.0.y) * t)
+        let horizontal = abs(seg.1.x - seg.0.x) >= abs(seg.1.y - seg.0.y)
+        if horizontal { return CGRect(x: p.x - size.width / 2, y: p.y - size.height / 2, width: size.width, height: size.height) }
+        return CGRect(x: p.x + 5 * scale, y: p.y - size.height / 2, width: size.width, height: size.height)
+    }
+
+    private static func length(_ seg: (CGPoint, CGPoint)) -> CGFloat { hypot(seg.1.x - seg.0.x, seg.1.y - seg.0.y) }
+
+    /// 整條折線一半長度的地方
+    private static func middle(of pts: [CGPoint]) -> ((CGPoint, CGPoint), CGFloat)? {
+        guard pts.count >= 2 else { return nil }
+        var segs: [(CGPoint, CGPoint)] = []
+        for i in 1 ..< pts.count { segs.append((pts[i - 1], pts[i])) }
+        var left = segs.reduce(CGFloat(0)) { $0 + length($1) } / 2
+        for (i, seg) in segs.enumerated() {
+            let l = length(seg)
+            if left <= l || i == segs.count - 1 { return (seg, l > 0 ? min(left / l, 1) : 0.5) }
+            left -= l
+        }
+        return nil
+    }
+
+    /// 把一頁的線一起排（v12.17.20）：同一個方塊、同一邊出來、直角轉彎、目標在前方的線成一束，
+    /// 用同一個轉彎位置（各自中間點裡最靠近起點的那個，至少離起點 40 點；主幹有字再往外推到放得下字），
+    /// 所以分岔點後面的垂直段只有一條。rects：每個方塊的框（畫面座標）
+    static func layout(_ links: [BoxLink], rects: [UUID: CGRect], scale: CGFloat) -> [UUID: LaidLink] {
+        var out: [UUID: LaidLink] = [:]
+        let lead = 16 * scale
+        var bundles: [String: [BoxLink]] = [:]
+        var order: [String] = []
+        for link in links where (link.route ?? 0) == 0 && rects[link.from] != nil && rects[link.to] != nil {
+            let key = "\(link.from)-\(link.fromSide)"
+            if bundles[key] == nil { order.append(key) }
+            bundles[key, default: []].append(link)
+        }
+        var bundled = Set<UUID>()
+        for key in order {
+            guard let group = bundles[key], group.count >= 2, let ra = rects[group[0].from] else { continue }
+            let na = normal(group[0].fromSide)
+            let a = anchor(ra, side: group[0].fromSide)
+            // 只有目標在前方的才成束
+            var members: [(link: BoxLink, b: CGPoint, q: CGPoint, mid: CGFloat, reach: CGFloat)] = []
+            for link in group {
+                guard let rb = rects[link.to] else { continue }
+                let b = anchor(rb, side: link.toSide)
+                let nb = normal(link.toSide)
+                let q = CGPoint(x: b.x + nb.x * lead, y: b.y + nb.y * lead)
+                let reach = (q.x - a.x) * na.x + (q.y - a.y) * na.y
+                guard reach > lead * 2 else { continue }
+                members.append((link, b, q, (reach + lead) / 2, reach))
+            }
+            guard members.count >= 2 else { continue }
+            var d = max(members.map { $0.mid }.min() ?? 0, 40 * scale)
+            let trunkText = members.compactMap { $0.link.trunkLabel }.first { !$0.isEmpty }
+            var trunkSize = CGSize.zero
+            if let text = trunkText {
+                trunkSize = labelSize(text, scale: scale)
+                let need = (na.x != 0 ? trunkSize.width : trunkSize.height) + 16 * scale
+                d = max(d, need + 8 * scale)
+            }
+            d = max(min(d, (members.map { $0.reach }.min() ?? d) - 4 * scale), lead)
+            let bend = CGPoint(x: a.x + na.x * d, y: a.y + na.y * d)
+            var trunkDrawn = false
+            for m in members {
+                let corner = na.x != 0 ? CGPoint(x: bend.x, y: m.q.y) : CGPoint(x: m.q.x, y: bend.y)
+                let pts = clean([a, bend, corner, m.q, m.b])
+                var laid = LaidLink(path: decorate(rounded(pts, scale: scale), a: a, b: m.b, fromSide: m.link.fromSide,
+                                                   toSide: m.link.toSide, scale: scale, arrow: m.link.arrow ?? 0),
+                                    points: pts, trunkEnd: bend)
+                if let text = trunkText, !trunkDrawn, m.link.trunkLabel == text {
+                    laid.trunkLabel = labelRect(on: (a, bend), at: 0.5, size: trunkSize, scale: scale)
+                    trunkDrawn = true
+                }
+                if let text = m.link.label, !text.isEmpty {
+                    // 分岔後自己那段：轉角之後最長的橫段（沒有就最長的一段）
+                    var own: [(CGPoint, CGPoint)] = []
+                    for i in 2 ..< max(pts.count, 2) where length((pts[i - 1], pts[i])) > 0.5 { own.append((pts[i - 1], pts[i])) }
+                    let flat = own.filter { abs($0.1.y - $0.0.y) < 0.5 }
+                    let pick = (na.x != 0 ? flat : own.filter { abs($0.1.x - $0.0.x) < 0.5 }).max { length($0) < length($1) }
+                        ?? own.max { length($0) < length($1) }
+                    if let seg = pick { laid.label = labelRect(on: seg, at: 0.5, size: labelSize(text, scale: scale), scale: scale) }
+                }
+                out[m.link.id] = laid
+                bundled.insert(m.link.id)
+            }
+        }
+        for link in links where !bundled.contains(link.id) {
+            guard let ra = rects[link.from], let rb = rects[link.to] else { continue }
+            let a = anchor(ra, side: link.fromSide)
+            let b = anchor(rb, side: link.toSide)
+            let route = link.route ?? 0
+            let path = BoxLinkPath.path(from: a, fromSide: link.fromSide, to: b, toSide: link.toSide, scale: scale,
+                                        route: route, arrow: link.arrow ?? 0)
+            var pts: [CGPoint]
+            if route == 1 {
+                pts = [a, b]
+            } else if route == 2 {
+                let na = normal(link.fromSide), nb = normal(link.toSide)
+                let reach = max(40 * scale, hypot(b.x - a.x, b.y - a.y) * 0.4)
+                let c1 = CGPoint(x: a.x + na.x * reach, y: a.y + na.y * reach)
+                let c2 = CGPoint(x: b.x + nb.x * reach, y: b.y + nb.y * reach)
+                pts = (0 ... 16).map { i in
+                    let t = CGFloat(i) / 16, u = 1 - t
+                    let x = u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x
+                    let y = u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y
+                    return CGPoint(x: x, y: y)
+                }
+            } else {
+                pts = elbowPoints(from: a, fromSide: link.fromSide, to: b, toSide: link.toSide, scale: scale)
+            }
+            var laid = LaidLink(path: path, points: pts)
+            // 沒有成束：字放在整條線中間（自己的優先，沒有就用主幹的）
+            let own = link.label?.isEmpty == false
+            if let text = own ? link.label : link.trunkLabel, !text.isEmpty, let mid = middle(of: pts) {
+                let r = labelRect(on: mid.0, at: mid.1, size: labelSize(text, scale: scale), scale: scale)
+                if own { laid.label = r } else { laid.trunkLabel = r }
+            }
+            out[link.id] = laid
+        }
+        return out
+    }
+
+    /// 點在這條線的主幹上嗎（p：畫面座標）
+    static func onTrunk(_ laid: LaidLink, _ p: CGPoint) -> Bool {
+        guard let end = laid.trunkEnd, let a = laid.points.first else { return false }
+        let horizontal = abs(end.x - a.x) >= abs(end.y - a.y)
+        if horizontal { return (p.x - a.x) * (end.x - a.x) >= 0 && abs(p.x - a.x) <= abs(end.x - a.x) && abs(p.y - a.y) < 20 }
+        return (p.y - a.y) * (end.y - a.y) >= 0 && abs(p.y - a.y) <= abs(end.y - a.y) && abs(p.x - a.x) < 20
+    }
+
+    /// 折線加上箭頭（成束的線用）
+    private static func decorate(_ line: CGPath, a: CGPoint, b: CGPoint, fromSide: Int, toSide: Int, scale: CGFloat, arrow: Int) -> CGPath {
+        let whole = CGMutablePath()
+        whole.addPath(line)
+        let na = normal(fromSide), nb = normal(toSide)
+        if arrow != 1 { addArrowPublic(to: whole, tip: b, direction: CGPoint(x: -nb.x, y: -nb.y), scale: scale) }
+        if arrow == 2 { addArrowPublic(to: whole, tip: a, direction: CGPoint(x: -na.x, y: -na.y), scale: scale) }
+        return whole
+    }
+
+    /// 字的顏色：線有改過顏色就跟線一樣；預設灰線的字用紙上一般字的顏色（比灰線清楚）
+    static func labelColor(_ link: BoxLink, dark: Bool) -> UIColor {
+        if link.rgb != nil { return color(link) }
+        return dark ? UIColor(white: 0.92, alpha: 1) : UIColor(white: 0.15, alpha: 1)
+    }
+
+    /// 畫線的字（匯出、縮圖）：底下墊紙的顏色，線就像從字後面斷開
+    static func drawLabel(_ text: String, in r: CGRect, color: UIColor, paper: UIColor, scale: CGFloat) {
+        paper.setFill()
+        UIBezierPath(roundedRect: r, cornerRadius: 4 * scale).fill()
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        (text as NSString).draw(in: r.insetBy(dx: 5 * scale, dy: 2 * scale),
+                                withAttributes: [.font: labelFont(scale: scale), .foregroundColor: color, .paragraphStyle: style])
+    }
+}
+
+
 /// 點一下連線跳出來的小工具列（v12.14.0）：顏色、粗細和虛實、箭頭、走法、刪除
 final class LinkBar: UIView {
     private weak var host: NotebookView?
     private var items: [UIButton] = []
-    static let size = CGSize(width: 260, height: 44)
+    static let size = CGSize(width: 306, height: 44)
 
     init(host: NotebookView) {
         self.host = host
@@ -371,6 +573,13 @@ final class LinkBar: UIView {
             UIAction(title: "直線") { [weak host] _ in host?.updateSelectedLink { $0.route = 1 } },
             UIAction(title: "曲線") { [weak host] _ in host?.updateSelectedLink { $0.route = 2 } }
         ]))
+        // 線上的字（v12.17.20）：點在主幹上＝主幹的字，點在分岔後自己那段＝這條線自己的字
+        let text = UIButton(type: .system)
+        text.setImage(UIImage(systemName: "textformat"), for: .normal)
+        text.tintColor = .white
+        text.addAction(UIAction { [weak host] _ in host?.editSelectedLinkLabel() }, for: .touchUpInside)
+        items.append(text)
+        addSubview(text)
         let trash = UIButton(type: .system)
         trash.setImage(UIImage(systemName: "trash"), for: .normal)
         trash.tintColor = .systemRed
@@ -412,12 +621,13 @@ struct TextStylePanel: View {
     @State private var shape: Int
     private let change: ([Double]?, Int, Int) -> Void
     private let tidy: (() -> Void)?              // 有值：這個方塊有連線，下面多一顆「一鍵整理」
+    private let align: (() -> Void)?             // 排整齊（不改樣子；v12.17.20）
     private let dark: Bool                       // 這一頁是深色的紙（預設分深色、淺色紙各一個；v12.16.2）
     private let editingDefault: Bool             // 改的是「新文字方塊的預設」（v12.16.5，右上角設定的「其他…」）
     private let close: (() -> Void)?
     @State private var note = ""
 
-    init(fill: [Double]?, mode: Int, shape: Int, dark: Bool, tidy: (() -> Void)? = nil,
+    init(fill: [Double]?, mode: Int, shape: Int, dark: Bool, tidy: (() -> Void)? = nil, align: (() -> Void)? = nil,
          editingDefault: Bool = false, close: (() -> Void)? = nil,
          change: @escaping ([Double]?, Int, Int) -> Void) {
         self.dark = dark
@@ -427,6 +637,7 @@ struct TextStylePanel: View {
         _mode = State(initialValue: mode)
         _shape = State(initialValue: shape)
         self.tidy = tidy
+        self.align = align
         self.change = change
     }
 
@@ -501,8 +712,11 @@ struct TextStylePanel: View {
                     push()
                 }
             }
+            if let align = align {
+                action("排整齊（不改樣子）：跟它連在一起的全部", run: align)
+            }
             if let tidy = tidy {
-                action("一鍵整理：跟它連在一起的全部", run: tidy)
+                action("心智圖整理（照層級換樣子）", run: tidy)
             }
             }
             if !note.isEmpty {

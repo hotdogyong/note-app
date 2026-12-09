@@ -170,7 +170,7 @@ final class VideoPlayerPanel: UIView {
         bar.layer.cornerRadius = 12
         bar.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         addSubview(bar)
-        bar.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(move(_:))))
+        bar.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragPanel(_:))))
         let handle = UIImageView(image: UIImage(systemName: "line.3.horizontal"))
         handle.tintColor = UIColor(white: 0.6, alpha: 1)
         handle.frame = CGRect(x: 12, y: 10, width: 22, height: 20)
@@ -284,7 +284,7 @@ final class VideoPlayerPanel: UIView {
         grip.frame = CGRect(x: bounds.width - 34, y: bounds.height - 34, width: 30, height: 30)
     }
 
-    @objc private func move(_ g: UIPanGestureRecognizer) {
+    @objc private func dragPanel(_ g: UIPanGestureRecognizer) {
         guard let sv = superview else { return }
         let d = g.translation(in: sv)
         g.setTranslation(.zero, in: sv)

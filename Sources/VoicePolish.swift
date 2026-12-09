@@ -85,14 +85,29 @@ enum VoicePolish {
         return t
     }
 
-    /// 沒有 AI 時的小規則：句首、逗號後的「嗯」「呃」拿掉
+    /// 沒有 AI 時的小規則（v12.17.18：使用者實測「偏尾分方程呃，不對是呃長尾分方程」）：
+    /// 「呃」「嗯」整句拿掉（筆記裡不會用到這兩個字），再處理改口
     static func dropFillers(_ s: String) -> String {
         var t = s
-        for f in ["嗯，", "呃，", "嗯 ", "呃 ", "嗯", "呃"] {
-            if t.hasPrefix(f) { t.removeFirst(f.count) }
-            t = t.replacingOccurrences(of: "，" + f, with: "，")
+        for f in ["呃，", "嗯，", "呃", "嗯"] { t = t.replacingOccurrences(of: f, with: "") }
+        t = t.replacingOccurrences(of: "，，", with: "，")
+        t = t.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "，")))
+        return selfCorrect(t)
+    }
+
+    /// 改口：「A，不對，是 B」→ 把 A 結尾跟 B 一樣長的那段換成 B（「答案是三，不對，是四」→「答案是四」；
+    /// 「偏微分方程，不對是常微分方程」→「常微分方程」）。前面一定要有逗號，避免「這樣不對是因為…」被誤改
+    static func selfCorrect(_ s: String) -> String {
+        for m in ["，不對，是", "，不對是", "，不對，", "，不是不是，", "，不是，是", "，我是說", "，我說錯了，"] {
+            guard let r = s.range(of: m) else { continue }
+            let before = String(s[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
+            var after = String(s[r.upperBound...]).trimmingCharacters(in: .whitespaces)
+            if after.hasPrefix("是") { after.removeFirst() }
+            guard !after.isEmpty else { return s }
+            let fixed = before.count >= after.count ? String(before.dropLast(after.count)) + after : after
+            return selfCorrect(fixed)
         }
-        return t.trimmingCharacters(in: .whitespaces)
+        return s
     }
 }
 

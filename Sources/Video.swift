@@ -184,10 +184,14 @@ final class VideoPlayerPanel: UIView {
         config.allowsPictureInPictureMediaPlayback = true
         config.websiteDataStore = .default()                 // 網頁模式可以登入 YouTube，登入一次會記住
         // 網頁模式（v12.17.13）：watch 頁只留播放器，頁首、留言、推薦藏起來（window.__noteappFull＝顯示完整網頁，要登入時用）
-        let css = "#masthead-container,#secondary,#below,#comments,ytd-merch-shelf-renderer,"
-            + "ytm-mobile-topbar-renderer,ytm-item-section-renderer,ytm-slim-video-metadata-section-renderer,"
-            + "ytm-comment-section-renderer,ytm-single-column-watch-next-results-renderer,.related-chips-slot-wrapper"
-            + "{display:none!important} #page-manager{margin-top:0!important} html,body{background:#000!important}"
+        // v12.17.18（使用者：只想看影片，標題那些不要）：播放器固定填滿整個視窗，其他都看不到；人像鈕＝顯示完整網頁（登入用）
+        let css = "#masthead-container,#secondary,#below,#comments,ytm-mobile-topbar-renderer,header,.mobile-topbar-header"
+            + "{display:none!important}"
+            + " html,body{background:#000!important;overflow:hidden!important}"
+            + " #movie_player,#player-container-id,.player-container,#player.ytd-watch-flexy,#full-bleed-container"
+            + "{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;"
+            + "max-height:none!important;min-height:0!important;margin:0!important;padding:0!important;z-index:2147483646!important;background:#000!important}"
+            + " #movie_player video,.player-container video{width:100vw!important;height:100vh!important;left:0!important;top:0!important;object-fit:contain!important}"
         let hide = WKUserScript(source: """
         (function(){ try {
           if (location.pathname.indexOf('/watch') !== 0) return;
@@ -376,7 +380,20 @@ final class VideoPlayerPanel: UIView {
 
     @objc private func closeTapped() {
         if current > 0 { YouTube.saveTime(videoID, current) }
+        // v12.17.18（使用者：關掉了還繼續播）：先停掉網頁裡的播放、換成空白頁，再拿掉視窗
+        poll?.invalidate()
+        poll = nil
+        web.evaluateJavaScript("document.querySelectorAll('video,audio').forEach(function(v){ try { v.pause(); v.src=''; } catch(e){} });", completionHandler: nil)
+        web.pauseAllMediaPlayback(completionHandler: nil)
+        web.closeAllMediaPresentations(completionHandler: nil)
+        web.stopLoading()
+        web.loadHTMLString("", baseURL: nil)
         onClose?()
+    }
+
+    override func removeFromSuperview() {
+        web.pauseAllMediaPlayback(completionHandler: nil)
+        super.removeFromSuperview()
     }
 
     @objc private func openTapped() {

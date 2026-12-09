@@ -2202,6 +2202,13 @@ struct NotebookEditorView: View {
     private func applyPenBoxTool() {
         guard let doc = model.documentView else { return }
         if penBox.selection == .frame && !model.isBoard { return }   // 浮動視窗裡的筆記本：區塊工具是白板的，不理它（v12.12.0）
+        doc.setCutterMode(penBox.selection == .cutter)        // 割刀（v12.17.12）
+        if penBox.selection == .cutter {
+            doc.setTapeMode(false)
+            doc.setLassoMode(false)
+            doc.leaveFrameTool()
+            return
+        }
         if penBox.selection == .frame {                        // 區塊工具（v12.10）
             doc.setTapeMode(false)
             doc.setLassoMode(false)

@@ -146,6 +146,7 @@ enum PenSelection: Codable, Hashable {
     case lasso
     case tape               // 紙膠帶
     case frame              // 區塊（只有白板；v12.10）：選了之後用 Pencil 拉方框
+    case cutter             // 割刀（v12.17.12）：用 Pencil 劃過文字方塊就從那裡切開
     case apple              // 正在用 Apple 的工具列
 }
 
@@ -652,6 +653,7 @@ final class PenBoxModel: ObservableObject {
         case .lasso: return ("lasso", nil)
         case .tape: return ("bandage", nil)
         case .frame: return ("rectangle.dashed", nil)
+        case .cutter: return ("scissors", nil)
         case .apple: return ("applepencil", nil)
         }
     }
@@ -687,7 +689,7 @@ final class PenBoxModel: ObservableObject {
                 return PKEraserTool(eraserPartial ? .bitmap : .vector, width: eraserWidth)   // 兩種都照設定的大小
             }
             return PKEraserTool(eraserPartial ? .bitmap : .vector)
-        case .lasso, .tape, .frame, .apple:
+        case .lasso, .tape, .frame, .cutter, .apple:
             return nil              // 套索、紙膠帶由筆記本自己處理；Apple 工具列的工具不去動
         }
     }
@@ -778,6 +780,7 @@ struct PenBoxView: View {
                     eraserButton
                     lassoButton
                     toolButton(.tape, symbol: "bandage")
+                    toolButton(.cutter, symbol: "scissors")
                     if box.onBoard { toolButton(.frame, symbol: "rectangle.dashed") }
                     groupDivider
                     widthButton
@@ -789,6 +792,7 @@ struct PenBoxView: View {
                     eraserButton
                     lassoButton
                     toolButton(.tape, symbol: "bandage")          // 紙膠帶
+                    toolButton(.cutter, symbol: "scissors")       // 割刀：劃開文字方塊（v12.17.12）
                     if box.onBoard { toolButton(.frame, symbol: "rectangle.dashed") }   // 區塊（白板）
                 }
             }

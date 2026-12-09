@@ -102,19 +102,36 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
-    /// 文字工具列的便利貼鈕：便利貼 → 收起來；一般的方塊 → 變成便利貼
-    func toggleStickyFold() {
+    /// 文字工具列的便利貼鈕（v12.17.12 改成開關，使用者：變成便利貼後沒辦法變回來）：
+    /// 一般方塊 → 便利貼（記住原本的外框、顏色、寬度）；便利貼 → 變回一般方塊（還原；沒記到就用預設的樣子）
+    func toggleSticky() {
         guard let tv = activeText else { return }
         if tv.box.sticky == true {
-            if tv.box.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && tv.box.ink == nil {
-                showMessage("note.text", "便利貼還沒寫東西，先寫字或打字再收起來")
-                return
+            let dark = model.page(tv.pageID)?.isDarkBackground ?? true
+            let plainRGBA = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !dark)
+            let style = TextStyleDefault.load(dark: dark)
+            updateActive { box in
+                box.sticky = nil
+                box.folded = nil
+                if let look = box.lookBeforeSticky {
+                    box.fill = look.fill
+                    box.fillMode = look.fillMode
+                    box.shape = look.shape
+                    box.rgba = look.rgba
+                    box.fixedWidth = look.fixedWidth
+                } else {
+                    box.fill = style.fill
+                    box.fillMode = style.fillMode
+                    box.shape = style.shape
+                    box.rgba = style.fill != nil ? TextBoxStyle.readable(text: plainRGBA, fill: style.fill, mode: style.fillMode) : plainRGBA
+                }
+                box.lookBeforeSticky = nil
             }
-            updateActive { $0.folded = true }
-            endTextSelection()
-            showMessage("note.text", "便利貼收起來了，點一下小圖示打開")
+            showMessage("note.text", tv.box.ink != nil ? "變回一般方塊（便利貼上的手寫先藏起來，再變回便利貼會出現）" : "變回一般方塊")
         } else {
             updateActive { box in
+                box.lookBeforeSticky = SavedLook(fill: box.fill, fillMode: box.fillMode, shape: box.shape,
+                                                 rgba: box.rgba, fixedWidth: box.fixedWidth)
                 box.sticky = true
                 box.fill = Self.stickyFill
                 box.fillMode = 0
@@ -122,6 +139,201 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: 0)
             }
         }
+    }
+
+    /// 便利貼「收起來」（只有便利貼時出現，在便利貼鈕旁邊）
+    func foldSticky() {
+        guard let tv = activeText, tv.box.sticky == true else { return }
+        if tv.box.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && tv.box.ink == nil {
+            showMessage("note.text", "便利貼還沒寫東西，先寫字或打字再收起來")
+            return
+        }
+        updateActive { $0.folded = true }
+        endTextSelection()
+        showMessage("note.text", "便利貼收起來了，點一下小圖示打開")
+    }
+
+    // MARK: 切開、合成文字方塊（v12.17.12；切點在 TextSplit.swift）
+
+    enum SplitMode { case cursor, paragraphs, headings }
+
+    /// 「切完依順序自動連線」（切割選單裡的開關，記住上次的選擇）
+    static var splitAutoLink: Bool {
+        get { UserDefaults.standard.bool(forKey: "splitAutoLink") }
+        set { UserDefaults.standard.set(newValue, forKey: "splitAutoLink") }
+    }
+
+    /// 文字工具列的「切割」選單
+    func splitActiveText(_ mode: SplitMode) {
+        guard !readOnly, let tv = activeText, !tv.box.isMarkdownPage else { return }
+        let text = tv.textView.text ?? tv.box.text
+        var parts: [String]?
+        switch mode {
+        case .cursor:
+            guard tv.textView.isFirstResponder else {
+                showMessage("square.split.1x2", "先點進方塊、把游標放在要切的地方")
+                return
+            }
+            parts = TextSplit.atCursor(text, utf16Offset: tv.textView.selectedRange.location)
+        case .paragraphs:
+            parts = TextSplit.paragraphs(text)
+        case .headings:
+            parts = TextSplit.headings(text)
+        }
+        guard let pieces = parts, pieces.count >= 2 else {
+            showMessage("square.split.1x2", mode == .headings ? "找不到可以切的標題（# 開頭的行）" :
+                        mode == .paragraphs ? "只有一段（段落之間要空一行）" : "這裡不能切（表格、數學式、程式碼的中間不切）")
+            return
+        }
+        let id = tv.box.id
+        let pageID = tv.pageID
+        tv.textView.resignFirstResponder()
+        endTextSelection()                                     // 之前打的字先記成一步
+        let ids = splitBox(id, pageID: pageID, into: pieces, link: Self.splitAutoLink)
+        showMessage("square.split.1x2", "切成 \(ids.count) 塊" + (Self.splitAutoLink ? "，依順序連好線" : ""))
+    }
+
+    /// 估一個方塊的高度（頁面座標；排好之後會用畫面上量到的再排一次）
+    private func estimatedHeight(_ b: TextBox) -> CGFloat {
+        let w = max(b.fixedWidth ?? max(b.width, 240), 40)
+        let perLine = max(1, Int(w / max(b.fontSize * 0.95, 1)))
+        var lines = 0
+        for l in TextSplit.lines(b.text) { lines += max(1, Int(ceil(Double(l.count) / Double(perLine)))) }
+        return CGFloat(lines) * b.fontSize * 1.45 + 10
+    }
+
+    /// 把一個方塊切成幾塊，由上往下排；回傳每一塊的 id（第一塊是原本那塊，原本的連線留在它身上）
+    @discardableResult
+    func splitBox(_ id: UUID, pageID: UUID, into parts: [String], link: Bool) -> [UUID] {
+        guard let pv = pageViews[pageID] else { return [] }
+        var texts = model.texts(of: pageID)
+        guard let i = texts.firstIndex(where: { $0.id == id }), parts.count >= 2 else { return [] }
+        let beforeTexts = texts
+        let beforeLinks = model.links(of: pageID)
+        let original = texts[i]
+        let gap = max(original.fontSize * 0.7, 10)
+        var y = original.y
+        var made: [TextBox] = []
+        for (k, part) in parts.enumerated() {
+            var b = original
+            if k > 0 {
+                b.id = UUID()
+                b.jump = nil
+                b.url = nil
+                b.folded = nil
+                b.ink = nil
+                b.branchFolded = nil
+                b.tidyLevel = nil
+            }
+            b.text = part
+            b.y = y
+            y += estimatedHeight(b) + gap
+            made.append(b)
+        }
+        texts[i] = made[0]
+        texts.insert(contentsOf: made.dropFirst(), at: i + 1)
+        model.setTexts(texts, pageID: pageID)
+        pv.syncTexts(texts)
+        var links = beforeLinks
+        if link {
+            for k in 0 ..< made.count - 1 {
+                links.append(BoxLink(from: made[k].id, fromSide: 2, to: made[k + 1].id, toSide: 0))
+            }
+            model.setLinks(links, pageID: pageID)
+            pv.syncLinks(links)
+        }
+        history.registerUndo(withTarget: self) { notebook in
+            notebook.restoreTextsAndLinks(pageID: pageID, texts: beforeTexts, links: beforeLinks)
+        }
+        let ids = made.map { $0.id }
+        // 排版好之後照畫面上量到的高度再排一次（數學式、Markdown 要等網頁排好）
+        for delay in [0.15, 0.9] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.restack(ids, pageID: pageID, gap: gap) }
+        }
+        return ids
+    }
+
+    /// 照畫面上的實際高度，一塊接一塊往下排（不另外記復原：屬於切開那一步）
+    private func restack(_ ids: [UUID], pageID: UUID, gap: CGFloat) {
+        guard let pv = pageViews[pageID], ids.count >= 2 else { return }
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        guard s > 0 else { return }
+        var texts = model.texts(of: pageID)
+        guard let first = texts.first(where: { $0.id == ids[0] }) else { return }
+        var y = first.y
+        var changed = false
+        for id in ids {
+            guard let i = texts.firstIndex(where: { $0.id == id }) else { return }
+            if abs(texts[i].y - y) > 0.5 { texts[i].y = y; changed = true }
+            let h = pv.textViews[id].map { $0.frame.height / s } ?? estimatedHeight(texts[i])
+            y += h + gap
+        }
+        guard changed else { return }
+        model.setTexts(texts, pageID: pageID)
+        pv.syncTexts(texts)
+    }
+
+    /// 文字和連線一起復原
+    func restoreTextsAndLinks(pageID: UUID, texts: [TextBox], links: [BoxLink]) {
+        endTextSelection()
+        dismissShapeEditor()
+        deselectLink()
+        let curTexts = model.texts(of: pageID)
+        let curLinks = model.links(of: pageID)
+        model.setTexts(texts, pageID: pageID)
+        pageViews[pageID]?.syncTexts(texts)
+        model.setLinks(links, pageID: pageID)
+        pageViews[pageID]?.syncLinks(links)
+        history.registerUndo(withTarget: self) { notebook in
+            notebook.restoreTextsAndLinks(pageID: pageID, texts: curTexts, links: curLinks)
+        }
+    }
+
+    /// 套索圈好幾個方塊 →「合成一塊」：照由上到下（同高度由左到右）接起來，中間空一行；連線都接到合成的那塊
+    func mergeTexts(_ ids: Set<UUID>, pageID: UUID) {
+        guard !readOnly else { return }
+        endTextSelection()
+        dismissShapeEditor()
+        deselectLink()
+        var texts = model.texts(of: pageID)
+        let chosen = texts.filter { ids.contains($0.id) && !$0.isMarkdownPage && $0.jump == nil && $0.url == nil }
+            .sorted { abs($0.y - $1.y) > 4 ? $0.y < $1.y : $0.x < $1.x }
+        guard chosen.count >= 2, let pv = pageViews[pageID] else {
+            showMessage("rectangle.compress.vertical", "要圈到兩個以上的文字方塊才能合成")
+            return
+        }
+        let beforeTexts = texts
+        let beforeLinks = model.links(of: pageID)
+        var merged = chosen[0]
+        merged.text = TextSplit.merge(chosen.map { $0.text })
+        if chosen.contains(where: { $0.isMarkdown }) { merged.markdown = true }
+        merged.x = chosen.map { $0.x }.min() ?? merged.x
+        if merged.fixedWidth != nil { merged.fixedWidth = chosen.compactMap { $0.fixedWidth }.max() }
+        let removed = Set(chosen.dropFirst().map { $0.id })
+        texts = texts.compactMap { t in
+            if removed.contains(t.id) { return nil }
+            return t.id == merged.id ? merged : t
+        }
+        var seen = Set<String>()
+        let links = beforeLinks.compactMap { l -> BoxLink? in
+            var l = l
+            if removed.contains(l.from) { l.from = merged.id }
+            if removed.contains(l.to) { l.to = merged.id }
+            if l.from == l.to { return nil }
+            let key = "\(l.from)-\(l.to)"
+            if seen.contains(key) { return nil }
+            seen.insert(key)
+            return l
+        }
+        model.setTexts(texts, pageID: pageID)
+        pv.syncTexts(texts)
+        model.setLinks(links, pageID: pageID)
+        pv.syncLinks(links)
+        history.registerUndo(withTarget: self) { notebook in
+            notebook.restoreTextsAndLinks(pageID: pageID, texts: beforeTexts, links: beforeLinks)
+        }
+        if let tv = pv.textViews[merged.id] { activate(tv, edit: false) }
+        showMessage("rectangle.compress.vertical", "\(chosen.count) 塊合成一塊了")
     }
 
     /// 便利貼上寫了一筆（v12.15.12）：選取中的照一般輸入記（結束時合成一步復原），沒選取的直接登記一步
@@ -179,8 +391,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 捷徑上的字：認得的 AI 對話寫名字，其他寫網域
     static func linkLabel(_ url: URL) -> String {
         let host = (url.host ?? "").lowercased()
-        if host.hasSuffix("chatgpt.com") || host.hasSuffix("openai.com") { return "ChatGPT 對話" }
-        if host.hasSuffix("claude.ai") { return "Claude 對話" }
+        let first = url.pathComponents.filter { $0 != "/" }.first ?? ""
+        // v12.17.12（使用者實測：/chat/ 的原對話網址會直接開 Claude App 的那個對話；/share/ 是唯讀副本）
+        if host.hasSuffix("chatgpt.com") || host.hasSuffix("openai.com") {
+            return first == "share" ? "ChatGPT 分享副本" : first == "g" ? "ChatGPT GPT" : "ChatGPT 對話"
+        }
+        if host.hasSuffix("claude.ai") {
+            switch first {
+            case "share": return "Claude 分享副本（唯讀）"
+            case "project": return "Claude 專案"
+            default: return "Claude 對話"
+            }
+        }
         if host.hasSuffix("gemini.google.com") { return "Gemini 對話" }
         if host.hasSuffix("notion.so") || host.hasSuffix("notion.site") { return "Notion" }
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
@@ -208,6 +430,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             box.bold = true
         }
         endTextSelection()
+        if url.pathComponents.contains("share"),
+           let host = url.host?.lowercased(), host.hasSuffix("claude.ai") || host.hasSuffix("chatgpt.com") {
+            let alert = UIAlertController(title: "這是分享副本，只能看",
+                                          message: "要回到原對話（可以繼續聊），請在 Safari 或 Mac 開 \(host.hasSuffix("claude.ai") ? "claude.ai" : "chatgpt.com")，從網址列拷貝 \(host.hasSuffix("claude.ai") ? "/chat/" : "/c/") 開頭的網址再貼一次",
+                                          preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "好", style: .default))
+            Presenter.present(alert)
+            return
+        }
         showMessage("link", "放好了：點一下就會打開（長按選取可以移動、改名字）")
     }
 
@@ -286,6 +517,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         panel.onTimestamp = { [weak self] vid, t in self?.insertTimestamp(vid, seconds: t) }
         panel.onCannotEmbed = { [weak self, weak panel] vid, t in
+            if SelfTest.scene != nil { return }               // 自動測試：留著看錯誤碼，不跳出去
             panel?.removeFromSuperview()
             self?.showMessage("play.rectangle", "這部影片不能在別的 App 裡播：改用 YouTube 開")
             UIApplication.shared.open(YouTube.watchURL(vid, at: t))
@@ -2024,7 +2256,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let tv = activeText, textBar.superview != nil else { return }
         let r = tv.convert(tv.frameRect, to: self)
         // v12.13.0：多了「卡片樣式」一顆（630 → 674）；v12.16.0 多了麥克風（→ 718）；畫面比較窄（浮動視窗裡）就縮到放得下
-        let size = CGSize(width: min(718, max(bounds.width - 16, 320)), height: 44)
+        // v12.17.12：多了切割、便利貼收起來（只有便利貼時）：寬度照實際顯示的按鈕數算
+        let size = CGSize(width: min(textBar.preferredWidth, max(bounds.width - 16, 320)), height: 44)
         var y: CGFloat
         if tv.textView.isFirstResponder {
             // 輸入中：放在文字上面，盡量不擋到要寫字的地方
@@ -4082,7 +4315,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         endTextSelection()
         createSticky(at: at(0.6, 0.3))
         updateActive { $0.text = "收起來的便利貼" }
-        toggleStickyFold()
+        foldSticky()
         if model.notebook.rows.count > 2, let page = model.notebook.rows[2].pages.first {
             placeJump(PageJump(notebook: nil, page: page.id), label: "→ 第 3 頁", at: at(0.15, 0.55))
         }
@@ -5374,8 +5607,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         link.invalidate()
         zoomAnimLink = nil
         moveBoardPinch(zoom: zoomAnimTo, at: CGPoint(x: bounds.midX, y: bounds.midY))
-        endBoardPinch()
-        finishZoom()
+        endPinchTogether()
         let then = zoomAnimThen
         zoomAnimThen = nil
         then?()
@@ -7363,8 +7595,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             moveBoardPinch(zoom: z, at: g.location(in: self))
         case .ended, .cancelled, .failed:
             setScrolling(true)
-            endBoardPinch()
-            finishZoom()
+            endPinchTogether()
         default:
             break
         }
@@ -7485,7 +7716,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
                 guard let self = self else { return }
                 if let panel = self.videoPanel {
-                    out.append("播放視窗：開著，看到 \(panel.current) 秒、錯誤碼 \(panel.lastError)")
+                    out.append("播放視窗：開著，看到 \(panel.current) 秒、錯誤碼 \(panel.lastError) \(panel.errorText)")
                     self.insertTimestamp(panel.videoID, seconds: 754)
                     let t = self.model.texts(of: pv.page.id).last
                     out.append("時間戳記：\(t?.text ?? "沒有")，\(t?.url ?? "")")
@@ -7512,6 +7743,65 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak editor] in
             editor?.selfTestResize(to: 1.6, steps: 40) { done("選了 \(picked.count) 筆／白板共 \(strokes.count) 筆。" + $0) }
         }
+    }
+
+    /// 場景 pinchjump（v12.17.12）：假裝雙指放大 1.8 倍再放手：比較縮放最後一格和放手後幾格，某個方塊在螢幕上的位置差多少
+    func selfTestPinchJump(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { done("找不到白板"); return }
+        // 找畫面中間附近的一個方塊
+        let mid = CGPoint(x: bounds.midX, y: bounds.midY)
+        let tvs = pv.textViews.values.filter { !$0.isHidden }
+        guard let tv = tvs.min(by: { a, b in
+            let pa = a.convert(CGPoint(x: a.bounds.midX, y: a.bounds.midY), to: self)
+            let pb = b.convert(CGPoint(x: b.bounds.midX, y: b.bounds.midY), to: self)
+            return hypot(pa.x - mid.x, pa.y - mid.y) < hypot(pb.x - mid.x, pb.y - mid.y)
+        }) else { done("沒有文字方塊"); return }
+        let id = tv.box.id
+        func where_() -> CGRect {
+            guard let v = pv.textViews[id] else { return .zero }
+            return v.layer.convert(v.layer.bounds, to: layer)          // 含縮放中的 sublayerTransform
+        }
+        let before = where_()
+        let start = CGPoint(x: bounds.midX - 60, y: bounds.midY - 40)
+        let z0 = zoom
+        isPinching = true
+        pinchStartZoom = zoom
+        captureZoomAnchors(at: start)
+        startBoardPinch(at: start)
+        var step = 0
+        func next() {
+            step += 1
+            let t = CGFloat(step) / 12
+            let z = z0 * pow(1.8, t)
+            moveBoardPinch(zoom: z, at: CGPoint(x: start.x + 30 * t, y: start.y + 20 * t))
+            if step < 12 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { next() }
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                guard let self = self else { return }
+                let last = where_()
+                self.endPinchTogether()
+                var deltas: [CGFloat] = []
+                let first = where_()
+                deltas.append(max(abs(first.minX - last.minX), abs(first.minY - last.minY), abs(first.width - last.width)))
+                var frames = 0
+                func sample() {
+                    frames += 1
+                    let r = where_()
+                    deltas.append(max(abs(r.minX - last.minX), abs(r.minY - last.minY), abs(r.width - last.width)))
+                    if frames < 6 {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { sample() }
+                        return
+                    }
+                    let text = deltas.map { String(format: "%.2f", $0) }.joined(separator: "、")
+                    done(String(format: "縮放前方塊 %.0f×%.0f → 最後一格 %.0f×%.0f\n放手當下＋之後 6 格跟最後一格差（點）：%@\n%@", before.width, before.height, last.width, last.height, text,
+                                (deltas.max() ?? 99) <= 1 ? "都在 1 點內：沒有跳" : "有跳！"))
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { sample() }
+            }
+        }
+        next()
     }
 
     func selfTestZoom(percent: CGFloat) {
@@ -7751,6 +8041,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if isBoard, let page = model.notebook.rows.first?.pages.first { pageViews[page.id]?.pinchGridFade(f) }
         updateBoardHUD()
         updatePageZoomHUD()                                    // 筆記本左下角的 %
+    }
+
+    /// 放手（v12.17.12，使用者：白板放大放手那一刻先閃回縮放前的畫面，才跳到新的大小）：
+    /// 以前 endBoardPinch 一開始用「自己一個」CATransaction 把放大歸位並 commit：放手時通常沒有別的交易開著，
+    /// 這個 commit 就是最外層、馬上送上螢幕 → 有一格是「沒放大、還沒重排」的舊畫面。
+    /// 現在歸位、重排、捲動位置、finishZoom 全部包在同一個交易裡，做完才一起送出
+    private func endPinchTogether() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        endBoardPinch()
+        finishZoom()
+        layoutIfNeeded()
+        CATransaction.commit()
     }
 
     private func endBoardPinch() {
@@ -8784,6 +9087,200 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         insertSidePage(rowID: row.id, nextTo: rv.currentIndex, left: left, page: page)
     }
 
+    // MARK: 割刀（v12.17.12，使用者：要用筆直接劃開文字方塊的感覺）
+    // 筆盒選割刀 → Pencil 劃過文字方塊：照劃過的高度找最近的行與行之間（不切表格、數學式、程式碼中間），
+    // 上半留在原本這塊、下半變新的方塊放在正下方。一筆劃過好幾塊就每塊都切；割刀本身不留筆跡；一步復原
+
+    private(set) var cutterMode = false
+    private let cutterPan = UIPanGestureRecognizer()
+    private let cutterPreview = CAShapeLayer()
+    private var cutterPoints: [CGPoint] = []
+
+    func setCutterMode(_ on: Bool) {
+        if cutterPan.view == nil {
+            cutterPan.addTarget(self, action: #selector(handleCutterPan(_:)))
+            cutterPan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+            cutterPan.delegate = self
+            addGestureRecognizer(cutterPan)
+            cutterPreview.strokeColor = UIColor.systemRed.cgColor
+            cutterPreview.fillColor = nil
+            cutterPreview.lineWidth = 2
+            cutterPreview.lineDashPattern = [6, 4]
+            layer.addSublayer(cutterPreview)
+        }
+        guard on != cutterMode else { return }
+        cutterMode = on
+        cutterPan.isEnabled = on
+        cutterPreview.path = nil
+        if on {
+            dismissShapeEditor()
+            endTextSelection()
+            showMessage("scissors", "割刀：用 Pencil 橫著劃過文字方塊，就從那裡切開")
+        }
+        applyCanvasDrawingAllowed()
+    }
+
+    @objc private func handleCutterPan(_ g: UIPanGestureRecognizer) {
+        let p = g.location(in: self)
+        switch g.state {
+        case .began:
+            let t = g.translation(in: self)
+            cutterPoints = [CGPoint(x: p.x - t.x, y: p.y - t.y), p]
+        case .changed:
+            cutterPoints.append(p)
+        case .ended:
+            cutterPoints.append(p)
+            let pts = cutterPoints
+            cutterPoints = []
+            bringCutterPreview(nil)
+            cutWithStroke(pts)
+            return
+        default:
+            cutterPoints = []
+            bringCutterPreview(nil)
+            return
+        }
+        bringCutterPreview(cutterPoints)
+    }
+
+    private func bringCutterPreview(_ pts: [CGPoint]?) {
+        guard let pts = pts, let first = pts.first else { cutterPreview.path = nil; return }
+        let path = UIBezierPath()
+        path.move(to: first)
+        for q in pts.dropFirst() { path.addLine(to: q) }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        cutterPreview.path = path.cgPath
+        CATransaction.commit()
+        if cutterPreview.superlayer != nil { layer.addSublayer(cutterPreview) }   // 放到最上面
+    }
+
+    /// 方塊上某個高度（這個畫面的座標）是第幾個字（UTF-16）
+    private func characterOffset(in tv: TextBoxView, atY y: CGFloat) -> Int {
+        let text = tv.textView.text ?? tv.box.text
+        let field = tv.textView
+        if !field.isHidden, field.alpha > 0.05, field.window != nil {
+            let local = field.convert(CGPoint(x: 8, y: y), from: self)
+            if let pos = field.closestPosition(to: local) {
+                return field.offset(from: field.beginningOfDocument, to: pos)
+            }
+        }
+        // 排好的數學式、Markdown（畫成圖）：照每一行大約佔的高度比例
+        let rect = tv.convert(tv.bounds, to: self)
+        let frac = min(max((y - rect.minY) / max(rect.height, 1), 0), 1)
+        let lines = TextSplit.lines(text)
+        let weights = lines.map { CGFloat(max(1, $0.count / 30 + 1)) }
+        let total = weights.reduce(0, +)
+        var acc: CGFloat = 0
+        var offset = 0
+        for (i, l) in lines.enumerated() {
+            if (acc + weights[i] / 2) / total >= frac { return offset }
+            acc += weights[i]
+            offset += (l as NSString).length + 1
+        }
+        return (text as NSString).length
+    }
+
+    private func cutWithStroke(_ pts: [CGPoint]) {
+        guard !readOnly, pts.count >= 2 else { return }
+        var cuts: [(UUID, UUID, [String])] = []
+        for pv in pageViews.values {
+            for tv in pv.textViews.values where !tv.isHidden && !tv.box.isMarkdownPage && tv.box.url == nil && tv.box.jump == nil
+                && !tv.box.isFolded {
+                let rect = tv.convert(tv.bounds, to: self)
+                let inside = pts.filter { rect.contains($0) }
+                guard inside.count >= 2 else { continue }
+                let xs = inside.map { $0.x }
+                // 要「劃過」：橫向至少走過方塊寬度的三成（或 60 點）
+                guard (xs.max()! - xs.min()!) >= min(rect.width * 0.3, 60) else { continue }
+                let y = inside.map { $0.y }.reduce(0, +) / CGFloat(inside.count)
+                let text = tv.textView.text ?? tv.box.text
+                let offset = characterOffset(in: tv, atY: y)
+                guard let line = TextSplit.nearestSafeLine(text, utf16Offset: offset) else { continue }
+                let parts = TextSplit.split(text, before: [line])
+                guard parts.count >= 2 else { continue }
+                cuts.append((tv.box.id, pv.page.id, parts))
+            }
+        }
+        guard !cuts.isEmpty else {
+            showMessage("scissors", "沒有切到：要橫著劃過方塊，而且那裡要有行與行之間可以切")
+            return
+        }
+        endTextSelection()
+        history.beginUndoGrouping()                            // 一筆切好幾塊＝一步復原
+        for c in cuts { splitBox(c.0, pageID: c.1, into: c.2, link: false) }
+        history.endUndoGrouping()
+        showMessage("scissors", cuts.count == 1 ? "切開了" : "切開 \(cuts.count) 個方塊")
+    }
+
+    /// 場景 textsplit（v12.17.12）：切割（每一段＋自動連線、每個標題、不切表格／數學式）、割刀、合成一塊、便利貼開關
+    func selfTestTextSplit(_ done: @escaping (String) -> Void) {
+        guard let pv = pageViews.values.first else { done("沒有頁面"); return }
+        let pid = pv.page.id
+        var out: [String] = []
+        // 純文字的切點
+        let md = "# 第一章\n動量守恆\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n## 第二節\n$$\nE = mc^2\n\np = mv\n$$\n結尾"
+        out.append("標題切：\(TextSplit.headings(md).count) 塊（應該 2）")
+        out.append("段落切：\(TextSplit.paragraphs(md).count) 塊（應該 3：表格、$$ 裡的空行不切）")
+        func make(_ text: String, x: CGFloat, y: CGFloat, markdown: Bool = false) -> UUID? {
+            createText(at: pv.convert(CGPoint(x: x * pv.bounds.width / pv.page.spec.width, y: y * pv.bounds.width / pv.page.spec.width), to: self))
+            guard activeText != nil else { return nil }
+            updateActive { box in
+                box.text = text
+                box.fontSize = 14
+                if markdown { box.markdown = true }
+            }
+            let id = activeText?.box.id
+            endTextSelection()
+            return id
+        }
+        // 1. 每一段切一塊＋自動連線
+        if let id = make("第一段：電場\n\n第二段：磁場\n\n第三段：電磁波", x: 30, y: 40), let tv = pv.textViews[id] {
+            activate(tv, edit: false)
+            Self.splitAutoLink = true
+            splitActiveText(.paragraphs)
+            Self.splitAutoLink = false
+            let texts = model.texts(of: pid)
+            out.append("每一段切：方塊 \(texts.count) 個、連線 \(model.links(of: pid).count) 條（應該 3、2）")
+        }
+        // 2. 割刀從中間劃過
+        let cutID = make("上面：牛頓第一定律\n上面：慣性\n下面：牛頓第二定律\n下面：F = ma", x: 320, y: 40)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            guard let self = self else { return }
+            let before = self.model.texts(of: pid).count
+            if let id = cutID { self.selfTestCut(id, pageID: pid, fraction: 0.5) }
+            let after = self.model.texts(of: pid)
+            let top = after.first { $0.id == cutID }?.text ?? ""
+            out.append("割刀：\(before) → \(after.count) 個；上半「\(top.replacingOccurrences(of: "\n", with: "／"))」")
+            // 3. 合成一塊：把每一段切出來的三塊合回去
+            let three = Set(after.filter { $0.text.hasPrefix("第") }.map { $0.id })
+            self.mergeTexts(three, pageID: pid)
+            let merged = self.model.texts(of: pid).first { $0.text.hasPrefix("第一段") }?.text ?? ""
+            out.append("合成：\(merged.components(separatedBy: "\n\n").count) 段接成一塊，連線剩 \(self.model.links(of: pid).count) 條")
+            // 4. 便利貼開關：藍框方塊 → 便利貼 → 變回來（外框要還原）
+            if let id = make("藍框方塊", x: 320, y: 420), let tv = pv.textViews[id] {
+                self.activate(tv, edit: false)
+                self.updateActive { $0.fill = [0.45, 0.72, 1.0]; $0.fillMode = 2; $0.shape = 1 }
+                self.toggleSticky()
+                let wasSticky = self.activeText?.box.sticky == true
+                self.toggleSticky()
+                let b = self.activeText?.box
+                out.append("便利貼開關：變成便利貼 \(wasSticky ? "是" : "不是")；變回來外框 \(b?.fill == [0.45, 0.72, 1.0] && b?.sticky != true ? "還原了" : "沒還原")")
+                self.toggleSticky()                                // 留一個便利貼給截圖看工具列（收起來那顆）
+            }
+            // 5. 一步復原：上一步（便利貼開關不算）之前先記數量
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done(out.joined(separator: "\n")) }
+        }
+    }
+
+    /// 自動測試（textsplit）：割刀從某個方塊中間劃過
+    func selfTestCut(_ id: UUID, pageID: UUID, fraction: CGFloat) {
+        guard let tv = pageViews[pageID]?.textViews[id] else { return }
+        let r = tv.convert(tv.bounds, to: self)
+        let y = r.minY + r.height * fraction
+        cutWithStroke([CGPoint(x: r.minX - 10, y: y), CGPoint(x: r.midX, y: y + 2), CGPoint(x: r.maxX + 10, y: y)])
+    }
+
     // MARK: 紙膠帶
 
     private(set) var tapeMode = false
@@ -9170,7 +9667,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 現在畫布能不能用筆寫（套索模式不行；文字方塊選取中，框外照樣可以畫）
-    private var canvasDrawingAllowed: Bool { !lassoMode && !cropMode && !tapeMode && !frameMode && !textSelectMode }
+    private var canvasDrawingAllowed: Bool { !lassoMode && !cropMode && !tapeMode && !frameMode && !textSelectMode && !cutterMode }
 
     private func applyCanvasDrawingAllowed() {
         let allowed = canvasDrawingAllowed && !readOnly

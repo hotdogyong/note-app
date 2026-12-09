@@ -214,6 +214,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 點網址捷徑：有裝 App 的（ChatGPT、Claude）系統會直接開 App，沒有就開 Safari
     func openLink(_ text: String) {
         guard let url = URL(string: text) else { return }
+        if let vid = YouTube.videoID(url) {                    // YouTube（含時間戳記）：App 裡浮動播放
+            showVideo(vid, start: YouTube.startSeconds(url))
+            return
+        }
         UIApplication.shared.open(url, options: [:]) { [weak self] ok in
             if !ok { self?.showMessage("exclamationmark.triangle", "打不開這個網址") }
         }
@@ -245,6 +249,68 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.placeLink(url, label: name.isEmpty ? Self.linkLabel(url) : name, at: p)
         })
         Presenter.present(alert)
+    }
+
+    // MARK: YouTube 影片卡片、浮動播放（v12.17.11；Video.swift）
+
+    private(set) weak var videoPanel: VideoPlayerPanel?
+
+    /// 貼上 YouTube 連結：先查標題、縮圖（最多幾秒），畫成卡片貼在 p
+    func placeVideoCard(_ url: URL, at p: CGPoint) {
+        showMessage("play.rectangle", "讀取影片資訊…")
+        Task { @MainActor [weak self] in
+            let info = await YouTube.info(url)
+            guard let self = self else { return }
+            let image = YouTube.cardImage(title: info?.title, thumb: info?.thumb, url: url)
+            self.pasteImage(image, at: p, url: url.absoluteString)
+            self.showMessage("play.rectangle", info == nil ? "沒網路：先放網址卡片，點了照樣能播" : "點卡片播放；長按可以移動、拉大小")
+        }
+    }
+
+    /// 打開浮動播放視窗；同一部已經開著就跳到那一秒
+    func showVideo(_ id: String, start: Int?) {
+        if let panel = videoPanel, panel.videoID == id {
+            if let t = start { panel.seek(to: t) }
+            bringSubviewToFront(panel)
+            return
+        }
+        videoPanel?.removeFromSuperview()
+        let from = start ?? YouTube.savedTime(id)
+        let panel = VideoPlayerPanel(videoID: id, start: from)
+        let w = min(max(bounds.width * 0.42, 320), 560)
+        panel.frame = CGRect(x: bounds.width - w - 24, y: safeAreaInsets.top + 70,
+                             width: w, height: w * 9 / 16 + VideoPlayerPanel.barHeight)
+        panel.onClose = { [weak self, weak panel] in
+            panel?.removeFromSuperview()
+            if self?.videoPanel === panel { self?.videoPanel = nil }
+        }
+        panel.onTimestamp = { [weak self] vid, t in self?.insertTimestamp(vid, seconds: t) }
+        panel.onCannotEmbed = { [weak self, weak panel] vid, t in
+            panel?.removeFromSuperview()
+            self?.showMessage("play.rectangle", "這部影片不能在別的 App 裡播：改用 YouTube 開")
+            UIApplication.shared.open(YouTube.watchURL(vid, at: t))
+        }
+        addSubview(panel)
+        videoPanel = panel
+        if from > 5 { showMessage("play.rectangle", "從上次看到的 \(YouTube.timeText(from)) 開始") }
+    }
+
+    /// ⏱：畫面中間插一個「⏱ 12:34」，點了跳到那一秒
+    func insertTimestamp(_ id: String, seconds: Int) {
+        let p = CGPoint(x: bounds.midX - 40, y: bounds.midY)
+        createText(at: p)
+        guard activeText != nil else { return }
+        updateActive { box in
+            box.text = "⏱ " + YouTube.timeText(seconds)
+            box.url = "https://youtu.be/\(id)?t=\(seconds)"
+            box.fill = [0.86, 0.2, 0.2]
+            box.fillMode = 0
+            box.shape = 2
+            box.rgba = [1, 1, 1, 1]
+            box.bold = true
+        }
+        endTextSelection()
+        showMessage("timer", "放了時間戳記：點一下跳到 \(YouTube.timeText(seconds))")
     }
 
     /// 某一頁是第幾頁（主頁）；旁頁寫「第 N 頁的旁頁」
@@ -1563,6 +1629,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     return
                 }
                 showImageViewer(hit.1, on: hit.0)
+                return
+            }
+            // 影片卡片（v12.17.11）：點一下播放；要移動、拉大小用長按選取
+            if imageEditor?.box.id != hit.1.id, let link = hit.1.url, let url = URL(string: link),
+               let vid = YouTube.videoID(url) {
+                endTextSelection()
+                endImageSelection()
+                showVideo(vid, start: YouTube.startSeconds(url))
                 return
             }
             if imageEditor?.box.id != hit.1.id {
@@ -2892,6 +2966,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let start = BoxLinkPath.anchor(src.rect, side: side)
         let target = linkTarget(at: pp, on: pv, except: src.id)
         let style = src.style ?? plainLinkedStyle(pv)
+        // v12.17.11（使用者：拉線時文字工具列擋住）：拉的時候工具列先藏起來，放手再出現
+        switch state {
+        case .began, .changed:
+            textBar.isHidden = true
+        default:
+            textBar.isHidden = false
+        }
         switch state {
         case .began, .changed:
             if let target = target {
@@ -3383,7 +3464,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         // 長按白板上的筆記本卡片（v12.12.0）：選取它（跟圖片一樣可以搬、拉大小、刪除）；點一下也是選取（v12.12.3）
-        if let hit = imageHit(at: p), hit.1.link != nil {
+        if let hit = imageHit(at: p), hit.1.link != nil || hit.1.url != nil {
             hidePasteButton()
             endTextSelection()
             dismissShapeEditor()
@@ -3482,7 +3563,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             // v12.17.10（使用者：白板上放開 ChatGPT、Claude 對話的捷徑）：拷貝的是一個網址 → 變成網址捷徑
             if let plain = board.string?.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines),
                let link = Self.linkURL(plain) {
-                placeLink(link, label: Self.linkLabel(link), at: p)
+                if YouTube.videoID(link) != nil {
+                    placeVideoCard(link, at: p)                // v12.17.11：YouTube → 影片卡片
+                } else {
+                    placeLink(link, label: Self.linkLabel(link), at: p)
+                }
                 return
             }
             let text = ClipboardText.listAwareString() ?? board.string ?? ""     // 條列的編號補回來
@@ -4508,7 +4593,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 貼上圖片：長按的位置，或目前這一頁的上方中間；太大會縮到頁寬的八成
-    func pasteImage(_ image: UIImage, at viewPoint: CGPoint?) {
+    func pasteImage(_ image: UIImage, at viewPoint: CGPoint?, url: String? = nil) {
         var viewPoint = viewPoint
         if viewPoint == nil, isBoard { viewPoint = CGPoint(x: bounds.midX, y: bounds.midY) }   // 白板：沒指定位置就貼在畫面中間
         var target: NotePageView?
@@ -4544,6 +4629,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var box = ImageBox(file: file)
         box.width = w
         box.height = h
+        box.url = url
+        if url != nil {                                        // 影片卡片：白板 8 格寬、筆記本 220 點寬
+            let cw: CGFloat = flat ? 8 * unit : 220 * pageScaleFactor(pv.page.spec)
+            h = h * cw / w
+            w = cw
+            box.width = w
+            box.height = h
+        }
         if let vp = viewPoint {
             let s = pv.bounds.width / max(pw, 1)
             let local = pv.convert(vp, from: self)
@@ -7363,6 +7456,45 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         case .failure(let m): out.append("備份：失敗 \(m)")
         }
         done(out.joined(separator: "\n"))
+    }
+
+    /// 場景 video（v12.17.11）：網址解析、貼上 YouTube 連結變卡片、點卡片浮動播放、看到第幾秒、⏱ 時間戳記
+    func selfTestVideo(_ done: @escaping (String) -> Void) {
+        guard let pv = pageViews.values.first else { done("沒有頁面"); return }
+        var out: [String] = []
+        let cases = ["https://www.youtube.com/watch?v=jNQXAC9IVRw&t=12s", "https://youtu.be/jNQXAC9IVRw?t=1m5s",
+                     "https://youtube.com/shorts/abcDEF12345", "https://claude.ai/chat/x"]
+        out.append("網址：" + cases.map { u -> String in
+            let url = URL(string: u)!
+            return (YouTube.videoID(url) ?? "不是") + (YouTube.startSeconds(url).map { "@\($0)" } ?? "")
+        }.joined(separator: "、"))
+        UIPasteboard.general.string = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+        pasteFromMenu(at: pv.convert(CGPoint(x: 60, y: 60), to: self))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self = self else { return }
+            let card = self.model.images(of: pv.page.id).last
+            out.append("卡片：\(card?.url != nil ? "有（\(Int(card!.width))×\(Int(card!.height))）" : "沒有")")
+            if let c = card {
+                let center = pv.convert(CGPoint(x: (c.x + c.width / 2) * pv.bounds.width / pv.page.spec.width,
+                                                y: (c.y + c.height / 2) * pv.bounds.width / pv.page.spec.width), to: self)
+                out.append("點卡片的位置找到卡片：\(self.imageHit(at: center)?.1.id == c.id ? "是" : "不是")")
+                if let link = c.url, let url = URL(string: link), let vid = YouTube.videoID(url) {
+                    self.showVideo(vid, start: nil)
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                guard let self = self else { return }
+                if let panel = self.videoPanel {
+                    out.append("播放視窗：開著，看到 \(panel.current) 秒、錯誤碼 \(panel.lastError)")
+                    self.insertTimestamp(panel.videoID, seconds: 754)
+                    let t = self.model.texts(of: pv.page.id).last
+                    out.append("時間戳記：\(t?.text ?? "沒有")，\(t?.url ?? "")")
+                } else {
+                    out.append("播放視窗：沒有開（可能不能嵌入、改開 App）")
+                }
+                done(out.joined(separator: "\n"))
+            }
+        }
     }
 
     /// 場景 selresize：選畫面中間一小塊的筆跡，假裝拖右下角放大 1.6 倍

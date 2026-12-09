@@ -545,12 +545,40 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         return r.width / page.spec.width * w.screen.scale
     }
 
+    /// 圖上的字（v12.17.22）：看得到的圖蓋一層透明的選字層（ImageText.swift）
+    private var textOverlays: [UUID: ImageTextOverlay] = [:]
+
+    private func syncOverlay(_ o: ImageTextOverlay, to view: UIImageView) {
+        o.transform = .identity
+        o.bounds = view.bounds
+        o.center = view.center
+        o.transform = view.transform
+        o.isHidden = view.isHidden
+    }
+
+    private func ensureTextOverlay(_ box: ImageBox, view: UIImageView) {
+        guard textOverlays[box.id] == nil, !box.isMini, box.link == nil, box.url == nil else { return }
+        let o = ImageTextOverlay()
+        o.file = box.file
+        textOverlays[box.id] = o
+        // 放在畫布（和畫布上面那層）上面、文字方塊和選取框底下
+        insertSubview(o, aboveSubview: inkOverlay ?? canvas)
+        syncOverlay(o, to: view)
+        let url = Store.imagesDir(page.id).appendingPathComponent(box.file)
+        ImageTextCache.analysis(file: box.file, url: url) { [weak o] analysis in
+            guard let o = o, let analysis = analysis else { return }
+            o.interaction.analysis = analysis
+            o.interaction.preferredInteractionTypes = .textSelection
+        }
+    }
+
     /// 縮放放手後：看得到的圖需要更大的解碼就在背景重新解碼（舊的那張先留著，不閃）；縮小不降
     func refreshImageResolution() {
         guard let f = screenPixelFactor() else { return }
         let seen = convert(window?.bounds ?? .zero, from: nil).insetBy(dx: -200, dy: -200)
         for (id, box) in imageBoxes {
             guard let view = imageViews[id], view.frame.intersects(seen) else { continue }
+            ensureTextOverlay(box, view: view)
             let size = ImageDisplay.pixelSize(box, factor: f)
             if size > (decodedSize[id] ?? 0) {
                 ImageDisplay.show(box, pageID: page.id, in: view, size: size)
@@ -573,6 +601,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             view.removeFromSuperview()
             imageViews[id] = nil
             imageBoxes[id] = nil
+            textOverlays[id]?.removeFromSuperview()
+            textOverlays[id] = nil
         }
         for box in boxes {
             let view: UIImageView
@@ -606,6 +636,14 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             }
             placeImage(view, box)
             view.isHidden = foldHidden.contains(box.id)      // 心智圖收起來的分支（v12.16.0）
+            if let o = textOverlays[box.id] {
+                if o.file != box.file || box.isMini || box.link != nil {
+                    o.removeFromSuperview()
+                    textOverlays[box.id] = nil
+                } else {
+                    syncOverlay(o, to: view)
+                }
+            }
         }
         layoutLinks()                                    // 接在圖片上的線（v12.15.1）
     }

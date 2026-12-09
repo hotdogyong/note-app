@@ -62,6 +62,10 @@ jobs:
             xcrun simctl io "$U" screenshot "shots/$scene.png"
             sips -s format jpeg -s formatOptions 70 -Z 1600 "shots/$scene.png" --out "shots/$scene.jpg" >/dev/null 2>&1 && rm -f "shots/$scene.png"
           done
+          # 當掉的報告（App 閃退時看是哪一行）
+          for f in ~/Library/Logs/DiagnosticReports/NoteApp*.ips; do
+            [ -f "$f" ] && head -c 80000 "$f" > "shots/crash-$(basename "$f" .ips).txt"
+          done
           ls -la shots
 
       - name: Publish screenshots (branch ci-shots)

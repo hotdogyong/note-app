@@ -1,4 +1,5 @@
 board
+imagesnap
 textsplit
 pinchjump
 video

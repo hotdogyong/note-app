@@ -4773,6 +4773,199 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    // MARK: 拖圖片的吸附、對齊（v12.17.12；計算在 ImageSnap.swift）
+
+    private let snapLayer: CAShapeLayer = {
+        let l = CAShapeLayer()
+        l.strokeColor = UIColor.systemBlue.cgColor
+        l.fillColor = UIColor.systemBlue.withAlphaComponent(0.12).cgColor
+        l.lineWidth = 2
+        l.zPosition = 50
+        return l
+    }()
+    private let guideLayer: CAShapeLayer = {
+        let l = CAShapeLayer()
+        l.strokeColor = UIColor.systemPink.cgColor
+        l.fillColor = nil
+        l.lineWidth = 1
+        l.zPosition = 50
+        return l
+    }()
+    private var pendingSnap: CGRect?
+
+    /// 頁面座標 → 這個畫面
+    private func screenRect(_ r: CGRect, in pv: NotePageView) -> CGRect {
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        return pv.convert(CGRect(x: r.minX * s, y: r.minY * s, width: r.width * s, height: r.height * s), to: self)
+    }
+
+    private func screenPoint(_ p: CGPoint, in pv: NotePageView) -> CGPoint {
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        return pv.convert(CGPoint(x: p.x * s, y: p.y * s), to: self)
+    }
+
+    /// 螢幕上 1 點＝頁面上幾點
+    private func pagePerScreenPoint(_ pv: NotePageView) -> CGFloat {
+        let a = screenPoint(.zero, in: pv)
+        let b = screenPoint(CGPoint(x: 100, y: 0), in: pv)
+        return 100 / max(hypot(b.x - a.x, b.y - a.y), 0.0001)
+    }
+
+    /// 拖圖片中（每一格）：靠近別張的邊 → 藍色預覽框；不然做一般對齊（直接吸過去、畫細線）
+    func imageSnapMove(_ box: inout ImageBox) {
+        guard ImageSnap.enabled, let pv = imageEditor?.pageView, box.rotation == 0, !box.isMini else { clearImageSnap(); return }
+        let k = pagePerScreenPoint(pv)
+        let others = model.images(of: pv.page.id).filter { $0.id != box.id && $0.rotation == 0 && !$0.isMini }
+            .map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+        let m = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+        if let hit = ImageSnap.attach(m, others: others, threshold: 40 * k, gap: ImageSnap.gap * pageScaleFactor(pv.page.spec)) {
+            pendingSnap = hit.rect
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if snapLayer.superlayer == nil { layer.addSublayer(snapLayer) }
+            snapLayer.path = UIBezierPath(roundedRect: screenRect(hit.rect, in: pv), cornerRadius: 3).cgPath
+            snapLayer.lineDashPattern = [6, 4]
+            guideLayer.path = nil
+            CATransaction.commit()
+            return
+        }
+        pendingSnap = nil
+        // 一般對齊：圖片＋文字方塊（畫面上 8 點內）
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let texts = pv.textViews.values.filter { !$0.isHidden }.map { v -> CGRect in
+            let f = v.frame
+            return CGRect(x: f.minX / s, y: f.minY / s, width: f.width / s, height: f.height / s)
+        }
+        let a = ImageSnap.align(m, others: others + texts, threshold: 8 * k)
+        box.x += a.dx
+        box.y += a.dy
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        snapLayer.path = nil
+        if a.lines.isEmpty {
+            guideLayer.path = nil
+        } else {
+            if guideLayer.superlayer == nil { layer.addSublayer(guideLayer) }
+            let path = UIBezierPath()
+            for line in a.lines {
+                path.move(to: screenPoint(line.0, in: pv))
+                path.addLine(to: screenPoint(line.1, in: pv))
+            }
+            guideLayer.path = path.cgPath
+        }
+        CATransaction.commit()
+    }
+
+    /// 放手：有藍框就變成那個位置大小（同寬或同高、等比例）；回傳 nil＝不用改
+    func imageSnapEnd(_ box: ImageBox, ended: Bool) -> ImageBox? {
+        let target = pendingSnap
+        clearImageSnap()
+        guard ended, let r = target else { return nil }
+        var b = box
+        b.x = r.minX
+        b.y = r.minY
+        b.width = r.width
+        b.height = r.height
+        return b
+    }
+
+    func clearImageSnap() {
+        pendingSnap = nil
+        snapLayer.path = nil
+        guideLayer.path = nil
+    }
+
+    /// 套索選好幾張圖 →「排成一欄（同寬）」／「排成一列（同高）」：照目前上下（左右）的順序，從第一張開始接起來
+    func arrangeImages(_ ids: Set<UUID>, pageID: UUID, column: Bool) {
+        guard !readOnly, let pv = pageViews[pageID] else { return }
+        dismissShapeEditor()
+        endImageSelection()
+        var images = model.images(of: pageID)
+        let chosen = images.filter { ids.contains($0.id) && $0.rotation == 0 && !$0.isMini }
+            .sorted { column ? ($0.y, $0.x) < ($1.y, $1.x) : ($0.x, $0.y) < ($1.x, $1.y) }
+        guard chosen.count >= 2 else {
+            showMessage("rectangle.split.1x2", "要圈到兩張以上沒有旋轉的圖")
+            return
+        }
+        let before = images
+        let gap = ImageSnap.gap * pageScaleFactor(pv.page.spec)
+        let first = chosen[0]
+        var cursor = column ? first.y + first.height + gap : first.x + first.width + gap
+        for b in chosen.dropFirst() {
+            guard let i = images.firstIndex(where: { $0.id == b.id }) else { continue }
+            let aspect = b.height / max(b.width, 0.001)
+            if column {
+                images[i].width = first.width
+                images[i].height = first.width * aspect
+                images[i].x = first.x
+                images[i].y = cursor
+                cursor += images[i].height + gap
+            } else {
+                images[i].height = first.height
+                images[i].width = first.height / max(aspect, 0.001)
+                images[i].y = first.y
+                images[i].x = cursor
+                cursor += images[i].width + gap
+            }
+        }
+        model.setImages(images, pageID: pageID)
+        pv.syncImages(images)
+        history.registerUndo(withTarget: self) { notebook in
+            notebook.restoreImages(pageID: pageID, to: before)
+        }
+        showMessage("rectangle.split.1x2", column ? "排成一欄（同寬）" : "排成一列（同高）")
+    }
+
+    /// 場景 imagesnap：三張 16:9 大小不一樣的圖，假裝把第二、第三張拖到第一張下面
+    func selfTestImageSnap(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        let colors: [UIColor] = [.systemTeal, .systemOrange, .systemPurple]
+        let widths: [CGFloat] = [520, 300, 420]
+        var boxes: [ImageBox] = []
+        for (i, w) in widths.enumerated() {
+            let img = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 900)).image { ctx in
+                colors[i].setFill()
+                ctx.fill(CGRect(x: 0, y: 0, width: 1600, height: 900))
+                let t = "截圖 \(i + 1)（16:9）" as NSString
+                t.draw(at: CGPoint(x: 80, y: 360), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 140), .foregroundColor: UIColor.white])
+            }
+            guard let file = Store.saveImage(img, pageID: page.id) else { continue }
+            var b = ImageBox(file: file)
+            b.width = w
+            b.height = w * 9 / 16
+            b.x = visible.minX + 60 + CGFloat(i) * 560
+            b.y = visible.minY + 60 + CGFloat(i) * 40
+            boxes.append(b)
+        }
+        model.setImages(boxes, pageID: page.id)
+        pv.syncImages(boxes)
+        var out: [String] = []
+        // 拖第二張到第一張下面（差 18 點、往右偏 30 點），再拖第三張到第二張下面
+        for k in 1 ... 2 {
+            let images = model.images(of: page.id)
+            guard let target = images.first(where: { $0.id == boxes[k - 1].id }),
+                  let me = images.first(where: { $0.id == boxes[k].id }) else { continue }
+            selectImage(me, on: pv)
+            var moved = me
+            moved.x = target.x + 30
+            moved.y = target.y + target.height + 18
+            imageSnapMove(&moved)
+            let snapped = imageSnapEnd(moved, ended: true) ?? moved
+            imageEdited(snapped, commit: true)
+            endImageSelection()
+        }
+        let final = model.images(of: page.id)
+        let r = boxes.compactMap { b in final.first { $0.id == b.id } }
+        if r.count == 3 {
+            out.append(String(format: "寬度：%.1f、%.1f、%.1f（應該都一樣）", r[0].width, r[1].width, r[2].width))
+            out.append(String(format: "縫：%.2f、%.2f（應該 0）", r[1].y - (r[0].y + r[0].height), r[2].y - (r[1].y + r[1].height)))
+            out.append(String(format: "左邊：%.1f、%.1f、%.1f", r[0].x, r[1].x, r[2].x))
+            out.append(String(format: "比例：%.4f、%.4f（16:9 = 0.5625）", r[1].height / r[1].width, r[2].height / r[2].width))
+        }
+        done(out.joined(separator: "\n"))
+    }
+
     /// 結束圖片選取：這段期間的改動合成一步復原
     func endImageSelection() {
         if let editor = imageEditor {

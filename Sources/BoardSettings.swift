@@ -114,6 +114,7 @@ struct BoardSettingsPanel: View {
                     Divider()
                     toggleRow("紙膠帶全部遮住", symbol: "bandage", isOn: tapesBinding)
                 }
+                group { ImageSnapRows() }
                 group {
                     navRow("停筆設定", symbol: "wand.and.stars") { open(.snap) }
                     Divider()
@@ -413,6 +414,33 @@ struct PatternSwatch: View {
                     y += rowStep
                 }
                 ctx.stroke(p, with: .color(line), lineWidth: 1)
+            }
+        }
+    }
+}
+
+
+/// 拖圖片的吸附（v12.17.12，使用者：課程截圖要上下接成一長條）：開關、接起來時留多少縫
+struct ImageSnapRows: View {
+    @AppStorage(ImageSnap.onKey) private var on = true
+    @AppStorage(ImageSnap.gapKey) private var gap = 0.0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Toggle(isOn: $on) {
+                Label("拖圖片時吸附、對齊", systemImage: "rectangle.split.1x2")
+            }
+            .padding(.vertical, 8)
+            if on {
+                Divider()
+                Stepper(value: $gap, in: 0 ... 40, step: 2) {
+                    HStack {
+                        Label("圖片接起來的縫", systemImage: "arrow.up.and.down")
+                        Spacer()
+                        Text(gap == 0 ? "沒有縫" : "\(Int(gap)) 點").foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 8)
             }
         }
     }

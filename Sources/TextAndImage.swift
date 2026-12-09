@@ -268,6 +268,10 @@ final class ImageEditorView: UIView, EdgeDragging {
             ("trash", .systemRed, { [weak self] in self?.host?.deleteImage() })
         ]
         var all = items
+        if box.groupID != nil {
+            // 接起來的一組（v12.17.12）：拆開＝這張離開這一組
+            all.insert(("rectangle.badge.minus", .systemTeal, { [weak self] in self?.host?.ungroupImage() }), at: 0)
+        }
         if box.link != nil {
             // 卡片（v12.12.4）：拿掉「縮成小圖」。那顆的圖示看起來像「打開」，使用者按了之後卡片縮成一小塊、
             // 再點只會彈出封面的大圖，以為卡片不見、視窗打不開
@@ -527,6 +531,7 @@ final class ImageEditorView: UIView, EdgeDragging {
             cropStart = cropRect
             startAngle = atan2(p.y - imageCenter.y, p.x - imageCenter.x)
             startDistance = max(hypot(p.x - imageCenter.x, p.y - imageCenter.y), 1)
+            host?.imageGroupBegin(box)                          // 一組的其他張記下開始的位置（v12.17.12）
             if case .link(let side) = mode { host?.imageLinkDrag(box, side: side, state: .began, at: v) }
             if mode == .scale {
                 // 按到哪個角：它的對角固定不動（拉右下角時左上角不動）
@@ -599,6 +604,9 @@ final class ImageEditorView: UIView, EdgeDragging {
             }
             setNeedsLayout()
             host?.imageEdited(box, commit: false)
+            if mode == .move || mode == .scale {
+                host?.imageGroupFollow(start: startBox, now: box, anchor: mode == .scale ? fixedCorner : nil, commit: false)
+            }
         case .ended, .cancelled, .failed:
             let pressed = mode
             mode = .idle
@@ -651,6 +659,9 @@ final class ImageEditorView: UIView, EdgeDragging {
                 // 放到別頁（上下、左右的旁頁）：搬過去（v12.16.2）
                 if pressed == .move, let host = host, host.transferImage(box) { return }
                 host?.imageEdited(box, commit: true)
+                if pressed == .move || pressed == .scale {
+                    host?.imageGroupFollow(start: startBox, now: box, anchor: pressed == .scale ? fixedCorner : nil, commit: true)
+                }
             }
         default:
             break

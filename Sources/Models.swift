@@ -277,6 +277,7 @@ struct ImageBox: Codable, Hashable, Identifiable {
     var sourceNotebook: UUID? = nil
     var sourcePage: UUID? = nil
     var sourceRect: CGRect? = nil
+    var groupID: UUID? = nil        // 一組（v12.17.12）：吸附接起來的圖，拖一張整組一起動
     var url: String? = nil          // 影片卡片（v12.17.11）：YouTube 網址；點一下浮動播放（Video.swift）
 
     var isLocked: Bool { locked ?? false }

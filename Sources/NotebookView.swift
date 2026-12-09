@@ -2117,12 +2117,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             guard let self = self, let tv = tv else { return }
             self.textEditingChanged(tv)
         }
-        tv.onResize = { [weak self] x, width in
-            self?.updateActive { box in
-                box.x = x
-                box.fixedWidth = width
+        tv.onResize = { [weak self, weak tv] x, width, right in
+            guard let self = self, let tv = tv else { return }
+            // v12.17.27（使用者：文字方塊縮放也要有輔助線）：拖的那一邊靠近別的方塊、圖片的邊或中線 → 吸過去、畫粉紅線
+            let snapped = self.textResizeSnap(tv, x: x, width: width, right: right)
+            self.updateActive { box in
+                box.x = snapped.x
+                box.fixedWidth = snapped.width
             }
         }
+        tv.onResizeEnd = { [weak self] in self?.clearImageSnap() }
         tv.onLink = { [weak self, weak tv] side, state, point in
             guard let self = self, let tv = tv else { return }
             self.handleLink(tv, side: side, state: state, at: point)
@@ -2171,6 +2175,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         tv.removeGestureRecognizer(textCursorPress)
         tv.onEditingChanged = nil
         tv.onResize = nil
+        tv.onResizeEnd = nil
         tv.onLink = nil
         pageViews[tv.pageID]?.hideLinkPreview()
         pageViews[tv.pageID]?.foldHandles = []
@@ -5007,12 +5012,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 圖片、文字方塊（v12.9.2）：位置跟筆跡一樣搬，大小跟著換算；圖檔在這一頁另存一份
         var newImages: [ImageBox] = []
         var keptImages: [(box: ImageBox, image: UIImage)] = []
+        var regroup: [UUID: UUID] = [:]                       // 一組貼上去是新的一組（不會跟原本那組連在一起）
         for item in Self.clipImages {
             guard let file = Store.saveImage(item.image, pageID: pv.page.id) else { continue }
             var b = item.box
             let c = CGPoint(x: b.x + b.width / 2, y: b.y + b.height / 2).applying(move)
             b.id = UUID()
             b.file = file
+            if let g = b.groupID {
+                if regroup[g] == nil { regroup[g] = UUID() }
+                b.groupID = regroup[g]
+            }
             b.width *= f
             b.height *= f
             b.x = c.x - b.width / 2
@@ -5179,6 +5189,75 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pv.syncImages(images)
         endImageSelection()
         showMessage("rectangle.badge.minus", "拆開了，每一張可以各自移動")
+    }
+
+    /// 整組（v12.17.27，使用者：選整組時也要有拷貝、貼上那些）
+    private func groupMembers() -> (pv: NotePageView, images: [ImageBox], members: [ImageBox])? {
+        guard let g = proxyGroup, let pv = imageEditor?.pageView else { return nil }
+        let images = model.images(of: pv.page.id)
+        let members = images.filter { $0.groupID == g.gid }
+        return members.isEmpty ? nil : (pv, images, members)
+    }
+
+    /// 整組拼成一張圖（放進系統剪貼簿，可以貼到別的 App、貼給 Claude）
+    private func groupPicture(_ members: [ImageBox], pageID: UUID) -> UIImage? {
+        let union = members.reduce(CGRect.null) { $0.union(CGRect(x: $1.x, y: $1.y, width: $1.width, height: $1.height)) }
+        guard union.width > 0, union.height > 0 else { return nil }
+        // 照最清楚那張的解析度，最長邊不超過 4096
+        let density = members.compactMap { m -> CGFloat? in
+            guard let img = Store.loadImage(m.file, pageID: pageID) else { return nil }
+            return img.size.width * img.scale / max(m.width, 1)
+        }.max() ?? 2
+        let k = min(density, 4096 / max(union.width, union.height))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: union.width * k, height: union.height * k), format: format).image { _ in
+            for m in members {
+                guard let img = Store.loadImage(m.file, pageID: pageID) else { continue }
+                img.draw(in: CGRect(x: (m.x - union.minX) * k, y: (m.y - union.minY) * k, width: m.width * k, height: m.height * k))
+            }
+        }
+    }
+
+    /// 整組拷貝／剪下：App 裡貼上是一樣的一組；系統剪貼簿放拼好的一張圖
+    func copyWholeGroup(cut: Bool) {
+        guard let (pv, _, members) = groupMembers() else { return }
+        copyToClipboard([], from: pv.page, message: cut ? "已剪下" : "已拷貝", images: members)
+        if let pic = groupPicture(members, pageID: pv.page.id) {
+            UIPasteboard.general.image = pic
+            Self.ownPasteboardChange = UIPasteboard.general.changeCount
+        }
+        if cut { deleteWholeGroup() } else { endImageSelection() }
+    }
+
+    /// 整組複製一份（往右下錯開，變成新的一組，選起來）
+    func duplicateWholeGroup() {
+        guard let (pv, images, members) = groupMembers() else { return }
+        let newGroup = UUID()
+        var all = images
+        for m in members {
+            var c = m
+            c.id = UUID()
+            c.groupID = newGroup
+            c.x += 20
+            c.y += 20
+            all.append(c)
+        }
+        model.setImages(all, pageID: pv.page.id)
+        pv.syncImages(all)
+        endImageSelection()
+        selectImageGroup(newGroup, on: pv)
+    }
+
+    /// 整組放到筆跡上面／下面
+    func toggleWholeGroupLayer() {
+        guard let (pv, images, members) = groupMembers() else { return }
+        let above = !members.allSatisfy { $0.above }
+        var all = images
+        for i in all.indices where members.contains(where: { $0.id == all[i].id }) { all[i].above = above }
+        model.setImages(all, pageID: pv.page.id)
+        pv.syncImages(all)
+        showMessage(above ? "square.3.layers.3d.top.filled" : "square.3.layers.3d.bottom.filled", above ? "整組放到筆跡上面" : "整組放到筆跡下面")
     }
 
     /// 整組：刪掉（可以按上一步復原）
@@ -5489,6 +5568,50 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
     var lastScaleGuides = 0
 
+    /// 文字方塊拉寬窄時對齊（v12.17.27）：回傳吸過去之後的 x、寬度
+    func textResizeSnap(_ tv: TextBoxView, x: CGFloat, width: CGFloat, right: Bool) -> (x: CGFloat, width: CGFloat) {
+        guard ImageSnap.enabled, let pv = pageViews.values.first(where: { tv.isDescendant(of: $0) }) else { return (x, width) }
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let k = pagePerScreenPoint(pv)
+        // 方塊畫出來的框跟 x、寬度差多少（留白、外框）
+        let cur = CGRect(x: tv.frame.minX / s, y: tv.frame.minY / s, width: tv.frame.width / s, height: tv.frame.height / s)
+        let lead = tv.box.x - cur.minX
+        let trail = cur.maxX - (tv.box.x + (tv.box.fixedWidth ?? tv.box.width))
+        let edge = right ? x + width + trail : x - lead
+        let texts = pv.textViews.values.filter { !$0.isHidden && $0 !== tv }.map { v -> CGRect in
+            CGRect(x: v.frame.minX / s, y: v.frame.minY / s, width: v.frame.width / s, height: v.frame.height / s)
+        }
+        let images = model.images(of: pv.page.id).filter { $0.rotation == 0 && !$0.isMini }.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+        var best: (d: CGFloat, at: CGFloat, r: CGRect)?
+        for r in texts + images {
+            for b in [r.minX, r.midX, r.maxX] where abs(b - edge) < 10 * k {
+                if best == nil || abs(b - edge) < best!.d { best = (abs(b - edge), b, r) }
+            }
+        }
+        var nx = x, nw = width
+        if let b = best {
+            if right { nw = max(16, b.at - trail - x) } else {
+                nx = b.at + lead
+                nw = max(16, width + (x - nx))
+            }
+        }
+        lastScaleGuides = best == nil ? 0 : 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        snapLayer.path = nil
+        if let b = best {
+            if guideLayer.superlayer == nil { layer.addSublayer(guideLayer) }
+            let path = UIBezierPath()
+            path.move(to: screenPoint(CGPoint(x: b.at, y: min(cur.minY, b.r.minY) - 12), in: pv))
+            path.addLine(to: screenPoint(CGPoint(x: b.at, y: max(cur.maxY, b.r.maxY) + 12), in: pv))
+            guideLayer.path = path.cgPath
+        } else {
+            guideLayer.path = nil
+        }
+        CATransaction.commit()
+        return (nx, nw)
+    }
+
     func clearImageSnap() {
         pendingSnap = nil
         pendingSnapTarget = nil
@@ -5695,6 +5818,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     // 截圖要看整組的框：再選回整組
                     self.endImageSelection()
                     self.selectImageGroup(gid, on: pv)
+                    // v12.17.27：整組拷貝 → 貼上是新的一組；複製一份也是新的一組
+                    self.copyWholeGroup(cut: false)
+                    let clip = Self.clipImages.count
+                    self.duplicateWholeGroup()
+                    let groups = Set(self.model.images(of: page.id).compactMap { $0.groupID })
+                    out.append("整組拷貝：剪貼簿 \(clip) 張、系統剪貼簿有圖：\(UIPasteboard.general.hasImages ? "是" : "否")；複製一份後 \(groups.count) 組、\(self.model.images(of: page.id).count) 張（應該 2 組 6 張）")
+                    self.endImageSelection()
+                    self.selectImageGroup(gid, on: pv)
                     done(out.joined(separator: "\n"))
                 }
                 return
@@ -5751,6 +5882,29 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var out = [String(format: "拉角放大：下緣 %.1f、大圖下緣 %.1f（差 %.1f，應該 0）", bottom, bigBottom, bottom - bigBottom)]
         out.append(String(format: "比例 %.4f（16:9 = 0.5625）；左上角沒動：%@", b.height / b.width, (b.x == fixed.x && b.y == fixed.y) ? "是" : "否"))
         out.append("輔助線：\(lastScaleGuides) 條（應該至少 1 條）")
+        // v12.17.27：大圖下面一個固定寬度的文字方塊，把右邊拉到比大圖右緣少 4 點 → 吸到對齊
+        endImageSelection()
+        var t = TextBox()
+        t.text = "文字方塊拉寬窄也有對齊線"
+        t.x = big.x; t.y = big.y + big.height + 40
+        t.fixedWidth = 260; t.width = 260
+        model.setTexts(model.texts(of: page.id) + [t], pageID: page.id)
+        pv.syncTexts(model.texts(of: page.id))
+        pv.layoutIfNeeded()
+        if let tv = pv.textViews[t.id] {
+            let s = pv.bounds.width / max(pv.page.spec.width, 1)
+            let trail = tv.frame.maxX / s - (t.x + 260)
+            let want = big.x + big.width - 4 - trail - t.x
+            let r = textResizeSnap(tv, x: t.x, width: want, right: true)
+            out.append(String(format: "文字方塊拉右邊：右緣 %.1f、大圖右緣 %.1f（差 %.1f，應該 0）；線 %d 條",
+                              r.x + r.width + trail, big.x + big.width, r.x + r.width + trail - big.x - big.width, lastScaleGuides))
+            var all = model.texts(of: page.id)
+            if let i = all.firstIndex(where: { $0.id == t.id }) { all[i].fixedWidth = r.width; all[i].width = r.width }
+            model.setTexts(all, pageID: page.id)
+            pv.syncTexts(all)
+        } else {
+            out.append("文字方塊沒出現")
+        }
         done(out.joined(separator: "\n"))
     }
 

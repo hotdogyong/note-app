@@ -1649,7 +1649,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 選取中的圖片拖到另一頁（上下、左右的旁頁）放開：搬過去，位置、大小照兩頁的比例換算（v12.16.2）
     func transferImage(_ moved: ImageBox) -> Bool {
-        guard let src = imageEditor?.pageView, !isBoard else { return false }
+        guard let src = imageEditor?.pageView, !isBoard, moved.file != ImageBox.groupProxyFile else { return false }
         let s1 = src.bounds.width / max(src.page.spec.width, 1)
         let center = src.convert(CGPoint(x: (moved.x + moved.width / 2) * s1, y: (moved.y + moved.height / 2) * s1), to: self)
         if src.bounds.contains(src.convert(center, from: self)) { return false }       // 還在原本這一頁
@@ -1872,6 +1872,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 endTextSelection()
                 endImageSelection()
                 showVideo(vid, start: YouTube.startSeconds(url))
+                return
+            }
+            // 成組的圖（v12.17.23，使用者：點哪裡都先選整組，再點一下才選那一張）
+            if let gid = hit.1.groupID {
+                let inGroup = proxyGroup?.gid == gid || (imageEditor?.box.groupID == gid)
+                if !inGroup {
+                    endTextSelection()
+                    selectImageGroup(gid, on: hit.0)
+                } else if imageEditor?.box.id != hit.1.id {
+                    endTextSelection()
+                    selectImage(hit.1, on: hit.0)
+                }
                 return
             }
             if imageEditor?.box.id != hit.1.id {
@@ -2915,8 +2927,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 }
             }
             // v12.17.22（使用者：寫了「依據判別式」之後根據字的大小移動一下）：主幹放不下字時，把這一束的目標（連同後面的分支）往外推
-            if trunk, let text = value, let page = self.model.page(chosen.pageID),
-               let moved = self.pushBundleForLabel(text, from: link.from, side: link.fromSide, bundle: bundle, page: page) {
+            let newBundle = links.filter { l in bundle.contains { $0.id == l.id } }
+            if value != nil, let page = self.model.page(chosen.pageID),
+               let moved = self.pushBundleForLabel(from: link.from, side: link.fromSide, bundle: newBundle.isEmpty ? [link] : newBundle, page: page) {
                 self.restoreTextsAndLinks(pageID: chosen.pageID, texts: moved, links: links)
             } else {
                 self.setLinksRecorded(links, pageID: chosen.pageID)
@@ -2926,14 +2939,22 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 主幹的字要多長：字寬＋左右各留一點＋兩頭的短線。目標方塊比這個近 → 整束（和後面接的）往外推。回傳推過的方塊；不用推＝nil
-    private func pushBundleForLabel(_ text: String, from: UUID, side: Int, bundle: [BoxLink], page: NotePage) -> [TextBox]? {
+    private func pushBundleForLabel(from: UUID, side: Int, bundle: [BoxLink], page: NotePage) -> [TextBox]? {
         var texts = model.texts(of: page.id)
         guard let src = texts.first(where: { $0.id == from }) else { return nil }
         let k = pageScaleFactor(page.spec)
         let a = BoxLinkPath.anchor(PageRenderer.textFrameRect(src, page: page), side: side)
         let n = BoxLinkPath.normal(side)
-        let size = BoxLinkPath.labelSize(text, scale: 1)
-        let need = (n.x != 0 ? size.width : size.height) + 16 + 8 + 16 * 2 + 24 * k   // 字＋空白＋兩頭短線＋分岔後的一段
+        func long(_ t: String?) -> CGFloat {
+            guard let t = t, !t.isEmpty else { return 0 }
+            let size = BoxLinkPath.labelSize(t, scale: 1)
+            return (n.x != 0 ? size.width : size.height) + 16
+        }
+        // 主幹的字＋分岔後最長的那個字（各留一點空白）＋兩頭短線＋一小段
+        let trunk = bundle.map { long($0.trunkLabel) }.max() ?? 0
+        let branch = bundle.map { long($0.label) }.max() ?? 0
+        guard trunk + branch > 0 else { return nil }
+        let need = trunk + branch + 8 + 16 * 2 + 24 * k
         var nearest = CGFloat.greatestFiniteMagnitude
         for l in bundle {
             guard let t = texts.first(where: { $0.id == l.to }) else { continue }
@@ -5087,9 +5108,80 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 整組選取中（v12.17.23）：哪一組、每一張開始的樣子、代表框開始的樣子
+    private var proxyGroup: (gid: UUID, start: [ImageBox], startBox: ImageBox)?
+
+    /// 選整組：選取框框住整組（最外面的點），拖、等比例縮放整組一起
+    func selectImageGroup(_ gid: UUID, on pv: NotePageView) {
+        let members = model.images(of: pv.page.id).filter { $0.groupID == gid }
+        guard let first = members.first else { return }
+        guard members.count > 1 else { selectImage(first, on: pv); return }
+        var union = CGRect.null
+        for m in members { union = union.union(CGRect(x: m.x, y: m.y, width: m.width, height: m.height)) }
+        var proxy = ImageBox(file: ImageBox.groupProxyFile)
+        proxy.x = union.minX
+        proxy.y = union.minY
+        proxy.width = union.width
+        proxy.height = union.height
+        selectImage(proxy, on: pv)
+        proxyGroup = (gid, members, proxy)
+    }
+
+    /// 整組選取中點一下：改選點到的那一張（p：頁面座標）
+    func selectGroupMember(at p: CGPoint) {
+        guard let g = proxyGroup, let pv = imageEditor?.pageView,
+              let hit = model.images(of: pv.page.id).last(where: { $0.groupID == g.gid && CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).contains(p) })
+        else { return }
+        DispatchQueue.main.async { [weak self] in self?.selectImage(hit, on: pv) }   // 等這個選取框的手勢結束再換
+    }
+
+    /// 整組：拆開（每一張都不再成組）
+    func ungroupWholeGroup() {
+        guard let g = proxyGroup, let pv = imageEditor?.pageView else { return }
+        var images = model.images(of: pv.page.id)
+        for i in images.indices where images[i].groupID == g.gid { images[i].groupID = nil }
+        model.setImages(images, pageID: pv.page.id)
+        pv.syncImages(images)
+        endImageSelection()
+        showMessage("rectangle.badge.minus", "拆開了，每一張可以各自移動")
+    }
+
+    /// 整組：刪掉（可以按上一步復原）
+    func deleteWholeGroup() {
+        guard let g = proxyGroup, let pv = imageEditor?.pageView else { return }
+        var images = model.images(of: pv.page.id)
+        images.removeAll { $0.groupID == g.gid }
+        model.setImages(images, pageID: pv.page.id)
+        pv.syncImages(images)
+        endImageSelection()
+    }
+
     /// 圖片被拖動、縮放、旋轉：commit = 放開手（寫進資料）
     func imageEdited(_ box: ImageBox, commit: Bool) {
         guard let pv = imageEditor?.pageView else { return }
+        if box.file == ImageBox.groupProxyFile {
+            // 整組：照代表框從開始到現在的位移、倍數，每一張跟著
+            guard let g = proxyGroup, g.startBox.width > 0.001 else { return }
+            let k = box.width / g.startBox.width
+            let moved = g.start.map { m0 -> ImageBox in
+                var m = m0
+                m.x = box.x + (m0.x - g.startBox.x) * k
+                m.y = box.y + (m0.y - g.startBox.y) * k
+                m.width = m0.width * k
+                m.height = m0.height * k
+                return m
+            }
+            if commit {
+                var images = model.images(of: pv.page.id)
+                for m in moved { if let i = images.firstIndex(where: { $0.id == m.id }) { images[i] = m } }
+                model.setImages(images, pageID: pv.page.id)
+                pv.syncImages(images)
+                proxyGroup = (g.gid, moved, box)
+            } else {
+                for m in moved { pv.layoutImage(m) }
+            }
+            return
+        }
         if commit {
             var images = model.images(of: pv.page.id)
             if let i = images.firstIndex(where: { $0.id == box.id }) { images[i] = box }
@@ -5151,7 +5243,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 拖圖片中（每一格）：靠近別張的邊 → 藍色預覽框；不然做一般對齊（直接吸過去、畫細線）
     func imageSnapMove(_ box: inout ImageBox) {
-        guard ImageSnap.enabled, let pv = imageEditor?.pageView, box.rotation == 0, !box.isMini else { clearImageSnap(); return }
+        guard ImageSnap.enabled, box.file != ImageBox.groupProxyFile, let pv = imageEditor?.pageView, box.rotation == 0, !box.isMini else { clearImageSnap(); return }
         let k = pagePerScreenPoint(pv)
         let group = box.groupID
         let candidates = model.images(of: pv.page.id).filter {
@@ -5202,6 +5294,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 放手：有藍框就變成那個位置大小（同寬或同高、等比例）；回傳 nil＝不用改
     func imageSnapEnd(_ box: ImageBox, ended: Bool) -> ImageBox? {
+        if box.file == ImageBox.groupProxyFile { clearImageSnap(); return nil }
         let target = pendingSnap
         let targetID = pendingSnapTarget
         clearImageSnap()
@@ -5412,7 +5505,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             guard let self = self, let page = self.model.page(id) else { return }
             var out: [String] = []
             let x0 = self.model.texts(of: id).first { $0.id == kids[1].id }?.x ?? 0
-            if let moved = self.pushBundleForLabel("依據判別式", from: root.id, side: 1, bundle: Array(links.prefix(3)), page: page) {
+            if let moved = self.pushBundleForLabel(from: root.id, side: 1, bundle: Array(links.prefix(3)), page: page) {
                 self.restoreTextsAndLinks(pageID: id, texts: moved, links: self.model.links(of: id))
             }
             let x1 = self.model.texts(of: id).first { $0.id == kids[1].id }?.x ?? 0
@@ -5500,8 +5593,31 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return String(format: "(%.0f,%.0f)", c.x - a.x, c.y - a.y)
         }
         out.append("同一組：\(Set(afterDrag.compactMap { $0.groupID }).count == 1 && afterDrag.allSatisfy { $0.groupID != nil } ? "是" : "不是")；拖第一張後每張移動 \(shifted.joined(separator: "、"))（應該都 (100,50)）")
-        // 選組裡最上面那張（v12.17.20）：工具列要在整組外面，不能壓在下面那兩張上
-        if let top = afterDrag.first(where: { $0.id == boxes[0].id }) { selectImage(top, on: pv) }
+        // v12.17.23：點成組的圖第一下＝選整組（代表框在最外面），拖它整組一起動；再點一下＝選那一張
+        if let gid = afterDrag.first?.groupID {
+            selectImageGroup(gid, on: pv)
+            if let editor = imageEditor, editor.isGroupProxy, var proxy = Optional(editor.box) {
+                let union = afterDrag.reduce(CGRect.null) { $0.union(CGRect(x: $1.x, y: $1.y, width: $1.width, height: $1.height)) }
+                out.append(String(format: "點一下：選整組，框 %.0f×%.0f（整組 %.0f×%.0f）", proxy.width, proxy.height, union.width, union.height))
+                proxy.x += 40
+                imageEdited(proxy, commit: true)
+                let after = model.images(of: page.id)
+                let dx = boxes.compactMap { b in after.first { $0.id == b.id }.map { $0.x - (afterDrag.first { $0.id == b.id }?.x ?? 0) } }
+                out.append("拖整組往右 40：每張移動 " + dx.map { String(format: "%.0f", $0) }.joined(separator: "、"))
+                if let second = after.first(where: { $0.id == boxes[1].id }) {
+                    selectGroupMember(at: CGPoint(x: second.x + 10, y: second.y + 10))
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self = self else { return }
+                    out.append("再點一下：選到 \(self.imageEditor?.box.id == boxes[1].id ? "第二張（對）" : "不是第二張")")
+                    // 截圖要看整組的框：再選回整組
+                    self.endImageSelection()
+                    self.selectImageGroup(gid, on: pv)
+                    done(out.joined(separator: "\n"))
+                }
+                return
+            }
+        }
         let final = afterDrag
         let r = boxes.compactMap { b in final.first { $0.id == b.id } }
         if r.count == 3 {
@@ -5611,6 +5727,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 結束圖片選取：這段期間的改動合成一步復原
     func endImageSelection() {
+        proxyGroup = nil
         groupOutline.path = nil
         groupStart = [:]
         if let editor = imageEditor {

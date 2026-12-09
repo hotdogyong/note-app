@@ -83,8 +83,11 @@ final class ImageEditorView: UIView, EdgeDragging {
     }
 
     /// 右下角的裁剪、放大看：一般圖片才有，而且圖在畫面上要夠大
+    /// 整組的代表框（v12.17.23）：點成組的圖第一下選到的是整組，框在最外面；只能移動、等比例縮放
+    var isGroupProxy: Bool { box.file == ImageBox.groupProxyFile }
+
     private var hasToolPill: Bool {
-        box.link == nil && !box.isLocked && !cropping && box.width * scale > 150 && box.height * scale > 80
+        !isGroupProxy && box.link == nil && !box.isLocked && !cropping && box.width * scale > 150 && box.height * scale > 80
     }
 
     /// 右下角那一塊的中心（頁面座標）
@@ -256,6 +259,20 @@ final class ImageEditorView: UIView, EdgeDragging {
         bar.backgroundColor = UIColor(white: 0.16, alpha: 0.96)
         bar.layer.cornerRadius = 22
         // 第一個：固定（鎖住後不能移動、縮放、旋轉，再按一次解開）
+        if isGroupProxy {
+            // 整組：拆開、刪除整組
+            for (symbol, tint, action) in [("rectangle.badge.minus", UIColor.systemTeal, { [weak self] in self?.host?.ungroupWholeGroup() }),
+                                           ("trash", UIColor.systemRed, { [weak self] in self?.host?.deleteWholeGroup() })] as [(String, UIColor, () -> Void)] {
+                let b = UIButton(type: .system)
+                b.setImage(UIImage(systemName: symbol), for: .normal)
+                b.tintColor = tint
+                b.addAction(UIAction { _ in action() }, for: .touchUpInside)
+                bar.addSubview(b)
+                barItems.append(b)
+            }
+            addSubview(bar)
+            return
+        }
         lockButton.addAction(UIAction { [weak self] _ in self?.host?.toggleImageLock() }, for: .touchUpInside)
         bar.addSubview(lockButton)
         barItems.append(lockButton)
@@ -403,8 +420,8 @@ final class ImageEditorView: UIView, EdgeDragging {
         let handles = UIBezierPath()
         let dots = UIBezierPath()
         if canEdit {
-            for q in pts { handles.append(UIBezierPath(ovalIn: CGRect(x: q.x - 8, y: q.y - 8, width: 16, height: 16))) }
-            for d in sideDots.map({ toView($0) }) { dots.append(UIBezierPath(ovalIn: CGRect(x: d.x - 6.5, y: d.y - 6.5, width: 13, height: 13))) }
+            for q in pts where true { handles.append(UIBezierPath(ovalIn: CGRect(x: q.x - 8, y: q.y - 8, width: 16, height: 16))) }
+            for d in sideDots.map({ toView($0) }) where !isGroupProxy { dots.append(UIBezierPath(ovalIn: CGRect(x: d.x - 6.5, y: d.y - 6.5, width: 13, height: 13))) }
         }
         let shade = UIBezierPath()
         let border = UIBezierPath()
@@ -426,7 +443,7 @@ final class ImageEditorView: UIView, EdgeDragging {
         cropBorder.path = cropping ? border.cgPath : nil
         CATransaction.commit()
         // 旋轉鈕
-        rotateIcon.isHidden = !canEdit
+        rotateIcon.isHidden = !canEdit || isGroupProxy
         rotateIcon.bounds = CGRect(x: 0, y: 0, width: 30, height: 30)
         rotateIcon.center = toView(rotateHandle)
         // 工具列放在圖片下面（裁剪中換成「取消、完成」）
@@ -514,8 +531,10 @@ final class ImageEditorView: UIView, EdgeDragging {
             return .idle
         }
         if box.isLocked { return .idle }                 // 固定：圖片上照常寫字、捲動
-        if hypot((p.x - rotateHandle.x) * s, (p.y - rotateHandle.y) * s) < 22 { return .rotate }
-        for (i, d) in sideDots.enumerated() where hypot((p.x - d.x) * s, (p.y - d.y) * s) < 17 { return .link(i) }
+        if !isGroupProxy {
+            if hypot((p.x - rotateHandle.x) * s, (p.y - rotateHandle.y) * s) < 22 { return .rotate }
+            for (i, d) in sideDots.enumerated() where hypot((p.x - d.x) * s, (p.y - d.y) * s) < 17 { return .link(i) }
+        }
         // 卡片的按鈕要比角先判斷（v12.13.0）：「開視窗」那一顆就在左上角旁邊
         for i in 0 ..< cardButtonCount {
             let c = cardButtonCenter(i)
@@ -671,6 +690,12 @@ final class ImageEditorView: UIView, EdgeDragging {
                 return
             default:
                 break
+            }
+            // 整組選取中，點一下（沒有拖動）：選點到的那一張（v12.17.23）
+            if isGroupProxy, pressed == .move, g.state == .ended, hypot(p.x - startPoint.x, p.y - startPoint.y) * s < 8 {
+                if box != startBox { host?.imageEdited(box, commit: true) }
+                host?.selectGroupMember(at: p)
+                return
             }
             // 選取中的卡片：點標題那一條（沒有拖動）＝改卡片名稱（v12.15.0，使用者要求）
             if pressed == .move, g.state == .ended, box.link != nil,

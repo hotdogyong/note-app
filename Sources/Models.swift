@@ -260,6 +260,8 @@ enum ClipSync {
 
 /// 頁面上的圖片（位置、大小是頁面座標；檔案放在筆記本資料夾的「圖片」裡）
 struct ImageBox: Codable, Hashable, Identifiable {
+    /// 整組選取時的代表框用的假檔名（不會存進資料；v12.17.23）
+    static let groupProxyFile = "§group"
     var id = UUID()
     var file: String
     var x: CGFloat = 0

@@ -35,7 +35,7 @@ extension RemoteAPI {
     // MARK: 批次
 
     /// POST /notebooks/{id}/batch：同一頁一次做很多事，打開中的筆記本只算一步「上一步」。順序：
-    /// delete（方塊 id）→ deleteImages → update（[{id, text, x, y, width, size, color, frame, bold, align}]）
+    /// delete（方塊 id）→ deleteImages → update（[{id, …}]；id 是圖片就改圖）→ group／ungroup（圖）→ updateLinks
     /// → move（{ids 或 rect:{x,y,w,h}, dx, dy}；rect＝中心點在範圍裡的方塊和圖片）→ unlink（連線 id）
     /// → add（跟 texts 的 boxes 一樣）→ links（key 或 id）
     static func batch(_ key: String, _ body: [String: Any]) async throws -> [String: Any] {
@@ -84,6 +84,12 @@ extension RemoteAPI {
             page.texts = texts
             for change in list {
                 guard let s = change["id"] as? String else { throw RemoteError(400, "update 每一項要有 id") }
+                // v12.17.14：id 是圖片 → 改圖（x、y、width 等比例、locked）
+                if let u = UUID(uuidString: s), let j = images.firstIndex(where: { $0.id == u }) {
+                    applyImageChanges(&images[j], change)
+                    imagesChanged = true
+                    continue
+                }
                 let i = try index(s)
                 try applyChanges(&texts[i], change, page: page, board: board)
                 touched.insert(texts[i].id)
@@ -121,6 +127,38 @@ extension RemoteAPI {
             }
             summary.append("移了 \(moved) 個")
         }
+        // v12.17.14：圖片成一組／拆開（跟吸附接起來的一組一樣：拖一張整組一起動）
+        if let g = body["group"] as? [Any], !g.isEmpty {
+            let sets: [[String]] = (g as? [[String]]) ?? [(g as? [String]) ?? []]
+            for set in sets {
+                let ids = Set(set.compactMap { UUID(uuidString: $0) })
+                guard ids.count >= 2 else { throw RemoteError(400, "group 一組至少兩張圖") }
+                let gid = UUID()
+                var n = 0
+                for j in images.indices where ids.contains(images[j].id) { images[j].groupID = gid; n += 1 }
+                guard n == ids.count else { throw RemoteError(404, "group 裡有不在這頁的圖") }
+                summary.append("\(n) 張圖成一組")
+            }
+            imagesChanged = true
+        }
+        if let list = body["ungroup"] as? [String], !list.isEmpty {
+            let ids = Set(list.compactMap { UUID(uuidString: $0) })
+            for j in images.indices where ids.contains(images[j].id) { images[j].groupID = nil }
+            // 只剩一張的組也拆掉
+            var count: [UUID: Int] = [:]
+            for img in images { if let g = img.groupID { count[g, default: 0] += 1 } }
+            for j in images.indices { if let g = images[j].groupID, count[g] == 1 { images[j].groupID = nil } }
+            imagesChanged = true
+            summary.append("拆開 \(ids.count) 張圖")
+        }
+        if let list = body["updateLinks"] as? [[String: Any]], !list.isEmpty {
+            for d in list {
+                guard let s = d["id"] as? String, let u = UUID(uuidString: s),
+                      let j = links.firstIndex(where: { $0.id == u }) else { throw RemoteError(404, "這頁沒有連線 \(d["id"] ?? "")") }
+                applyLinkChanges(&links[j], d)
+            }
+            summary.append("改了 \(list.count) 條線")
+        }
         if let list = body["unlink"] as? [String], !list.isEmpty {
             let ids = Set(list.compactMap { UUID(uuidString: $0) })
             links.removeAll { ids.contains($0.id) }
@@ -150,7 +188,7 @@ extension RemoteAPI {
             links += try makeLinks(list, keys: keys, page: page)
             summary.append("加了 \(list.count) 條線")
         }
-        guard !summary.isEmpty else { throw RemoteError(400, "batch 裡沒有要做的事（delete、update、move、unlink、add、links）") }
+        guard !summary.isEmpty else { throw RemoteError(400, "batch 裡沒有要做的事（delete、deleteImages、update、move、group、ungroup、updateLinks、unlink、add、links）") }
 
         page.texts = texts
         var focus = CGRect.null

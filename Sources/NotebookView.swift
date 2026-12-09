@@ -2595,6 +2595,25 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let message = message { showMessage("sparkles", message) }
     }
 
+    /// Claude 連線換一頁的紙張（v12.17.14；可以按上一步復原）
+    func remoteSetPaper(pageID: UUID, paper: PaperStyle) {
+        endTextSelection()
+        dismissShapeEditor()
+        let before = model.notebook
+        var notebook = model.notebook
+        for r in notebook.rows.indices {
+            if let i = notebook.rows[r].pages.firstIndex(where: { $0.id == pageID }) {
+                notebook.rows[r].pages[i].paper = paper
+                notebook.rows[r].pages[i].templated = true
+            }
+        }
+        model.notebook = notebook
+        model.save()
+        if let page = model.page(pageID) { pageViews[pageID]?.updatePaper(page) }
+        registerStructureUndo(before, drawings: [:], name: "變更範本")
+        showMessage("sparkles", "Claude 換了紙張")
+    }
+
     /// 插幾列新的頁（這一步不能用「上一步」復原，跟隨手記整頁放進來一樣）
     func remoteInsertRows(_ rows: [PageRow], at index: Int, message: String? = nil) -> Int {
         endTextSelection()
@@ -3801,7 +3820,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 }
                 return
             }
-            let text = ClipboardText.listAwareString() ?? board.string ?? ""     // 條列的編號補回來
+            // 條列的編號補回來、標題轉成 Markdown、多餘的空行拿掉（v12.17.14）
+            let text = ClipboardText.listAwareString() ?? HTMLListText.tidyBlankLines(board.string ?? "")
             let trimmed = text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 pasteNewText(trimmed, at: p)
@@ -3826,7 +3846,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         box.y = min(max(local.y / s, 0), max(pv.page.spec.height - 30, 0))
         box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !pv.page.isDarkBackground)
         // v12.17.10（使用者：貼 AI 回覆的表格貼不了）：有表格 → Markdown 方塊（排成表格），寬度固定、不超出頁面
-        if HTMLListText.hasMarkdownTable(string) {
+        if HTMLListText.wantsMarkdown(string) {
             let k = pageScaleFactor(pv.page.spec)
             box.markdown = true
             box.fixedWidth = max(min(pv.page.spec.width - box.x - 20 * k, 640 * k), 120 * k)
@@ -8032,6 +8052,33 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         done(out.joined(separator: "\n"))
     }
 
+    /// 場景 pastehtml（v12.17.14）：模擬 Claude 網頁回覆的 HTML（h2、h3、粗體、空段落、KaTeX）→ Markdown 方塊；純文字的空白行
+    func selfTestPasteHTML(_ done: @escaping (String) -> Void) {
+        guard let pv = pageViews.values.first else { done("沒有頁面"); return }
+        func katex(_ tex: String, _ shown: String, display: Bool) -> String {
+            let k = "<span class=\"katex\"><span class=\"katex-mathml\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mrow><mi>\(shown)</mi></mrow><annotation encoding=\"application/x-tex\">\(tex)</annotation></semantics></math></span><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"base\"><span class=\"strut\"></span><span class=\"mord mathnormal\">\(shown)</span><span class=\"msupsub\"><span class=\"vlist\">k</span></span></span></span></span>"
+            return display ? "<span class=\"katex-display\">" + k + "</span>" : k
+        }
+        let html = "<meta charset='utf-8'><div class=\"font-claude-response\"><h2>延展電子態是什麼？</h2><p>&nbsp;</p>"
+            + "<h3>▍延展態（extended state）</h3><p>電子的波函數<strong>不集中</strong>在某一個原子附近，而是遍布整個晶體。</p><p>&nbsp;</p><p> </p>"
+            + "<p>在晶體中，延展態的標準形式是布洛赫波：</p>"
+            + katex(#"\psi_k(\vec r) = e^{i\vec k\cdot\vec r} u_k(\vec r)"#, "ψ", display: true)
+            + "<p>其中 " + katex(#"u_k(\vec r)"#, "u", display: false) + " 跟晶格同週期，<em>重點</em>是 <code>k</code>。</p>"
+            + "<hr><blockquote><p>考試常考</p></blockquote><ul><li>能帶</li><li>能隙</li></ul></div>"
+        UIPasteboard.general.items = [["public.html": html, "public.utf8-plain-text": "延展電子態是什麼？"]]
+        pasteFromMenu(at: pv.convert(CGPoint(x: 30, y: 30), to: self))
+        let t1 = model.texts(of: pv.page.id).last
+        var out: [String] = []
+        out.append("網頁 → Markdown 方塊：\(t1?.isMarkdown == true ? "是" : "不是")")
+        out.append("轉出來的原文：\n" + (t1?.text ?? "").replacingOccurrences(of: "\n", with: "⏎\n"))
+        // 純文字（Markdown 原文）裡只有空白的行
+        UIPasteboard.general.string = "\n第一段\n\n \n\n\u{3000}\n第二段\n\n$$\na\n\nb\n$$\n\n"
+        pasteFromMenu(at: pv.convert(CGPoint(x: 330, y: 620), to: self))
+        let t2 = model.texts(of: pv.page.id).last
+        out.append("純文字空行：" + (t2?.text ?? "").replacingOccurrences(of: "\n", with: "⏎"))
+        done(out.joined(separator: "\n"))
+    }
+
     /// 場景 video（v12.17.11）：網址解析、貼上 YouTube 連結變卡片、點卡片浮動播放、看到第幾秒、⏱ 時間戳記
     func selfTestVideo(_ done: @escaping (String) -> Void) {
         guard let pv = pageViews.values.first else { done("沒有頁面"); return }
@@ -9651,9 +9698,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             model.setTexts(texts, pageID: page.id)
             pv.syncTexts(texts)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-            guard let self = self, let left = pv.textViews[ids[0]], let right = pv.textViews[ids[1]],
-                  let rf = left.renderedFrame else { done("還沒排好"); return }
+        cutMarkdownWait(ids, pageID: page.id, tries: 0, done)
+    }
+
+    /// cutmd：等兩個方塊都排好（模擬器第一次排版很慢）再割
+    private func cutMarkdownWait(_ ids: [UUID], pageID: UUID, tries: Int, _ done: @escaping (String) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self = self, let pv = self.pageViews[pageID] else { return }
+            guard let left = pv.textViews[ids[0]], let right = pv.textViews[ids[1]],
+                  let rf = left.renderedFrame, right.renderedFrame != nil else {
+                if tries < 14 { self.cutMarkdownWait(ids, pageID: pageID, tries: tries + 1, done) } else { done("還沒排好") }
+                return
+            }
             // 割在「延展態」標題上方一點：用左邊方塊的排版找到標題那一行的高度，往上 6 點
             let leftRect = left.convert(rf, to: self)
             let y = leftRect.minY + leftRect.height * 0.60
@@ -9669,9 +9725,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             line2.frame = CGRect(x: rr.minX - 20, y: ry - 1, width: rr.width + 40, height: 2)
             line2.zPosition = 60
             self.layer.addSublayer(line2)
-            self.selfTestCutAt(ids[1], pageID: page.id, screenY: ry)
+            self.selfTestCutAt(ids[1], pageID: pageID, screenY: ry)
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                let texts = self.model.texts(of: page.id)
+                let texts = self.model.texts(of: pageID)
                 let top = texts.first { $0.id == ids[1] }?.text ?? ""
                 let lastLine = top.components(separatedBy: "\n").last { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
                 done("割在 60% 高度（紅線）\n上半最後一行：\(lastLine.prefix(30))\n方塊數：\(texts.count)")

@@ -516,11 +516,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             if self?.videoPanel === panel { self?.videoPanel = nil }
         }
         panel.onTimestamp = { [weak self] vid, t in self?.insertTimestamp(vid, seconds: t) }
-        panel.onCannotEmbed = { [weak self, weak panel] vid, t in
-            if SelfTest.scene != nil { return }               // 自動測試：留著看錯誤碼，不跳出去
-            panel?.removeFromSuperview()
-            self?.showMessage("play.rectangle", "這部影片不能在別的 App 裡播：改用 YouTube 開")
-            UIApplication.shared.open(YouTube.watchURL(vid, at: t))
+        panel.onCannotEmbed = { [weak self] _, _ in
+            // v12.17.13：不再跳出 App：同一個視窗改開 YouTube 網頁（要登入按視窗上的人像）
+            self?.showMessage("play.rectangle", "這部影片禁止嵌入：改用 YouTube 網頁播放（要登入點視窗上的人像）")
         }
         addSubview(panel)
         videoPanel = panel
@@ -8037,7 +8035,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let url = URL(string: u)!
             return (YouTube.videoID(url) ?? "不是") + (YouTube.startSeconds(url).map { "@\($0)" } ?? "")
         }.joined(separator: "、"))
-        UIPasteboard.general.string = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+        UIPasteboard.general.string = "https://youtu.be/vKNloeiccCc"     // 使用者的課程影片（禁止嵌入）
         pasteFromMenu(at: pv.convert(CGPoint(x: 60, y: 60), to: self))
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
             guard let self = self else { return }
@@ -8054,7 +8052,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
                 guard let self = self else { return }
                 if let panel = self.videoPanel {
-                    out.append("播放視窗：開著，看到 \(panel.current) 秒、錯誤碼 \(panel.lastError) \(panel.errorText)")
+                    out.append("播放視窗：開著，\(panel.webMode ? "網頁模式" : "嵌入")，看到 \(panel.current) 秒、錯誤碼 \(panel.lastError) \(panel.errorText.prefix(30))")
                     self.insertTimestamp(panel.videoID, seconds: 754)
                     let t = self.model.texts(of: pv.page.id).last
                     out.append("時間戳記：\(t?.text ?? "沒有")，\(t?.url ?? "")")

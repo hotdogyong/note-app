@@ -67,21 +67,51 @@ enum YouTube {
 
     /// oEmbed：標題、縮圖（最多等 6 秒；沒網路就 nil）
     static func info(_ url: URL) async -> (title: String, thumb: UIImage?)? {
+        // v12.17.13（使用者實測：補習班、課程影片常常禁止嵌入，oEmbed 回 401 → 卡片沒有縮圖、標題）：
+        // 縮圖直接拿 i.ytimg.com；標題先試 oEmbed，不行就讀 watch 頁的 <title>
+        guard let id = videoID(url) else { return nil }
+        async let thumbData: Data? = fetch("https://i.ytimg.com/vi/\(id)/hqdefault.jpg")
+        var title: String?
         var comps = URLComponents(string: "https://www.youtube.com/oembed")!
-        comps.queryItems = [URLQueryItem(name: "url", value: url.absoluteString), URLQueryItem(name: "format", value: "json")]
-        guard let api = comps.url else { return nil }
-        var request = URLRequest(url: api)
-        request.timeoutInterval = 6
-        guard let (data, _) = try? await URLSession.shared.data(for: request),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        let title = json["title"] as? String ?? "YouTube 影片"
-        var thumb: UIImage?
-        if let id = videoID(url), let t = URL(string: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg") ?? (json["thumbnail_url"] as? String).flatMap(URL.init) {
-            var r = URLRequest(url: t)
-            r.timeoutInterval = 6
-            if let (img, _) = try? await URLSession.shared.data(for: r) { thumb = UIImage(data: img) }
+        comps.queryItems = [URLQueryItem(name: "url", value: watchURL(id).absoluteString), URLQueryItem(name: "format", value: "json")]
+        if let api = comps.url?.absoluteString, let data = await fetch(api),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            title = json["title"] as? String
         }
-        return (title, thumb)
+        if title == nil, let data = await fetch(watchURL(id).absoluteString), let html = String(data: data, encoding: .utf8) {
+            title = pageTitle(html)
+        }
+        let thumb = await thumbData.flatMap { UIImage(data: $0) }
+        if title == nil && thumb == nil { return nil }
+        return (title ?? "YouTube 影片", thumb)
+    }
+
+    nonisolated static func fetch(_ s: String) async -> Data? {
+        guard let u = URL(string: s) else { return nil }
+        var r = URLRequest(url: u)
+        r.timeoutInterval = 6
+        r.setValue("zh-TW,zh;q=0.9", forHTTPHeaderField: "Accept-Language")
+        guard let (data, resp) = try? await URLSession.shared.data(for: r),
+              (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
+    }
+
+    /// watch 頁的標題（og:title 優先，再看 <title>，去掉「 - YouTube」）
+    static func pageTitle(_ html: String) -> String? {
+        var raw: String?
+        if let r = html.range(of: "<meta property=\"og:title\" content=\""),
+           let end = html[r.upperBound...].firstIndex(of: "\"") {
+            raw = String(html[r.upperBound ..< end])
+        } else if let r = html.range(of: "<title>"), let e = html.range(of: "</title>", range: r.upperBound ..< html.endIndex) {
+            raw = String(html[r.upperBound ..< e.lowerBound])
+        }
+        guard var t = raw else { return nil }
+        for (k, v) in [("&amp;", "&"), ("&quot;", "\""), ("&#39;", "'"), ("&lt;", "<"), ("&gt;", ">")] {
+            t = t.replacingOccurrences(of: k, with: v)
+        }
+        if t.hasSuffix(" - YouTube") { t = String(t.dropLast(10)) }
+        t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty || t == "YouTube" ? nil : t
     }
 
     /// 卡片的圖：上面縮圖（裁成 16:9）＋中間紅色播放鈕，下面深色一條寫標題
@@ -152,6 +182,21 @@ final class VideoPlayerPanel: UIView {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsPictureInPictureMediaPlayback = true
+        config.websiteDataStore = .default()                 // 網頁模式可以登入 YouTube，登入一次會記住
+        // 網頁模式（v12.17.13）：watch 頁只留播放器，頁首、留言、推薦藏起來（window.__noteappFull＝顯示完整網頁，要登入時用）
+        let css = "#masthead-container,#secondary,#below,#comments,ytd-merch-shelf-renderer,"
+            + "ytm-mobile-topbar-renderer,ytm-item-section-renderer,ytm-slim-video-metadata-section-renderer,"
+            + "ytm-comment-section-renderer,ytm-single-column-watch-next-results-renderer,.related-chips-slot-wrapper"
+            + "{display:none!important} #page-manager{margin-top:0!important} html,body{background:#000!important}"
+        let hide = WKUserScript(source: """
+        (function(){ try {
+          if (location.pathname.indexOf('/watch') !== 0) return;
+          var s = document.createElement('style'); s.id = 'noteapp-style'; s.textContent = '\(css)';
+          (document.head || document.documentElement).appendChild(s);
+          if (window.__noteappFull) s.disabled = true;
+        } catch (e) {} })();
+        """, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        config.userContentController.addUserScript(hide)
         web = WKWebView(frame: .zero, configuration: config)
         super.init(frame: .zero)
         backgroundColor = .black
@@ -178,7 +223,8 @@ final class VideoPlayerPanel: UIView {
         bar.addSubview(handle)
         let buttons: [(String, Selector)] = [("xmark", #selector(closeTapped)),
                                              ("arrow.up.forward.app", #selector(openTapped)),
-                                             ("timer", #selector(stampTapped))]
+                                             ("timer", #selector(stampTapped)),
+                                             ("person.crop.circle", #selector(fullTapped))]   // 網頁模式：顯示完整網頁（登入）
         for (i, item) in buttons.enumerated() {
             let b = UIButton(type: .system)
             b.setImage(UIImage(systemName: item.0), for: .normal)
@@ -211,6 +257,27 @@ final class VideoPlayerPanel: UIView {
         web.load(r)
     }
 
+    /// 網頁模式（v12.17.13）：這部影片禁止嵌入 → 同一個視窗改開 YouTube 自己的網頁（沒有嵌入限制，可以登入）
+    private(set) var webMode = false
+    private var fullPage = false
+
+    func switchToWebPage() {
+        guard !webMode else { return }
+        webMode = true
+        setNeedsLayout()
+        var r = URLRequest(url: URL(string: "https://m.youtube.com/watch?v=\(videoID)&t=\(current)s")!)
+        r.setValue("zh-TW,zh;q=0.9", forHTTPHeaderField: "Accept-Language")
+        web.scrollView.isScrollEnabled = true
+        web.load(r)
+    }
+
+    @objc private func fullTapped() {
+        fullPage.toggle()
+        let on = fullPage
+        web.evaluateJavaScript("window.__noteappFull = \(on); var s = document.getElementById('noteapp-style'); if (s) { s.disabled = \(on); }", completionHandler: nil)
+        bar.viewWithTag(103)?.tintColor = on ? .systemYellow : .white
+    }
+
     /// 每 1.5 秒問一次網頁：看到第幾秒、有沒有錯誤（不用訊息通道，Swift 6 比較單純）
     private var poll: Timer?
 
@@ -230,7 +297,10 @@ final class VideoPlayerPanel: UIView {
     private func ask() {
         let js = """
         var v = document.querySelector('video'); var e = document.querySelector('.ytp-error'); var code = 0;
-        if (e && e.offsetParent !== null) { var m = (e.innerText || '').match(/(\\d{3})/); code = m ? parseInt(m[1]) : 150; }
+        var shown = e && getComputedStyle(e).display !== 'none' && (e.innerText || '').trim().length > 0;
+        var body = (document.body ? document.body.innerText : '') || '';
+        if (!shown && /禁止在其他網站|無法播放影片|Video unavailable|Playback on other websites|not available/i.test(body) && location.host.indexOf('youtube-nocookie') >= 0) { shown = true; e = document.body; }
+        if (shown) { var m = (e.innerText || '').match(/(\\d{3})/); code = m ? parseInt(m[1]) : 150; }
         return [v ? v.currentTime : 0, code, (e ? e.innerText : '').slice(0, 80)];
         """
         web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { result in
@@ -259,9 +329,10 @@ final class VideoPlayerPanel: UIView {
             YouTube.saveTime(videoID, current)
         }
         // 101、150、152、153：這部影片不能嵌入（或來源被擋）→ 改開 YouTube App
-        if code != 0, !reportedError, [101, 150, 152, 153].contains(code) {
+        if code != 0, !reportedError, !webMode, [101, 150, 152, 153].contains(code) {
             reportedError = true
             onCannotEmbed?(videoID, current)
+            switchToWebPage()                                   // 同一個視窗改用 YouTube 網頁
         }
         lastError = code
     }
@@ -278,7 +349,8 @@ final class VideoPlayerPanel: UIView {
         let h = Self.barHeight
         bar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: h)
         web.frame = CGRect(x: 0, y: h, width: bounds.width, height: bounds.height - h)
-        for i in 0 ..< 3 {
+        bar.viewWithTag(103)?.isHidden = !webMode
+        for i in 0 ..< 4 {
             bar.viewWithTag(100 + i)?.frame = CGRect(x: bounds.width - CGFloat(i + 1) * 44, y: 0, width: 44, height: h)
         }
         grip.frame = CGRect(x: bounds.width - 34, y: bounds.height - 34, width: 30, height: 30)

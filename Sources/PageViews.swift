@@ -1088,7 +1088,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                     return l
                 }()
                 label.text = text
-                label.font = BoxLinkPath.labelFont(scale: s)
+                label.font = BoxLinkPath.labelFont(scale: s, size: link.labelPoint)
                 label.textColor = BoxLinkPath.labelColor(link, dark: page.isDarkBackground)
                 label.backgroundColor = paper
                 label.frame = rect
@@ -2192,8 +2192,8 @@ enum PageRenderer {
         for link in page.links ?? [] {
             guard let one = laid[link.id] else { continue }
             let color = BoxLinkPath.labelColor(link, dark: page.isDarkBackground)
-            if let text = link.label, !text.isEmpty, let r = one.label { BoxLinkPath.drawLabel(text, in: r, color: color, paper: paper, scale: k) }
-            if let text = link.trunkLabel, !text.isEmpty, let r = one.trunkLabel { BoxLinkPath.drawLabel(text, in: r, color: color, paper: paper, scale: k) }
+            if let text = link.label, !text.isEmpty, let r = one.label { BoxLinkPath.drawLabel(text, in: r, color: color, paper: paper, scale: k, size: link.labelPoint) }
+            if let text = link.trunkLabel, !text.isEmpty, let r = one.trunkLabel { BoxLinkPath.drawLabel(text, in: r, color: color, paper: paper, scale: k, size: link.labelPoint) }
         }
         for t in texts where t.fill != nil {
             guard let f = frames[t.id] else { continue }

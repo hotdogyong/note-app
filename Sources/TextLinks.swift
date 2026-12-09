@@ -27,6 +27,9 @@ struct BoxLink: Codable, Hashable, Identifiable {
     // trunkLabel＝同一束（同一個方塊、同一邊出來、直角轉彎）共用主幹上的字，一束只畫第一個
     var label: String? = nil
     var trunkLabel: String? = nil
+    var labelFontSize: Double? = nil   // 線上字的大小（v12.17.24；nil＝13）
+
+    var labelPoint: CGFloat { CGFloat(labelFontSize ?? Double(BoxLinkPath.labelFontSize)) }
 }
 
 /// 一條線排好的樣子（畫面座標）
@@ -355,12 +358,12 @@ enum BoxLinkPath {
 extension BoxLinkPath {
     static let labelFontSize: CGFloat = 13
 
-    static func labelFont(scale: CGFloat) -> UIFont { UIFont.systemFont(ofSize: max(labelFontSize * scale, 1), weight: .medium) }
+    static func labelFont(scale: CGFloat, size: CGFloat = labelFontSize) -> UIFont { UIFont.systemFont(ofSize: max(size * scale, 1), weight: .medium) }
 
     /// 字（含左右上下一點空白）的大小
-    static func labelSize(_ text: String, scale: CGFloat) -> CGSize {
+    static func labelSize(_ text: String, scale: CGFloat, size: CGFloat = labelFontSize) -> CGSize {
         let r = (text as NSString).boundingRect(with: CGSize(width: 100000, height: 100000), options: .usesLineFragmentOrigin,
-                                                attributes: [.font: labelFont(scale: scale)], context: nil)
+                                                attributes: [.font: labelFont(scale: scale, size: size)], context: nil)
         return CGSize(width: ceil(r.width) + 10 * scale, height: ceil(r.height) + 4 * scale)
     }
 
@@ -419,10 +422,11 @@ extension BoxLinkPath {
             }
             guard members.count >= 2 else { continue }
             var d = max(members.map { $0.mid }.min() ?? 0, 40 * scale)
-            let trunkText = members.compactMap { $0.link.trunkLabel }.first { !$0.isEmpty }
+            let trunkOwner = members.first { $0.link.trunkLabel?.isEmpty == false }?.link
+            let trunkText = trunkOwner?.trunkLabel
             var trunkSize = CGSize.zero
-            if let text = trunkText {
-                trunkSize = labelSize(text, scale: scale)
+            if let text = trunkText, let owner = trunkOwner {
+                trunkSize = labelSize(text, scale: scale, size: owner.labelPoint)
                 let need = (na.x != 0 ? trunkSize.width : trunkSize.height) + 16 * scale
                 d = max(d, need + 8 * scale)
             }
@@ -446,7 +450,7 @@ extension BoxLinkPath {
                     let flat = own.filter { abs($0.1.y - $0.0.y) < 0.5 }
                     let pick = (na.x != 0 ? flat : own.filter { abs($0.1.x - $0.0.x) < 0.5 }).max { length($0) < length($1) }
                         ?? own.max { length($0) < length($1) }
-                    if let seg = pick { laid.label = labelRect(on: seg, at: 0.5, size: labelSize(text, scale: scale), scale: scale) }
+                    if let seg = pick { laid.label = labelRect(on: seg, at: 0.5, size: labelSize(text, scale: scale, size: m.link.labelPoint), scale: scale) }
                 }
                 out[m.link.id] = laid
                 bundled.insert(m.link.id)
@@ -480,7 +484,7 @@ extension BoxLinkPath {
             // 沒有成束：字放在整條線中間（自己的優先，沒有就用主幹的）
             let own = link.label?.isEmpty == false
             if let text = own ? link.label : link.trunkLabel, !text.isEmpty, let mid = middle(of: pts) {
-                let r = labelRect(on: mid.0, at: mid.1, size: labelSize(text, scale: scale), scale: scale)
+                let r = labelRect(on: mid.0, at: mid.1, size: labelSize(text, scale: scale, size: link.labelPoint), scale: scale)
                 if own { laid.label = r } else { laid.trunkLabel = r }
             }
             out[link.id] = laid
@@ -513,13 +517,13 @@ extension BoxLinkPath {
     }
 
     /// 畫線的字（匯出、縮圖）：底下墊紙的顏色，線就像從字後面斷開
-    static func drawLabel(_ text: String, in r: CGRect, color: UIColor, paper: UIColor, scale: CGFloat) {
+    static func drawLabel(_ text: String, in r: CGRect, color: UIColor, paper: UIColor, scale: CGFloat, size: CGFloat = labelFontSize) {
         paper.setFill()
         UIBezierPath(roundedRect: r, cornerRadius: 4 * scale).fill()
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         (text as NSString).draw(in: r.insetBy(dx: 5 * scale, dy: 2 * scale),
-                                withAttributes: [.font: labelFont(scale: scale), .foregroundColor: color, .paragraphStyle: style])
+                                withAttributes: [.font: labelFont(scale: scale, size: size), .foregroundColor: color, .paragraphStyle: style])
     }
 }
 
@@ -574,12 +578,12 @@ final class LinkBar: UIView {
             UIAction(title: "曲線") { [weak host] _ in host?.updateSelectedLink { $0.route = 2 } }
         ]))
         // 線上的字（v12.17.20）：點在主幹上＝主幹的字，點在分岔後自己那段＝這條線自己的字
-        let text = UIButton(type: .system)
-        text.setImage(UIImage(systemName: "textformat"), for: .normal)
-        text.tintColor = .white
-        text.addAction(UIAction { [weak host] _ in host?.editSelectedLinkLabel() }, for: .touchUpInside)
-        items.append(text)
-        addSubview(text)
+        // v12.17.24（使用者：線上的字做成常用的，有幾個預設款、可以選字的大小）：按了是選單
+        textButton.setImage(UIImage(systemName: "textformat"), for: .normal)
+        textButton.tintColor = .white
+        textButton.showsMenuAsPrimaryAction = true
+        items.append(textButton)
+        addSubview(textButton)
         let trash = UIButton(type: .system)
         trash.setImage(UIImage(systemName: "trash"), for: .normal)
         trash.tintColor = .systemRed
@@ -600,9 +604,34 @@ final class LinkBar: UIView {
         addSubview(b)
     }
 
-    /// 第一顆的顏色跟著線
+    private let textButton = UIButton(type: .system)
+    static let presets = ["範例", "例如", "因為", "所以", "推導", "證明", "定義", "比較", "注意", "應用", "⇒", "⇔"]
+    static let sizes: [(String, Double?)] = [("小", 10), ("中（預設）", nil), ("大", 17), ("特大", 22)]
+
+    /// 第一顆的顏色跟著線；字的選單（常用、最近用過、自己輸入、大小、拿掉）
     func refresh(_ link: BoxLink) {
         items.first?.tintColor = BoxLinkPath.color(link)
+        textButton.tintColor = (link.label ?? link.trunkLabel)?.isEmpty == false ? .systemYellow : .white
+        let recent = LinkLabelRecent.list.filter { !Self.presets.contains($0) }
+        func put(_ t: String) -> UIAction {
+            UIAction(title: t) { [weak host] _ in host?.setSelectedLinkLabel(t) }
+        }
+        var children: [UIMenuElement] = [
+            UIAction(title: "自己輸入…", image: UIImage(systemName: "keyboard")) { [weak host] _ in host?.editSelectedLinkLabel() }
+        ]
+        if !recent.isEmpty { children.append(UIMenu(title: "最近用過", options: .displayInline, children: recent.map(put))) }
+        children.append(UIMenu(title: "常用", options: .displayInline, children: Self.presets.map(put)))
+        children.append(UIMenu(title: "字的大小", image: UIImage(systemName: "textformat.size"), children: Self.sizes.map { item in
+            UIAction(title: item.0, state: link.labelFontSize == item.1 ? .on : .off) { [weak host] _ in
+                host?.setSelectedLinkLabelSize(item.1)
+            }
+        }))
+        if (link.label ?? link.trunkLabel)?.isEmpty == false {
+            children.append(UIAction(title: "拿掉字", image: UIImage(systemName: "xmark"), attributes: .destructive) { [weak host] _ in
+                host?.setSelectedLinkLabel(nil)
+            })
+        }
+        textButton.menu = UIMenu(title: "線上的字（點在主幹上＝主幹的字）", children: children)
     }
 
     override func layoutSubviews() {
@@ -956,5 +985,17 @@ struct TextFrameDefaultMenuItems: View {
         } label: {
             Label("其他框的樣式…", systemImage: "paintpalette")
         }
+    }
+}
+
+/// 線上的字最近自己輸入過的（最多 6 個，存在 UserDefaults）
+@MainActor
+enum LinkLabelRecent {
+    static let key = "linkLabelRecent"
+    static var list: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+    static func add(_ t: String) {
+        var l = list.filter { $0 != t }
+        l.insert(t, at: 0)
+        UserDefaults.standard.set(Array(l.prefix(6)), forKey: key)
     }
 }

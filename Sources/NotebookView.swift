@@ -5821,6 +5821,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     // v12.17.27：整組拷貝 → 貼上是新的一組；複製一份也是新的一組
                     self.copyWholeGroup(cut: false)
                     let clip = Self.clipImages.count
+                    self.selectImageGroup(gid, on: pv)               // 拷貝完選取會收起來，再選一次
                     self.duplicateWholeGroup()
                     let groups = Set(self.model.images(of: page.id).compactMap { $0.groupID })
                     out.append("整組拷貝：剪貼簿 \(clip) 張、系統剪貼簿有圖：\(UIPasteboard.general.hasImages ? "是" : "否")；複製一份後 \(groups.count) 組、\(self.model.images(of: page.id).count) 張（應該 2 組 6 張）")

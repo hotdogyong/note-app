@@ -569,6 +569,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             guard let o = o, let analysis = analysis else { return }
             o.interaction.analysis = analysis
             o.interaction.preferredInteractionTypes = .textSelection
+            o.interaction.isSupplementaryInterfaceHidden = true
         }
     }
 

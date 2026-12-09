@@ -5467,7 +5467,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return CGRect(x: f.minX / s, y: f.minY / s, width: f.width / s, height: f.height / s)
         }
         let m = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
-        let a = ImageSnap.alignScale(m, fixed: fixed, others: others + texts, threshold: 8 * k)
+        let a = ImageSnap.alignScale(m, fixed: fixed, others: others + texts, threshold: 10 * k)
         box.x = a.rect.minX; box.y = a.rect.minY; box.width = a.rect.width; box.height = a.rect.height
         lastScaleGuides = a.lines.count
         CATransaction.begin()
@@ -5734,10 +5734,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pv.syncImages(boxes)
         let big = boxes[0]
         selectImage(boxes[1], on: pv)
-        // 左上角固定，拉到下緣比大圖下緣高 5 點
+        // 左上角固定，拉到下緣比大圖下緣高 3 點
         var b = boxes[1]
         let fixed = CGPoint(x: b.x, y: b.y)
-        let wantH = big.y + big.height - 5 - b.y
+        let wantH = big.y + big.height - 3 - b.y
         b.height = wantH; b.width = wantH * 16 / 9
         imageSnapScale(&b, fixed: fixed)
         imageEdited(b, commit: true)

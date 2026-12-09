@@ -61,9 +61,20 @@ final class ImageTextOverlay: UIView {
         guard interaction.analysis != nil, self.point(inside: point, with: event) else { return nil }
         if event?.allTouches?.contains(where: { $0.type == .pencil }) == true { return nil }
         if interaction.hasActiveTextSelection || interaction.hasInteractiveItem(at: point) {
+            Self.touched = self
+            Self.touchedAt = CACurrentMediaTime()
             return super.hitTest(point, with: event)
         }
         return nil
+    }
+
+    /// v12.17.28（使用者：長按圖上的字滑過去選不起來）：手指按在字上停住之後再拖，是要選字，捲動不要搶走
+    static weak var touched: ImageTextOverlay?
+    static var touchedAt: CFTimeInterval = 0
+    static func wantsDrag(_ g: UIGestureRecognizer) -> Bool {
+        guard let o = touched, o.window != nil else { return false }
+        if o.interaction.hasActiveTextSelection { return o.bounds.contains(g.location(in: o)) }
+        return CACurrentMediaTime() - touchedAt > 0.3 && o.bounds.contains(g.location(in: o))
     }
 }
 

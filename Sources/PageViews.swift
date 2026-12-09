@@ -14,6 +14,10 @@ import ImageIO
 // MARK: - 6. 一列：主頁 + 旁頁，左右滑動、往左右拉新增
 
 final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        if g === panGestureRecognizer, ImageTextOverlay.wantsDrag(g) { return false }   // 圖上的字按住再拖＝選字（v12.17.28）
+        return super.gestureRecognizerShouldBegin(g)
+    }
     let rowID: UUID
     weak var host: NotebookView?
     var pages: [NotePage] = []                                     // 這一列的頁面資料（由左到右）

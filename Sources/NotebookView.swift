@@ -1403,6 +1403,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let v = touch.view, v.isDescendant(of: voiceBar) { return false }
         if let v = touch.view, v.isDescendant(of: linkBar) { return false }      // 連線的小工具列（v12.14.0）
         if touch.view?.tag == TextBoxView.handleTag { return false }            // 文字方塊的角
+        // 圖上的字（v12.17.28）：長按、拖曳交給系統的選字，筆記本的長按、套索、停筆不要搶
+        if touch.view is ImageTextOverlay, gestureRecognizer !== dismissTap, gestureRecognizer !== textTap { return false }
         if touch.view?.tag == NotePageView.clipButtonTag { return false }       // 剪去白板的框的 →（v12.15.2）
         if touch.view?.tag == NotePageView.foldButtonTag { return false }       // 心智圖折疊的圓圈（v12.16.1）
         // Pencil 在文字方塊裡寫字（手寫轉文字）：不要當成畫線、停筆變形或套索
@@ -11694,6 +11696,7 @@ final class PalmScrollView: UIScrollView {
     weak var host: NotebookView?
 
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        if g === panGestureRecognizer, ImageTextOverlay.wantsDrag(g) { return false }   // 在圖上的字按住再拖＝選字
         return super.gestureRecognizerShouldBegin(g)       // v12.16.4：捲動不再因為 Pencil 擋住
     }
 }

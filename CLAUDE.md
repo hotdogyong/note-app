@@ -130,6 +130,12 @@
 
 ## 7. 目前狀態（2026-12-09）
 
+- **v12.17.29 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.29.ipa`**（含 v12.17.27、28）：
+  - 文字方塊拉寬窄也有對齊線（`textResizeSnap`，拖的那一邊靠近別的方塊、圖片的邊或中線，畫面 10 點內吸過去；`TextBoxView.onResize` 多傳拖哪一邊、`onResizeEnd` 收線）。
+  - 選整組圖片時工具列：拆開、拷貝、剪下、複製一份、上下層、刪除（`copyWholeGroup`：App 裡貼上是新的一組、系統剪貼簿放拼好的一張圖；`duplicateWholeGroup`；`toggleWholeGroupLayer`）。套索貼上的一組也換成新的 groupID。
+  - 圖上原況文字的系統圓鈕藏起來（`isSupplementaryInterfaceHidden`；以前縮小時每張圖一顆疊成一堆）。
+  - 圖上選字：手指在字上（`ImageTextOverlay` 的 hitTest 記 `touched`）停 0.3 秒以上再拖 → 捲動（`PalmScrollView`、`PageRowView` 的 pan）不開始；筆記本的長按、套索、停筆不收碰到文字層的觸控。**實機要測：長按字往右拉能不能選、出現拷貝選單；快滑還能捲動。**
+
 - **v12.17.26 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.26.ipa`**（含 v12.17.25）：圖片拉角放大縮小也出粉紅對齊線（`NotebookView.imageSnapScale`、`ImageSnap.alignScale`）：對角固定，拖的那個角的橫、直邊靠近別張圖或文字方塊的邊、中線（畫面 10 點內）→ 等比例調到剛好對齊；放手收線。整組縮放也有。場景 `imagescale`。
 
 - **v12.17.24 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.24.ipa`**（含 v12.17.22、23）：

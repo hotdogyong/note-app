@@ -403,7 +403,7 @@ enum VoiceWords {
     }
 
     /// 預設詞庫的版本（tools/voice_terms.txt 改了要加一，才會再合併一次）
-    static let defaultsVersion = 1
+    static let defaultsVersion = 2              // 2：v12.17.18 加了偏微分、常微分、齊性的聽錯改正
     static let defaultsKey = "voiceDefaultsMerged"
 
     /// 第一次（或預設詞庫改版）：把預設詞庫合併進使用者的詞庫：不重複、保留他自己加的

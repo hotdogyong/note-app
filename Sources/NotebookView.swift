@@ -4649,6 +4649,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         Self.clipTexts = texts
         Self.textClipboard = nil
         Self.imageClipboard = nil
+        // v12.17.18（使用者：要能拷貝純文字貼給 Claude）：套索選到的文字方塊也放一份純文字（由上而下、由左而右，空一行隔開）
+        if !texts.isEmpty {
+            let ordered = texts.sorted { abs($0.y - $1.y) > 8 ? $0.y < $1.y : $0.x < $1.x }
+            UIPasteboard.general.string = ordered.map { $0.text }.joined(separator: "\n\n")
+        }
         Self.ownPasteboardChange = UIPasteboard.general.changeCount
         Self.clipboardScale = page.map { pageScaleFactor($0.spec) } ?? 1
         model.canPaste = Self.hasClipboard
@@ -8191,7 +8196,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func selfTestVoicePolish(_ done: @escaping (String) -> Void) {
         guard let pv = pageViews.values.first else { done("沒有頁面"); return }
         let samples = ["嗯，這一題先算電場", "答案是三，不對，是四", "那個 x 平方加 y 平方等於 r 平方",
-                       "呃 E 等於 q 除以四 pi epsilon 零 r 平方", "漢米爾頓量的特徵直"]
+                       "呃 E 等於 q 除以四 pi epsilon 零 r 平方", "漢米爾頓量的特徵直",
+                       "偏尾分方程呃，不對是呃長尾分方程", "非其性偏為分方程求解", "這樣不對是因為少了負號"]
         Task { [weak self] in
             guard let self = self else { return }
             var out: [String] = ["Apple 智慧：" + (VoicePolish.unavailableReason() ?? "可以用")]

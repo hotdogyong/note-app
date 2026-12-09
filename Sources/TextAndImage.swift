@@ -2554,6 +2554,15 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
 
 /// 文字方塊下面的工具列：移動、顏色、大小、粗體、對齊、複製、刪除
 final class TextBar: UIView {
+    /// 選單裡某個開關的打勾狀態（選單開著時更新用）
+    static func setState(_ menu: UIMenu, title: String, on: Bool) -> UIMenu {
+        menu.replacingChildren(menu.children.map { el -> UIMenuElement in
+            if let sub = el as? UIMenu { return setState(sub, title: title, on: on) }
+            if let act = el as? UIAction, act.title == title { act.state = on ? .on : .off }
+            return el
+        })
+    }
+
     private weak var host: NotebookView?
     private var items: [UIView] = []
     private let sizeButton = UIButton(type: .system)      // 字級：點了選常用的、或輸入數字（v12.16.6）
@@ -2732,9 +2741,14 @@ final class TextBar: UIView {
             UIAction(title: "每一段切一塊（空行分段）", image: UIImage(systemName: "text.justify.left")) { [weak host = self.host] _ in host?.splitActiveText(.paragraphs) },
             UIAction(title: "每個標題切一塊（# ## ###）", image: UIImage(systemName: "number")) { [weak host = self.host] _ in host?.splitActiveText(.headings) },
             UIMenu(options: .displayInline, children: [
-                UIAction(title: "切完依順序自動連線", image: UIImage(systemName: "arrow.down.to.line"), state: link ? .on : .off) { [weak self] _ in
+                // v12.17.18（使用者：按了這個選單就關掉）：開關不關選單，打勾直接更新
+                UIAction(title: "切完依順序自動連線", image: UIImage(systemName: "arrow.down.to.line"),
+                         attributes: .keepsMenuPresented, state: link ? .on : .off) { [weak self] _ in
                     NotebookView.splitAutoLink.toggle()
-                    if let b = self?.lastBox { self?.refresh(b, size: self?.lastSize ?? 20) }
+                    let on = NotebookView.splitAutoLink
+                    self?.splitButton.contextMenuInteraction?.updateVisibleMenu { menu in
+                        TextBar.setState(menu, title: "切完依順序自動連線", on: on)
+                    }
                 }
             ])
         ])

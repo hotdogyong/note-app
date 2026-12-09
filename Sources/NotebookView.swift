@@ -502,14 +502,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func showVideo(_ id: String, start: Int?) {
         if let panel = videoPanel, panel.videoID == id {
             if let t = start { panel.seek(to: t) }
-            bringSubviewToFront(panel)
+            panel.superview?.bringSubviewToFront(panel)
             return
         }
         videoPanel?.removeFromSuperview()
         let from = start ?? YouTube.savedTime(id)
         let panel = VideoPlayerPanel(videoID: id, start: from)
         let w = min(max(bounds.width * 0.42, 320), 560)
-        panel.frame = CGRect(x: bounds.width - w - 24, y: safeAreaInsets.top + 70,
+        // v12.17.22（使用者：放大後被好多按鈕擋到、關不掉）：視窗放在整個 App 的最上層（window），工具列蓋不到
+        let host: UIView = window ?? self
+        let origin = host.convert(CGPoint(x: bounds.width - w - 24, y: safeAreaInsets.top + 70), from: self)
+        panel.frame = CGRect(x: origin.x, y: origin.y,
                              width: w, height: w * 9 / 16 + VideoPlayerPanel.barHeight)
         panel.onClose = { [weak self, weak panel] in
             panel?.removeFromSuperview()
@@ -520,7 +523,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             // v12.17.13：不再跳出 App：同一個視窗改開 YouTube 網頁（要登入按視窗上的人像）
             self?.showMessage("play.rectangle", "這部影片禁止嵌入：改用 YouTube 網頁播放（要登入點視窗上的人像）")
         }
-        addSubview(panel)
+        host.addSubview(panel)
         videoPanel = panel
         if from > 5 { showMessage("play.rectangle", "從上次看到的 \(YouTube.timeText(from)) 開始") }
     }
@@ -1303,6 +1306,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil { refocus() }
+        // 筆記本關掉：放在最上層的影片視窗也一起關（v12.17.22）
+        if window == nil, let panel = videoPanel, panel.superview !== self { panel.close() }
     }
 
     func refocus() {
@@ -1784,11 +1789,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
         hidePasteButton()
         let p = g.location(in: self)
-        if LiveTextOnImage.isOn {                              // 圖片選字中（v12.17.21）：點別的地方結束
-            if LiveTextOnImage.contains(p, in: self) { return }
-            LiveTextOnImage.stop()
-            return
-        }
         if textSelectMode { return }                           // 選取文字中（v12.15.11）：點擊交給 PDF 的文字
         if cropMode {
             if let r = cropRectView, r.insetBy(dx: -12, dy: -12).contains(p) { return }
@@ -2914,9 +2914,48 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     links[i].label = value
                 }
             }
-            self.setLinksRecorded(links, pageID: chosen.pageID)
+            // v12.17.22（使用者：寫了「依據判別式」之後根據字的大小移動一下）：主幹放不下字時，把這一束的目標（連同後面的分支）往外推
+            if trunk, let text = value, let page = self.model.page(chosen.pageID),
+               let moved = self.pushBundleForLabel(text, from: link.from, side: link.fromSide, bundle: bundle, page: page) {
+                self.restoreTextsAndLinks(pageID: chosen.pageID, texts: moved, links: links)
+            } else {
+                self.setLinksRecorded(links, pageID: chosen.pageID)
+            }
         })
         Presenter.present(alert)
+    }
+
+    /// 主幹的字要多長：字寬＋左右各留一點＋兩頭的短線。目標方塊比這個近 → 整束（和後面接的）往外推。回傳推過的方塊；不用推＝nil
+    private func pushBundleForLabel(_ text: String, from: UUID, side: Int, bundle: [BoxLink], page: NotePage) -> [TextBox]? {
+        var texts = model.texts(of: page.id)
+        guard let src = texts.first(where: { $0.id == from }) else { return nil }
+        let k = pageScaleFactor(page.spec)
+        let a = BoxLinkPath.anchor(PageRenderer.textFrameRect(src, page: page), side: side)
+        let n = BoxLinkPath.normal(side)
+        let size = BoxLinkPath.labelSize(text, scale: 1)
+        let need = (n.x != 0 ? size.width : size.height) + 16 + 8 + 16 * 2 + 24 * k   // 字＋空白＋兩頭短線＋分岔後的一段
+        var nearest = CGFloat.greatestFiniteMagnitude
+        for l in bundle {
+            guard let t = texts.first(where: { $0.id == l.to }) else { continue }
+            let r = PageRenderer.textFrameRect(t, page: page)
+            let edge = n.x > 0 ? r.minX - a.x : n.x < 0 ? a.x - r.maxX : n.y > 0 ? r.minY - a.y : a.y - r.maxY
+            nearest = min(nearest, edge)
+        }
+        guard nearest < need, nearest > -10000 else { return nil }
+        let push = need - nearest
+        // 整束的目標和後面接的全部（不含起點自己）
+        let links = model.links(of: page.id)
+        var moving = Set(bundle.map { $0.to })
+        var stack = Array(moving)
+        while let id = stack.popLast() {
+            for l in links where l.from == id && l.to != from && moving.insert(l.to).inserted { stack.append(l.to) }
+        }
+        moving.remove(from)
+        for i in texts.indices where moving.contains(texts[i].id) {
+            texts[i].x = max(texts[i].x + n.x * push, 0)
+            texts[i].y = max(texts[i].y + n.y * push, 0)
+        }
+        return texts
     }
 
     func deleteSelectedLink() {
@@ -3978,6 +4017,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             endTextSelection()
             dismissShapeEditor()
             selectImage(hit.1, on: hit.0)
+            return
+        }
+        // 長按一般圖片（v12.17.22，使用者：圖上不要跳圓盤，直接長壓往右選字）：不跳圓盤，交給圖上的選字層
+        if imageHit(at: p) != nil, stroke(at: p) == nil {
+            hidePasteButton()
             return
         }
         if let hit = stroke(at: p) {
@@ -5353,7 +5397,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         let blue = TextBoxStyle.palette[12]
         let root = make("二階 PDE", 0, 120, fill: blue)
-        let kids = [make("雙曲線型", 300, 0, fill: blue), make("拋物線型", 330, 120, fill: blue), make("橢圓型", 310, 260, fill: blue)]
+        let kids = [make("雙曲線型", 170, 0, fill: blue), make("拋物線型", 190, 120, fill: blue), make("橢圓型", 180, 260, fill: blue)]   // 故意太近：寫主幹字後要被推開
         let pde = make("PDE", 0, 560, fill: blue)
         let bc = [make("Dirichlet", 220, 450, fill: blue), make("Neumann", 280, 540, fill: blue), make("Robin", 230, 700, fill: blue)]
         var links = kids.map { BoxLink(from: root.id, fromSide: 1, to: $0.id, toSide: 3) }
@@ -5367,6 +5411,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self = self, let page = self.model.page(id) else { return }
             var out: [String] = []
+            let x0 = self.model.texts(of: id).first { $0.id == kids[1].id }?.x ?? 0
+            if let moved = self.pushBundleForLabel("依據判別式", from: root.id, side: 1, bundle: Array(links.prefix(3)), page: page) {
+                self.restoreTextsAndLinks(pageID: id, texts: moved, links: self.model.links(of: id))
+            }
+            let x1 = self.model.texts(of: id).first { $0.id == kids[1].id }?.x ?? 0
+            out.append(String(format: "主幹寫字後子方塊往右推了 %.0f 點", x1 - x0))
             pv.layoutLinks()
             let bends = Set(links.prefix(3).compactMap { pv.laidLinks[$0.id]?.trunkEnd.map { Int($0.x.rounded()) } })
             out.append("上面三條的轉彎點：\(bends.count) 個（應該 1 個）；主幹字：\(links.prefix(3).contains { pv.laidLinks[$0.id]?.trunkLabel != nil } ? "有" : "沒有")；Δ>0：\(pv.laidLinks[links[0].id]?.label != nil ? "有" : "沒有")")
@@ -5465,15 +5515,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     // MARK: 圖片上的字（v12.17.21；ImageText.swift）
 
-    /// 選字：收起選取框（不然會擋住圖），在那張圖上開原況文字
+    /// 選字（v12.17.22）：圖上本來就能選字了（ImageTextOverlay），這裡只收起選取框、說明怎麼用
     func imageLiveText() {
-        guard let editor = imageEditor, let pv = editor.pageView, let iv = pv.imageViews[editor.box.id],
-              let original = Store.loadImage(editor.box.file, pageID: pv.page.id) else { return }
         endImageSelection()
-        showMessage("text.viewfinder", "分析圖上的字…")
-        LiveTextOnImage.start(on: iv, original: original) { [weak self] problem in
-            self?.showMessage("text.viewfinder", problem ?? "長按字就能選取、拷貝；點別的地方結束")
-        }
+        showMessage("text.viewfinder", "在圖上的字長按、往右拉就能選取、拷貝")
     }
 
     /// 變成文字方塊：辨識整張圖，勾選要的行

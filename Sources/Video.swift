@@ -392,6 +392,9 @@ final class VideoPlayerPanel: UIView {
     private var fullscreenWatch: NSKeyValueObservation?
     private var frameBeforeFullscreen: CGRect?
 
+    /// 關掉（停播放、存秒數）
+    func close() { closeTapped() }
+
     @objc private func zoomTapped() {
         guard let sv = superview else { return }
         let button = bar.viewWithTag(104) as? UIButton
@@ -402,7 +405,8 @@ final class VideoPlayerPanel: UIView {
                 button?.setImage(UIImage(systemName: "arrow.up.left.and.arrow.down.right"), for: .normal)
             } else {
                 self.frameBeforeZoom = self.frame
-                self.frame = sv.bounds.inset(by: sv.safeAreaInsets).insetBy(dx: 8, dy: 8)
+                // 放大＝填滿整個畫面（最上層，上面的標題列一定看得到，按 ✕ 或縮小鈕回來）
+                self.frame = sv.bounds.inset(by: UIEdgeInsets(top: max(sv.safeAreaInsets.top, 20), left: 0, bottom: 0, right: 0))
                 button?.setImage(UIImage(systemName: "arrow.down.right.and.arrow.up.left"), for: .normal)
             }
             self.layoutIfNeeded()
@@ -417,8 +421,11 @@ final class VideoPlayerPanel: UIView {
                 guard let self = self else { return }
                 switch state {
                 case .enteringFullscreen, .inFullscreen:
-                    if self.frameBeforeFullscreen == nil { self.frameBeforeFullscreen = self.frame }
+                    // v12.17.22（使用者：進了全螢幕跳不出來）：不用系統的全螢幕，改成自己的「放大到整個畫面」
+                    // （最上層、標題列看得到，✕ 或縮小鈕就能回來）
                     if self.current > 0 { YouTube.saveTime(self.videoID, self.current) }
+                    self.web.closeAllMediaPresentations { }
+                    if self.frameBeforeZoom == nil { self.zoomTapped() }
                 case .notInFullscreen:
                     if let f = self.frameBeforeFullscreen {
                         self.frame = f

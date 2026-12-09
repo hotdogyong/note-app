@@ -38,51 +38,71 @@ enum ImageTextReader {
     }
 }
 
-/// 選字（原況文字）：一次只開一張
+/// 選字（v12.17.22，使用者：圖上不要跳圓盤，直接長壓往右就選取）：每張看得到的圖上面蓋一層透明的 view，
+/// 掛 VisionKit 的 ImageAnalysisInteraction。圖在畫布底下、手指碰不到，所以要另外蓋一層在畫布上面；
+/// 這層只有手指碰到「字」的時候才接（hasInteractiveItem），其他地方、Pencil 都穿過去（寫字、捲動、拖圖照舊）
 @MainActor
-enum LiveTextOnImage {
-    private static var interaction: ImageAnalysisInteraction?
-    private static weak var view: UIImageView?
+final class ImageTextOverlay: UIView {
+    let interaction = ImageAnalysisInteraction()
+    var file = ""
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        interaction.preferredInteractionTypes = .textSelection
+        addInteraction(interaction)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard interaction.analysis != nil, self.point(inside: point, with: event) else { return nil }
+        if event?.allTouches?.contains(where: { $0.type == .pencil }) == true { return nil }
+        if interaction.hasActiveTextSelection || interaction.hasInteractiveItem(at: point) {
+            return super.hitTest(point, with: event)
+        }
+        return nil
+    }
+}
+
+/// 圖片文字分析的快取（同一個檔只分析一次；一次只跑一張）
+@MainActor
+enum ImageTextCache {
+    private static var done: [String: ImageAnalysis] = [:]
+    private static var empty = Set<String>()
+    private static var waiting: [String: [(ImageAnalysis?) -> Void]] = [:]
+    private static var queue: [(String, URL)] = []
+    private static var running = false
     private static let analyzer = ImageAnalyzer()
 
-    static var isOn: Bool { view != nil }
-
-    static func contains(_ p: CGPoint, in host: UIView) -> Bool {
-        guard let v = view else { return false }
-        return v.bounds.contains(v.convert(p, from: host))
+    static func analysis(file: String, url: URL, _ got: @escaping (ImageAnalysis?) -> Void) {
+        guard ImageAnalyzer.isSupported else { got(nil); return }
+        if let a = done[file] { got(a); return }
+        if empty.contains(file) { got(nil); return }
+        if waiting[file] != nil { waiting[file]?.append(got); return }
+        waiting[file] = [got]
+        queue.append((file, url))
+        runNext()
     }
 
-    /// 開始：分析原圖，加到畫面上那張圖。回傳不能用的原因（nil＝開始了）
-    static func start(on imageView: UIImageView, original: UIImage, done: @escaping (String?) -> Void) {
-        stop()
-        guard ImageAnalyzer.isSupported else { done("這台 iPad 不支援原況文字"); return }
-        let interaction = ImageAnalysisInteraction()
-        interaction.preferredInteractionTypes = .textSelection
-        imageView.addInteraction(interaction)
-        imageView.isUserInteractionEnabled = true
-        self.interaction = interaction
-        self.view = imageView
+    private static func runNext() {
+        guard !running, !queue.isEmpty else { return }
+        running = true
+        let (file, url) = queue.removeFirst()
         Task { @MainActor in
-            do {
-                let analysis = try await analyzer.analyze(original, configuration: ImageAnalyzer.Configuration([.text]))
-                guard self.interaction === interaction else { return }
-                interaction.analysis = analysis
-                interaction.preferredInteractionTypes = .textSelection
-                done(analysis.hasResults(for: .text) ? nil : "這張圖上找不到字")
-            } catch {
-                done("分析失敗：\(error.localizedDescription)")
-                stop()
+            var result: ImageAnalysis?
+            if let a = try? await analyzer.analyze(imageAt: url, orientation: .up, configuration: ImageAnalyzer.Configuration([.text])),
+               a.hasResults(for: .text) {
+                result = a
+                done[file] = a
+            } else {
+                empty.insert(file)
             }
+            for f in waiting[file] ?? [] { f(result) }
+            waiting[file] = nil
+            running = false
+            runNext()
         }
-    }
-
-    static func stop() {
-        if let i = interaction, let v = view {
-            v.removeInteraction(i)
-            v.isUserInteractionEnabled = false
-        }
-        interaction = nil
-        view = nil
     }
 }
 

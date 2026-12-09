@@ -130,6 +130,15 @@
 
 ## 7. 目前狀態（2026-12-09）
 
+- **v12.17.21 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.21.ipa`**（含 v12.17.18～20）：
+  - 圖片上的字（`ImageText.swift`）：圖片工具列黃色「文字」鈕 →「選字」（VisionKit `ImageAnalysisInteraction`，用原圖分析；收起選取框、點別的地方結束 `LiveTextOnImage.stop`）、「變成文字方塊…」（Vision zh-Hant＋en，勾選列表，字最高的標「可能是標題」，排在圖右邊、預設框和字級，一步復原）。場景 `imagetext`。
+  - 線上的字（`BoxLink.label`、`trunkLabel`）：線工具列多一顆 Aa（點的位置在主幹＝主幹的字、分岔後＝自己的）；點字本身也能改；打 `\n` 換行（只有單行輸入框）。`BoxLinkPath.layout` 整頁一起排：同一個方塊同一邊出來的直角線成一束、共用轉彎點（中間點最近的那個，至少 40 點，主幹有字再推到放得下）；字底下墊紙色。畫面、匯出都畫。連線 `label`、`trunkLabel`（或 `labelOnTrunk`），連接器 1.4.0。數學式字還沒做。場景 `linklabel`。
+  - 排整齊（不改樣子）`alignTexts`：套索的一鍵整理和卡片樣式面板都分成「排整齊」「心智圖整理」；子方塊留在原本那一側、對齊一欄、間距平均、奇數個時中間那個跟父方塊同高。
+  - 成組圖片：工具列照整組外框放（下面放不下就放上面、都不行就放畫面下緣），裁剪膠囊接在工具列右邊；虛線框在選取框底下。
+  - 影片：元素全螢幕（YouTube 的全螢幕鈕）、子母畫面（沒加背景播放）、標題列「放大」鈕（填滿筆記本畫面／回原本）；預設只顯示播放器（CSS 讓播放器填滿）；關掉先停播放、換空白頁。
+  - 聽寫：預設詞庫加偏微分、常微分、齊性的聽錯改正（`defaultsVersion` 2）；規則拿掉呃／嗯、處理「，不對是…」改口（`VoicePolish.selfCorrect`）。套索拷貝也放一份純文字（文字方塊由上而下）。切割選單的自動連線開關按了不關選單。
+  - 實機要測：YouTube 全螢幕進出、出來後位置、只顯示播放器；選字長按會不會跟白板打架；線的字、排整齊；成組圖片工具列。
+
 - **v12.17.17**：白板、筆記本放大後圖片糊（使用者：AI 回覆的截圖字邊緣糊）→ `ImageDisplay.pixelSize(box, factor:)` 照實際螢幕像素（長邊 × `NotePageView.screenPixelFactor()` × 1.25）取級距 256～4096；`finishZoom`、`didMoveToWindow` 呼叫 `refreshImageResolution()` 在背景重新解碼（舊圖先留著，縮小不降）。場景 `imagesharp`。
 - **v12.17.16 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.16.ipa`**：語音 AI 整理（`VoicePolish.swift`：Foundation Models `@Generable PolishedSentence`、詞庫放 instructions、3 秒逾時、不能用的原因在膠囊提示一次並退回規則；先放淡色字，整理好再換掉）；從修改學（`VoiceLearn.record/suggestion/ask`，編輯結束比對 1～8 字的替換，好＝加進詞庫、不要＝記住不再問）；從筆記學（App 進背景一天一次掃「中文（英文）」和 Markdown 標題 → `voiceAutoTerms`，跟使用者詞庫分開，詞庫畫面可看、重新掃描、清掉）。詞庫畫面有「AI 整理語音」開關。模擬器沒有 Apple 智慧（模型還在下載）→ 退回規則正常。場景 `voicepolish`。**實機要測：Apple 智慧的繁中品質、速度（3 秒內）、改口、贅字。**
 - **v12.17.15 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.15.ipa`**：口述數學式轉 LaTeX（`SpokenMath.swift`：規則解析，要有英文／希臘字母或阿拉伯數字＋運算、整段能解析才轉；開關 `voiceMathLaTeX`）；預設詞庫 `tools/voice_terms.txt`（bundle 資源，`VoiceWords.ensureDefaults` 依 `defaultsVersion` 合併一次；改了檔案要把版本加一）；設定加「語音詞庫」；連線 GET／PUT `/voice/words`（text、add、remove、mathLaTeX），noteapp.py `voice`、連接器 1.3.0（notes_voice_words、notes_voice_words_update）。SpeechTranscriber 本來就有用 contextualStrings。場景 `voicemath`。

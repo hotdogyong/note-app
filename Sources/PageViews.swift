@@ -549,7 +549,10 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             if let existing = imageViews[box.id] {
                 view = existing
                 // 換了圖檔（裁剪、復原裁剪；v12.15.1）：重新讀圖
-                if let old = imageBoxes[box.id], old.file != box.file { ImageDisplay.show(box, pageID: page.id, in: view) }
+                // v12.17.12：放大（吸附成同寬、拉大）後要的解析度變大：用原圖重新解碼，不然會糊
+                if let old = imageBoxes[box.id], old.file != box.file || ImageDisplay.pixelSize(box) > ImageDisplay.pixelSize(old) {
+                    ImageDisplay.show(box, pageID: page.id, in: view)
+                }
             } else {
                 view = UIImageView()
                 view.isUserInteractionEnabled = false        // 不攔觸控：Pencil 照常可以在圖片上寫

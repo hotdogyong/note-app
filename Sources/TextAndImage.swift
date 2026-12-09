@@ -546,6 +546,7 @@ final class ImageEditorView: UIView, EdgeDragging {
             case .move:
                 box.x = startBox.x + p.x - startPoint.x
                 box.y = startBox.y + p.y - startPoint.y
+                host?.imageSnapMove(&box)                     // v12.17.12：靠近別張圖的邊 → 預覽接起來；或對齊
                 // 拖到畫面邊緣停一下：自動捲動、換到左右的旁頁（v12.16.2，使用者：圖片不能左右頁移動）
                 if let host = host {
                     let r = CGRect(x: box.x * s, y: box.y * s, width: box.width * s, height: box.height * s)
@@ -639,6 +640,12 @@ final class ImageEditorView: UIView, EdgeDragging {
                 // 卡片的按鈕：手指放開時還在同一顆上才算按到
                 if g.state == .ended, modeAt(v) == pressed { host?.cardButton(index, box: box) }
                 return
+            }
+            if pressed == .move, let host = host {
+                if let snapped = host.imageSnapEnd(box, ended: g.state == .ended) {
+                    box = snapped                             // 同寬（同高）、等比例、緊接著（v12.17.12）
+                    setNeedsLayout()
+                }
             }
             if pressed != .idle, box != startBox {
                 // 放到別頁（上下、左右的旁頁）：搬過去（v12.16.2）

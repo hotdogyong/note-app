@@ -256,6 +256,8 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
             case "pastetable":
                 library.openNotebook = library.addNotebook(in: nil, title: "貼上測試")
+            case "imagesnap":
+                library.openNotebook = library.addBoard(in: nil, title: "圖片吸附測試", width: 20 * 842, height: 20 * 595)
             case "textsplit":
                 library.openNotebook = library.addNotebook(in: nil, title: "切割測試")
             case "video":
@@ -387,6 +389,13 @@ enum SelfTest {
                     show(String(format: "縮到 %.0f%%：筆跡用圖 %@（8%% 應該是、22%% 應該不是）", view.boardPercent * 100,
                                 view.inkOverview ? "是" : "不是"))
                 }
+            }
+            return
+        }
+        if scene == "imagesnap", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                view?.selfTestImageSnap { show($0) }
             }
             return
         }

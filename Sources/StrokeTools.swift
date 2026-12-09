@@ -953,6 +953,11 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             // 合成一塊（v12.17.12）：由上到下接起來，中間空一行
             makeButton("rectangle.compress.vertical", tint: .systemTeal).addTarget(self, action: #selector(mergeTapped), for: .touchUpInside)
         }
+        // 圈到兩張以上的圖（v12.17.12）：排成一欄（同寬）、排成一列（同高）
+        if baseImages.count >= 2 {
+            makeButton("rectangle.split.1x2", tint: .systemTeal).addTarget(self, action: #selector(columnTapped), for: .touchUpInside)
+            makeButton("rectangle.split.2x1", tint: .systemTeal).addTarget(self, action: #selector(rowTapped), for: .touchUpInside)
+        }
         // 隨手記裡（v12.16.0）：放進外面那本筆記本
         if host?.model.meta.draftOf != nil {
             makeButton("arrow.left.doc.on.clipboard", tint: .systemOrange).addTarget(self, action: #selector(sendToNotebookTapped), for: .touchUpInside)
@@ -979,6 +984,16 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             moreButton.menu = UIMenu(children: more)
             moreButton.showsMenuAsPrimaryAction = true
         }
+    }
+
+    @objc private func columnTapped() { arrange(column: true) }
+    @objc private func rowTapped() { arrange(column: false) }
+
+    private func arrange(column: Bool) {
+        guard let pv = pageView, let host = host else { return }
+        let ids = Set(baseImages.map { $0.id })
+        let pageID = pv.page.id
+        DispatchQueue.main.async { host.arrangeImages(ids, pageID: pageID, column: column) }
     }
 
     @objc private func mergeTapped() {

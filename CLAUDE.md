@@ -113,6 +113,7 @@
 - 打開中的那本走畫面改（可以按上一步復原；加頁會清掉復原紀錄）。刪方塊、改別人寫的東西之前先問使用者。
 - **一般 Claude（桌面 App 的聊天）也能用**：連接器 `tools/noteapp_mcp.py`（MCP，stdio，只用內建套件；沿用同一把鑰匙），登記在 `~/Library/Application Support/Claude/claude_desktop_config.json` 的 `mcpServers.筆記軟體`（改之前的設定備份在同資料夾 `.bak-20261126`）。工具 notes_list／current／read／image／add_texts／add_pages／edit_text／delete_text／add_outline／new_notebook；使用規則寫在連接器的 INSTRUCTIONS。iPad、網頁版的 Claude 連不到區網，不能用。
 - v12.17.1 加的（實務上常用）：`batch`（同一頁一次 delete／update／move（ids 或 rect＋dx、dy）／unlink／add／links，一步上一步；**整排移動、大量修改一律用這個**）、`measure`（畫面上量到的實際大小，數學式排好才算 measured）、`addimage`（Mac 上的 PNG／JPEG）、`search`（文字方塊、大綱、名稱）、`open`（iPad 打開某本、跳到某頁某塊，跳前自動插旗）、`ocr`（手寫變文字，數學式常認錯）。連接器 1.1.0 共 16 個工具。Mac 端逾時 45 秒、逾時不重送。
+- v12.17.14 補齊修改（連接器 1.2.0，19 個工具）：PATCH texts／batch update 收 markdown、sticky、folded、url、fixedWidth（數字／false）、branchFolded、fill／fillMode／shape、locked；batch update 的 id 是圖片就改圖（x、y、width 等比例）；batch `group`／`ungroup`（圖片成組）、`updateLinks`（arrow、route、color、dash、側邊）；PATCH／DELETE `/notebooks/{id}/outline/{項}`（改名、parent、page；刪連同底下）；PATCH `/notebooks/{id}/pages/{頁}`（paper、paperColor；白板 pages/1；打開中可復原，`NotebookView.remoteSetPaper`）。GET 的方塊多回 folded、fixedWidth（數字）、url、branchFolded、align、locked；連線多回 arrow、route、color、dash；圖片多回 group、url。
 - 方塊寬度用原始字估：有 LaTeX 的方塊在畫面上框會比排好的式子寬一點，要精準就給 width。
 
 ## 6. 踩過的雷（改之前先看）
@@ -128,6 +129,13 @@
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
 ## 7. 目前狀態（2026-12-09）
+
+- **v12.17.14 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.14.ipa`**（含 v12.17.13，沒單獨給使用者裝）：
+  - 貼上 AI 回覆（使用者：多餘空行、標題層級沒了）：`HTMLListText.convert` 遇到 h1～h6、strong／b、em／i、code、pre、hr、blockquote、KaTeX 也自己轉成 Markdown（KaTeX 取 `<annotation encoding="application/x-tex">`，`.katex-display` 包 $$，`.katex-html` 排好的字丟掉；條列用「- 」）；`tidyBlankLines`（只有空白的行＝空行、連續留一行、頭尾拿掉，``` 和 $$ 裡不動）用在網頁、RTF、純文字三條路；`wantsMarkdown`（表格、# 標題、**粗體**、---、> 、```）→ 新方塊或貼進的方塊打開 Markdown。場景 `pastehtml`。
+  - Claude 連線補齊修改（見 5.1）。
+  - v12.17.13：套索變割刀（`cutterPan` 一開始沒關）；割刀在排成圖的方塊（Markdown、數學式）上請排版網頁量每個切點前的高度（`MathRenderer.measureCuts`、`TextBoxView.renderedFrame`），選最接近筆劃的；一組圖片的虛線框畫在頁面裡跟著捲動縮放；YouTube 禁止嵌入（101／150／152／153）→ 同一個視窗改開 m.youtube.com watch 頁（網頁模式，`websiteDataStore = .default()` 可登入，CSS 藏頁首留言推薦，人像鈕＝顯示完整網頁），卡片縮圖直接拿 i.ytimg.com、標題 oEmbed → watch 頁 og:title。場景 `cutmd`、`video`（CI 被 YouTube 要求登入，標題、播放只能實機測）。
+  - 使用者回報：白板縮放變順、不跳了（v12.17.12 的 `endPinchTogether` 有效）。
+  - 實機要測：Claude 網頁選一段回覆拷貝 → 貼上有標題層級、沒有空三行、數學式是 $…$；割刀割 Markdown 方塊的位置；套索；一組圖片的虛線框；禁止嵌入的 YouTube 用網頁模式播（會不會強制全螢幕、登入後廣告、時間戳記準不準）。
 
 - **v12.17.12 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.12.ipa`**（含 v12.17.11，沒單獨給使用者裝）：
   - YouTube（`Video.swift`）：貼上 YouTube 連結 → 影片卡片（`ImageBox.url`，oEmbed 標題縮圖）；點卡片 → 浮動播放視窗（WKWebView 直接載 youtube-nocookie embed＋Referer `https://com.yuan.noteapp/`；拖上面一條移動、右下角拉大小；記住秒數 `videoTime.<id>`；⏱ 插時間戳記方塊 `youtu.be/ID?t=`，點了跳秒；不能嵌入的錯誤碼 101/150/152/153 → 開 YouTube App）。CI 的雲端機器被 YouTube 要求登入（機房 IP），播放只能實機測。

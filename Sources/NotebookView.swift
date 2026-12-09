@@ -7748,60 +7748,53 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 場景 pinchjump（v12.17.12）：假裝雙指放大 1.8 倍再放手：比較縮放最後一格和放手後幾格，某個方塊在螢幕上的位置差多少
     func selfTestPinchJump(_ done: @escaping (String) -> Void) {
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { done("找不到白板"); return }
-        // 找畫面中間附近的一個方塊
         let mid = CGPoint(x: bounds.midX, y: bounds.midY)
-        let tvs = pv.textViews.values.filter { !$0.isHidden }
-        guard let tv = tvs.min(by: { a, b in
-            let pa = a.convert(CGPoint(x: a.bounds.midX, y: a.bounds.midY), to: self)
-            let pb = b.convert(CGPoint(x: b.bounds.midX, y: b.bounds.midY), to: self)
-            return hypot(pa.x - mid.x, pa.y - mid.y) < hypot(pb.x - mid.x, pb.y - mid.y)
-        }) else { done("沒有文字方塊"); return }
-        let id = tv.box.id
-        func where_() -> CGRect {
-            guard let v = pv.textViews[id] else { return .zero }
-            return v.layer.convert(v.layer.bounds, to: layer)          // 含縮放中的 sublayerTransform
+        var best: (UUID, CGFloat)?
+        for v in pv.textViews.values where !v.isHidden {
+            let c = v.convert(CGPoint(x: v.bounds.midX, y: v.bounds.midY), to: self)
+            let d = hypot(c.x - mid.x, c.y - mid.y)
+            if best == nil || d < best!.1 { best = (v.box.id, d) }
         }
-        let before = where_()
+        guard let id = best?.0 else { done("沒有文字方塊"); return }
+        let pageID = page.id
+        let before = pinchJumpRect(id, pageID: pageID)
         let start = CGPoint(x: bounds.midX - 60, y: bounds.midY - 40)
         let z0 = zoom
         isPinching = true
         pinchStartZoom = zoom
         captureZoomAnchors(at: start)
         startBoardPinch(at: start)
-        var step = 0
-        func next() {
-            step += 1
+        for step in 1 ... 12 {
             let t = CGFloat(step) / 12
-            let z = z0 * pow(1.8, t)
-            moveBoardPinch(zoom: z, at: CGPoint(x: start.x + 30 * t, y: start.y + 20 * t))
-            if step < 12 {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { next() }
-                return
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                guard let self = self else { return }
-                let last = where_()
-                self.endPinchTogether()
-                var deltas: [CGFloat] = []
-                let first = where_()
-                deltas.append(max(abs(first.minX - last.minX), abs(first.minY - last.minY), abs(first.width - last.width)))
-                var frames = 0
-                func sample() {
-                    frames += 1
-                    let r = where_()
-                    deltas.append(max(abs(r.minX - last.minX), abs(r.minY - last.minY), abs(r.width - last.width)))
-                    if frames < 6 {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { sample() }
-                        return
-                    }
+            moveBoardPinch(zoom: z0 * pow(1.8, t), at: CGPoint(x: start.x + 30 * t, y: start.y + 20 * t))
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self = self else { return }
+            let last = self.pinchJumpRect(id, pageID: pageID)
+            self.endPinchTogether()
+            let first = self.pinchJumpRect(id, pageID: pageID)
+            var deltas = [Self.rectDelta(first, last)]
+            for k in 1 ... 6 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.017 * Double(k)) { [weak self] in
+                    guard let self = self else { return }
+                    deltas.append(Self.rectDelta(self.pinchJumpRect(id, pageID: pageID), last))
+                    guard k == 6 else { return }
                     let text = deltas.map { String(format: "%.2f", $0) }.joined(separator: "、")
-                    done(String(format: "縮放前方塊 %.0f×%.0f → 最後一格 %.0f×%.0f\n放手當下＋之後 6 格跟最後一格差（點）：%@\n%@", before.width, before.height, last.width, last.height, text,
-                                (deltas.max() ?? 99) <= 1 ? "都在 1 點內：沒有跳" : "有跳！"))
+                    done(String(format: "縮放前方塊寬 %.0f → 最後一格 %.0f\n放手當下＋之後 6 格跟最後一格差（點）：%@\n%@",
+                                before.width, last.width, text, (deltas.max() ?? 99) <= 1 ? "都在 1 點內：沒有跳" : "有跳！"))
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { sample() }
             }
         }
-        next()
+    }
+
+    /// 方塊在螢幕上的位置（含縮放中的 sublayerTransform）
+    private func pinchJumpRect(_ id: UUID, pageID: UUID) -> CGRect {
+        guard let v = pageViews[pageID]?.textViews[id] else { return .zero }
+        return v.layer.convert(v.layer.bounds, to: layer)
+    }
+
+    private static func rectDelta(_ a: CGRect, _ b: CGRect) -> CGFloat {
+        max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.width - b.width))
     }
 
     func selfTestZoom(percent: CGFloat) {

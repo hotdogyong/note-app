@@ -4934,14 +4934,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 pv.syncImages(images)
             } else {
                 for m in moved { pv.layoutImage(m) }
+                groupLive = (start, now, anchor)
             }
         }
-        if commit { groupStart = [:] }
+        if commit { groupStart = [:]; groupLive = nil }
         refreshGroupOutline(now, live: commit ? nil : groupStart.isEmpty ? nil : (start, now, anchor))
     }
 
     /// 選取框框住整組（細的藍綠虛線）
-    func refreshGroupOutline(_ box: ImageBox?, live: (ImageBox, ImageBox, CGPoint?)? = nil) {
+    private var groupLive: (ImageBox, ImageBox, CGPoint?)?
+
+    func refreshGroupOutline(_ box: ImageBox?, live given: (ImageBox, ImageBox, CGPoint?)? = nil) {
+        let live = given ?? (groupStart.isEmpty ? nil : groupLive)     // 拖動中重排版：沿用最後一次的位置
         guard let b = box, let gid = b.groupID, let pv = imageEditor?.pageView else { groupOutline.path = nil; return }
         var union = CGRect(x: b.x, y: b.y, width: b.width, height: b.height)
         for m in model.images(of: pv.page.id) where m.groupID == gid && m.id != b.id {
@@ -4959,8 +4963,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if groupOutline.superlayer == nil { layer.addSublayer(groupOutline) }
-        groupOutline.path = UIBezierPath(rect: screenRect(union, in: pv).insetBy(dx: -6, dy: -6)).cgPath
+        // v12.17.13（使用者截圖：虛線框跑到旁邊）：框畫在頁面裡（跟著捲動、縮放），以前畫在螢幕上，捲動後就留在原地
+        if groupOutline.superlayer !== pv.layer { pv.layer.addSublayer(groupOutline) }
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let r = CGRect(x: union.minX * s, y: union.minY * s, width: union.width * s, height: union.height * s)
+        groupOutline.path = UIBezierPath(rect: r.insetBy(dx: -4, dy: -4)).cgPath
         CATransaction.commit()
     }
 
@@ -9430,6 +9437,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             cutterPan.addTarget(self, action: #selector(handleCutterPan(_:)))
             cutterPan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
             cutterPan.delegate = self
+            cutterPan.isEnabled = false                        // v12.17.13：以前一開始就是開著的，選套索也會變割刀
             addGestureRecognizer(cutterPan)
             cutterPreview.strokeColor = UIColor.systemRed.cgColor
             cutterPreview.fillColor = nil
@@ -9521,6 +9529,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             pts.append(q)
         }
         var cuts: [(UUID, UUID, [String])] = []
+        var measured: [(UUID, UUID, String, MathRenderer.Request, CGFloat, [Int])] = []   // 排成圖的方塊：要量
         for pv in pageViews.values {
             for tv in pv.textViews.values where !tv.isHidden && !tv.box.isMarkdownPage && tv.box.url == nil && tv.box.jump == nil
                 && !tv.box.isFolded {
@@ -9532,6 +9541,21 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 guard (xs.max()! - xs.min()!) >= min(rect.width * 0.3, 60) else { continue }
                 let y = inside.map { $0.y }.reduce(0, +) / CGFloat(inside.count)
                 let text = tv.textView.text ?? tv.box.text
+                // v12.17.13（使用者：割在「延展態」上方，切的位置不對）：排成圖的（Markdown、數學式）
+                // 照每一行估高度很不準 → 請排版網頁真的量每個切點以前有多高
+                if let rf = tv.renderedFrame {
+                    let local = tv.convert(CGPoint(x: 0, y: y), from: self)
+                    let frac = min(max((local.y - rf.minY) / max(rf.height, 1), 0), 1)
+                    let lines = TextSplit.lines(text)
+                    let safe = TextSplit.safeBefore(lines)
+                    let guess = TextSplit.nearestSafeLine(text, utf16Offset: characterOffset(in: tv, atY: y)) ?? 1
+                    let all = safe.indices.filter { $0 > 0 && safe[$0] }
+                    let near = Array(all.sorted { abs($0 - guess) < abs($1 - guess) }.prefix(40)).sorted()
+                    guard !near.isEmpty else { continue }
+                    let req = MathRenderer.request(for: tv.box, pageWidth: pv.page.spec.width)
+                    measured.append((tv.box.id, pv.page.id, text, req, frac, near))
+                    continue
+                }
                 let offset = characterOffset(in: tv, atY: y)
                 guard let line = TextSplit.nearestSafeLine(text, utf16Offset: offset) else { continue }
                 let parts = TextSplit.split(text, before: [line])
@@ -9539,15 +9563,127 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 cuts.append((tv.box.id, pv.page.id, parts))
             }
         }
-        guard !cuts.isEmpty else {
+        guard !cuts.isEmpty || !measured.isEmpty else {
             showMessage("scissors", "沒有切到：要橫著劃過方塊，而且那裡要有行與行之間可以切")
             return
         }
         endTextSelection()
+        if measured.isEmpty {
+            applyCuts(cuts)
+            return
+        }
+        showMessage("scissors", "對準切的位置…")
+        Task { @MainActor [weak self] in
+            var all = cuts
+            for m in measured {
+                guard let heights = await MathRenderer.shared.measureCuts(m.3, cuts: m.5), heights.count == m.5.count + 1,
+                      heights[0] > 0 else { continue }
+                // 選「這個切點以前的高度 / 整段」最接近筆劃位置的
+                var best = m.5[0]
+                var bestD = CGFloat.greatestFiniteMagnitude
+                for (i, line) in m.5.enumerated() {
+                    let d = abs(heights[i + 1] / heights[0] - m.4)
+                    if d < bestD { bestD = d; best = line }
+                }
+                let parts = TextSplit.split(m.2, before: [best])
+                if parts.count >= 2 { all.append((m.0, m.1, parts)) }
+            }
+            guard let self = self else { return }
+            if all.isEmpty { self.showMessage("scissors", "沒有切到"); return }
+            self.applyCuts(all)
+        }
+    }
+
+    private func applyCuts(_ cuts: [(UUID, UUID, [String])]) {
         history.beginUndoGrouping()                            // 一筆切好幾塊＝一步復原
         for c in cuts { splitBox(c.0, pageID: c.1, into: c.2, link: false) }
         history.endUndoGrouping()
         showMessage("scissors", cuts.count == 1 ? "切開了" : "切開 \(cuts.count) 個方塊")
+    }
+
+    /// 自動測試（textsplit）：割刀從某個方塊中間劃過
+    func selfTestCut(_ id: UUID, pageID: UUID, fraction: CGFloat) {
+        guard let tv = pageViews[pageID]?.textViews[id] else { return }
+        let r = tv.convert(tv.bounds, to: self)
+        let y = r.minY + r.height * fraction
+        cutWithStroke([CGPoint(x: r.minX - 10, y: y), CGPoint(x: r.midX, y: y + 2), CGPoint(x: r.maxX + 10, y: y)])
+    }
+
+    /// 場景 cutmd（v12.17.13）：兩個一樣的 Markdown 方塊，左邊畫一條紅線（割的位置），右邊真的在同一個高度割
+    func selfTestCutMarkdown(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        let md = """
+        固體中的原子分成兩群：被牢牢綁在原地的「離子實」，和不屬於任何單一原子的「延展電子」。
+
+        ### 離子實（ion core）
+
+        原子把外層的價電子放出去之後，剩下的原子核加上內層緊束電子，就是離子實。
+
+        $$\\mathrm{Na}: 1s^2 2s^2 2p^6 3s^1 \\longrightarrow \\underbrace{\\mathrm{Na}^+}_{\\text{離子實}} + \\underbrace{e^-}_{3s}$$
+
+        內層電子被核束縛得很緊；最外層的 3s 電子被放出去，成為整個晶體共有的電子。
+
+        ### 延展態（extended state）
+
+        電子的波函數不集中在某一個原子附近，而是遍布整個晶體。
+
+        $$\\psi_k(\\vec r) = e^{i\\vec k\\cdot\\vec r} u_k(\\vec r)$$
+
+        這個式子是考試重點。
+        """
+        var ids: [UUID] = []
+        for i in 0 ..< 2 {
+            var b = TextBox()
+            b.text = md
+            b.markdown = true
+            b.fontSize = 16
+            b.fixedWidth = 420
+            b.rgba = [1, 1, 1, 1]
+            b.fill = [0.45, 0.72, 1.0]
+            b.fillMode = 2
+            b.shape = 1
+            b.x = visible.minX + 40 + CGFloat(i) * 480
+            b.y = visible.minY + 120
+            ids.append(b.id)
+            var texts = model.texts(of: page.id)
+            texts.append(b)
+            model.setTexts(texts, pageID: page.id)
+            pv.syncTexts(texts)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self = self, let left = pv.textViews[ids[0]], let right = pv.textViews[ids[1]],
+                  let rf = left.renderedFrame else { done("還沒排好"); return }
+            // 割在「延展態」標題上方一點：用左邊方塊的排版找到標題那一行的高度，往上 6 點
+            let leftRect = left.convert(rf, to: self)
+            let y = leftRect.minY + leftRect.height * 0.60
+            let line = CALayer()
+            line.backgroundColor = UIColor.systemRed.cgColor
+            line.frame = CGRect(x: leftRect.minX - 20, y: y - 1, width: leftRect.width + 40, height: 2)
+            line.zPosition = 60
+            self.layer.addSublayer(line)
+            let rr = right.convert(right.renderedFrame ?? right.bounds, to: self)
+            let ry = rr.minY + rr.height * 0.60
+            let line2 = CALayer()
+            line2.backgroundColor = UIColor.systemRed.cgColor
+            line2.frame = CGRect(x: rr.minX - 20, y: ry - 1, width: rr.width + 40, height: 2)
+            line2.zPosition = 60
+            self.layer.addSublayer(line2)
+            self.selfTestCutAt(ids[1], pageID: page.id, screenY: ry)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                let texts = self.model.texts(of: page.id)
+                let top = texts.first { $0.id == ids[1] }?.text ?? ""
+                let lastLine = top.components(separatedBy: "\n").last { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+                done("割在 60% 高度（紅線）\n上半最後一行：\(lastLine.prefix(30))\n方塊數：\(texts.count)")
+            }
+        }
+    }
+
+    /// 割刀劃在畫面上某個高度（自動測試 cutmd 用）
+    func selfTestCutAt(_ id: UUID, pageID: UUID, screenY y: CGFloat) {
+        guard let tv = pageViews[pageID]?.textViews[id] else { return }
+        let r = tv.convert(tv.bounds, to: self)
+        cutWithStroke([CGPoint(x: r.minX - 10, y: y), CGPoint(x: r.maxX + 10, y: y)])
     }
 
     /// 場景 textsplit（v12.17.12）：切割（每一段＋自動連線、每個標題、不切表格／數學式）、割刀、合成一塊、便利貼開關
@@ -9608,14 +9744,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             // 5. 一步復原：上一步（便利貼開關不算）之前先記數量
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done(out.joined(separator: "\n")) }
         }
-    }
-
-    /// 自動測試（textsplit）：割刀從某個方塊中間劃過
-    func selfTestCut(_ id: UUID, pageID: UUID, fraction: CGFloat) {
-        guard let tv = pageViews[pageID]?.textViews[id] else { return }
-        let r = tv.convert(tv.bounds, to: self)
-        let y = r.minY + r.height * fraction
-        cutWithStroke([CGPoint(x: r.minX - 10, y: y), CGPoint(x: r.midX, y: y + 2), CGPoint(x: r.maxX + 10, y: y)])
     }
 
     // MARK: 紙膠帶

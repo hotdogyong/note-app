@@ -604,6 +604,8 @@ enum RemoteAPI {
                                                     "route": ["elbow", "straight", "curve"][min(max(l.route ?? 0, 0), 2)]]
                             if let c = hex(l.rgb) { d["color"] = c }
                             if l.dash == true { d["dash"] = true }
+                            if let t = l.label { d["label"] = t }
+                            if let t = l.trunkLabel { d["trunkLabel"] = t }
                             return d
                         }
                         if !links.isEmpty { d["links"] = links }
@@ -892,6 +894,7 @@ enum RemoteAPI {
             case "curve": link.route = 2
             default: break
             }
+            applyLabels(&link, d)
             return link
         }
     }
@@ -1148,6 +1151,17 @@ enum RemoteAPI {
         if let b = d["dash"] as? Bool { link.dash = b ? true : nil }
         if let s = d["fromSide"] as? Int { link.fromSide = min(max(s, 0), 3) }
         if let s = d["toSide"] as? Int { link.toSide = min(max(s, 0), 3) }
+        applyLabels(&link, d)
+    }
+
+    /// 線上的字（v12.17.20）：label＝自己那段；trunkLabel＝同一束共用的主幹；也收 labelOnTrunk＝true 配 label。空字串＝拿掉
+    static func applyLabels(_ link: inout BoxLink, _ d: [String: Any]) {
+        let onTrunk = d["labelOnTrunk"] as? Bool == true
+        if d.keys.contains("label") {
+            let t = (d["label"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            if onTrunk { link.trunkLabel = t } else { link.label = t }
+        }
+        if d.keys.contains("trunkLabel") { link.trunkLabel = (d["trunkLabel"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
     }
 
     /// DELETE /notebooks/{id}/texts/{box}（連到它的線一起拿掉；打開中的可以用「上一步」復原）

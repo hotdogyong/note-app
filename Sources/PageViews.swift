@@ -860,6 +860,18 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     private let linkPreview = CAShapeLayer()
     private var linkLayoutPaused = false             // 一次改很多個方塊時先不要每個都重畫
     private var linkPaths: [UUID: CGPath] = [:]      // 每一條線目前的樣子（這個視圖的座標；判斷點到哪一條用）
+    private(set) var laidLinks: [UUID: LaidLink] = [:]   // 排好的線（主幹、字的位置；v12.17.20）
+    private var linkLabels: [String: UILabel] = [:]   // 線上的字："線id"＝自己的、"線id-t"＝主幹的
+
+    /// 點到線上的字（p：這個視圖的座標）→ 哪一條線、是不是主幹的字
+    func linkLabelHit(at p: CGPoint) -> (BoxLink, Bool)? {
+        for link in links.reversed() {
+            guard let laid = laidLinks[link.id] else { continue }
+            if let r = laid.label, r.insetBy(dx: -6, dy: -6).contains(p) { return (link, false) }
+            if let r = laid.trunkLabel, r.insetBy(dx: -6, dy: -6).contains(p) { return (link, true) }
+        }
+        return nil
+    }
     var selectedLink: UUID? {                        // 選取中的線：外面一圈藍色的光
         didSet { if selectedLink != oldValue { layoutLinks() } }
     }
@@ -1010,14 +1022,40 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         var alive = Set<UUID>()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for link in links {
-            if foldHidden.contains(link.from) || foldHidden.contains(link.to) { continue }   // 收起來的分支（v12.16.0）
-            guard let a0 = linkEndRect(link.from), let b0 = linkEndRect(link.to) else { continue }
-            let ra = a0.applying(CGAffineTransform(scaleX: s, y: s))
-            let rb = b0.applying(CGAffineTransform(scaleX: s, y: s))
-            let path = BoxLinkPath.path(from: BoxLinkPath.anchor(ra, side: link.fromSide), fromSide: link.fromSide,
-                                        to: BoxLinkPath.anchor(rb, side: link.toSide), toSide: link.toSide, scale: s,
-                                        route: link.route ?? 0, arrow: link.arrow ?? 0)
+        // v12.17.20：整頁一起排（同一束的線用同一個轉彎點、線上的字）
+        var rects: [UUID: CGRect] = [:]
+        let shown = links.filter { !foldHidden.contains($0.from) && !foldHidden.contains($0.to) }   // 收起來的分支（v12.16.0）
+        for link in shown {
+            for id in [link.from, link.to] where rects[id] == nil {
+                if let r = linkEndRect(id) { rects[id] = r.applying(CGAffineTransform(scaleX: s, y: s)) }
+            }
+        }
+        laidLinks = BoxLinkPath.layout(shown, rects: rects, scale: s)
+        var aliveLabels = Set<String>()
+        let paper = PaperRenderer.background(page.paperStyle)
+        for link in shown {
+            guard let laid = laidLinks[link.id] else { continue }
+            let path = laid.path
+            for (key, text, rect) in [("\(link.id)", link.label, laid.label), ("\(link.id)-t", link.trunkLabel, laid.trunkLabel)] {
+                guard let text = text, !text.isEmpty, let rect = rect else { continue }
+                let label = linkLabels[key] ?? {
+                    let l = UILabel()
+                    l.numberOfLines = 0
+                    l.textAlignment = .center
+                    l.layer.cornerRadius = 4
+                    l.clipsToBounds = true
+                    l.layer.zPosition = 2
+                    linkView.addSubview(l)
+                    linkLabels[key] = l
+                    return l
+                }()
+                label.text = text
+                label.font = BoxLinkPath.labelFont(scale: s)
+                label.textColor = BoxLinkPath.labelColor(link, dark: page.isDarkBackground)
+                label.backgroundColor = paper
+                label.frame = rect
+                aliveLabels.insert(key)
+            }
             linkPaths[link.id] = path
             let shape: CAShapeLayer
             if let existing = linkLayers[link.id] {
@@ -1046,6 +1084,10 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             shape.removeFromSuperlayer()
             linkLayers[id] = nil
             linkPaths[id] = nil
+        }
+        for (key, label) in linkLabels where !aliveLabels.contains(key) {
+            label.removeFromSuperview()
+            linkLabels[key] = nil
         }
         CATransaction.commit()
         layoutFoldButtons()
@@ -2097,17 +2139,24 @@ enum PageRenderer {
         ctx.saveGState()
         ctx.setLineJoin(.round)
         ctx.setLineCap(.round)
+        let laid = BoxLinkPath.layout(page.links ?? [], rects: frames, scale: k)
         for link in page.links ?? [] {
-            guard let a = frames[link.from], let b = frames[link.to] else { continue }
+            guard let one = laid[link.id] else { continue }
             ctx.setStrokeColor(BoxLinkPath.color(link).cgColor)
             ctx.setLineWidth(max(CGFloat(link.width ?? 2) * k, 0.5))
             ctx.setLineDash(phase: 0, lengths: link.dash == true ? [7 * k, 6 * k] : [])
-            ctx.addPath(BoxLinkPath.path(from: BoxLinkPath.anchor(a, side: link.fromSide), fromSide: link.fromSide,
-                                         to: BoxLinkPath.anchor(b, side: link.toSide), toSide: link.toSide, scale: k,
-                                         route: link.route ?? 0, arrow: link.arrow ?? 0))
+            ctx.addPath(one.path)
             ctx.strokePath()
         }
         ctx.restoreGState()
+        // 線上的字（v12.17.20）
+        let paper = PaperRenderer.background(page.paperStyle)
+        for link in page.links ?? [] {
+            guard let one = laid[link.id] else { continue }
+            let color = BoxLinkPath.labelColor(link, dark: page.isDarkBackground)
+            if let text = link.label, !text.isEmpty, let r = one.label { BoxLinkPath.drawLabel(text, in: r, color: color, paper: paper, scale: k) }
+            if let text = link.trunkLabel, !text.isEmpty, let r = one.trunkLabel { BoxLinkPath.drawLabel(text, in: r, color: color, paper: paper, scale: k) }
+        }
         for t in texts where t.fill != nil {
             guard let f = frames[t.id] else { continue }
             if t.sticky == true && !stickyExpanded(t, page: page) {

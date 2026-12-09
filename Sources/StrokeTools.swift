@@ -949,7 +949,13 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         makeButton("trash", tint: .systemRed).addTarget(self, action: #selector(deleteTapped), for: .touchUpInside)
         // 圈到兩個以上的文字方塊（v12.14.0）：一鍵整理（連線多的上色、字放大；見 NotebookView.tidyTexts）
         if baseTexts.count >= 2 {
-            makeButton("wand.and.stars", tint: .systemYellow).addTarget(self, action: #selector(tidyTapped), for: .touchUpInside)
+            // v12.17.20（使用者：只想排整齊、不要改格式）：按了選「排整齊」或「心智圖整理」
+            let tidyButton = makeButton("wand.and.stars", tint: .systemYellow)
+            tidyButton.showsMenuAsPrimaryAction = true
+            tidyButton.menu = UIMenu(title: "一鍵整理", children: [
+                UIAction(title: "排整齊（不改樣子）", image: UIImage(systemName: "align.horizontal.left")) { [weak self] _ in self?.tidyTapped(alignOnly: true) },
+                UIAction(title: "心智圖整理（照層級換樣子）", image: UIImage(systemName: "wand.and.stars")) { [weak self] _ in self?.tidyTapped(alignOnly: false) }
+            ])
             // 合成一塊（v12.17.12）：由上到下接起來，中間空一行
             makeButton("rectangle.compress.vertical", tint: .systemTeal).addTarget(self, action: #selector(mergeTapped), for: .touchUpInside)
         }
@@ -1003,12 +1009,12 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         DispatchQueue.main.async { host.mergeTexts(ids, pageID: pageID) }
     }
 
-    @objc private func tidyTapped() {
+    private func tidyTapped(alignOnly: Bool) {
         guard let pv = pageView, let host = host else { return }
         let ids = Set(baseTexts.map { $0.box.id })
         let pageID = pv.page.id
         DispatchQueue.main.async {                             // 這個選取框會先被收起來，所以等這一下按完再做
-            host.tidyTexts(ids, pageID: pageID)
+            if alignOnly { host.alignTexts(ids, pageID: pageID) } else { host.tidyTexts(ids, pageID: pageID) }
         }
     }
 

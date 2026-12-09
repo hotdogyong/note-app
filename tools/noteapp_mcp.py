@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 import noteapp  # noqa: E402
 
 SERVER_NAME = "noteapp"
-SERVER_VERSION = "1.3.0"
+SERVER_VERSION = "1.4.0"
 
 INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體（自己做的 App，用來準備研究所考試：物理、線性代數、工程數學）。
 條件：iPad 上筆記軟體開在前景、設定裡「讓 Claude 連進來」打開、跟這台 Mac 在同一個網路。連不到時照錯誤訊息請使用者檢查，不要一直重試。
@@ -38,7 +38,7 @@ INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體�
 - 手寫內容用 notes_ocr 讀成文字（數學式常認錯，要配合 notes_image 看）。
 - 要放圖（例如畫好的圖表、示意圖）用 notes_add_image，給 Mac 上圖片檔的路徑。
 - 標題要醒目：一般方塊用 underline（marker 螢光筆最顯眼，或 single／thick／double）＋ underlineColor；Markdown 方塊用 ### 標題（預設黃色螢光筆，可用 underline／underlineColor 改），句子中間要強調用 ==螢光== 或 ++底線++。
-- 工具列做得到的，連線也做得到（v12.17.14）：notes_edit_text／notes_batch 的 update 可以開關 markdown、sticky（便利貼）、folded（便利貼收起）、url（網址捷徑；空字串拿掉）、fixedWidth（數字＝固定寬度、false＝自動寬度）、branchFolded（心智圖收起分支）、fill／fillMode／shape（外框底色）、locked。batch 的 update 給圖片 id 就是改圖（x、y、width 等比例）；group（[[圖片 id…]]）把圖接成一組、ungroup 拆開；updateLinks 改連線的箭頭、路線、顏色、虛線；unlink 刪連線。大綱用 notes_edit_outline（改名、換上一層、指到別頁）、notes_delete_outline（底下的一起刪）；紙張、白板底色和格線用 notes_set_paper。
+- 工具列做得到的，連線也做得到（v12.17.14）：notes_edit_text／notes_batch 的 update 可以開關 markdown、sticky（便利貼）、folded（便利貼收起）、url（網址捷徑；空字串拿掉）、fixedWidth（數字＝固定寬度、false＝自動寬度）、branchFolded（心智圖收起分支）、fill／fillMode／shape（外框底色）、locked。batch 的 update 給圖片 id 就是改圖（x、y、width 等比例）；group（[[圖片 id…]]）把圖接成一組、ungroup 拆開；updateLinks 改連線的箭頭、路線、顏色、虛線、線上的字（label＝分岔後自己那段、trunkLabel＝同一束共用的主幹，例如「二階 PDE」連出三條線，主幹寫「依據判別式」）；unlink 刪連線。大綱用 notes_edit_outline（改名、換上一層、指到別頁）、notes_delete_outline（底下的一起刪）；紙張、白板底色和格線用 notes_set_paper。
 - 語音詞庫（使用者語音輸入用）：notes_voice_words 讀、notes_voice_words_update 加詞（一行一個；「聽錯 → 正確」會自動改字）。物理、數學的譯名要跟使用者筆記一致（例如 哈密頓量、厄米共軛、對易子）。
 - 刪除或修改使用者自己寫的方塊之前，一定要先問使用者。加頁在打開中的筆記本會清掉「上一步」的紀錄，要先跟使用者說。
 - 跟使用者講話一律繁體中文（台灣用語）。"""
@@ -71,6 +71,8 @@ LINK_SCHEMA = {
         "to": {"type": "string"},
         "route": {"type": "string", "enum": ["elbow", "straight", "curve"]},
         "arrow": {"type": "string", "enum": ["end", "none", "both"]},
+        "label": {"type": "string", "description": "線上的字（分岔後自己那段；沒成束就在整條線中間）；空字串拿掉"},
+        "trunkLabel": {"type": "string", "description": "同一個方塊、同一邊出來的幾條直角線共用主幹上的字（一束只寫在其中一條）；空字串拿掉"},
         "color": {"type": "string"},
         "dash": {"type": "boolean"},
     },
@@ -172,7 +174,9 @@ TOOLS = [
              "id": {"type": "string"}, "arrow": {"type": "string", "enum": ["end", "none", "both"]},
              "route": {"type": "string", "enum": ["elbow", "straight", "curve"]}, "color": {"type": "string"},
              "dash": {"type": "boolean"}, "fromSide": {"type": "integer", "description": "0 上、1 右、2 下、3 左"},
-             "toSide": {"type": "integer"}}, "required": ["id"]}, "description": "改連線（id 從 notes_read 的 links 拿）"},
+             "toSide": {"type": "integer"},
+             "label": {"type": "string", "description": "線上的字（分岔後自己那段；沒成束就在整條線中間）；空字串拿掉"},
+             "trunkLabel": {"type": "string", "description": "同一個方塊、同一邊出來的幾條直角線共用主幹上的字（一束只寫在其中一條）；空字串拿掉"},}, "required": ["id"]}, "description": "改連線（id 從 notes_read 的 links 拿）"},
          "add": {"type": "array", "items": BOX_SCHEMA},
          "links": {"type": "array", "items": LINK_SCHEMA},
          "x": {"type": "number"}, "y": {"type": "number"}, "gap": {"type": "number"}},

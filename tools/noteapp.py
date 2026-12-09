@@ -48,7 +48,7 @@ edit 的 JSON（PATCH texts/{方塊}；batch 的 update 每一項也一樣，多
 batch 另外收（v12.17.14）：
   update 的 id 是圖片 → 改圖 {"id": 圖, "x", "y", "width"（等比例）, "locked"}
   "group": [[圖, 圖, …]]（接成一組）、"ungroup": [圖, …]
-  "updateLinks": [{"id": 線, "arrow": "end|none|both", "route": "elbow|straight|curve", "color", "dash", "fromSide", "toSide"}]
+  "updateLinks": [{"id": 線, "arrow": "end|none|both", "route": "elbow|straight|curve", "color", "dash", "fromSide", "toSide", "label": 線上的字, "trunkLabel": 共用主幹的字}]
 大綱、紙張（用 raw）：
   raw PATCH /notebooks/<id>/outline/<項> '{"title": "新名稱", "parent": null}'      # parent：上一層的 id；null＝最外層
   raw DELETE /notebooks/<id>/outline/<項>                                            # 底下的一起刪

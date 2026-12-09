@@ -594,6 +594,7 @@ final class ImageEditorView: UIView, EdgeDragging {
             startAngle = atan2(p.y - imageCenter.y, p.x - imageCenter.x)
             startDistance = max(hypot(p.x - imageCenter.x, p.y - imageCenter.y), 1)
             host?.imageGroupBegin(box)                          // 一組的其他張記下開始的位置（v12.17.12）
+            if mode == .move || mode == .scale { host?.inkOnImageBegin(box) }   // 寫在圖上的筆跡一起動（v12.17.31）
             if case .link(let side) = mode { host?.imageLinkDrag(box, side: side, state: .began, at: v) }
             if mode == .scale {
                 // 按到哪個角：它的對角固定不動（拉右下角時左上角不動）
@@ -669,6 +670,7 @@ final class ImageEditorView: UIView, EdgeDragging {
             host?.imageEdited(box, commit: false)
             if mode == .move || mode == .scale {
                 host?.imageGroupFollow(start: startBox, now: box, anchor: mode == .scale ? fixedCorner : nil, commit: false)
+                host?.inkOnImageFollow(box, commit: false)
             }
         case .ended, .cancelled, .failed:
             let pressed = mode
@@ -727,12 +729,14 @@ final class ImageEditorView: UIView, EdgeDragging {
             }
             if pressed != .idle, box != startBox {
                 // 放到別頁（上下、左右的旁頁）：搬過去（v12.16.2）
-                if pressed == .move, let host = host, host.transferImage(box) { return }
+                if pressed == .move, let host = host, host.transferImage(box) { host.inkOnImageCancel(); return }
                 host?.imageEdited(box, commit: true)
                 if pressed == .move || pressed == .scale {
                     host?.imageGroupFollow(start: startBox, now: box, anchor: pressed == .scale ? fixedCorner : nil, commit: true)
+                    host?.inkOnImageFollow(box, commit: true)
                 }
             }
+            host?.inkOnImageCancel()                          // 沒動到（或拖回原位）：筆跡放回去
         default:
             break
         }

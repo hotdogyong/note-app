@@ -391,6 +391,12 @@ enum RemoteAPI {
                 return .json(try addPages(parts[1], body))
             case ("POST", 3) where parts[0] == "notebooks" && parts[2] == "outline":
                 return .json(try addOutline(parts[1], body))
+            case ("PATCH", 4) where parts[0] == "notebooks" && parts[2] == "outline":
+                return .json(try updateOutline(parts[1], item: parts[3], body))
+            case ("DELETE", 4) where parts[0] == "notebooks" && parts[2] == "outline":
+                return .json(try deleteOutline(parts[1], item: parts[3]))
+            case ("PATCH", 4) where parts[0] == "notebooks" && parts[2] == "pages":
+                return .json(try updatePage(parts[1], page: parts[3], body))
             default:
                 return .error(404, "沒有這個功能：\(r.method) \(r.path)")
             }
@@ -541,7 +547,13 @@ enum RemoteAPI {
         }
         if t.isMarkdown { d["markdown"] = true }
         if t.sticky == true { d["sticky"] = true }
-        if t.fixedWidth != nil { d["fixedWidth"] = true }
+        if t.isFolded { d["folded"] = true }
+        if let w = t.fixedWidth { d["fixedWidth"] = round1(w) }          // 固定寬度（頁面座標）；沒有＝自動寬度
+        if let u = t.url { d["url"] = u }
+        if t.branchFolded == true { d["branchFolded"] = true }
+        if t.align != 0 { d["align"] = t.align == 1 ? "center" : "right" }
+        if t.isLocked { d["locked"] = true }
+        if t.jump != nil { d["jump"] = true }
         d["measured"] = measured != nil                  // true：畫面上量到的實際大小；false：用字估的
         return d
     }
@@ -558,6 +570,7 @@ enum RemoteAPI {
                 let row = rows[r]
                 for (i, p) in row.pages.enumerated() {
                     var d: [String: Any] = ["page": r + 1, "side": i, "main": i == row.mainIndex, "id": p.id.uuidString,
+                                            "paperPattern": p.paperStyle.pattern, "paperColor": p.paperStyle.color,
                                             "width": round1(p.spec.width), "height": round1(p.spec.height),
                                             "scale": round1(pageScaleFactor(p.spec) * 100) / 100,
                                             "dark": p.isDarkBackground,
@@ -571,8 +584,15 @@ enum RemoteAPI {
                     if withText {
                         let sizes = t.view?.remoteMeasured(p.id) ?? [:]
                         d["texts"] = (p.texts ?? []).map { boxDict($0, page: p, measured: sizes[$0.id]) }
-                        let links = (p.links ?? []).map { ["id": $0.id.uuidString, "from": $0.from.uuidString, "to": $0.to.uuidString,
-                                                           "fromSide": $0.fromSide, "toSide": $0.toSide] as [String: Any] }
+                        let links = (p.links ?? []).map { l -> [String: Any] in
+                            var d: [String: Any] = ["id": l.id.uuidString, "from": l.from.uuidString, "to": l.to.uuidString,
+                                                    "fromSide": l.fromSide, "toSide": l.toSide,
+                                                    "arrow": ["end", "none", "both"][min(max(l.arrow ?? 0, 0), 2)],
+                                                    "route": ["elbow", "straight", "curve"][min(max(l.route ?? 0, 0), 2)]]
+                            if let c = hex(l.rgb) { d["color"] = c }
+                            if l.dash == true { d["dash"] = true }
+                            return d
+                        }
                         if !links.isEmpty { d["links"] = links }
                     } else {
                         d["textCount"] = (p.texts ?? []).count
@@ -582,6 +602,9 @@ enum RemoteAPI {
                                                 "w": round1(b.width), "h": round1(b.height)]
                         if let c = b.caption { x["caption"] = c }
                         if b.link != nil { x["card"] = true }
+                        if let g = b.groupID { x["group"] = g.uuidString }
+                        if let u = b.url { x["url"] = u }
+                        if b.isLocked { x["locked"] = true }
                         return x
                     }
                     if !images.isEmpty { d["images"] = images }
@@ -994,6 +1017,124 @@ enum RemoteAPI {
         case "right": box.align = 2
         default: break
         }
+        // v12.17.14（使用者：Claude 連線要能做工具列上做得到的事）
+        if let m = body["markdown"] as? Bool { box.markdown = m ? true : nil }
+        if let on = body["sticky"] as? Bool { setSticky(&box, on: on, dark: page.isDarkBackground) }
+        if let f = body["folded"] as? Bool {
+            guard box.sticky == true || !f else { throw RemoteError(400, "folded 只有便利貼能用（先 sticky:true）") }
+            box.folded = f ? true : nil
+        }
+        if body.keys.contains("url") {
+            if let u = body["url"] as? String, !u.trimmingCharacters(in: .whitespaces).isEmpty {
+                guard URL(string: u)?.scheme != nil else { throw RemoteError(400, "url 不是網址：\(u)") }
+                box.url = u
+            } else {
+                box.url = nil
+            }
+        }
+        if let b = body["branchFolded"] as? Bool { box.branchFolded = b ? true : nil }
+        if let f = body["fixedWidth"] as? Bool, !f {
+            box.fixedWidth = nil                                  // 自動寬度：照內容重算
+            let font = TextBoxView.font(for: box, scale: 1)
+            let natural = box.text.components(separatedBy: "\n").map {
+                ceil(($0 as NSString).size(withAttributes: [.font: font]).width) + 2
+            }.max() ?? 40
+            box.width = max(min(natural, page.spec.width - box.x - 10 * k), 20)
+        } else if let w = number(body["fixedWidth"]) {
+            box.fixedWidth = max(w, 40)
+            box.width = box.fixedWidth ?? w
+        }
+        if body.keys.contains("fill") {
+            if let s = body["fill"] as? String, s != "none", let c = color(s) {
+                box.fill = Array(c.prefix(3))
+                if box.fillMode == nil { box.fillMode = 2 }
+                if box.shape == nil { box.shape = 1 }
+            } else {
+                box.fill = nil
+                box.fillMode = nil
+                box.shape = nil
+            }
+        }
+        if box.fill != nil {
+            if let m = body["fillMode"] as? Int {
+                box.fillMode = min(max(m, 0), 2)
+            } else if let m = body["fillMode"] as? String, let i = ["filled", "band", "outline"].firstIndex(of: m) {
+                box.fillMode = i
+            }
+            if let sh = body["shape"] as? Int {
+                box.shape = min(max(sh, 0), 2)
+            } else if let sh = body["shape"] as? String, let i = ["square", "rounded", "pill"].firstIndex(of: sh) {
+                box.shape = i
+            }
+        }
+        if body["fill"] != nil || body["fillMode"] != nil, body["color"] == nil {
+            box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
+        }
+        if let l = body["locked"] as? Bool { box.locked = l ? true : nil }
+    }
+
+    /// 便利貼開關（跟工具列的便利貼鈕一樣：記住原本的樣子，關掉時還原）
+    static func setSticky(_ box: inout TextBox, on: Bool, dark: Bool) {
+        if on {
+            guard box.sticky != true else { return }
+            box.lookBeforeSticky = SavedLook(fill: box.fill, fillMode: box.fillMode, shape: box.shape,
+                                             rgba: box.rgba, fixedWidth: box.fixedWidth)
+            box.sticky = true
+            box.fill = NotebookView.stickyFill
+            box.fillMode = 0
+            box.shape = 1
+            box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: 0)
+        } else {
+            guard box.sticky == true else { return }
+            box.sticky = nil
+            box.folded = nil
+            if let look = box.lookBeforeSticky {
+                box.fill = look.fill
+                box.fillMode = look.fillMode
+                box.shape = look.shape
+                box.rgba = look.rgba
+                box.fixedWidth = look.fixedWidth
+            } else {
+                let style = TextStyleDefault.load(dark: dark)
+                box.fill = style.fill
+                box.fillMode = style.fillMode
+                box.shape = style.shape
+                box.rgba = TextBoxStyle.readable(text: dark ? [1, 1, 1, 1] : [0, 0, 0, 1], fill: style.fill, mode: style.fillMode)
+            }
+            box.lookBeforeSticky = nil
+        }
+    }
+
+    /// 改一張圖：x、y、width（等比例）、locked（batch 的 update 用）
+    static func applyImageChanges(_ img: inout ImageBox, _ body: [String: Any]) {
+        if let x = number(body["x"]) { img.x = x }
+        if let y = number(body["y"]) { img.y = y }
+        if let w = number(body["width"]), w > 4, img.width > 0 {
+            img.height *= w / img.width
+            img.width = w
+        }
+        if let l = body["locked"] as? Bool { img.locked = l ? true : nil }
+        if let c = body["caption"] as? String, img.link != nil { img.caption = c }
+    }
+
+    /// 改一條連線：arrow（end／none／both）、route（elbow／straight／curve）、color、dash、fromSide、toSide
+    static func applyLinkChanges(_ link: inout BoxLink, _ d: [String: Any]) {
+        switch d["arrow"] as? String {
+        case "end": link.arrow = nil
+        case "none": link.arrow = 1
+        case "both": link.arrow = 2
+        default: break
+        }
+        switch d["route"] as? String {
+        case "elbow": link.route = nil
+        case "straight": link.route = 1
+        case "curve": link.route = 2
+        default: break
+        }
+        if d.keys.contains("color") { link.rgb = color(d["color"]).map { Array($0.prefix(3)) } }
+        if let b = d["dash"] as? Bool { link.dash = b ? true : nil }
+        if let s = d["fromSide"] as? Int { link.fromSide = min(max(s, 0), 3) }
+        if let s = d["toSide"] as? Int { link.toSide = min(max(s, 0), 3) }
     }
 
     /// DELETE /notebooks/{id}/texts/{box}（連到它的線一起拿掉；打開中的可以用「上一步」復原）
@@ -1098,6 +1239,133 @@ enum RemoteAPI {
         }
         RemoteAccess.shared.note("「\(t.meta.title)」大綱加了「\(title)」")
         return ["id": item.id.uuidString]
+    }
+
+    /// PATCH /notebooks/{id}/outline/{item}：{title, parent（上一層的 id；null＝最外層）, page}
+    static func updateOutline(_ key: String, item: String, _ body: [String: Any]) throws -> [String: Any] {
+        let t = try target(key)
+        guard let id = UUID(uuidString: item), (t.data.outline ?? []).contains(where: { $0.id == id }) else {
+            throw RemoteError(404, "大綱沒有這一項")
+        }
+        var parent: UUID??
+        if body.keys.contains("parent") {
+            if let p = body["parent"] as? String {
+                guard let u = UUID(uuidString: p), (t.data.outline ?? []).contains(where: { $0.id == u }) else {
+                    throw RemoteError(400, "parent 找不到")
+                }
+                parent = .some(u)
+            } else {
+                parent = .some(nil)
+            }
+        }
+        var pageID: UUID?
+        if body["page"] != nil {
+            let loc = try page(body["page"], in: t)
+            pageID = t.data.rows[loc.row].pages[loc.index].id
+        }
+        let title = (body["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        func edit(_ outline: inout [OutlineItem]) throws {
+            guard let i = outline.firstIndex(where: { $0.id == id }) else { return }
+            if let title = title { outline[i].title = title }
+            if let pid = pageID { outline[i].pageID = pid }
+            if let p = parent {
+                if let u = p, u == id || descendants(id, in: outline).contains(u) {
+                    throw RemoteError(400, "不能搬到自己底下")
+                }
+                outline[i].parentID = p
+            }
+        }
+        if let view = t.view {
+            var outline = view.model.notebook.outline ?? []
+            try edit(&outline)
+            view.model.notebook.outline = outline
+            view.model.save()
+        } else {
+            var data = Store.loadNotebook(t.meta.id)
+            var outline = data.outline ?? []
+            try edit(&outline)
+            data.outline = outline
+            Store.saveNotebook(data, id: t.meta.id)
+        }
+        RemoteAccess.shared.note("「\(t.meta.title)」改了大綱")
+        return ["id": id.uuidString]
+    }
+
+    /// DELETE /notebooks/{id}/outline/{item}：底下的項目一起刪（跟 App 裡一樣）
+    static func deleteOutline(_ key: String, item: String) throws -> [String: Any] {
+        let t = try target(key)
+        guard let id = UUID(uuidString: item), (t.data.outline ?? []).contains(where: { $0.id == id }) else {
+            throw RemoteError(404, "大綱沒有這一項")
+        }
+        var doomed = descendants(id, in: t.data.outline ?? [])
+        doomed.insert(id)
+        if let view = t.view {
+            view.model.notebook.outline?.removeAll { doomed.contains($0.id) }
+            view.model.save()
+        } else {
+            var data = Store.loadNotebook(t.meta.id)
+            data.outline?.removeAll { doomed.contains($0.id) }
+            Store.saveNotebook(data, id: t.meta.id)
+        }
+        RemoteAccess.shared.note("「\(t.meta.title)」刪了 \(doomed.count) 項大綱")
+        return ["deleted": doomed.count]
+    }
+
+    static func descendants(_ id: UUID, in items: [OutlineItem]) -> Set<UUID> {
+        var found: Set<UUID> = []
+        var grew = true
+        while grew {
+            grew = false
+            for item in items {
+                guard let p = item.parentID, !found.contains(item.id), item.id != id else { continue }
+                if p == id || found.contains(p) { found.insert(item.id); grew = true }
+            }
+        }
+        return found
+    }
+
+    /// PATCH /notebooks/{id}/pages/{page}：{paper: 空白／點狀紙／方格紙／直線窄／直線寬（或 blank／dot／grid／narrow／wide、0～4）,
+    /// paperColor: 深灰／白色／米黃（或 dark／white／cream、0～2）}。白板就是第 1 頁（底色、格線）。PDF 頁不能換
+    static func updatePage(_ key: String, page pageKey: String, _ body: [String: Any]) throws -> [String: Any] {
+        var t = try target(key)
+        let loc = try page(pageKey, in: t)
+        let old = t.data.rows[loc.row].pages[loc.index]
+        guard old.pdf == nil else { throw RemoteError(400, "PDF 頁不能換紙張") }
+        var paper = old.paperStyle
+        func pick(_ v: Any?, names: [String], english: [String]) throws -> Int? {
+            guard let v = v else { return nil }
+            if let i = v as? Int, names.indices.contains(i) { return i }
+            if let s = v as? String {
+                if let i = names.firstIndex(of: s) ?? english.firstIndex(of: s.lowercased()) { return i }
+            }
+            throw RemoteError(400, "看不懂：\(v)（可以用 \(names.joined(separator: "、"))）")
+        }
+        if let p = try pick(body["paper"], names: PaperStyle.patternNames, english: ["blank", "dot", "grid", "narrow", "wide"]) {
+            paper.pattern = p
+        }
+        if let c = try pick(body["paperColor"], names: PaperStyle.colorNames, english: ["dark", "white", "cream"]) {
+            paper.color = c
+        }
+        guard paper != old.paperStyle else { return ["page": loc.row + 1, "changed": false] }
+        if let view = t.view {
+            view.remoteSetPaper(pageID: old.id, paper: paper)
+            t.data = view.model.notebook
+        } else {
+            var data = Store.loadNotebook(t.meta.id)
+            for r in data.rows.indices {
+                if let i = data.rows[r].pages.firstIndex(where: { $0.id == old.id }) {
+                    data.rows[r].pages[i].paper = paper
+                    data.rows[r].pages[i].templated = true
+                    data.rows[r].pages[i].modified = Date()
+                }
+            }
+            Store.saveNotebook(data, id: t.meta.id)
+        }
+        library?.touchNotebook(t.meta.id)
+        RemoteAccess.shared.note("「\(t.meta.title)」第 \(loc.row + 1) 頁換成\(PaperStyle.patternNames[paper.pattern])／\(PaperStyle.colorNames[paper.color])")
+        var note = "已換紙張"
+        if paper.isDark != old.paperStyle.isDark { note += "；深淺變了，原本的字、筆跡顏色沒有跟著換（要的話用 batch update 改 color）" }
+        return ["page": loc.row + 1, "changed": true, "note": note]
     }
 
     /// POST /notebooks：{title, board, folder}（folder 是資料夾名稱；省略＝最外層）

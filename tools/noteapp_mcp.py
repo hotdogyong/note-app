@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 import noteapp  # noqa: E402
 
 SERVER_NAME = "noteapp"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.2.0"
 
 INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體（自己做的 App，用來準備研究所考試：物理、線性代數、工程數學）。
 條件：iPad 上筆記軟體開在前景、設定裡「讓 Claude 連進來」打開、跟這台 Mac 在同一個網路。連不到時照錯誤訊息請使用者檢查，不要一直重試。
@@ -38,6 +38,7 @@ INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體�
 - 手寫內容用 notes_ocr 讀成文字（數學式常認錯，要配合 notes_image 看）。
 - 要放圖（例如畫好的圖表、示意圖）用 notes_add_image，給 Mac 上圖片檔的路徑。
 - 標題要醒目：一般方塊用 underline（marker 螢光筆最顯眼，或 single／thick／double）＋ underlineColor；Markdown 方塊用 ### 標題（預設黃色螢光筆，可用 underline／underlineColor 改），句子中間要強調用 ==螢光== 或 ++底線++。
+- 工具列做得到的，連線也做得到（v12.17.14）：notes_edit_text／notes_batch 的 update 可以開關 markdown、sticky（便利貼）、folded（便利貼收起）、url（網址捷徑；空字串拿掉）、fixedWidth（數字＝固定寬度、false＝自動寬度）、branchFolded（心智圖收起分支）、fill／fillMode／shape（外框底色）、locked。batch 的 update 給圖片 id 就是改圖（x、y、width 等比例）；group（[[圖片 id…]]）把圖接成一組、ungroup 拆開；updateLinks 改連線的箭頭、路線、顏色、虛線；unlink 刪連線。大綱用 notes_edit_outline（改名、換上一層、指到別頁）、notes_delete_outline（底下的一起刪）；紙張、白板底色和格線用 notes_set_paper。
 - 刪除或修改使用者自己寫的方塊之前，一定要先問使用者。加頁在打開中的筆記本會清掉「上一步」的紀錄，要先跟使用者說。
 - 跟使用者講話一律繁體中文（台灣用語）。"""
 
@@ -112,12 +113,23 @@ TOOLS = [
          "pages": {"type": "array", "items": {"type": "object", "properties": {
              "boxes": {"type": "array", "items": BOX_SCHEMA}, "links": {"type": "array", "items": LINK_SCHEMA}}}}},
          "required": ["notebook"]}},
-    {"name": "notes_edit_text", "description": "改一個文字方塊：內容、位置、寬度、字級、顏色、外框（改使用者自己寫的之前先問）",
+    {"name": "notes_edit_text", "description": "改一個文字方塊：內容、位置、寬度、字級、顏色、外框、Markdown、便利貼、網址捷徑…（工具列做得到的都可以；改使用者自己寫的之前先問）",
      "inputSchema": {"type": "object", "properties": {
          "notebook": NOTEBOOK, "box": {"type": "string", "description": "方塊的 id"},
          "text": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"},
          "size": {"type": "number"}, "bold": {"type": "boolean"}, "underline": {}, "underlineColor": {"type": "string"},
-         "color": {"type": "string"}, "frame": {}},
+         "color": {"type": "string"}, "frame": {},
+         "markdown": {"type": "boolean", "description": "Markdown 排版開關（有 # 標題、表格時要打開才排得出來）"},
+         "sticky": {"type": "boolean", "description": "便利貼開關（關掉會還原原本的外框）"},
+         "folded": {"type": "boolean", "description": "便利貼收起來（只剩小圖示）"},
+         "url": {"type": "string", "description": "變成網址捷徑（點了打開）；空字串＝拿掉"},
+         "fixedWidth": {"description": "數字＝固定寬度（換行）；false＝自動寬度"},
+         "branchFolded": {"type": "boolean", "description": "心智圖：順著線往下的分支收起來"},
+         "fill": {"type": "string", "description": "外框顏色 #RRGGBB；none＝沒有框"},
+         "fillMode": {"description": "filled（填滿）／band（外框＋上面一條）／outline（只有外框），或 0／1／2"},
+         "shape": {"description": "square／rounded／pill，或 0／1／2"},
+         "locked": {"type": "boolean", "description": "固定（不能拖、拉寬度）"},
+         "align": {"type": "string", "enum": ["left", "center", "right"]}},
          "required": ["notebook", "box"]}},
     {"name": "notes_delete_text", "description": "刪一個文字方塊（連到它的線一起刪）。只在使用者明確要求時用",
      "inputSchema": {"type": "object", "properties": {"notebook": NOTEBOOK, "box": {"type": "string"}},
@@ -127,7 +139,7 @@ TOOLS = [
          "notebook": NOTEBOOK, "title": {"type": "string"}, "page": PAGE,
          "parent": {"type": "string", "description": "上一層那項的 id"}},
          "required": ["notebook", "title"]}},
-    {"name": "notes_batch", "description": "同一頁一次做很多事（打開中的筆記本只算一步上一步）。順序：delete → deleteImages → update → move → unlink → add → links。整排移動、大量修改都用這個",
+    {"name": "notes_batch", "description": "同一頁一次做很多事（打開中的筆記本只算一步上一步）。順序：delete → deleteImages → update（方塊或圖片）→ move → group → ungroup → updateLinks → unlink → add → links。整排移動、大量修改都用這個",
      "inputSchema": {"type": "object", "properties": {
          "notebook": NOTEBOOK, "page": dict(PAGE, description="哪一頁；不給就看 update／delete／move 提到的第一個方塊在哪頁"),
          "delete": {"type": "array", "items": {"type": "string"}, "description": "要刪的方塊 id（使用者同意才刪）"},
@@ -135,15 +147,48 @@ TOOLS = [
          "update": {"type": "array", "items": {"type": "object", "properties": {
              "id": {"type": "string"}, "text": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"},
              "width": {"type": "number"}, "size": {"type": "number"}, "bold": {"type": "boolean"}, "underline": {}, "underlineColor": {"type": "string"},
-             "color": {"type": "string"}, "frame": {}, "align": {"type": "string"}}, "required": ["id"]}},
+             "color": {"type": "string"}, "frame": {},
+             "markdown": {"type": "boolean", "description": "Markdown 排版開關（有 # 標題、表格時要打開才排得出來）"},
+         "sticky": {"type": "boolean", "description": "便利貼開關（關掉會還原原本的外框）"},
+         "folded": {"type": "boolean", "description": "便利貼收起來（只剩小圖示）"},
+         "url": {"type": "string", "description": "變成網址捷徑（點了打開）；空字串＝拿掉"},
+         "fixedWidth": {"description": "數字＝固定寬度（換行）；false＝自動寬度"},
+         "branchFolded": {"type": "boolean", "description": "心智圖：順著線往下的分支收起來"},
+         "fill": {"type": "string", "description": "外框顏色 #RRGGBB；none＝沒有框"},
+         "fillMode": {"description": "filled（填滿）／band（外框＋上面一條）／outline（只有外框），或 0／1／2"},
+         "shape": {"description": "square／rounded／pill，或 0／1／2"},
+         "locked": {"type": "boolean", "description": "固定（不能拖、拉寬度）"},
+         "align": {"type": "string", "enum": ["left", "center", "right"]}}, "required": ["id"],
+             "description": "id 是方塊就改方塊；id 是圖片就改圖（x、y、width 等比例、locked）"}},
          "move": {"type": "object", "description": "ids 或 rect（中心點在範圍裡的方塊和圖片）一起平移 dx、dy", "properties": {
              "ids": {"type": "array", "items": {"type": "string"}},
              "rect": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"}}},
              "dx": {"type": "number"}, "dy": {"type": "number"}}},
          "unlink": {"type": "array", "items": {"type": "string"}, "description": "要拿掉的連線 id"},
+         "group": {"type": "array", "description": "圖片接成一組（拖一張整組一起動）：[[id, id, …], …]", "items": {"type": "array", "items": {"type": "string"}}},
+         "ungroup": {"type": "array", "items": {"type": "string"}, "description": "要拆出來的圖片 id"},
+         "updateLinks": {"type": "array", "items": {"type": "object", "properties": {
+             "id": {"type": "string"}, "arrow": {"type": "string", "enum": ["end", "none", "both"]},
+             "route": {"type": "string", "enum": ["elbow", "straight", "curve"]}, "color": {"type": "string"},
+             "dash": {"type": "boolean"}, "fromSide": {"type": "integer", "description": "0 上、1 右、2 下、3 左"},
+             "toSide": {"type": "integer"}}, "required": ["id"]}, "description": "改連線（id 從 notes_read 的 links 拿）"},
          "add": {"type": "array", "items": BOX_SCHEMA},
          "links": {"type": "array", "items": LINK_SCHEMA},
          "x": {"type": "number"}, "y": {"type": "number"}, "gap": {"type": "number"}},
+         "required": ["notebook"]}},
+    {"name": "notes_edit_outline", "description": "改大綱的一項：改名、換上一層（parent：那項的 id；null＝最外層）、指到別頁",
+     "inputSchema": {"type": "object", "properties": {
+         "notebook": NOTEBOOK, "item": {"type": "string", "description": "大綱那一項的 id（notes_read 的 outline）"},
+         "title": {"type": "string"}, "parent": {"type": ["string", "null"]}, "page": PAGE},
+         "required": ["notebook", "item"]}},
+    {"name": "notes_delete_outline", "description": "刪大綱的一項（底下的項目一起刪；使用者同意才刪）",
+     "inputSchema": {"type": "object", "properties": {"notebook": NOTEBOOK, "item": {"type": "string"}},
+                     "required": ["notebook", "item"]}},
+    {"name": "notes_set_paper", "description": "換一頁的紙張（白板就是底色和格線）。可以按上一步復原；深淺變了字和筆跡顏色不會跟著換",
+     "inputSchema": {"type": "object", "properties": {
+         "notebook": NOTEBOOK, "page": PAGE,
+         "paper": {"description": "空白／點狀紙／方格紙／直線窄／直線寬（或 blank／dot／grid／narrow／wide）"},
+         "paperColor": {"description": "深灰／白色／米黃（或 dark／white／cream）"}},
          "required": ["notebook"]}},
     {"name": "notes_measure", "description": "量這頁每個方塊在畫面上的實際大小（含排好的數學式）。筆記本要開著",
      "inputSchema": {"type": "object", "properties": {"notebook": NOTEBOOK, "page": PAGE}, "required": ["notebook"]}},
@@ -237,7 +282,9 @@ def run_tool(name, args):
             body["after"] = int(body["after"])
         return text_result(api("POST", "/notebooks/%s/pages" % nb(args), body))
     if name == "notes_edit_text":
-        body = pick(args, ["text", "x", "y", "width", "size", "bold", "underline", "underlineColor", "color", "frame"])
+        body = pick(args, ["text", "x", "y", "width", "size", "bold", "underline", "underlineColor", "color", "frame",
+                           "markdown", "sticky", "folded", "url", "fixedWidth", "branchFolded", "fill", "fillMode",
+                           "shape", "locked", "align"])
         box = urllib.parse.quote(str(args.get("box", "")), safe="")
         return text_result(api("PATCH", "/notebooks/%s/texts/%s" % (nb(args), box), body))
     if name == "notes_delete_text":
@@ -247,8 +294,19 @@ def run_tool(name, args):
         body = pick(args, ["title", "page", "parent"])
         return text_result(api("POST", "/notebooks/%s/outline" % nb(args), body))
     if name == "notes_batch":
-        body = pick(args, ["page", "delete", "deleteImages", "update", "move", "unlink", "add", "links", "x", "y", "gap"])
+        body = pick(args, ["page", "delete", "deleteImages", "update", "move", "group", "ungroup", "updateLinks",
+                           "unlink", "add", "links", "x", "y", "gap"])
         return text_result(api("POST", "/notebooks/%s/batch" % nb(args), body))
+    if name == "notes_edit_outline":
+        body = {k: args[k] for k in ["title", "parent", "page"] if k in args}
+        item = urllib.parse.quote(str(args.get("item", "")), safe="")
+        return text_result(api("PATCH", "/notebooks/%s/outline/%s" % (nb(args), item), body))
+    if name == "notes_delete_outline":
+        item = urllib.parse.quote(str(args.get("item", "")), safe="")
+        return text_result(api("DELETE", "/notebooks/%s/outline/%s" % (nb(args), item)))
+    if name == "notes_set_paper":
+        page = urllib.parse.quote(str(args.get("page", 1)), safe="")
+        return text_result(api("PATCH", "/notebooks/%s/pages/%s" % (nb(args), page), pick(args, ["paper", "paperColor"])))
     if name == "notes_measure":
         q = pick(args, ["page"])
         return text_result(api("GET", "/notebooks/%s/measure?%s" % (nb(args), urllib.parse.urlencode(q))))

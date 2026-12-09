@@ -254,6 +254,8 @@ enum SelfTest {
                 library.openNotebook = library.notebook(meta.id) ?? meta
             case "fracmerge":
                 library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
+            case "pastehtml":
+                library.openNotebook = library.addNotebook(in: nil, title: "貼上網頁測試")
             case "pastetable":
                 library.openNotebook = library.addNotebook(in: nil, title: "貼上測試")
             case "cutmd":
@@ -419,6 +421,13 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak view] in
                 view?.selfTestVideo { show($0) }
+            }
+            return
+        }
+        if scene == "pastehtml", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                view?.selfTestPasteHTML { show($0) }
             }
             return
         }

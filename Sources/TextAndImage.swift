@@ -692,11 +692,12 @@ final class ScrollYield: NSObject, UIGestureRecognizerDelegate {
 final class PasteTextView: UITextView {
     override func paste(_ sender: Any?) {
         var found = ClipboardText.listAwareString()
-        // AI 的「拷貝」鈕給的是 Markdown 原文（| 表格）：也自己貼，才能順便把方塊改成 Markdown
-        if found == nil, let plain = UIPasteboard.general.string, HTMLListText.hasMarkdownTable(plain) { found = plain }
+        // AI 的「拷貝」鈕給的是 Markdown 原文：也自己貼（整理空行），才能順便把方塊改成 Markdown
+        if found == nil, let plain = UIPasteboard.general.string { found = HTMLListText.tidyBlankLines(plain) }
         if let text = found, !text.isEmpty {
             // v12.17.10（使用者：表格貼不了）：貼進來的有表格 → 這個方塊打開 Markdown 排版，輸入完就排成表格
-            if HTMLListText.hasMarkdownTable(text),
+            // v12.17.14：有標題、粗體這些也打開
+            if HTMLListText.wantsMarkdown(text),
                let owner = sequence(first: superview, next: { $0?.superview }).compactMap({ $0 as? TextBoxView }).first,
                !owner.box.isMarkdown {
                 owner.turnOnMarkdown()
@@ -717,7 +718,7 @@ enum ClipboardText {
         let board = UIPasteboard.general
         // 1. 網頁格式（v12.2）：自己讀 <ol>、<ul>、<li>，把編號補回來。v12.1 只靠系統轉換，實測補不回來
         for html in htmlCandidates(board) {
-            if let text = HTMLListText.convert(html) { return text }
+            if let text = HTMLListText.convert(html) { return HTMLListText.tidyBlankLines(text) }
         }
         // 2. RTF：交給系統轉成文字，條列的每一行會是「（Tab）1.（Tab）內容」
         let kinds: [(String, NSAttributedString.DocumentType)] = [
@@ -729,7 +730,7 @@ enum ClipboardText {
             var options: [NSAttributedString.DocumentReadingOptionKey: Any] = [:]
             options[NSAttributedString.DocumentReadingOptionKey.documentType] = kind.1
             guard let rich = try? NSAttributedString(data: data, options: options, documentAttributes: nil) else { continue }
-            if let text = tidyLists(rich.string) { return text }
+            if let text = tidyLists(rich.string) { return HTMLListText.tidyBlankLines(text) }
         }
         return nil
     }
@@ -833,6 +834,28 @@ enum HTMLListText {
         var lines: [String] = []
         var line = ""
         var markerOnly = false               // 這一行目前只有條列的編號（緊接著的段落標籤不要再換行）
+        var quote = 0                        // 在幾層 <blockquote> 裡：每行前面加「> 」（v12.17.14）
+        var glue = false                     // 剛放了 ** 這類開頭記號：後面的空白不要
+
+        /// Markdown 的開頭記號（**、*、`、## ）
+        mutating func openMark(_ m: String) {
+            if line.isEmpty && quote > 0 { line = String(repeating: "> ", count: quote) }
+            line += m
+            glue = true
+        }
+
+        /// 結尾記號：前面的空白移到記號後面；裡面沒有字就把開頭記號拿掉
+        mutating func closeMark(_ m: String) {
+            if glue, line.hasSuffix(m) {
+                line.removeLast(m.count)
+                glue = false
+                return
+            }
+            var spaced = false
+            while line.hasSuffix(" ") { line.removeLast(); spaced = true }
+            line += m + (spaced ? " " : "")
+            glue = false
+        }
 
         /// 把目前這一行收進去，開新的一行
         mutating func flush() {
@@ -885,7 +908,10 @@ enum HTMLListText {
                 return
             }
             var piece = ""
-            var lastSpace = line.isEmpty || line.hasSuffix(" ")
+            if line.isEmpty && quote > 0 && text.contains(where: { !$0.isWhitespace }) {
+                line = String(repeating: "> ", count: quote)
+            }
+            var lastSpace = line.isEmpty || line.hasSuffix(" ") || glue
             for ch in text {
                 if ch.isWhitespace {
                     if !lastSpace { piece.append(" ") }
@@ -897,7 +923,7 @@ enum HTMLListText {
             }
             if piece.isEmpty { return }
             line += piece
-            if piece != " " { markerOnly = false }
+            if piece != " " { markerOnly = false; glue = false }
         }
     }
 
@@ -905,7 +931,16 @@ enum HTMLListText {
     static func convert(_ html: String) -> String? {
         let lower = html.lowercased()
         // v12.17.10（使用者：貼 AI 回覆的表格貼不了）：有表格也自己轉，表格變成 Markdown 的 | 表格
-        guard lower.contains("<li") || lower.contains("<table") else { return nil }
+        // v12.17.14（使用者：貼上後標題層級沒了）：有標題、粗體、斜體、程式碼、分隔線、引言、數學式（KaTeX）也自己轉成 Markdown
+        let rich = ["<h1", "<h2", "<h3", "<h4", "<h5", "<h6", "<strong", "<b>", "<b ", "<em>", "<em ", "<i>",
+                    "<hr", "<code", "<blockquote", "katex", "<math"].contains { lower.contains($0) }
+        guard lower.contains("<li") || lower.contains("<table") || rich else { return nil }
+        let md = rich || lower.contains("<table")       // 輸出 Markdown（條列用「- 」）
+        var heading = 0                       // 在 <hN> 裡：粗體記號不要再加
+        var katexHTML = 0                     // 在 KaTeX 排好的那一份（.katex-html）裡：字一個一個的，不要
+        var inMath = false                    // 在 <math> 裡：只要 <annotation encoding="application/x-tex"> 的 TeX
+        var tex: String?
+        var displayMath = false               // 這個式子是獨立一行的（.katex-display）
         let chars = Array(html)
         let count = chars.count
         var builder = Builder()
@@ -922,7 +957,9 @@ enum HTMLListText {
             if chars[i] != "<" {
                 var j = i
                 while j < count, chars[j] != "<" { j += 1 }
-                if skip == 0 {
+                if inMath || katexHTML > 0 {
+                    if tex != nil { tex! += decodeEntities(String(chars[i..<j])) }
+                } else if skip == 0 {
                     let piece = decodeEntities(String(chars[i..<j]))
                     if cell != nil {
                         cell! += piece                 // 表格的一格：先收起來，整列收完再排成「| a | b |」
@@ -956,6 +993,41 @@ enum HTMLListText {
                 if ch.isLetter || ch.isNumber { name.append(ch) } else { break }
             }
             let attributes = String(rest.dropFirst(name.count))
+            // 數學式（KaTeX：.katex-mathml 裡的 TeX 原文＋.katex-html 排好的字）→ 只取 TeX，包成 $…$／$$…$$
+            if katexHTML > 0 {
+                if name == "span" {
+                    if closing { katexHTML -= 1 } else if !attributes.hasSuffix("/") { katexHTML += 1 }
+                }
+                continue
+            }
+            if name == "span", !closing, attributes.contains("katex-display") { displayMath = true }
+            if name == "span", !closing, attributes.contains("katex-html") { katexHTML = 1; continue }
+            if name == "math" {
+                inMath = !closing
+                if closing { tex = nil; displayMath = false }
+                continue
+            }
+            if inMath {
+                if name == "annotation" {
+                    if !closing, attributes.contains("x-tex") {
+                        tex = ""
+                    } else if closing, let t = tex?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty {
+                        if cell != nil {
+                            cell! += "$" + t.replacingOccurrences(of: "\n", with: " ") + "$"
+                        } else if displayMath {
+                            if orderedStack.isEmpty { builder.paragraph() } else { builder.newline() }
+                            builder.add("$$" + t + "$$", keep: true)
+                            builder.flush()
+                            if orderedStack.isEmpty { builder.paragraph() }
+                        } else {
+                            builder.add("$" + t.replacingOccurrences(of: "\n", with: " ") + "$", keep: false)
+                        }
+                        tex = nil
+                        displayMath = false
+                    }
+                }
+                continue
+            }
             if name == "style" || name == "script" || name == "head" || name == "title" {
                 if closing { skip = max(0, skip - 1) } else if !attributes.hasSuffix("/") { skip += 1 }
                 continue
@@ -1000,6 +1072,49 @@ enum HTMLListText {
                 }
                 continue
             }
+            if md {
+                var handled = true
+                switch name {
+                case "h1", "h2", "h3", "h4", "h5", "h6":
+                    if inList { builder.newline() } else { builder.paragraph() }
+                    if closing {
+                        heading = 0
+                    } else {
+                        heading = Int(String(name.dropFirst())) ?? 2
+                        builder.openMark(String(repeating: "#", count: heading) + " ")
+                    }
+                case "strong", "b":
+                    if heading == 0 && pre == 0 { closing ? builder.closeMark("**") : builder.openMark("**") }
+                case "em", "i":
+                    if heading == 0 && pre == 0 { closing ? builder.closeMark("*") : builder.openMark("*") }
+                case "code":
+                    if pre == 0 { closing ? builder.closeMark("`") : builder.openMark("`") }
+                case "hr":
+                    builder.paragraph()
+                    builder.add("---", keep: true)
+                    builder.flush()
+                    builder.paragraph()
+                case "blockquote":
+                    builder.paragraph()
+                    builder.quote = max(0, builder.quote + (closing ? -1 : 1))
+                case "pre":
+                    if closing {
+                        if !builder.line.isEmpty { builder.flush() }
+                        builder.add("```", keep: true)
+                        builder.flush()
+                        pre = max(0, pre - 1)
+                        builder.paragraph()
+                    } else {
+                        if inList { builder.newline() } else { builder.paragraph() }
+                        builder.add("```", keep: true)
+                        builder.flush()
+                        pre += 1
+                    }
+                default:
+                    handled = false
+                }
+                if handled { continue }
+            }
             switch name {
             case "br":
                 builder.forceBreak()
@@ -1029,7 +1144,7 @@ enum HTMLListText {
                         prefix += "\(number). "
                         numberStack[numberStack.count - 1] = number + 1
                     } else {
-                        prefix += "• "
+                        prefix += md ? "- " : "• "
                     }
                     builder.startItem(prefix)
                 }
@@ -1046,13 +1161,54 @@ enum HTMLListText {
         builder.flush()
         // 連續的空行併成一行，頭尾的空行拿掉
         var cleaned: [String] = []
-        for text in builder.lines {
+        for raw in builder.lines {
+            let text = raw.trimmingCharacters(in: Self.blank).isEmpty ? "" : raw   // 只有空白（含 nbsp、全形空白）＝空行
             if text.isEmpty, cleaned.last?.isEmpty ?? true { continue }
             cleaned.append(text)
         }
         while let last = cleaned.last, last.isEmpty { cleaned.removeLast() }
         let result = cleaned.joined(separator: "\n")
         return result.isEmpty ? nil : result
+    }
+
+    static let blank = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{200B}\u{FEFF}"))
+
+    /// 貼上的文字整理空行（v12.17.14；使用者：網頁的空段落 <p>&nbsp;</p> 貼上變成空三行）：
+    /// 只有空白的行當成空行、連續的空行留一行、頭尾的空行拿掉；``` 程式碼和 $$ 裡面不動
+    static func tidyBlankLines(_ text: String) -> String {
+        var out: [String] = []
+        var fence = false
+        var display = false
+        for raw in text.components(separatedBy: "\n") {
+            var line = raw
+            if line.hasSuffix("\r") { line.removeLast() }
+            let t = line.trimmingCharacters(in: blank)
+            if fence || display {
+                out.append(line)
+            } else if t.isEmpty {
+                if let last = out.last, !last.isEmpty { out.append("") }
+            } else {
+                out.append(line)
+            }
+            if t.hasPrefix("```") {
+                fence.toggle()
+            } else if !fence, line.components(separatedBy: "$$").count % 2 == 0 {
+                display.toggle()
+            }
+        }
+        while let last = out.last, last.trimmingCharacters(in: blank).isEmpty { out.removeLast() }
+        return out.joined(separator: "\n")
+    }
+
+    /// 貼上的文字要不要打開 Markdown 排版：有表格、# 標題、**粗體**、分隔線、引言、程式碼區塊
+    static func wantsMarkdown(_ text: String) -> Bool {
+        if hasMarkdownTable(text) { return true }
+        for l in text.components(separatedBy: "\n") {
+            let t = l.trimmingCharacters(in: .whitespaces)
+            if t.range(of: #"^#{1,6} \S"#, options: .regularExpression) != nil { return true }
+            if t == "---" || t.hasPrefix("```") || t.hasPrefix("> ") { return true }
+        }
+        return text.range(of: #"\*\*[^*\n]+\*\*"#, options: .regularExpression) != nil
     }
 
     /// 收好的表格 → Markdown 表格：第一列當標題，下面一列 | --- |；格子裡的 | 換成全形

@@ -1,4 +1,4 @@
 board
+pastehtml
 cutmd
-video
-imagesnap
+pastetable

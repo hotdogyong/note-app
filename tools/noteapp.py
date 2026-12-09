@@ -35,6 +35,24 @@ add 的 JSON 範例（座標是頁面座標；A4 頁 595×842，白板是一整�
    "links": [{"from": "a", "to": "b"}, {"from": "b", "to": "c", "route": "curve", "arrow": "none"}]}
 沒寫 x、y 的方塊自動往下排：筆記本接在這頁最下面的東西下面；白板從畫面看得到的左上角開始。
 
+edit 的 JSON（PATCH texts/{方塊}；batch 的 update 每一項也一樣，多一個 id）：
+  text、x、y、width、size、bold、color、frame、align、underline、underlineColor，以及（v12.17.14）
+  {"markdown": true,              # Markdown 排版開關
+   "sticky": true, "folded": false,   # 便利貼、收起來
+   "url": "https://…",            # 變成網址捷徑；"" 拿掉
+   "fixedWidth": 320,             # 固定寬度；false＝自動寬度
+   "branchFolded": true,          # 心智圖收起分支
+   "fill": "#73B8FF", "fillMode": "outline", "shape": "rounded",   # 外框（fill: "none" 拿掉；filled／band／outline；square／rounded／pill）
+   "locked": true}
+batch 另外收（v12.17.14）：
+  update 的 id 是圖片 → 改圖 {"id": 圖, "x", "y", "width"（等比例）, "locked"}
+  "group": [[圖, 圖, …]]（接成一組）、"ungroup": [圖, …]
+  "updateLinks": [{"id": 線, "arrow": "end|none|both", "route": "elbow|straight|curve", "color", "dash", "fromSide", "toSide"}]
+大綱、紙張（用 raw）：
+  raw PATCH /notebooks/<id>/outline/<項> '{"title": "新名稱", "parent": null}'      # parent：上一層的 id；null＝最外層
+  raw DELETE /notebooks/<id>/outline/<項>                                            # 底下的一起刪
+  raw PATCH /notebooks/<id>/pages/3 '{"paper": "方格紙", "paperColor": "白色"}'     # 白板用 pages/1
+
 設定（位址、鑰匙）存在 ~/.config/noteapp/config.json（只有自己讀得到），不要放進 repo。
 """
 

@@ -5904,7 +5904,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         d.strokes.append(line(CGPoint(x: b.x + 30, y: b.y + 40), CGPoint(x: b.x + 280, y: b.y + 60), .systemRed))
         d.strokes.append(line(CGPoint(x: b.x + 40, y: b.y + 140), CGPoint(x: b.x + 200, y: b.y + 100), .systemYellow))
         d.strokes.append(line(CGPoint(x: b.x + 30, y: b.y + 230), CGPoint(x: b.x + 300, y: b.y + 230), .white))   // 圖外面
-        pv.setDrawingRecorded(d)
+        pv.replaceSilently(d, updateBaseline: true)   // 不記復原（同一個事件裡會跟拖圖併成一步，上一步會連筆跡一起拿掉）
         print("imageink 第 1 步完成：pv.setDrawingRecorded(d)")
         let before = pv.canvas.drawing.strokes.map { $0.renderBounds }
         selectImage(b, on: pv)

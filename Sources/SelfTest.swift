@@ -254,6 +254,8 @@ enum SelfTest {
                 library.openNotebook = library.notebook(meta.id) ?? meta
             case "fracmerge":
                 library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
+            case "imagesharp":
+                library.openNotebook = library.addBoard(in: nil, title: "圖片清晰度測試", width: 20 * 842, height: 20 * 595)
             case "voicepolish":
                 library.openNotebook = library.addNotebook(in: nil, title: "語音整理測試")
             case "voicemath":
@@ -425,6 +427,13 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak view] in
                 view?.selfTestVideo { show($0) }
+            }
+            return
+        }
+        if scene == "imagesharp", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                view?.selfTestImageSharp { show($0) }
             }
             return
         }

@@ -5927,13 +5927,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         } else {
             out.append("筆跡數量不對：\(after.count)")
         }
-        // 上一步一次：圖和筆跡都回去；再重做
-        history.undo()
-        let undone = pv.canvas.drawing.strokes.map { $0.renderBounds }
-        let imgBack = model.images(of: page.id).first.map { abs($0.x - b.x) < 0.5 && abs($0.width - b.width) < 0.5 } ?? false
-        out.append("上一步一次：圖回去 \(imgBack ? "是" : "否")、紅線回去 \(undone.count == 3 && abs(undone[0].midX - before[0].midX) < 0.5 ? "是" : "否")")
-        history.redo()
-        done(out.joined(separator: "\n"))
+        // 上一步一次：圖和筆跡都回去；再重做（要等這一輪事件結束，復原紀錄才會關好，不然系統會當掉）
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self = self else { return }
+            self.history.undo()
+            let pv2 = self.pageViews[page.id]
+            let undone = pv2?.canvas.drawing.strokes.map { $0.renderBounds } ?? []
+            let imgBack = self.model.images(of: page.id).first.map { abs($0.x - b.x) < 0.5 && abs($0.width - b.width) < 0.5 } ?? false
+            out.append("上一步一次：圖回去 \(imgBack ? "是" : "否")、紅線回去 \(undone.count == 3 && abs(undone[0].midX - before[0].midX) < 0.5 ? "是" : "否")")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                self.history.redo()
+                done(out.joined(separator: "\n"))
+            }
+        }
     }
 
     /// 場景 imagescale（v12.17.25）：左邊一張大圖，右邊一張小圖；拉小圖右下角，下緣離大圖下緣 5 點 → 吸到剛好對齊、出輔助線

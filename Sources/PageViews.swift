@@ -535,6 +535,36 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     private(set) var imageViews: [UUID: UIImageView] = [:]
     private var imageBoxes: [UUID: ImageBox] = [:]
+    private(set) var decodedSize: [UUID: Int] = [:]          // 每張圖現在解碼到多大（v12.17.16）
+
+    /// 頁面座標 1 點在螢幕上是幾個像素（含白板、筆記本的縮放和 Retina）；還沒放上畫面就 nil
+    func screenPixelFactor() -> CGFloat? {
+        guard let w = window, bounds.width > 0, page.spec.width > 0 else { return nil }
+        let r = convert(bounds, to: nil)
+        guard r.width > 0 else { return nil }
+        return r.width / page.spec.width * w.screen.scale
+    }
+
+    /// 縮放放手後：看得到的圖需要更大的解碼就在背景重新解碼（舊的那張先留著，不閃）；縮小不降
+    func refreshImageResolution() {
+        guard let f = screenPixelFactor() else { return }
+        let seen = convert(window?.bounds ?? .zero, from: nil).insetBy(dx: -200, dy: -200)
+        for (id, box) in imageBoxes {
+            guard let view = imageViews[id], view.frame.intersects(seen) else { continue }
+            let size = ImageDisplay.pixelSize(box, factor: f)
+            if size > (decodedSize[id] ?? 0) {
+                ImageDisplay.show(box, pageID: page.id, in: view, size: size)
+                decodedSize[id] = size
+            }
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            DispatchQueue.main.async { [weak self] in self?.refreshImageResolution() }
+        }
+    }
 
     /// 依資料更新這一頁的圖片（新增、更新、移除、上下層）
     func syncImages(_ boxes: [ImageBox]) {
@@ -550,14 +580,18 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 view = existing
                 // 換了圖檔（裁剪、復原裁剪；v12.15.1）：重新讀圖
                 // v12.17.12：放大（吸附成同寬、拉大）後要的解析度變大：用原圖重新解碼，不然會糊
-                if let old = imageBoxes[box.id], old.file != box.file || ImageDisplay.pixelSize(box) > ImageDisplay.pixelSize(old) {
-                    ImageDisplay.show(box, pageID: page.id, in: view)
+                let size = ImageDisplay.pixelSize(box, factor: screenPixelFactor())
+                if let old = imageBoxes[box.id], old.file != box.file || size > (decodedSize[box.id] ?? 0) {
+                    ImageDisplay.show(box, pageID: page.id, in: view, size: size)
+                    decodedSize[box.id] = size
                 }
             } else {
                 view = UIImageView()
                 view.isUserInteractionEnabled = false        // 不攔觸控：Pencil 照常可以在圖片上寫
                 view.contentMode = .scaleToFill
-                ImageDisplay.show(box, pageID: page.id, in: view)   // v12.17.7：背景解碼、照顯示大小縮小
+                let size = ImageDisplay.pixelSize(box, factor: screenPixelFactor())
+                ImageDisplay.show(box, pageID: page.id, in: view, size: size)   // v12.17.7：背景解碼、照顯示大小縮小
+                decodedSize[box.id] = size
                 imageViews[box.id] = view
             }
             let layerChanged = imageBoxes[box.id]?.above != box.above || view.superview == nil
@@ -2177,15 +2211,18 @@ enum ImageDisplay {
         return c
     }()
 
-    /// 這張圖要解碼到多大（長邊像素）
-    static func pixelSize(_ box: ImageBox) -> Int {
+    /// 這張圖要解碼到多大（長邊像素）。v12.17.16（使用者：白板上的截圖字糊）：照實際在螢幕上的像素算
+    /// （長邊 × 頁面→螢幕倍率 × 螢幕 scale × 1.25），量化成幾個級距，最大 4096（原圖比較小就不會放大）。
+    /// factor＝頁面座標 1 點在螢幕上幾個像素；不知道（還沒放上畫面）就照舊的 ×3
+    static let levels = [256, 512, 1024, 2048, 3072, 4096]
+    static func pixelSize(_ box: ImageBox, factor: CGFloat? = nil) -> Int {
         let side = box.isMini ? ImageBox.miniSide : max(box.width, box.height)
-        return Int(min(max(side * 3, 256), 2400))
+        let need = side * (factor ?? 3) * (factor == nil ? 1 : 1.25)
+        return levels.first { CGFloat($0) >= need } ?? 4096
     }
 
     @MainActor
-    static func show(_ box: ImageBox, pageID: UUID, in view: UIImageView) {
-        let size = pixelSize(box)
+    static func show(_ box: ImageBox, pageID: UUID, in view: UIImageView, size: Int) {
         let key = "\(box.file)@\(size)" as NSString
         view.accessibilityIdentifier = key as String              // 記著這個 view 現在要的是哪一張（換圖之後舊的結果不要放上去）
         if let hit = cache.object(forKey: key) {

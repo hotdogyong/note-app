@@ -8121,6 +8121,72 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         done(out.joined(separator: "\n"))
     }
 
+    /// 場景 imagesharp（v12.17.16）：白板貼一張字很細的 2400×1600 截圖，100% 和 200% 各看解碼多大；左下角＝100% 時畫面上的樣子，右下角＝原圖同一塊
+    func selfTestImageSharp(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        let original = UIGraphicsImageRenderer(size: CGSize(width: 2400, height: 1600), format: {
+            let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { ctx in
+            UIColor(white: 0.12, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 2400, height: 1600))
+            let line = "在晶體中，延展態的標準形式是布洛赫波 ψk(r) = e^{ik·r} uk(r)，其中 uk(r+R) = uk(r) 跟晶格同週期。" as NSString
+            for k in 0 ..< 40 {
+                line.draw(at: CGPoint(x: 30, y: 20 + CGFloat(k) * 38),
+                          withAttributes: [.font: UIFont.systemFont(ofSize: 26), .foregroundColor: UIColor.white])
+            }
+        }
+        guard let file = Store.saveImage(original, pageID: page.id) else { done("存不了圖"); return }
+        var b = ImageBox(file: file)
+        b.width = 600
+        b.height = 400
+        b.x = visible.minX + 80
+        b.y = visible.minY + 120
+        model.setImages([b], pageID: page.id)
+        pv.syncImages([b])
+        var out: [String] = []
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard let self = self else { return }
+            let f100 = pv.screenPixelFactor() ?? 0
+            out.append(String(format: "100%%：每點 %.2f 像素，要 %d，解碼 %d（以前固定 1800）", f100,
+                              ImageDisplay.pixelSize(b, factor: f100), pv.decodedSize[b.id] ?? 0))
+            // 100% 時畫面上那張圖的左上角一塊，放大 2 倍貼在左下角
+            if let iv = pv.imageViews[b.id] {
+                let r = iv.convert(CGRect(x: 0, y: 0, width: iv.bounds.width * 0.3, height: iv.bounds.height * 0.15), to: self)
+                let shot = UIGraphicsImageRenderer(bounds: r).image { _ in
+                    self.drawHierarchy(in: CGRect(x: -r.minX, y: -r.minY, width: self.bounds.width, height: self.bounds.height), afterScreenUpdates: true)
+                }
+                self.selfTestCorner(shot, at: CGRect(x: 20, y: self.bounds.height - 330, width: 380, height: 190), title: "100% 畫面上（放大）")
+            }
+            self.boardShow(center: CGPoint(x: b.x + 120, y: b.y + 60), zoom: self.boardZoom100 * 2)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                let f200 = pv.screenPixelFactor() ?? 0
+                out.append(String(format: "200%%：每點 %.2f 像素，要 %d，解碼 %d；畫面上的圖 %@", f200,
+                                  ImageDisplay.pixelSize(b, factor: f200), pv.decodedSize[b.id] ?? 0,
+                                  "\(Int(pv.imageViews[b.id]?.image?.size.width ?? 0))×\(Int(pv.imageViews[b.id]?.image?.size.height ?? 0))"))
+                if let cg = original.cgImage?.cropping(to: CGRect(x: 0, y: 0, width: 720, height: 240)) {
+                    self.selfTestCorner(UIImage(cgImage: cg), at: CGRect(x: self.bounds.width - 420, y: self.bounds.height - 330, width: 380, height: 127),
+                                        title: "原圖同一塊")
+                }
+                done(out.joined(separator: "\n"))
+            }
+        }
+    }
+
+    private func selfTestCorner(_ image: UIImage, at r: CGRect, title: String) {
+        let iv = UIImageView(image: image)
+        iv.frame = r
+        iv.contentMode = .scaleAspectFit
+        iv.layer.borderColor = UIColor.systemYellow.cgColor
+        iv.layer.borderWidth = 2
+        iv.backgroundColor = .black
+        addSubview(iv)
+        let l = UILabel(frame: CGRect(x: r.minX, y: r.minY - 26, width: r.width, height: 24))
+        l.text = title
+        l.textColor = .systemYellow
+        l.font = .boldSystemFont(ofSize: 15)
+        addSubview(l)
+    }
+
     /// 場景 voicepolish（v12.17.16）：AI 整理（模擬器多半沒有 Apple 智慧 → 確認退回規則）、從修改學、從筆記學
     func selfTestVoicePolish(_ done: @escaping (String) -> Void) {
         guard let pv = pageViews.values.first else { done("沒有頁面"); return }
@@ -8635,6 +8701,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     private func finishZoom() {
         if isBoard { refreshInkOverview() }
+        for pv in pageViews.values { pv.refreshImageResolution() }      // v12.17.16：放大後圖片重新解碼得更清楚
         updatePageZoomHUD()
         isPinching = false
         updateLoadedPages()

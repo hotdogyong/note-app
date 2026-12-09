@@ -2893,49 +2893,84 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         linkBar.refresh(links[i])
     }
 
-    /// 改線上的字（v12.17.20）。trunk：nil＝看點的位置在主幹還是自己那段
-    func editSelectedLinkLabel(trunk given: Bool? = nil) {
-        guard !readOnly, let chosen = selectedLink, let pv = pageViews[chosen.pageID],
-              let link = model.links(of: chosen.pageID).first(where: { $0.id == chosen.id }) else { return }
+    /// 點的位置在主幹上嗎；這條線的那一束；主幹的字存在哪一條
+    private func selectedLinkContext(trunk given: Bool?) -> (link: BoxLink, trunk: Bool, bundle: [BoxLink], owner: BoxLink, pageID: UUID)? {
+        guard let chosen = selectedLink, let pv = pageViews[chosen.pageID],
+              let link = model.links(of: chosen.pageID).first(where: { $0.id == chosen.id }) else { return nil }
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         let laid = pv.laidLinks[link.id]
         let trunk = given ?? laid.map { BoxLinkPath.onTrunk($0, CGPoint(x: chosen.at.x * s, y: chosen.at.y * s)) } ?? false
         // 同一束（同一個方塊、同一邊出來）：主幹的字存在畫出來的那一條（沒有就存在點到的這條）
         let bundle = model.links(of: chosen.pageID).filter { $0.from == link.from && $0.fromSide == link.fromSide && ($0.route ?? 0) == 0 }
         let owner = trunk ? (bundle.first { $0.trunkLabel?.isEmpty == false } ?? link) : link
-        let current = trunk ? (owner.trunkLabel ?? "") : (link.label ?? "")
-        let alert = UIAlertController(title: trunk ? "主幹上的字" : "這條線上的字",
-                                      message: trunk ? "同一個方塊、同一邊出來的幾條線，分岔前共用的那段。清空＝拿掉" : "清空＝拿掉",
+        return (link, trunk, bundle, owner, chosen.pageID)
+    }
+
+    /// 改線上的字（v12.17.20）。trunk：nil＝看點的位置在主幹還是自己那段
+    func editSelectedLinkLabel(trunk given: Bool? = nil) {
+        guard !readOnly, let c = selectedLinkContext(trunk: given) else { return }
+        let current = c.trunk ? (c.owner.trunkLabel ?? "") : (c.link.label ?? "")
+        let alert = UIAlertController(title: c.trunk ? "主幹上的字" : "這條線上的字",
+                                      message: c.trunk ? "同一個方塊、同一邊出來的幾條線，分岔前共用的那段。清空＝拿掉" : "清空＝拿掉",
                                       preferredStyle: .alert)
         alert.addTextField { field in
             field.text = current
-            field.placeholder = trunk ? "例如：依據判別式" : "例如：Δ>0"
+            field.placeholder = c.trunk ? "例如：依據判別式" : "例如：Δ>0"
             field.clearButtonMode = .whileEditing
         }
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
         alert.addAction(UIAlertAction(title: "好", style: .default) { [weak self, weak alert] _ in
-            guard let self = self else { return }
             let raw = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let value: String? = raw.isEmpty ? nil : raw.replacingOccurrences(of: "\\n", with: "\n")   // 打 \n 換行
-            var links = self.model.links(of: chosen.pageID)
+            if let v = value { LinkLabelRecent.add(v) }
+            self?.setSelectedLinkLabel(value, trunk: c.trunk)
+        })
+        Presenter.present(alert)
+    }
+
+    /// 線上的字直接設成這個（選單的常用、最近用過；nil＝拿掉）
+    func setSelectedLinkLabel(_ value: String?, trunk given: Bool? = nil) {
+        guard !readOnly, let c = selectedLinkContext(trunk: given) else { return }
+        changeSelectedLinkLabel(c) { links in
             for i in links.indices {
-                if trunk {
-                    if links[i].id == owner.id { links[i].trunkLabel = value }
-                    else if bundle.contains(where: { $0.id == links[i].id }) { links[i].trunkLabel = nil }
-                } else if links[i].id == link.id {
+                if c.trunk {
+                    if links[i].id == c.owner.id { links[i].trunkLabel = value }
+                    else if c.bundle.contains(where: { $0.id == links[i].id }) { links[i].trunkLabel = nil }
+                } else if links[i].id == c.link.id {
                     links[i].label = value
                 }
             }
-            // v12.17.22（使用者：寫了「依據判別式」之後根據字的大小移動一下）：主幹放不下字時，把這一束的目標（連同後面的分支）往外推
-            let newBundle = links.filter { l in bundle.contains { $0.id == l.id } }
-            if value != nil, let page = self.model.page(chosen.pageID),
-               let moved = self.pushBundleForLabel(from: link.from, side: link.fromSide, bundle: newBundle.isEmpty ? [link] : newBundle, page: page) {
-                self.restoreTextsAndLinks(pageID: chosen.pageID, texts: moved, links: links)
-            } else {
-                self.setLinksRecorded(links, pageID: chosen.pageID)
+        }
+    }
+
+    /// 線上字的大小（主幹的字跟著存字的那一條）
+    func setSelectedLinkLabelSize(_ size: Double?) {
+        guard !readOnly, let c = selectedLinkContext(trunk: nil) else { return }
+        let target = c.link.label?.isEmpty == false ? c.link.id : (c.bundle.first { $0.trunkLabel?.isEmpty == false }?.id ?? c.link.id)
+        changeSelectedLinkLabel(c) { links in
+            for i in links.indices where links[i].id == target || links[i].id == c.link.id { links[i].labelFontSize = size }
+        }
+    }
+
+    /// 改完字：主幹、分支放不下字時，把這一束的目標（連同後面的分支）往外推。一步復原
+    private func changeSelectedLinkLabel(_ c: (link: BoxLink, trunk: Bool, bundle: [BoxLink], owner: BoxLink, pageID: UUID),
+                                         _ change: (inout [BoxLink]) -> Void) {
+        var links = model.links(of: c.pageID)
+        change(&links)
+        // v12.17.22（使用者：寫了「依據判別式」之後根據字的大小移動一下）
+        let newBundle = links.filter { l in c.bundle.contains { $0.id == l.id } }
+        if let page = model.page(c.pageID),
+           let moved = pushBundleForLabel(from: c.link.from, side: c.link.fromSide, bundle: newBundle.isEmpty ? [c.link] : newBundle, page: page) {
+            let keep = selectedLink
+            restoreTextsAndLinks(pageID: c.pageID, texts: moved, links: links)
+            if let k = keep, let pv = pageViews[k.pageID], let l = links.first(where: { $0.id == k.id }) {   // 選取留著，方便再改
+                let s = pv.bounds.width / max(pv.page.spec.width, 1)
+                selectLink(l, on: pv, at: convert(CGPoint(x: k.at.x * s, y: k.at.y * s), from: pv))
             }
-        })
-        Presenter.present(alert)
+        } else {
+            setLinksRecorded(links, pageID: c.pageID)
+            if let l = links.first(where: { $0.id == c.link.id }) { linkBar.refresh(l) }
+        }
     }
 
     /// 主幹的字要多長：字寬＋左右各留一點＋兩頭的短線。目標方塊比這個近 → 整束（和後面接的）往外推。回傳推過的方塊；不用推＝nil
@@ -2945,14 +2980,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let k = pageScaleFactor(page.spec)
         let a = BoxLinkPath.anchor(PageRenderer.textFrameRect(src, page: page), side: side)
         let n = BoxLinkPath.normal(side)
-        func long(_ t: String?) -> CGFloat {
+        func long(_ t: String?, _ pt: CGFloat) -> CGFloat {
             guard let t = t, !t.isEmpty else { return 0 }
-            let size = BoxLinkPath.labelSize(t, scale: 1)
+            let size = BoxLinkPath.labelSize(t, scale: 1, size: pt)
             return (n.x != 0 ? size.width : size.height) + 16
         }
         // 主幹的字＋分岔後最長的那個字（各留一點空白）＋兩頭短線＋一小段
-        let trunk = bundle.map { long($0.trunkLabel) }.max() ?? 0
-        let branch = bundle.map { long($0.label) }.max() ?? 0
+        let trunk = bundle.map { long($0.trunkLabel, $0.labelPoint) }.max() ?? 0
+        let branch = bundle.map { long($0.label, $0.labelPoint) }.max() ?? 0
         guard trunk + branch > 0 else { return nil }
         let need = trunk + branch + 8 + 16 * 2 + 24 * k
         var nearest = CGFloat.greatestFiniteMagnitude
@@ -5524,8 +5559,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 out.append(String(format: "左邊 x：%.1f、%.1f、%.1f；間距 %.1f、%.1f；PDE 中線 %.1f、Neumann 中線 %.1f", d.minX, n.minX, r.minX,
                                   n.minY - d.maxY, r.minY - n.maxY, p.midY, n.midY))
             }
+            // v12.17.24：選 PDE→Robin 那條（點在分岔後那段），用常用的「範例」、字放大
+            pv.layoutLinks()
+            if let laid = pv.laidLinks[links[5].id], let last = laid.points.last, laid.points.count >= 2 {
+                let q = laid.points[laid.points.count - 2]
+                let mid = CGPoint(x: (q.x + last.x) / 2 - 20, y: (q.y + last.y) / 2)
+                self.selectLink(links[5], on: pv, at: self.convert(mid, from: pv))
+                self.setSelectedLinkLabel("範例")
+                self.setSelectedLinkLabelSize(17)
+                let l = self.model.links(of: id).first { $0.id == links[5].id }
+                out.append("常用「範例」：\(l?.label ?? "沒有")、大小 \(Int(l?.labelFontSize ?? 0))、最近用過不受影響：\(LinkLabelRecent.list.isEmpty ? "是" : "否")")
+            }
             // 右下角放匯出的樣子（線、字也要畫）
-            let export = PageRenderer.renderCrop(page, crop: CGRect(x: ox - 20 * k, y: oy - 20 * k, width: 640 * k, height: 860 * k))
+            let export = PageRenderer.renderCrop(self.model.page(id) ?? page, crop: CGRect(x: ox - 20 * k, y: oy - 20 * k, width: 640 * k, height: 860 * k))
             let iv = UIImageView(image: export)
             iv.contentMode = .scaleAspectFit
             iv.frame = CGRect(x: self.bounds.width - 330, y: self.bounds.height - 470, width: 300, height: 400)

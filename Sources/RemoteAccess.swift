@@ -606,6 +606,7 @@ enum RemoteAPI {
                             if l.dash == true { d["dash"] = true }
                             if let t = l.label { d["label"] = t }
                             if let t = l.trunkLabel { d["trunkLabel"] = t }
+                            if let n = l.labelFontSize { d["labelSize"] = n }
                             return d
                         }
                         if !links.isEmpty { d["links"] = links }
@@ -1162,6 +1163,7 @@ enum RemoteAPI {
             if onTrunk { link.trunkLabel = t } else { link.label = t }
         }
         if d.keys.contains("trunkLabel") { link.trunkLabel = (d["trunkLabel"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+        if let n = d["labelSize"] as? Double { link.labelFontSize = n > 0 ? min(max(n, 6), 60) : nil }
     }
 
     /// DELETE /notebooks/{id}/texts/{box}（連到它的線一起拿掉；打開中的可以用「上一步」復原）

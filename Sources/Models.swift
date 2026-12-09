@@ -277,6 +277,7 @@ struct ImageBox: Codable, Hashable, Identifiable {
     var sourceNotebook: UUID? = nil
     var sourcePage: UUID? = nil
     var sourceRect: CGRect? = nil
+    var url: String? = nil          // 影片卡片（v12.17.11）：YouTube 網址；點一下浮動播放（Video.swift）
 
     var isLocked: Bool { locked ?? false }
     var isMini: Bool { mini ?? false }

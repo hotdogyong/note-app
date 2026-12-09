@@ -77,7 +77,7 @@ final class BackupManager: ObservableObject {
 
     /// App 打開後：開著自動備份、選過資料夾、離上次超過 24 小時 → 20 秒後做一次
     func scheduleAutoBackup() {
-        guard auto, folderName != nil else { return }
+        guard auto, folderName != nil || GoogleDrive.shared.connected else { return }
         if let last = lastDate, Date().timeIntervalSince(last) < 24 * 3600 { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
             guard let self = self, UIApplication.shared.applicationState == .active else { return }
@@ -86,8 +86,21 @@ final class BackupManager: ObservableObject {
         }
     }
 
-    func backupNow(automatic: Bool = false) {
+    func backupNow(automatic: Bool = false, toFolder: Bool = false) {
         guard !running else { return }
+        // v12.17.11：連上 Google 雲端硬碟就直接傳上去（「檔案」資料夾是備案）
+        if GoogleDrive.shared.connected, !toFolder {
+            guard GoogleDrive.shared.progress == nil else { return }
+            running = true
+            status = "正在壓縮…"
+            Store.finishPendingSaves()
+            let source = Store.dir
+            Task.detached(priority: .utility) {
+                let result = Self.makeZip(source: source)
+                await BackupManager.shared.driveZipReady(result, automatic: automatic)
+            }
+            return
+        }
         guard let folder = resolveFolder() else {
             status = "還沒選備份的資料夾"
             return
@@ -122,6 +135,51 @@ final class BackupManager: ObservableObject {
                 }
                 UIApplication.shared.endBackgroundTask(task)
             }
+        }
+    }
+
+    private var driveAutomatic = false
+
+    func driveZipReady(_ result: Result<URL, BackupError>, automatic: Bool) async {
+        switch result {
+        case .success(let zip):
+            status = "正在連 Google 雲端硬碟…"
+            driveAutomatic = automatic
+            do {
+                try await GoogleDrive.shared.upload(zip: zip)
+                running = false
+                status = "上傳中…（App 到背景也會繼續傳）"
+            } catch {
+                try? FileManager.default.removeItem(at: zip)
+                running = false
+                driveFailed((error as? DriveError)?.message ?? error.localizedDescription, automatic: automatic)
+            }
+        case .failure(let e):
+            running = false
+            driveFailed(e.message, automatic: automatic)
+        }
+    }
+
+    func driveUploadFinished(ok: Bool, info: String) {
+        if ok {
+            let now = Date()
+            UserDefaults.standard.set(now, forKey: lastKey)
+            let f = DateFormatter()
+            f.dateFormat = "M/d HH:mm"
+            lastInfo = "\(f.string(from: now))　\(info)"
+            UserDefaults.standard.set(lastInfo, forKey: lastInfoKey)
+            status = driveAutomatic ? "今天的自動備份完成" : "備份完成"
+        } else {
+            driveFailed(info, automatic: driveAutomatic)
+        }
+    }
+
+    private func driveFailed(_ message: String, automatic: Bool) {
+        status = message
+        if automatic {
+            let alert = UIAlertController(title: "自動備份沒有成功", message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "好", style: .default))
+            Presenter.present(alert)
         }
     }
 
@@ -264,9 +322,11 @@ final class BackupManager: ObservableObject {
 /// 設定裡的「備份」
 struct BackupSection: View {
     @ObservedObject private var backup = BackupManager.shared
+    @ObservedObject private var drive = GoogleDrive.shared
     @State private var picking = false
 
     var body: some View {
+        GoogleDriveSection()
         Section {
             Button {
                 picking = true
@@ -277,13 +337,13 @@ struct BackupSection: View {
                     Text(backup.folderName ?? "還沒選").foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            if backup.folderName != nil {
+            if backup.folderName != nil, !drive.connected {
                 Toggle("每天自動備份一次", isOn: $backup.auto)
                 Button {
-                    backup.backupNow()
+                    backup.backupNow(toFolder: true)
                 } label: {
                     HStack {
-                        Label("立即備份", systemImage: "arrow.up.doc")
+                        Label("立即備份到這個資料夾", systemImage: "arrow.up.doc")
                         if backup.running { Spacer(); ProgressView() }
                     }
                 }
@@ -309,7 +369,7 @@ struct BackupSection: View {
                 Button("不要備份到這個資料夾", role: .destructive) { backup.clearFolder() }
             }
         } header: {
-            Text("備份")
+            Text(drive.connected ? "備案：放進「檔案」裡的資料夾（已連上 Google 時不用）" : "備案：放進「檔案」裡的資料夾")
         } footer: {
             Text("在「檔案」選 Google 雲端硬碟裡的一個資料夾（要先裝 Google 雲端硬碟 App，並在「檔案」的位置打開它）。每次把整個筆記軟體的資料壓成一個 zip 放進去，Google 雲端硬碟會自己上傳；那個資料夾只留最近 \(BackupManager.keep) 份。要還原：把 zip 下載回來解壓，放回「我的 iPad／筆記軟體」。")
         }

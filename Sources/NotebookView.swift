@@ -9367,8 +9367,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return (text as NSString).length
     }
 
-    private func cutWithStroke(_ pts: [CGPoint]) {
-        guard !readOnly, pts.count >= 2 else { return }
+    private func cutWithStroke(_ raw: [CGPoint]) {
+        guard !readOnly, raw.count >= 2 else { return }
+        // 劃得快時點很稀：每 4 點補一個，才不會整個跳過方塊
+        var pts: [CGPoint] = [raw[0]]
+        for q in raw.dropFirst() {
+            let p0 = pts[pts.count - 1]
+            let n = Int(hypot(q.x - p0.x, q.y - p0.y) / 4)
+            if n > 1 { for k in 1 ..< n { let t = CGFloat(k) / CGFloat(n); pts.append(CGPoint(x: p0.x + (q.x - p0.x) * t, y: p0.y + (q.y - p0.y) * t)) } }
+            pts.append(q)
+        }
         var cuts: [(UUID, UUID, [String])] = []
         for pv in pageViews.values {
             for tv in pv.textViews.values where !tv.isHidden && !tv.box.isMarkdownPage && tv.box.url == nil && tv.box.jump == nil

@@ -127,8 +127,16 @@
 - 匯出、縮圖裡的便利貼：展開會擋到課本（看那一塊的像素＋PDF 的字）、筆跡、其他方塊、圖片就畫成小圖示。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
-## 7. 目前狀態（2026-12-05）
+## 7. 目前狀態（2026-12-09）
 
+- **v12.17.12 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.12.ipa`**（含 v12.17.11，沒單獨給使用者裝）：
+  - YouTube（`Video.swift`）：貼上 YouTube 連結 → 影片卡片（`ImageBox.url`，oEmbed 標題縮圖）；點卡片 → 浮動播放視窗（WKWebView 直接載 youtube-nocookie embed＋Referer `https://com.yuan.noteapp/`；拖上面一條移動、右下角拉大小；記住秒數 `videoTime.<id>`；⏱ 插時間戳記方塊 `youtu.be/ID?t=`，點了跳秒；不能嵌入的錯誤碼 101/150/152/153 → 開 YouTube App）。CI 的雲端機器被 YouTube 要求登入（機房 IP），播放只能實機測。
+  - Google 雲端硬碟直連（`GoogleDrive.swift`）：ASWebAuthenticationSession＋PKCE、drive.file、refresh token 放鑰匙圈；設定裡貼用戶端 ID（iOS 類型，bundle `com.yuan.noteapp`；回呼 scheme＝倒過來的用戶端 ID）；建「筆記軟體備份」資料夾、resumable＋背景 URLSession 上傳、留 7 份。**使用者還沒建 Google Cloud 專案、還沒給用戶端 ID**；「檔案」資料夾方式是備案。
+  - 捷徑標連結種類：claude.ai/chat＝Claude 對話（實測會開 App 原對話）、/share＝分享副本（唯讀，貼上時跳提示）、/project；ChatGPT /c、/share。
+  - 白板縮放放手閃回舊畫面：`endPinchTogether` 把歸位、重排、finishZoom 包在同一個 CATransaction（以前歸位是最外層交易、先送上螢幕）。場景 `pinchjump`（放手後 7 格差 0）。實機要確認。
+  - 文字切割（`TextSplit.swift`）：工具列「切割」選單（游標處、每一段、每個標題、切完自動連線開關 `splitAutoLink`）；筆盒割刀 `PenSelection.cutter`（Pencil 橫劃過方塊，找最近的安全行間；不切表格、$$、```）；套索「合成一塊」；一步復原 `restoreTextsAndLinks`。拉點連線時文字工具列藏起來。
+  - 便利貼鈕改開關（`toggleSticky`，`TextBox.lookBeforeSticky` 記原本外框）；「收起來」另一顆，只有便利貼時出現。
+  - 圖片吸附（`ImageSnap.swift`）：拖圖片靠近別張上下緣 → 同寬接上、左右緣 → 同高接上（藍色預覽框，畫面 40 點內）；其他時候對齊線（粉紅細線）；接上自動成一組 `ImageBox.groupID`（拖、縮放整組一起，選取時藍綠虛線框住整組；工具列「拆開」；複製整組；刪除只刪那張；**搬到別頁、拷貝到剪貼簿還是只有那張**）；套索「排成一欄／一列」；白板設定：吸附開關、縫（`imageSnapGap`）。放大後重新解碼不糊。場景 `imagesnap`、`textsplit`、`video`。
 - **v12.17.10 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.10.ipa`**（使用者因為圓盤問題退回過舊版，可能沒裝過 12.17.8、12.17.9）：
   - 圓盤（使用者：很難壓出來、滑不到「貼上」）：碰到時不再看面積（只看 Pencil 寫字中／放開 0.45 秒內）；`palmRadius` 40 → 60；圓盤開著時認定手掌就直接收起來（以前是停止跟手、放開不執行＝滑不動）。
   - 貼 AI 回覆的表格：`HTMLListText.convert` 也處理 `<table>` → Markdown `|` 表格（`markdownTable`）；`hasMarkdownTable` 有表格 → 圓盤「貼上」新增的方塊是 Markdown（固定寬度）、貼進現有方塊會打開 Markdown（`TextBoxView.turnOnMarkdown`）。AI「拷貝」鈕給的 Markdown 原文也一樣。

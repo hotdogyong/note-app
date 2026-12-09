@@ -606,6 +606,12 @@ final class LinkBar: UIView {
 
     private let textButton = UIButton(type: .system)
     static let presets = ["範例", "例如", "因為", "所以", "推導", "證明", "定義", "比較", "注意", "應用", "⇒", "⇔"]
+    /// 常用字的固定顏色（v12.17.33，使用者：「範例」這種要有固定顏色、預設直線）
+    static let presetColors: [String: [Double]] = [
+        "範例": [0.33, 0.62, 1.0], "例如": [0.20, 0.72, 0.70], "因為": [0.95, 0.60, 0.20], "所以": [0.95, 0.60, 0.20],
+        "推導": [0.65, 0.45, 0.95], "證明": [0.35, 0.78, 0.40], "定義": [0.95, 0.80, 0.25], "比較": [0.95, 0.45, 0.70],
+        "注意": [0.95, 0.30, 0.30], "應用": [0.30, 0.75, 0.95]
+    ]
     static let sizes: [(String, Double?)] = [("小", 10), ("中（預設）", nil), ("大", 17), ("特大", 22)]
 
     /// 第一顆的顏色跟著線；字的選單（常用、最近用過、自己輸入、大小、拿掉）
@@ -614,7 +620,9 @@ final class LinkBar: UIView {
         textButton.tintColor = (link.label ?? link.trunkLabel)?.isEmpty == false ? .systemYellow : .white
         let recent = LinkLabelRecent.list.filter { !Self.presets.contains($0) }
         func put(_ t: String) -> UIAction {
-            UIAction(title: t) { [weak host] _ in host?.setSelectedLinkLabel(t) }
+            UIAction(title: t, image: Self.presetColors[t].map { c in
+                UIImage(systemName: "circle.fill")?.withTintColor(UIColor(red: c[0], green: c[1], blue: c[2], alpha: 1), renderingMode: .alwaysOriginal)
+            } ?? nil) { [weak host] _ in host?.setSelectedLinkLabel(t, preset: true) }
         }
         var children: [UIMenuElement] = [
             UIAction(title: "自己輸入…", image: UIImage(systemName: "keyboard")) { [weak host] _ in host?.editSelectedLinkLabel() }

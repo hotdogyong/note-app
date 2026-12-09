@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: 12.17.14
+    MARKETING_VERSION: 12.17.15
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGNING_ALLOWED: "NO"
 targets:
@@ -17,6 +17,8 @@ targets:
     sources:
       - Sources
       - Resources
+      - path: tools/voice_terms.txt              # 語音預設詞庫（v12.17.15）
+        buildPhase: resources
     scheme: {}
     info:
       path: Support/Info.plist

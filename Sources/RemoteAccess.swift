@@ -379,6 +379,19 @@ enum RemoteAPI {
                 return .json(try await ocr(parts[1], query: r.query))
             case ("GET", 3) where parts[0] == "notebooks" && parts[2] == "measure":
                 return .json(try await measure(parts[1], query: r.query))
+            case ("GET", 2) where parts == ["voice", "words"]:
+                return .json(["text": VoiceWords.text, "mathLaTeX": SpokenMath.enabled])
+            case ("PUT", 2) where parts == ["voice", "words"]:
+                // v12.17.15：Claude 幫使用者改語音詞庫：{text}（整份換掉）、{add: [行]}、{remove: [行]}、{mathLaTeX: true/false}
+                var done: [String: Any] = [:]
+                if let t = body["text"] as? String { VoiceWords.text = t; done["replaced"] = true }
+                if let a = body["add"] as? [String] { done["added"] = VoiceWords.add(a) }
+                if let r = body["remove"] as? [String] { done["removed"] = VoiceWords.remove(r) }
+                if let m = body["mathLaTeX"] as? Bool { SpokenMath.enabled = m; done["mathLaTeX"] = m }
+                guard !done.isEmpty else { throw RemoteError(400, "要有 text、add、remove 或 mathLaTeX") }
+                access.note("改了語音詞庫")
+                done["lines"] = VoiceWords.text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count
+                return .json(done)
             case ("GET", 1) where parts[0] == "search":
                 return .json(try search(r.query))
             case ("POST", 1) where parts[0] == "open":

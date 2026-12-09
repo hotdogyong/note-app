@@ -21,6 +21,7 @@ iPad：首頁 → 設定 →「讓 Claude 連進來」打開，看配對碼。iP
   python3 tools/noteapp.py search <字>                          所有筆記本找字
   python3 tools/noteapp.py open <筆記本> [--page 3] [--rect x,y,w,h]   iPad 打開、跳過去
   python3 tools/noteapp.py ocr <筆記本> [--page 3] [--x --y --w --h]   手寫變文字
+  python3 tools/noteapp.py voice [--add 詞 …] [--remove 行 …]    語音詞庫：看、加詞（「聽錯 → 正確」也可以）、拿掉
   python3 tools/noteapp.py raw GET /notebooks                   直接呼叫 API
 
 <筆記本> 可以是編號、完整名稱、名稱的一部分（只有一本符合時），或 current（iPad 現在開著的那本）。
@@ -219,6 +220,7 @@ def main():
     p = sub.add_parser("ocr"); p.add_argument("notebook"); p.add_argument("--page")
     for k in ("x", "y", "w", "h"):
         p.add_argument("--" + k, type=float)
+    p = sub.add_parser("voice"); p.add_argument("--add", nargs="+"); p.add_argument("--remove", nargs="+")
     p = sub.add_parser("raw"); p.add_argument("method"); p.add_argument("path"); p.add_argument("json", nargs="?")
     a = ap.parse_args()
 
@@ -306,6 +308,19 @@ def main():
             v = getattr(a, k)
             if v is not None: body[k] = v
         out(*call("POST", "/notebooks/%s/images" % nb(a.notebook), body))
+    elif a.cmd == "voice":
+        body = {}
+        if a.add: body["add"] = a.add
+        if a.remove: body["remove"] = a.remove
+        if body:
+            out(*call("PUT", "/voice/words", body))
+        else:
+            status, data = call("GET", "/voice/words")
+            if isinstance(data, dict) and "text" in data:
+                print(data["text"])
+                print("\n（數學式自動轉 LaTeX：%s）" % ("開" if data.get("mathLaTeX") else "關"))
+            else:
+                out(status, data)
     elif a.cmd == "search":
         q = {"q": a.q}
         if a.limit: q["limit"] = a.limit

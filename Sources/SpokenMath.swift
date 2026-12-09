@@ -1,0 +1,359 @@
+import Foundation
+
+/// 口述數學式轉 LaTeX（v12.17.15；使用者同意）：語音定稿的一句裡，找出數學的那幾段，用規則轉成 $…$，其他中文照留。
+/// 例：「x 平方加 y 平方」→ $x^{2} + y^{2}$；「E 等於 q 除以四 pi epsilon 零 r 平方」→ $E = \frac{q}{4 \pi \epsilon_{0} r^{2}}$。
+/// 原則：不確定就不轉（這一段至少要有一個英文字母、希臘字母或阿拉伯數字，加上運算；整段要能完整解析）。
+enum SpokenMath {
+    static let key = "voiceMathLaTeX"
+    static var enabled: Bool {
+        get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+
+    enum Tok: Equatable {
+        case operand(String, strong: Bool)   // LaTeX；strong＝英文字母、希臘字母（不是中文數字）
+        case num(String, ascii: Bool)
+        case op(String)          // = + - \times \cdot
+        case div                 // 除以
+        case over                // 分之
+        case pow(String)         // 平方、立方、²
+        case ofWord              // 的
+        case powWord             // 次方
+        case sub                 // 下標
+        case pre(String)         // \sqrt、\vec、負號、\sin…
+        case integral            // 積分
+        case from, to            // 從、到
+        case wrt                 // 對
+        case diff(Bool)          // 微分／偏微分
+        case space
+        case other
+    }
+
+    private struct Piece { var tok: Tok; var start: Int; var end: Int }
+
+    private static let greek = ["alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta",
+                                "iota", "kappa", "lambda", "mu", "nu", "xi", "pi", "rho", "sigma", "tau", "phi",
+                                "varphi", "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi",
+                                "Sigma", "Phi", "Psi", "Omega"]
+    private static let functions = ["sin", "cos", "tan", "cot", "sec", "csc", "exp", "ln", "log", "sinh", "cosh", "tanh"]
+
+    /// 中文、符號的詞（長的先比）
+    private static let words: [(String, Tok)] = {
+        var w: [(String, Tok)] = [
+            ("等於", .op("=")), ("加上", .op("+")), ("加", .op("+")), ("減掉", .op("-")), ("減去", .op("-")), ("減", .op("-")),
+            ("乘以", .op("\\times")), ("乘上", .op("\\times")), ("乘", .op("\\times")), ("點積", .op("\\cdot")),
+            ("內積", .op("\\cdot")), ("叉積", .op("\\times")), ("除以", .div), ("分之", .over),
+            ("平方", .pow("2")), ("立方", .pow("3")), ("次方", .powWord), ("的", .ofWord), ("下標", .sub),
+            ("根號", .pre("\\sqrt")), ("向量", .pre("\\vec")), ("負", .pre("-")), ("積分", .integral),
+            ("從", .from), ("到", .to), ("對", .wrt), ("偏微分", .diff(true)), ("微分", .diff(false)),
+            ("無限大", .operand("\\infty", strong: true)), ("無窮大", .operand("\\infty", strong: true)),
+            ("=", .op("=")), ("+", .op("+")), ("-", .op("-")), ("−", .op("-")), ("×", .op("\\times")), ("*", .op("\\times")),
+            ("·", .op("\\cdot")), ("/", .div), ("÷", .div), ("²", .pow("2")), ("³", .pow("3")), ("∞", .operand("\\infty", strong: true)),
+            ("ℏ", .operand("\\hbar", strong: true)),
+        ]
+        let names: [(String, String)] = [
+            ("阿爾法", "alpha"), ("阿法", "alpha"), ("貝塔", "beta"), ("伽瑪", "gamma"), ("伽馬", "gamma"), ("嘎瑪", "gamma"),
+            ("德爾塔", "delta"), ("得爾塔", "delta"), ("艾普西隆", "epsilon"), ("伊普西隆", "epsilon"), ("埃普西隆", "epsilon"),
+            ("西塔", "theta"), ("希塔", "theta"), ("拉姆達", "lambda"), ("蘭姆達", "lambda"), ("蘭布達", "lambda"),
+            ("繆", "mu"), ("謬", "mu"), ("派", "pi"), ("西格瑪", "sigma"), ("斐", "phi"), ("普賽", "psi"), ("普西", "psi"),
+            ("歐米伽", "omega"), ("歐米加", "omega"), ("歐美嘎", "omega"),
+            ("α", "alpha"), ("β", "beta"), ("γ", "gamma"), ("δ", "delta"), ("ε", "epsilon"), ("θ", "theta"), ("λ", "lambda"),
+            ("μ", "mu"), ("π", "pi"), ("σ", "sigma"), ("φ", "phi"), ("ψ", "psi"), ("ω", "omega"), ("Δ", "Delta"),
+            ("Ω", "Omega"), ("Φ", "Phi"), ("Ψ", "Psi"), ("Σ", "Sigma"),
+        ]
+        for (k, v) in names { w.append((k, .operand("\\" + v, strong: true))) }
+        return w.sorted { $0.0.count > $1.0.count }
+    }()
+
+    private static let cnDigits: [Character: Int] = ["零": 0, "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5,
+                                                    "六": 6, "七": 7, "八": 8, "九": 9]
+
+    private static func cnNumber(_ s: [Character]) -> String {
+        if let i = s.firstIndex(of: "十") {
+            let tens = i == 0 ? 1 : (cnDigits[s[i - 1]] ?? 1)
+            let ones = i + 1 < s.count ? (cnDigits[s[i + 1]] ?? 0) : 0
+            return String(tens * 10 + ones)
+        }
+        return s.compactMap { cnDigits[$0] }.map(String.init).joined()
+    }
+
+    private static func lex(_ c: [Character]) -> [Piece] {
+        var out: [Piece] = []
+        var i = 0
+        let n = c.count
+        func isLetter(_ ch: Character) -> Bool { ch.isASCII && ch.isLetter }
+        outer: while i < n {
+            let ch = c[i]
+            if ch == " " || ch == "\u{3000}" {
+                var j = i
+                while j < n, c[j] == " " || c[j] == "\u{3000}" { j += 1 }
+                out.append(Piece(tok: .space, start: i, end: j)); i = j; continue
+            }
+            if ch.isASCII && ch.isNumber {
+                var j = i
+                while j < n, (c[j].isASCII && c[j].isNumber) || (c[j] == "." && j + 1 < n && c[j + 1].isNumber) { j += 1 }
+                out.append(Piece(tok: .num(String(c[i..<j]), ascii: true), start: i, end: j)); i = j; continue
+            }
+            if isLetter(ch) {
+                var j = i
+                while j < n, isLetter(c[j]) { j += 1 }
+                var word = String(c[i..<j])
+                var end = j
+                // h bar → ℏ
+                if word.lowercased() == "h" {
+                    var k = j
+                    while k < n, c[k] == " " { k += 1 }
+                    if k + 3 <= n, String(c[k..<(k + 3)]).lowercased() == "bar", !(k + 3 < n && isLetter(c[k + 3])) {
+                        word = "hbar"; end = k + 3
+                    }
+                }
+                let tok: Tok
+                if word.lowercased() == "hbar" {
+                    tok = .operand("\\hbar", strong: true)
+                } else if greek.contains(word) {
+                    tok = .operand("\\" + word, strong: true)
+                } else if greek.contains(word.lowercased()) {
+                    tok = .operand("\\" + word.lowercased(), strong: true)
+                } else if functions.contains(word.lowercased()) {
+                    tok = .pre("\\" + word.lowercased())
+                } else if word.count <= 3 {
+                    tok = .operand(word, strong: true)
+                } else {
+                    tok = .other                          // 長的英文字（Lagrangian 這種）不當成數學
+                }
+                out.append(Piece(tok: tok, start: i, end: end)); i = end; continue
+            }
+            for (w, tok) in words {
+                let wc = Array(w)
+                if i + wc.count <= n, Array(c[i..<(i + wc.count)]) == wc {
+                    out.append(Piece(tok: tok, start: i, end: i + wc.count)); i += wc.count; continue outer
+                }
+            }
+            if cnDigits[ch] != nil || ch == "十" {
+                var j = i
+                while j < n, cnDigits[c[j]] != nil || c[j] == "十" { j += 1 }
+                // 「分之」前後、「零」這種都算；「一個」「十分」這種詞照樣切出來，靠後面的檢查擋掉
+                out.append(Piece(tok: .num(cnNumber(Array(c[i..<j])), ascii: false), start: i, end: j)); i = j; continue
+            }
+            out.append(Piece(tok: .other, start: i, end: i + 1)); i += 1
+        }
+        return out
+    }
+
+    /// 一句話：數學的那幾段換成 $…$
+    static func convert(_ text: String) -> String {
+        guard !text.contains("$") else { return text }       // 已經有數學式就不動
+        let chars = Array(text)
+        let pieces = lex(chars)
+        var result = ""
+        var cursor = 0
+        var i = 0
+        while i < pieces.count {
+            guard pieces[i].tok != .other else { i += 1; continue }
+            var j = i
+            while j < pieces.count, pieces[j].tok != .other { j += 1 }
+            if let found = trySegment(Array(pieces[i..<j])) {
+                result += String(chars[cursor..<found.0])
+                result += "$" + found.2 + "$"
+                cursor = found.1
+            }
+            i = j
+        }
+        result += String(chars[cursor...])
+        return result
+    }
+
+    private static func isLeadJunk(_ t: Tok) -> Bool {
+        switch t {
+        case .op, .div, .over, .pow, .ofWord, .powWord, .sub, .from, .to, .wrt, .diff, .space: return true
+        default: return false
+        }
+    }
+
+    private static func isTailJunk(_ t: Tok) -> Bool {
+        switch t {
+        case .op, .div, .over, .ofWord, .sub, .from, .to, .wrt, .pre, .integral, .space: return true
+        default: return false
+        }
+    }
+
+    private static func trySegment(_ seg: [Piece]) -> (Int, Int, String)? {
+        var s = seg
+        while let f = s.first, isLeadJunk(f.tok) { s.removeFirst() }
+        while let l = s.last, isTailJunk(l.tok) { s.removeLast() }
+        let toks = s.map { $0.tok }.filter { $0 != .space }
+        guard toks.count >= 2, let a = s.first?.start, let b = s.last?.end else { return nil }
+        let strong = toks.contains { t in
+            if case .operand(_, let st) = t { return st }
+            if case .num(_, let ascii) = t { return ascii }
+            return false
+        }
+        let operation = toks.contains { t in
+            switch t {
+            case .operand, .num, .space, .other: return false
+            default: return true
+            }
+        }
+        guard strong, operation else { return nil }
+        var parser = Parser(toks: toks)
+        guard let latex = parser.expr(), parser.p == toks.count else { return nil }
+        return (a, b, latex)
+    }
+
+    private struct Parser {
+        let toks: [Tok]
+        var p = 0
+        init(toks: [Tok]) { self.toks = toks }
+
+        var peek: Tok? { p < toks.count ? toks[p] : nil }
+
+        mutating func expr() -> String? {
+            guard var s = term() else { return nil }
+            while case .op(let o)? = peek, o == "=" || o == "+" || o == "-" {
+                p += 1
+                guard let t = term() else { return nil }
+                s += " \(o) " + t
+            }
+            return s
+        }
+
+        mutating func term() -> String? {
+            var parts: [String] = []
+            while let t = peek {
+                switch t {
+                case .op(let o) where o == "\\times" || o == "\\cdot":
+                    guard !parts.isEmpty else { return nil }
+                    p += 1
+                    guard let f = factor() else { return nil }
+                    parts.append(o)
+                    parts.append(f)
+                case .div:
+                    guard !parts.isEmpty else { return nil }
+                    p += 1
+                    guard let d = term() else { return nil }
+                    return "\\frac{\(parts.joined(separator: " "))}{\(d)}"
+                case .over:
+                    // 「B 分之 A」：分母是前面的，分子是後面一個因子
+                    guard !parts.isEmpty else { return nil }
+                    p += 1
+                    guard let num = factor() else { return nil }
+                    parts = ["\\frac{\(num)}{\(parts.joined(separator: " "))}"]
+                default:
+                    let save = p
+                    guard let f = factor() else {
+                        p = save
+                        return parts.isEmpty ? nil : parts.joined(separator: " ")
+                    }
+                    parts.append(f)
+                }
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: " ")
+        }
+
+        static func sup(_ base: String, _ e: String) -> String {
+            base.contains("^") ? "{\(base)}^{\(e)}" : "\(base)^{\(e)}"
+        }
+
+        mutating func factor() -> String? {
+            guard let t = peek else { return nil }
+            var base: String
+            switch t {
+            case .pre(let c):
+                p += 1
+                guard let f = factor() else { return nil }
+                switch c {
+                case "-": return "-" + f
+                case "\\sqrt": return "\\sqrt{\(f)}"
+                case "\\vec": return "\\vec{\(f)}"
+                default: return "\(c) \(f)"
+                }
+            case .integral:
+                p += 1
+                var s = "\\int"
+                if peek == .from {
+                    p += 1
+                    guard let a = expr(), peek == .to else { return nil }
+                    p += 1
+                    guard let b = factor() else { return nil }
+                    s += "_{\(a)}^{\(b)}"
+                }
+                return s
+            case .operand(let s, _):
+                p += 1
+                base = s
+                if s.hasPrefix("\\"), SpokenMath.greek.contains(String(s.dropFirst())), case .num(let d, _)? = peek {
+                    p += 1
+                    base += "_{\(d)}"                       // epsilon 零 → \epsilon_{0}
+                }
+            case .num(let d, _):
+                p += 1
+                base = d
+            default:
+                return nil
+            }
+            while let t = peek {
+                switch t {
+                case .pow(let e):
+                    p += 1
+                    base = Self.sup(base, e)
+                case .sub:
+                    p += 1
+                    guard let f = factor() else { return nil }
+                    base += "_{\(f)}"
+                case .ofWord:
+                    let save = p
+                    p += 1
+                    if case .pow(let e)? = peek {               // x 的平方
+                        p += 1
+                        base = Self.sup(base, e)
+                        continue
+                    }
+                    if let e = expr(), peek == .powWord {       // e 的 i k x 次方
+                        p += 1
+                        base = Self.sup(base, e)
+                        continue
+                    }
+                    p = save
+                    return base
+                case .num(let d, _) where p + 1 < toks.count && toks[p + 1] == .powWord:
+                    p += 2
+                    base = Self.sup(base, d)                    // x 三次方
+                case .wrt:
+                    let save = p
+                    p += 1
+                    if case .operand(let v, _)? = peek {
+                        p += 1
+                        if case .diff(let partial)? = peek {
+                            p += 1
+                            base = partial ? "\\frac{\\partial \(base)}{\\partial \(v)}" : "\\frac{d \(base)}{d \(v)}"
+                            continue
+                        }
+                    }
+                    p = save
+                    return base
+                default:
+                    return base
+                }
+            }
+            return base
+        }
+    }
+
+    /// 自動測試（場景 voicemath）用的一串假的辨識結果
+    static let samples = [
+        "x 平方加 y 平方",
+        "E 等於 q 除以四 pi epsilon 零 r 平方",
+        "所以 F 等於 m a",
+        "波函數是 e 的 i k x 次方",
+        "動能等於二分之一 m v 平方",
+        "H 等於 p 平方除以二 m 加 V",
+        "f 對 x 偏微分",
+        "積分從 0 到無限大 e 的負 x 次方 d x",
+        "h bar 乘以 omega",
+        "E等於q除以4πε0r平方",
+        "這一題的答案是第三個",
+        "電場的方向向外",
+        "x 的值要先求",
+        "Lagrangian 等於 T 減 V",
+    ]
+}

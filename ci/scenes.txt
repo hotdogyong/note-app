@@ -1,4 +1,3 @@
 board
+voicemath
 pastehtml
-cutmd
-pastetable

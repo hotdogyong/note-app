@@ -33,7 +33,8 @@ final class VoiceInput {
     private var recognizer: SFSpeechRecognizer?
     private var recognitionTask: SFSpeechRecognitionTask?
 
-    /// 物理常用詞（舊的辨識器用來提高辨識率；新的之後再看要不要加）
+    /// 英文的物理常用詞（新舊辨識器都當提示，v12.17.15 確認新的 SpeechTranscriber 也有吃 contextualStrings）。
+    /// 中文的譯名、常用詞改放在預設詞庫 tools/voice_terms.txt（第一次啟動合併進使用者的詞庫，VoiceWords.ensureDefaults）
     static let terms = [
         "Griffiths", "Jackson", "Goldstein", "Sakurai", "Lagrangian", "Hamiltonian", "eigenvalue", "eigenstate",
         "eigenvector", "divergence", "curl", "gradient", "Laplacian", "Maxwell", "Schrödinger", "Heisenberg",
@@ -41,8 +42,6 @@ final class VoiceInput {
         "harmonic oscillator", "angular momentum", "spin", "operator", "commutator", "perturbation", "WKB",
         "Lorentz", "tensor", "entropy", "partition function", "Boltzmann", "Fermi", "Bose", "dipole",
         "electric field", "magnetic field", "potential", "wave function", "Hilbert space", "matrix", "vector",
-        "高斯定律", "安培定律", "法拉第", "電位", "電場", "磁場", "電通量", "邊界條件", "特徵值", "角動量",
-        "微擾", "簡諧振子", "拉格朗日", "漢米爾頓", "薛丁格", "傅立葉", "勒壤得", "配分函數", "熵",
     ]
 
     // MARK: 開始、結束
@@ -396,8 +395,60 @@ enum VoiceWords {
     static let key = "voiceDictionary"
 
     static var text: String {
-        get { UserDefaults.standard.string(forKey: key) ?? "" }
+        get {
+            ensureDefaults()
+            return UserDefaults.standard.string(forKey: key) ?? ""
+        }
         set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+
+    /// 預設詞庫的版本（tools/voice_terms.txt 改了要加一，才會再合併一次）
+    static let defaultsVersion = 1
+    static let defaultsKey = "voiceDefaultsMerged"
+
+    /// 第一次（或預設詞庫改版）：把預設詞庫合併進使用者的詞庫：不重複、保留他自己加的
+    static func ensureDefaults() {
+        let d = UserDefaults.standard
+        guard d.integer(forKey: defaultsKey) < defaultsVersion else { return }
+        guard let url = Bundle.main.url(forResource: "voice_terms", withExtension: "txt"),
+              let def = try? String(contentsOf: url, encoding: .utf8) else { return }
+        d.set(merged(user: d.string(forKey: key) ?? "", defaults: def), forKey: key)
+        d.set(defaultsVersion, forKey: defaultsKey)
+    }
+
+    static func merged(user: String, defaults: String) -> String {
+        let mine = user.trimmingCharacters(in: .whitespacesAndNewlines)
+        var have = Set(mine.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+        var add: [String] = []
+        for raw in defaults.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { add.append(line); continue }
+            if have.insert(line).inserted { add.append(line) }
+        }
+        let extra = add.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        if mine.isEmpty { return extra }
+        return mine + "\n\n" + extra
+    }
+
+    /// Claude 連線加詞（不重複）／拿掉某幾行
+    static func add(_ lines: [String]) -> Int {
+        var t = text
+        var have = Set(t.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) })
+        var n = 0
+        for l in lines.map({ $0.trimmingCharacters(in: .whitespaces) }) where !l.isEmpty && have.insert(l).inserted {
+            t += (t.isEmpty || t.hasSuffix("\n") ? "" : "\n") + l
+            n += 1
+        }
+        text = t
+        return n
+    }
+
+    static func remove(_ lines: [String]) -> Int {
+        let gone = Set(lines.map { $0.trimmingCharacters(in: .whitespaces) })
+        let before = text.components(separatedBy: "\n")
+        let after = before.filter { !gone.contains($0.trimmingCharacters(in: .whitespaces)) }
+        text = after.joined(separator: "\n")
+        return before.count - after.count
     }
 
     private static func lines() -> [String] {
@@ -443,6 +494,7 @@ enum VoiceWords {
             t = t.trimmingCharacters(in: .whitespaces)
         }
         t = t.replacingOccurrences(of: "。", with: "，")
+        if SpokenMath.enabled { t = SpokenMath.convert(t) }      // 口述的數學式轉 LaTeX（v12.17.15）
         return t
     }
 }
@@ -450,11 +502,14 @@ enum VoiceWords {
 /// 詞庫的編輯畫面
 struct VoiceWordsSheet: View {
     @State private var text = VoiceWords.text
+    @AppStorage(SpokenMath.key) private var mathOn = true
     let close: () -> Void
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 10) {
+                Toggle("數學式自動轉 LaTeX（「x 平方加 y 平方」→ $x^2+y^2$）", isOn: $mathOn)
+                    .font(.callout)
                 Text("一行一個。只寫一個詞：提醒辨識器這個詞常出現。寫「聽錯的 → 正確的」：辨識出來後自動改掉（最確實）。")
                     .font(.callout)
                     .foregroundStyle(.secondary)

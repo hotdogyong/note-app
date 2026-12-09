@@ -89,8 +89,9 @@ enum VoicePolish {
     /// 「呃」「嗯」整句拿掉（筆記裡不會用到這兩個字），再處理改口
     static func dropFillers(_ s: String) -> String {
         var t = s
-        for f in ["呃，", "嗯，", "呃", "嗯"] { t = t.replacingOccurrences(of: f, with: "") }
-        t = t.replacingOccurrences(of: "，，", with: "，")
+        // 只拿掉字、留逗號（「方程呃，不對是」要留下「，不對是」給改口用），再把連續逗號併成一個
+        for f in ["呃", "嗯"] { t = t.replacingOccurrences(of: f, with: "") }
+        while t.contains("，，") { t = t.replacingOccurrences(of: "，，", with: "，") }
         t = t.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "，")))
         return selfCorrect(t)
     }

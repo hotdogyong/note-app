@@ -84,6 +84,7 @@ struct BoardSettingsPanel: View {
     let open: (BoardSettingsTarget) -> Void
     @State private var tick = 0                         // 改了設定：重畫
     @AppStorage(TextDefaults.handwritingKey) private var handwritingZone = false   // v12.15.0
+    @AppStorage(DraftDrawerState.openFullKey) private var draftOpensFull = false   // v12.17.42
 
     private var paper: PaperStyle { model.notebook.rows.first?.pages.first?.paperStyle ?? PaperStyle() }
 
@@ -126,6 +127,16 @@ struct BoardSettingsPanel: View {
                     toggleRow("新文字方塊用粗體", symbol: "bold", isOn: boldBinding)
                     Divider()
                     toggleRow("文字方塊輸入時的手寫區", symbol: "pencil.and.scribble", isOn: $handwritingZone)
+                }
+                group {
+                    // v12.17.42（使用者：從右邊拉出來的隨手記，想要直接全螢幕）
+                    toggleRow("隨手記拉出來就全螢幕", symbol: "rectangle.righthalf.inset.filled", isOn: $draftOpensFull)
+                    Text(draftOpensFull ? "從右邊緣一拉、或點右下角把手，隨手記就蓋滿整個畫面。按隨手記左上的縮小鈕可以改回一半。"
+                                        : "放手的地方就是隨手記的寬度；拉到接近左邊才全螢幕。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, 10)
                 }
                 group {
                     actionRow("加大白板（往右、往下各加一倍）", symbol: "arrow.up.left.and.arrow.down.right") {

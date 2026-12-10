@@ -1424,6 +1424,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
     static let insetX: CGFloat = 4      // 留白（頁面座標）
 
     /// 自動寬度最寬到多寬（頁面座標）：整頁扣掉左右留白，跟方塊在哪裡無關
+    static let fixedWidthLimit: CGFloat = 4000          // 拖出來的寬度最多多寬（白板）
+
     static func maxTextWidth(pageWidth: CGFloat) -> CGFloat {
         max(pageWidth - 16 - insetX * 2, 20)
     }
@@ -1693,7 +1695,10 @@ final class TextBoxView: UIView, UITextViewDelegate {
                           options: [.usesLineFragmentOrigin, .usesFontLeading],
                           attributes: [.font: Self.font(for: box, scale: 1)], context: nil)
         if let fixed = box.fixedWidth {
-            box.width = max(16, min(fixed, maxWidth))          // 拖過角：用拖出來的寬度換行
+            // 拖過角：用拖出來的寬度換行。v12.17.40（使用者：有些方塊拉不長了）：白板以前也被自動換行的 700 點卡住 →
+            // 拖出來的寬度只受真正的頁寬限制（最多 4000 點）
+            let fixedMax = max(maxWidth, min(Self.maxTextWidth(pageWidth: pageWidth), Self.fixedWidthLimit))
+            box.width = max(16, min(fixed, fixedMax))
         } else {
             box.width = min(maxWidth, ceil(measured.width) + 2)
         }
@@ -2103,7 +2108,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// 文字方塊要怎麼排（畫面上和匯出用同一套，排出來的圖片才會一樣）
     static func request(for box: TextBox, pageWidth: CGFloat) -> Request {
         let maxWidth = TextBoxView.maxTextWidth(pageWidth: pageWidth)
-        let width = box.fixedWidth.map { max(16, min($0, maxWidth)) } ?? maxWidth
+        let width = box.fixedWidth.map { max(16, min($0, max(maxWidth, TextBoxView.fixedWidthLimit))) } ?? maxWidth   // v12.17.40：拖出來的寬度不受 700 點限制
         let c = box.rgba
         let r = Int(((c.count > 0 ? c[0] : 1) * 255).rounded())
         let g = Int(((c.count > 1 ? c[1] : 1) * 255).rounded())

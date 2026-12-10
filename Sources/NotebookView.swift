@@ -4367,6 +4367,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         box.x = min(max(local.x / s, 0), max(pv.page.spec.width - 40, 0))
         box.y = min(max(local.y / s, 0), max(pv.page.spec.height - 30, 0))
         box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !pv.page.isDarkBackground)
+        // v12.17.40（使用者：圓盤貼上的文字也要照預設格式，例如框）：跟點兩下新增的一樣套「新文字方塊的框」
+        let style = TextStyleDefault.load(dark: pv.page.isDarkBackground)
+        if style.fill != nil {
+            box.fill = style.fill
+            box.fillMode = style.fillMode
+            box.shape = style.shape
+            box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
+        }
         // v12.17.10（使用者：貼 AI 回覆的表格貼不了）：有表格 → Markdown 方塊（排成表格），寬度固定、不超出頁面
         if HTMLListText.wantsMarkdown(string) {
             let k = pageScaleFactor(pv.page.spec)

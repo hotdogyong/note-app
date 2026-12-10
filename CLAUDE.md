@@ -128,7 +128,14 @@
 - 匯出、縮圖裡的便利貼：展開會擋到課本（看那一塊的像素＋PDF 的字）、筆跡、其他方塊、圖片就畫成小圖示。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
-## 7. 目前狀態（2026-12-09）
+## 7. 目前狀態（2026-12-10）
+
+- **v12.17.37 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.37.ipa`**（含 v12.17.36，沒單獨給使用者裝）：
+  - 章節分冊（`Chapters.swift`）：白板卡片 `ImageBox.chapter`（`ChapterRef`：大綱項、起訖頁 id、before／after 偏移）；`NotebookModel(meta:chapter:)` 只載那幾頁，存檔時併回大本（`Chapters.merge`），歷史快照用 `wholeNotebook`。建立：卡片工具列橘色 book.pages「做成章節分冊」、加卡片時選書後勾章（`ChapterPickView`，沒大綱輸入頁碼，PDF 目錄先併進大綱）。⋯ 選單「分冊範圍」前後加減一頁。卡片標題「書名 章名」，刪卡片不動大本。同一本在別的浮動視窗開著會先存再關掉。場景 `chapters`、`chapterpick`（全部通過）。
+  - 拖有連線的方塊：連線那邊的中線靠近（畫面 12 點）就吸成直線、畫對齊線（`textMoveSnap`）。場景 `inkmore` 最後一行。
+  - 圖釘跳過去維持現在的縮放（以前各自記插的時候的縮放，5%／71%）。
+  - PDF 頁改在背景畫（`PDFBackgroundRenderer`：自己一份 PDFDocument、NSCache 180 MB、寬度取整 128 像素）；使用者回報 716 頁的工數滑動一頓一頓。場景 `scroll716`（sim.yml 對 scroll* 多等 25 秒）：模擬器上畫 PDF 從每頁 15 ms 變 0.3 ms，但模擬器沒顯示卡、自己做的 PDF 很簡單，卡頓格數看不出差別，要實機看。
+  - 實機要測：716 頁滑動順不順（還卡的話：是一直卡還是到新的一頁才卡、有沒有手寫很多的頁）；分冊建立／打開／寫字同步／加減頁；拖連線方塊吸直；圖釘縮放。分冊開著時不要同時在大本寫字。
 
 - **v12.17.35 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.35.ipa`**：
   - 文字方塊上的筆跡跟著方塊拖（`textMovePan` → `inkFollowBegin(textInkFrame)`／`inkOnImageFollow`；便利貼不算）；`endTextSelection` 跟方塊合成一步復原、重做。

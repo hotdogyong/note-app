@@ -2687,11 +2687,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         model.save()
         Store.finishPendingSaves()
         let at = min(focusRow + 1, model.notebook.rows.count)
-        guard Store.transferRows(rows, to: model.meta.id, at: at) else {
+        guard Store.transferRows(rows, to: model.meta.id, at: model.fullRowIndex(at)) else {
             showMessage("exclamationmark.triangle", "放不進去（存檔失敗）")
             return
         }
-        model.notebook = Store.loadNotebook(model.meta.id)
+        model.reloadFromDisk()                                   // 分冊（v12.17.36）：照範圍重新拿那一段
         history.removeAllActions()
         model.canUndo = false
         model.canRedo = false
@@ -4041,15 +4041,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         case .changed:
             let t = g.translation(in: self)
             let w = pv.page.spec.width, h = pv.page.spec.height
+            let raw = (x: min(max(moveStart.x + t.x / s, 0), max(w - 20, 0)), y: min(max(moveStart.y + t.y / s, 0), max(h - 10, 0)))
+            let snapped = textMoveSnap(tv, on: pv, x: raw.x, y: raw.y)
             updateActive { box in
-                box.x = min(max(moveStart.x + t.x / s, 0), max(w - 20, 0))
-                box.y = min(max(moveStart.y + t.y / s, 0), max(h - 10, 0))
+                box.x = snapped.x
+                box.y = snapped.y
             }
             if var f = textInkStart {
                 f.x += tv.box.x - moveStart.x; f.y += tv.box.y - moveStart.y
                 inkOnImageFollow(f, commit: false)
             }
         case .ended:
+            guideLayer.path = nil
             if var f = textInkStart {
                 f.x += tv.box.x - moveStart.x; f.y += tv.box.y - moveStart.y
                 inkOnImageFollow(f, commit: true)
@@ -4057,6 +4060,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             inkOnImageCancel()
             textInkStart = nil
         default:
+            guideLayer.path = nil
             inkOnImageCancel()
             textInkStart = nil
         }
@@ -4848,6 +4852,120 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 章節分冊的卡片（v12.17.36）：大本的幾章各放一張，排成一列，放在剛剛長按的位置（或畫面中間）。一步復原
+    func placeChapterCards(for meta: NotebookMeta, _ refs: [ChapterRef], at viewPoint: CGPoint? = nil) {
+        guard isBoard, !readOnly, let pv = boardPV, !refs.isEmpty else { return }
+        let id = pv.page.id
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let vp = viewPoint ?? insertLocation ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        let local = pv.convert(vp, from: self)
+        let w = PaperRenderer.gridUnit * 7
+        let gap = PaperRenderer.gridUnit
+        var x = local.x / max(s, 0.0001) - w / 2
+        let y0 = local.y / max(s, 0.0001)
+        endTextSelection()
+        dismissShapeEditor()
+        endImageSelection()
+        let before = model.images(of: id)
+        var added: [ImageBox] = []
+        for ref in refs {
+            let caption = Chapters.caption(meta, ref)
+            let image = CardCover.image(for: meta, caption: caption, chapter: ref)
+            guard let file = Store.saveImage(image, pageID: id) else { continue }
+            let h = w * image.size.height / max(image.size.width, 1)
+            var box = ImageBox(file: file)
+            box.width = w
+            box.height = h
+            box.link = meta.id
+            box.chapter = ref
+            box.caption = caption
+            box.x = min(max(x, 0), max(pv.page.spec.width - w, 0))
+            box.y = min(max(y0 - h / 2, 0), max(pv.page.spec.height - h, 0))
+            added.append(box)
+            x += w + gap
+        }
+        guard !added.isEmpty else { return }
+        model.setImages(before + added, pageID: id)
+        pv.syncImages(model.images(of: id))
+        history.registerUndo(withTarget: self) { notebook in
+            notebook.restoreImages(pageID: id, to: before)
+        }
+        showMessage("book.pages", added.count == 1 ? "放了「\(added[0].caption ?? "")」：只會打開這一章，寫的東西就寫在大本裡"
+                                                   : "放了 \(added.count) 本分冊：每本只打開那一章，寫的東西都寫在大本裡")
+    }
+
+    /// 選取中的卡片 →「做成章節分冊」：選章之後在旁邊放分冊的卡片（原本的卡片留著）
+    func makeChapterFromCard() {
+        guard let box = imageEditor?.box, let link = box.link,
+              let meta = Store.libraryCache.notebooks.first(where: { $0.id == link && $0.deletedAt == nil }) else { return }
+        guard Store.loadNotebook(meta.id).board != true else {
+            showMessage("rectangle.dashed", "白板沒有章節，不能做成分冊")
+            return
+        }
+        let s = boardPV.map { $0.bounds.width / max($0.page.spec.width, 1) } ?? 1
+        let right = boardPV.map { convert(CGPoint(x: (box.x + box.width * 1.5 + PaperRenderer.gridUnit) * s, y: (box.y + box.height / 2) * s), from: $0) }
+        endImageSelection()
+        model.chapterPick = ChapterPickRequest(meta: meta, at: right)
+    }
+
+    /// 分冊：大本在別的地方改過，照範圍重新拿那一段、重排
+    func reloadChapter() {
+        guard model.chapter != nil else { return }
+        flushAll()
+        model.reloadFromDisk()
+        history.removeAllActions()
+        rebuild()
+        layoutDocument()
+    }
+
+    /// 自動測試：直接改某一頁的文字方塊
+    func selfTestSetTexts(_ texts: [TextBox], pageID: UUID) {
+        model.setTexts(texts, pageID: pageID)
+        pageViews[pageID]?.syncTexts(texts)
+    }
+
+    /// 分冊視窗的 ⋯「前面多一頁」等（v12.17.36）：存好、換範圍、整份重排（復原紀錄清掉）
+    func adjustChapter(before db: Int, after da: Int) {
+        guard model.chapter != nil else { return }
+        endTextSelection()
+        dismissShapeEditor()
+        endImageSelection()
+        flushAll()
+        let keep = model.currentPageID
+        guard model.adjustChapter(before: db, after: da) else {
+            showMessage("book.pages", db + da < 0 ? "只剩一頁了，不能再少" : "已經到大本的頭（或尾）了")
+            return
+        }
+        history.removeAllActions()
+        model.canUndo = false
+        model.canRedo = false
+        rebuild()
+        layoutDocument()
+        let rows = model.notebook.rows
+        if let k = keep, let r = rows.firstIndex(where: { $0.pages.contains { $0.id == k } }) { jump(toRow: r, page: 0) }
+        else { jump(toRow: db > 0 ? 0 : max(rows.count - 1, 0), page: 0) }
+        if let ref = model.chapter {
+            showMessage("book.pages", Chapters.describe(ref, in: Store.loadNotebook(model.meta.id)))
+        }
+    }
+
+    /// 分冊視窗裡前後加減頁之後：那張卡片記住新的範圍、封面重畫
+    func updateChapterCard(_ card: UUID, ref: ChapterRef) {
+        guard isBoard, let pv = boardPV else { return }
+        let id = pv.page.id
+        var images = model.images(of: id)
+        guard let i = images.firstIndex(where: { $0.id == card }), let link = images[i].link,
+              let meta = Store.libraryCache.notebooks.first(where: { $0.id == link }) else { return }
+        images[i].chapter = ref
+        images[i].previewPage = nil
+        let image = CardCover.image(for: meta, caption: images[i].caption ?? Chapters.caption(meta, ref), chapter: ref)
+        Store.overwriteImage(image, file: images[i].file, pageID: id)
+        if imageEditor != nil { endImageSelection() }
+        model.setImages(images, pageID: id)
+        pv.syncImages(images)
+        pv.imageViews[card]?.image = image
+    }
+
     /// 打開白板之後：每張卡片的封面重畫一次（筆記本在別的地方改過、或卡片是舊版做的沒有左上角的按鈕）。
     /// 一張一張慢慢做，不要卡住畫面
     func refreshCardCovers() {
@@ -4878,7 +4996,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard isBoard, let link = box.link, let pv = boardPV else { return }
         if index == 0 {
             endImageSelection()
-            model.openCard(link)
+            model.openCard(link, chapter: box.chapter, card: box.id)
             return
         }
         guard let meta = Store.libraryCache.notebooks.first(where: { $0.id == link && $0.deletedAt == nil }) else {
@@ -4887,16 +5005,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         var changed = box
         switch index {
-        case 1: changed.previewPage = box.previewPage == nil ? CardCover.lastPageIndex(meta) : nil
+        case 1: changed.previewPage = box.previewPage == nil ? CardCover.lastPageIndex(meta, chapter: box.chapter) : nil
         case 2: changed.previewPage = max((box.previewPage ?? 0) - 1, 0)
-        default: changed.previewPage = min((box.previewPage ?? 0) + 1, max(CardCover.pageCount(meta) - 1, 0))
+        default: changed.previewPage = min((box.previewPage ?? 0) + 1, max(CardCover.pageCount(meta, chapter: box.chapter) - 1, 0))
         }
         guard changed != box else { return }
         let id = pv.page.id
         var images = model.images(of: id)
         guard let i = images.firstIndex(where: { $0.id == box.id }) else { return }
         images[i] = changed
-        let image = CardCover.image(for: meta, caption: changed.caption ?? meta.title, previewPage: changed.previewPage)
+        let image = CardCover.image(for: meta, caption: changed.caption ?? meta.title, previewPage: changed.previewPage, chapter: changed.chapter)
         Store.overwriteImage(image, file: changed.file, pageID: id)
         model.setImages(images, pageID: id)
         pv.syncImages(images)
@@ -4929,7 +5047,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var touched = false
         for i in images.indices where images[i].link == meta.id {
             if let caption = caption, only == nil || only == images[i].id { images[i].caption = caption }
-            let image = CardCover.image(for: meta, caption: images[i].caption ?? meta.title, previewPage: images[i].previewPage)
+            let image = CardCover.image(for: meta, caption: images[i].caption ?? meta.title, previewPage: images[i].previewPage,
+                                        chapter: images[i].chapter)
             Store.overwriteImage(image, file: images[i].file, pageID: id)
             pv.imageViews[images[i].id]?.image = image
             touched = true
@@ -5696,6 +5815,53 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return (nx, nw)
     }
 
+    /// 拖有連線的文字方塊（v12.17.36，使用者：上下調位置時線能變直）：左右接的線 → 中線靠近另一頭的中線（畫面 12 點內）就吸成同高；
+    /// 上下接的線 → 同一條直的中線。畫粉紅對齊線
+    func textMoveSnap(_ tv: TextBoxView, on pv: NotePageView, x: CGFloat, y: CGFloat) -> (x: CGFloat, y: CGFloat) {
+        guard ImageSnap.enabled else { return (x, y) }
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let k = pagePerScreenPoint(pv)
+        let cur = CGRect(x: tv.frame.minX / s, y: tv.frame.minY / s, width: tv.frame.width / s, height: tv.frame.height / s)
+        let offX = tv.box.x - cur.minX, offY = tv.box.y - cur.minY
+        let midX = x - offX + cur.width / 2, midY = y - offY + cur.height / 2
+        var bestY: (d: CGFloat, at: CGFloat, r: CGRect)?
+        var bestX: (d: CGFloat, at: CGFloat, r: CGRect)?
+        for l in model.links(of: pv.page.id) where l.from == tv.box.id || l.to == tv.box.id {
+            let other = l.from == tv.box.id ? l.to : l.from
+            guard other != tv.box.id, let ov = pv.textViews[other], !ov.isHidden else { continue }
+            let r = CGRect(x: ov.frame.minX / s, y: ov.frame.minY / s, width: ov.frame.width / s, height: ov.frame.height / s)
+            let horizontal = [1, 3].contains(l.fromSide) && [1, 3].contains(l.toSide)
+            let vertical = [0, 2].contains(l.fromSide) && [0, 2].contains(l.toSide)
+            if horizontal, abs(r.midY - midY) < 12 * k, bestY == nil || abs(r.midY - midY) < bestY!.d { bestY = (abs(r.midY - midY), r.midY, r) }
+            if vertical, abs(r.midX - midX) < 12 * k, bestX == nil || abs(r.midX - midX) < bestX!.d { bestX = (abs(r.midX - midX), r.midX, r) }
+        }
+        var nx = x, ny = y
+        if let b = bestY { ny = b.at - cur.height / 2 + offY }
+        if let b = bestX { nx = b.at - cur.width / 2 + offX }
+        let me = CGRect(x: nx - offX, y: ny - offY, width: cur.width, height: cur.height)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if bestX != nil || bestY != nil {
+            if guideLayer.superlayer == nil { layer.addSublayer(guideLayer) }
+            let path = UIBezierPath()
+            if let b = bestY {
+                path.move(to: screenPoint(CGPoint(x: min(me.minX, b.r.minX) - 12, y: b.at), in: pv))
+                path.addLine(to: screenPoint(CGPoint(x: max(me.maxX, b.r.maxX) + 12, y: b.at), in: pv))
+            }
+            if let b = bestX {
+                path.move(to: screenPoint(CGPoint(x: b.at, y: min(me.minY, b.r.minY) - 12), in: pv))
+                path.addLine(to: screenPoint(CGPoint(x: b.at, y: max(me.maxY, b.r.maxY) + 12), in: pv))
+            }
+            guideLayer.path = path.cgPath
+        } else {
+            guideLayer.path = nil
+        }
+        CATransaction.commit()
+        lastMoveGuides = (bestX == nil ? 0 : 1) + (bestY == nil ? 0 : 1)
+        return (nx, ny)
+    }
+    var lastMoveGuides = 0
+
     func clearImageSnap() {
         pendingSnap = nil
         pendingSnapTarget = nil
@@ -6096,6 +6262,32 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                                 out.append("下一步：圖 \(self.model.images(of: page.id).isEmpty ? "又刪了" : "還在")、筆跡 \(count())（應該 \(n0 - 1)）")
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                                     self.history.undo()
+                                    // v12.17.36：右邊加一個方塊用線接上，拖它到比原本方塊低 6 點的地方 → 吸成同高（線變直）
+                                    if let pv = self.pageViews[page.id], let tv0 = pv.textViews[box.id] {
+                                        var b2 = TextBox()
+                                        b2.text = "接上的方塊"
+                                        b2.fontSize = 28 * k
+                                        b2.rgba = [1, 1, 1, 1]
+                                        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+                                        b2.x = tv0.frame.maxX / s + 160 * k
+                                        b2.y = tv0.box.y + 40 * k
+                                        var texts = self.model.texts(of: page.id)
+                                        texts.append(b2)
+                                        self.model.setTexts(texts, pageID: page.id)
+                                        pv.syncTexts(texts)
+                                        let link = BoxLink(from: box.id, fromSide: 1, to: b2.id, toSide: 3)
+                                        self.model.setLinks([link], pageID: page.id)
+                                        pv.syncLinks([link])
+                                        if let tv2 = pv.textViews[b2.id] {
+                                            let a = tv0.frame.midY / s
+                                            let target = b2.y + (a - tv2.frame.midY / s) + 5 * self.pagePerScreenPoint(pv)   // 差畫面 5 點
+                                            let got = self.textMoveSnap(tv2, on: pv, x: b2.x, y: target)
+                                            let c = (tv2.frame.midY / s) + (got.y - b2.y)
+                                            out.append(String(format: "拖接上的方塊：吸過去 %@、中線差 %.2f（應該 0）、對齊線 %d 條",
+                                                              abs(got.y - target) > 0.01 ? "是" : "否", c - a, self.lastMoveGuides))
+                                            self.guideLayer.path = nil
+                                        }
+                                    }
                                     // 3. 圓盤圖釘外圈插旗子 → 旗子清單
                                     let spot = CGPoint(x: self.bounds.midX + 120, y: self.bounds.midY + 200)
                                     self.addPlaceMark(at: spot)
@@ -6877,7 +7069,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
            last.reason.contains(reason), Date().timeIntervalSince(last.date) < 120 { return }
         flushAll()
         if sameAsLatest(addReason: reason) { return }
-        Store.makeSnapshot(model.notebook, id: id, manual: false, reason: reason)
+        Store.makeSnapshot(model.wholeNotebook, id: id, manual: false, reason: reason)
     }
 
     /// 有打開筆記本的那天，第一次打開時存一份（等於上一次用完的樣子）；內容沒變就不存
@@ -6885,14 +7077,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let id = model.meta.id
         if let last = Store.snapshots(id).first(where: { !$0.manual }), Calendar.current.isDateInToday(last.date) { return }
         if sameAsLatest(addReason: nil) { return }
-        Store.makeSnapshot(model.notebook, id: id, manual: false, reason: "每日自動")
+        Store.makeSnapshot(model.wholeNotebook, id: id, manual: false, reason: "每日自動")
     }
 
     /// 內容跟最新一份歷史版本一樣：不重複存。addReason 有值時，在那一份（自動保存）的原因後面補上這次的原因
     private func sameAsLatest(addReason: String?) -> Bool {
         let id = model.meta.id
         guard let latest = Store.snapshots(id).first, let saved = latest.fingerprint,
-              saved == Store.fingerprint(model.notebook) else { return false }
+              saved == Store.fingerprint(model.wholeNotebook) else { return false }
         if let reason = addReason, !latest.manual, !latest.reason.contains(reason) {
             var updated = latest
             updated.reason += "、" + reason
@@ -6903,7 +7095,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     func manualSnapshot() {
         flushAll()
-        Store.makeSnapshot(model.notebook, id: model.meta.id, manual: true, reason: "手動保存")
+        Store.makeSnapshot(model.wholeNotebook, id: model.meta.id, manual: true, reason: "手動保存")
         showMessage("clock.arrow.circlepath", "已保存目前版本")
     }
 

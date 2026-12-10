@@ -138,6 +138,8 @@ enum SelfTest {
             case "boardimage":
                 // 白板貼圖的大小（v12.11.1）：打開後貼三張（橫的、直的、很小的），回報各佔幾格（NotebookView.selfTestImages）
                 library.openNotebook = library.addBoard(in: nil, title: "貼圖測試白板", width: 100 * 842, height: 100 * 595)
+            case "chapters", "chapterpick":
+                library.openNotebook = library.addBoard(in: nil, title: "分冊測試白板", width: 100 * 842, height: 100 * 595)
             case "cards":
                 // 白板上的筆記本（v12.12.0）：打開白板後放兩張卡片、開兩個浮動視窗（notebookOpened 裡做）
                 library.openNotebook = library.addBoard(in: nil, title: "卡片測試白板", width: 100 * 842, height: 100 * 595)
@@ -564,6 +566,14 @@ enum SelfTest {
             }
             return
         }
+        if (scene == "chapters" || scene == "chapterpick"), view.model.isBoard, !view.model.embedded, !sceneDone, let library = library {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                guard let view = view else { return }
+                chapterTest(view, library: library, pickOnly: scene == "chapterpick")
+            }
+            return
+        }
         if scene == "cards", view.model.isBoard, let library = library {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 guard let view = view else { return }
@@ -855,6 +865,65 @@ enum SelfTest {
     }
 
     /// 把結果直接寫在畫面上方（截圖看）
+    /// 場景 chapters／chapterpick（v12.17.36）：工數 9 頁（Chp1 p1、Chp2 p4（2.1 p5）、Chp3 p7）；
+    /// 放 Chp2 的分冊卡片 → 打開（應該 3 頁）→ 分冊第一頁加一個方塊、大本第 4 頁看得到 → 後面多一頁（4 頁）→
+    /// 大本前面插一頁、章裡插一頁 → 分冊重讀（5 頁、第一頁還是 Chp2 那頁）
+    static func chapterTest(_ view: NotebookView, library: LibraryModel, pickOnly: Bool) {
+        let book = library.addNotebook(inBoard: view.model.meta, title: "工數")
+        var data = Store.loadNotebook(book.id)
+        data.rows = (0 ..< 9).map { _ in PageRow() }
+        let pid = { (i: Int) in data.rows[i].pages[0].id }
+        let c1 = OutlineItem(title: "Chp1", pageID: pid(0))
+        let c2 = OutlineItem(title: "Chp2", pageID: pid(3))
+        var c21 = OutlineItem(title: "2.1 分離變數", pageID: pid(4))
+        c21.parentID = c2.id
+        let c3 = OutlineItem(title: "Chp3", pageID: pid(6))
+        data.outline = [c1, c2, c21, c3]
+        Store.saveNotebook(data, id: book.id)
+        let meta = library.notebook(book.id) ?? book
+        if pickOnly {
+            view.model.chapterPick = ChapterPickRequest(meta: meta, at: nil)
+            return
+        }
+        var out: [String] = []
+        let entries = Chapters.entries(data)
+        out.append("大綱的章：" + entries.map { "\($0.title) p\($0.rows.lowerBound + 1)–\($0.rows.upperBound + 1)" }.joined(separator: "、"))
+        guard let e2 = entries.first(where: { $0.title == "Chp2" }), let ref = Chapters.ref(for: e2, in: data) else { show("找不到 Chp2"); return }
+        view.placeChapterCards(for: meta, [ref], at: CGPoint(x: view.bounds.width * 0.75, y: view.bounds.height * 0.5))
+        guard let boardPage = view.model.notebook.rows.first?.pages.first?.id,
+              let card = view.model.images(of: boardPage).first(where: { $0.chapter != nil }) else { show("沒有放上卡片"); return }
+        out.append("卡片標題：\(card.caption ?? "")")
+        view.model.openCard(meta.id, chapter: card.chapter, card: card.id)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            guard let w = NotebookView.openViews.allObjects.first(where: { $0.model.chapter != nil }) else { show(out.joined(separator: "\n") + "\n沒有打開分冊視窗"); return }
+            out.append("分冊打開：\(w.model.notebook.rows.count) 頁（應該 3）、第一頁是大本第 4 頁：\(w.model.notebook.rows.first?.pages.first?.id == pid(3) ? "是" : "否")")
+            // 分冊第一頁加一個方塊
+            var box = TextBox()
+            box.text = "在分冊裡寫的"
+            box.fontSize = 28
+            box.x = 60; box.y = 80
+            box.rgba = [0, 0, 0, 1]
+            if let first = w.model.notebook.rows.first?.pages.first?.id {
+                w.selfTestSetTexts([box], pageID: first)
+            }
+            w.model.save()
+            let full = Store.loadNotebook(meta.id)
+            out.append("大本第 4 頁看得到：\((full.rows[3].pages[0].texts ?? []).contains { $0.text == "在分冊裡寫的" } ? "是" : "否")；大本還是 \(full.rows.count) 頁")
+            // 後面多一頁
+            w.adjustChapter(before: 0, after: 1)
+            let card2 = view.model.images(of: boardPage).first { $0.id == card.id }
+            out.append("後面多一頁：\(w.model.notebook.rows.count) 頁（應該 4）；卡片記住 after=\(card2?.chapter?.after ?? -9)")
+            // 大本前面插一頁、章裡（2.1 前面）插一頁
+            var big = Store.loadNotebook(meta.id)
+            big.rows.insert(PageRow(), at: 4)
+            big.rows.insert(PageRow(), at: 1)
+            Store.saveNotebook(big, id: meta.id)
+            w.reloadChapter()
+            out.append("大本插兩頁後：分冊 \(w.model.notebook.rows.count) 頁（應該 5）、第一頁還是 Chp2：\(w.model.notebook.rows.first?.pages.first?.id == pid(3) ? "是" : "否")")
+            show(out.joined(separator: "\n"))
+        }
+    }
+
     static func show(_ text: String) {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
               let window = scene.keyWindow else { return }

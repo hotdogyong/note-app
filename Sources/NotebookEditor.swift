@@ -638,6 +638,15 @@ struct NotebookMoreMenu: View {
 
     var body: some View {
         Menu {
+            if let ref = model.chapter {
+                // 章節分冊（v12.17.36）：範圍前後加減一頁
+                Section("分冊範圍：\(ref.title)") {
+                    Button { model.documentView?.adjustChapter(before: 1, after: 0) } label: { Label("前面多一頁", systemImage: "arrow.up.to.line") }
+                    Button { model.documentView?.adjustChapter(before: -1, after: 0) } label: { Label("前面少一頁", systemImage: "arrow.down.to.line") }
+                    Button { model.documentView?.adjustChapter(before: 0, after: 1) } label: { Label("後面多一頁", systemImage: "arrow.down.to.line") }
+                    Button { model.documentView?.adjustChapter(before: 0, after: -1) } label: { Label("後面少一頁", systemImage: "arrow.up.to.line") }
+                }
+            }
             if model.isBoard {
                 BoardMenuSection(model: model)               // 白板自己的設定（v12.8）
                 Section("實驗") {
@@ -680,6 +689,7 @@ struct NotebookMoreMenu: View {
             snapSection
             textDefaultsSection
             prefsSection
+            if model.chapter == nil {                            // 分冊只有一段：歷史版本到大本去用（v12.17.36）
             Section("歷史版本") {
                 Button {
                     model.documentView?.manualSnapshot()
@@ -692,6 +702,7 @@ struct NotebookMoreMenu: View {
                 } label: {
                     Label("恢復歷史版本", systemImage: "clock.arrow.circlepath")
                 }
+            }
             }
             Section("紙膠帶") {
                 Button {
@@ -935,10 +946,11 @@ final class NotebookModel: ObservableObject {
 
     @Published var cardTab: CardOpen?                  // 白板：點了卡片的第二顆按鈕，要把那一本開成分頁（v12.12.2）
 
-    func openCard(_ id: UUID, jumpTo: (page: UUID, rect: CGRect)? = nil) {
+    func openCard(_ id: UUID, jumpTo: (page: UUID, rect: CGRect)? = nil, chapter: ChapterRef? = nil, card: UUID? = nil) {
         let stamp = (cardOpen?.stamp ?? 0) + 1
         cardOpen = CardOpen(notebookID: id, stamp: stamp,
-                            jump: jumpTo.map { WindowJump(page: $0.page, rect: $0.rect, stamp: stamp) })
+                            jump: jumpTo.map { WindowJump(page: $0.page, rect: $0.rect, stamp: stamp) },
+                            chapter: chapter, card: chapter == nil ? nil : card)
     }
 
     var embedded = false                               // 開在白板的浮動視窗裡（v12.15.0：不顯示左下角的百分比和鎖頭）
@@ -971,6 +983,7 @@ final class NotebookModel: ObservableObject {
     @Published var canRedo = false
     /// 跳回記號（v12.16.0）：只記到關掉這一本；最新的在最後面
     @Published var placeMarkListShown = false            // 長按 🚩 的清單（v12.17.35）
+    @Published var chapterPick: ChapterPickRequest?      // 卡片的「做成章節分冊」：選章（v12.17.36）
     @Published var placeMarks: [PlaceMark] = [] {
         didSet { documentView?.refreshPlaceFlags() }   // 頁面上的旗子（v12.16.1）
     }
@@ -980,13 +993,77 @@ final class NotebookModel: ObservableObject {
     /// 白板：一份文件變成「家在這張白板裡」的筆記本（拖進來用，v12.17.2）：由編輯畫面接到首頁的資料
     var importDocument: (@MainActor (URL) -> NotebookMeta?)?
 
-    init(meta: NotebookMeta) {
+    /// 章節分冊（v12.17.36）：有值＝只拿大本的這一段出來；存檔時換回大本
+    @Published private(set) var chapter: ChapterRef?
+    private var chapterRows: [UUID] = []                // 分冊上次讀出來、存進去時有哪些列
+    private var chapterAt = 0                           // 分冊在大本的第幾列開始（大本裡找不到原本的列時用）
+    /// 分冊的範圍改了（前後加減頁）：外面白板上的卡片跟著記
+    var chapterChanged: ((ChapterRef) -> Void)?
+
+    init(meta: NotebookMeta, chapter: ChapterRef? = nil) {
         self.meta = meta
-        self.notebook = Store.loadNotebook(meta.id)
+        let full = Store.loadNotebook(meta.id)
+        if let ref = chapter, let part = Chapters.subset(full, ref) {
+            self.chapter = ref
+            self.notebook = part
+            self.chapterRows = part.rows.map(\.id)
+            self.chapterAt = Chapters.range(ref, in: full)?.lowerBound ?? 0
+        } else {
+            self.notebook = full
+        }
         self.inverted = UserDefaults.standard.bool(forKey: "pageInverted." + meta.id.uuidString)
     }
 
-    func save() { Store.saveNotebook(notebook, id: meta.id) }
+    /// 整本（歷史版本一定要存整本；分冊＝把這一段合回大本的樣子）
+    var wholeNotebook: NotebookData {
+        guard chapter != nil else { return notebook }
+        return Chapters.merge(notebook, into: Store.loadNotebook(meta.id), oldRows: chapterRows, fallbackAt: chapterAt)
+    }
+
+    /// 分冊裡的第幾列 → 大本的第幾列
+    func fullRowIndex(_ i: Int) -> Int { chapter == nil ? i : chapterAt + i }
+
+    /// 視窗上的名稱：分冊是「書名 章名」
+    var displayTitle: String { chapter.map { Chapters.caption(meta, $0) } ?? meta.title }
+
+    func save() {
+        guard chapter != nil else { Store.saveNotebook(notebook, id: meta.id); return }
+        let full = Store.loadNotebook(meta.id)
+        let merged = Chapters.merge(notebook, into: full, oldRows: chapterRows, fallbackAt: chapterAt)
+        Store.saveNotebook(merged, id: meta.id)
+        chapterRows = notebook.rows.map(\.id)
+        if let first = chapterRows.first, let i = merged.rows.firstIndex(where: { $0.id == first }) { chapterAt = i }
+    }
+
+    /// 重新從檔案讀（別的地方改了頁面之後）；分冊照範圍重新拿那一段
+    func reloadFromDisk() {
+        let full = Store.loadNotebook(meta.id)
+        if let ref = chapter, let part = Chapters.subset(full, ref) {
+            notebook = part
+            chapterRows = part.rows.map(\.id)
+            chapterAt = Chapters.range(ref, in: full)?.lowerBound ?? chapterAt
+        } else if chapter == nil {
+            notebook = full
+        }
+    }
+
+    /// 分冊前後加減一頁：先存、改範圍、重新拿那一段
+    func adjustChapter(before db: Int, after da: Int) -> Bool {
+        guard var ref = chapter else { return false }
+        save()
+        let full = Store.loadNotebook(meta.id)
+        guard let now = Chapters.range(ref, in: full) else { return false }
+        ref.before += db
+        ref.after += da
+        guard let next = Chapters.range(ref, in: full), next != now, next.count >= 1,
+              let part = Chapters.subset(full, ref) else { return false }
+        chapter = ref
+        notebook = part
+        chapterRows = part.rows.map(\.id)
+        chapterAt = next.lowerBound
+        chapterChanged?(ref)
+        return true
+    }
 
     /// 目前看的那一頁（主頁或旁頁）
     var currentPageID: UUID? {
@@ -1399,9 +1476,18 @@ struct NotebookEditorView: View {
     private let jump: WindowJump?
 
     init(meta: NotebookMeta, onClose: (() -> Void)? = nil, embedded: Bool = false,
+         chapter: ChapterRef? = nil, chapterCard: UUID? = nil,
          windowActions: BoardWindowActions? = nil, jump: WindowJump? = nil) {
-        let made = NotebookModel(meta: meta)
+        let made = NotebookModel(meta: meta, chapter: chapter)
         made.embedded = embedded
+        if let card = chapterCard {
+            // 分冊的範圍改了（v12.17.36）：白板上那張卡片跟著記、封面重畫
+            made.chapterChanged = { ref in
+                for view in NotebookView.openViews.allObjects where view.isBoard {
+                    view.updateChapterCard(card, ref: ref)
+                }
+            }
+        }
         if let actions = windowActions {
             made.windowFrame = actions.frame
             let paste = actions.pasteToBoard
@@ -1674,7 +1760,7 @@ struct NotebookEditorView: View {
                 Rectangle()
                     .fill(Color.secondary.opacity(0.4))
                     .frame(width: 1, height: 22)
-                let title = library.notebook(model.meta.id)?.title ?? model.meta.title
+                let title = model.chapter != nil ? model.displayTitle : (library.notebook(model.meta.id)?.title ?? model.meta.title)
                 Text(title.count > titleMax ? String(title.prefix(titleMax - 1)) + "…" : title)
                     .font(.system(size: 17, weight: .semibold))
                     .lineLimit(1)
@@ -2063,7 +2149,7 @@ struct NotebookEditorView: View {
                 handleCardRequest(request)
             }
             .onChange(of: model.cardOpen) { _, open in
-                if let open = open { openWindow(open.notebookID, jump: open.jump) }
+                if let open = open { openWindow(open.notebookID, jump: open.jump, chapter: open.chapter, card: open.card) }
             }
             .onChange(of: hasFullWindow) { _, full in
                 if full { fullTabsShown = false }
@@ -2149,8 +2235,15 @@ struct NotebookEditorView: View {
                 library.expandOpen(meta)
             }
             .sheet(isPresented: $showCardPicker) {
-                CardNotebookPicker(library: library, boardID: model.meta.id, boards: cardPickerBoards) { meta in
+                CardNotebookPicker(library: library, boardID: model.meta.id, boards: cardPickerBoards, pick: { meta in
                     model.documentView?.placeCard(for: meta)
+                }, pickChapters: { meta, refs in
+                    model.documentView?.placeChapterCards(for: meta, refs)
+                })
+            }
+            .sheet(item: $model.chapterPick) { req in
+                ChapterPickSheet(meta: req.meta) { refs in
+                    model.documentView?.placeChapterCards(for: req.meta, refs, at: req.at)
                 }
             }
     }
@@ -2164,6 +2257,8 @@ struct NotebookEditorView: View {
         for item in saved.windows.prefix(3) {
             guard item.notebook != model.meta.id, let meta = library.notebook(item.notebook), meta.deletedAt == nil else { continue }
             var window = BoardWindow(meta: meta, frame: item.frame)
+            window.chapter = item.chapter
+            window.card = item.card
             window.mode = SessionRestore.mode(item.mode)
             window.aspect = item.aspect
             window.split = item.split
@@ -2215,7 +2310,7 @@ struct NotebookEditorView: View {
     /// 白板上有全屏的浮動視窗
     private var hasFullWindow: Bool { model.isBoard && !embedded && windows.contains(where: { $0.mode == .full }) }
 
-    private func openWindow(_ id: UUID, jump target: WindowJump? = nil) {
+    private func openWindow(_ id: UUID, jump target: WindowJump? = nil, chapter: ChapterRef? = nil, card: UUID? = nil) {
         // 浮動視窗裡的白板（白板裡放白板）：自己沒有地方放視窗，交給最外面那張白板開（v12.13.0；以前按了沒反應）
         if embedded {
             if let actions = windowActions {
@@ -2234,14 +2329,25 @@ struct NotebookEditorView: View {
             return
         }
         windowsTucked = false
-        if let i = windows.firstIndex(where: { $0.meta.id == id }) {
+        // 同一本的整本、各章分冊是不同的視窗；同一本開兩個視窗，兩邊同時寫同一頁會互相蓋掉 → 先關掉另一個（v12.17.36）
+        if let i = windows.firstIndex(where: { $0.meta.id == id && $0.card == card && $0.chapter == chapter }) {
             var existing = windows.remove(at: i)
             if let target = target { existing.jump = target }     // 已經開著：直接跳過去
             windows.append(existing)
             return
         }
+        if windows.contains(where: { $0.meta.id == id }) {
+            // 先把開著的那個存好，新的視窗才讀得到最新的
+            for v in NotebookView.openViews.allObjects where v.model.meta.id == id && v.model.embedded {
+                v.flushAll()
+                v.model.save()
+            }
+            for other in windows where other.meta.id == id { closeWindow(other) }
+        }
         if windows.count >= 3 { closeWindow(windows[0]) }
         var window = BoardWindow(meta: meta, frame: nil)
+        window.chapter = chapter
+        window.card = card
         window.jump = target
         // 預設的視窗照第一頁的比例（v12.15.1）；白板沒有比例
         let data = Store.loadNotebook(meta.id)

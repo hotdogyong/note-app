@@ -30,6 +30,8 @@ struct CardOpen: Equatable {
     let notebookID: UUID
     let stamp: Int
     var jump: WindowJump? = nil       // 打開後跳到哪一頁的哪一塊（白板上剪下來的圖的 ‹；v12.15.0）
+    var chapter: ChapterRef? = nil    // 章節分冊的卡片（v12.17.36）
+    var card: UUID? = nil             // 哪一張卡片（分冊的範圍改了要記回卡片）
 }
 
 /// 浮動視窗裡的筆記本要跳到哪裡（stamp 每次不一樣，同一個地方按兩次也會跳）
@@ -57,6 +59,8 @@ enum BoardWindowMode: Equatable {
 struct BoardWindow: Identifiable, Equatable {
     let id = UUID()
     var meta: NotebookMeta
+    var chapter: ChapterRef? = nil   // 章節分冊（v12.17.36）：只開大本的這一段
+    var card: UUID? = nil            // 從哪一張卡片開的（分冊的範圍改了記回卡片）
     var frame: CGRect?          // 在白板畫面上的位置、大小；nil：還沒擺過，用預設的
     var mode = BoardWindowMode.float
     var jump: WindowJump? = nil
@@ -65,6 +69,7 @@ struct BoardWindow: Identifiable, Equatable {
 
     static func == (a: BoardWindow, b: BoardWindow) -> Bool {
         a.id == b.id && a.frame == b.frame && a.meta == b.meta && a.mode == b.mode && a.jump == b.jump
+            && a.chapter == b.chapter && a.card == b.card
             && a.split == b.split && a.aspect == b.aspect     // v12.15.3：以前漏了 split，拉分隔線 SwiftUI 以為沒變、不重畫
     }
 }
@@ -82,20 +87,27 @@ enum CardCover {
         }
     }
 
-    static func pageCount(_ meta: NotebookMeta) -> Int {
-        mainPages(Store.loadNotebook(meta.id)).count
+    /// 卡片看到的那一份：分冊只有那一段（v12.17.36）
+    static func data(_ meta: NotebookMeta, _ chapter: ChapterRef?) -> NotebookData {
+        let full = Store.loadNotebook(meta.id)
+        guard let ref = chapter else { return full }
+        return Chapters.subset(full, ref) ?? full
+    }
+
+    static func pageCount(_ meta: NotebookMeta, chapter: ChapterRef? = nil) -> Int {
+        mainPages(data(meta, chapter)).count
     }
 
     /// 上次看到第幾頁（開始預覽時從這一頁看起）
-    static func lastPageIndex(_ meta: NotebookMeta) -> Int {
-        let data = Store.loadNotebook(meta.id)
+    static func lastPageIndex(_ meta: NotebookMeta, chapter: ChapterRef? = nil) -> Int {
+        let data = data(meta, chapter)
         guard let last = data.lastPage else { return 0 }
         return data.rows.firstIndex(where: { row in row.pages.contains(where: { $0.id == last }) }) ?? 0
     }
 
     /// previewPage：在卡片上預覽第幾頁（從 0 開始）；nil：封面（第一頁）
-    static func image(for meta: NotebookMeta, caption: String, previewPage: Int? = nil) -> UIImage {
-        let data = Store.loadNotebook(meta.id)
+    static func image(for meta: NotebookMeta, caption: String, previewPage: Int? = nil, chapter: ChapterRef? = nil) -> UIImage {
+        let data = data(meta, chapter)
         let pages = mainPages(data)
         let isBoard = data.board == true
         var coverHeight = width * 842 / 595
@@ -371,7 +383,7 @@ struct BoardWindowView: View {
         let frameNow = base.offsetBy(dx: origin.x, dy: origin.y)     // 螢幕座標（白板那邊換算，v12.15.3）
         return VStack(spacing: 0) {
             if floating { grip(base) }
-            NotebookEditorView(meta: window.meta, embedded: true,
+            NotebookEditorView(meta: window.meta, embedded: true, chapter: window.chapter, chapterCard: window.card,
                                windowActions: BoardWindowActions(close: { animateOut(close) },
                                                                  expand: { setMode(.full) },
                                                                  back: { setMode(.float) },
@@ -624,6 +636,7 @@ struct CardNotebookPicker: View {
     let boardID: UUID
     var boards = false                     // true：列白板（子白板「匯入現有的」；v12.14.0）
     let pick: (NotebookMeta) -> Void
+    var pickChapters: ((NotebookMeta, [ChapterRef]) -> Void)? = nil   // 選好一本後勾章（v12.17.36）
     @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
 
@@ -658,12 +671,25 @@ struct CardNotebookPicker: View {
                 ForEach(groups, id: \.path) { group in
                     Section(group.path) {
                         ForEach(group.items) { (meta: NotebookMeta) in
-                            Button {
-                                dismiss()
-                                pick(meta)
-                            } label: {
-                                Label(meta.title, systemImage: boards ? "rectangle.dashed" : "book.closed")
-                                    .foregroundStyle(Color.primary)
+                            if !boards, let chapters = pickChapters {
+                                // 筆記本（v12.17.36）：下一個畫面選「整本」或勾章
+                                NavigationLink {
+                                    ChapterPickView(meta: meta) { whole, refs in
+                                        dismiss()
+                                        if whole { pick(meta) } else if !refs.isEmpty { chapters(meta, refs) }
+                                    }
+                                } label: {
+                                    Label(meta.title, systemImage: "book.closed")
+                                        .foregroundStyle(Color.primary)
+                                }
+                            } else {
+                                Button {
+                                    dismiss()
+                                    pick(meta)
+                                } label: {
+                                    Label(meta.title, systemImage: boards ? "rectangle.dashed" : "book.closed")
+                                        .foregroundStyle(Color.primary)
+                                }
                             }
                         }
                     }

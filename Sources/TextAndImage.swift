@@ -303,6 +303,8 @@ final class ImageEditorView: UIView, EdgeDragging {
             all.remove(at: 0)
             // 卡片（v12.12.3）：改卡片下面顯示的名稱（不會改到筆記本的檔名）
             all.insert(("pencil", .white, { [weak self] in self?.host?.editCardCaption() }), at: 0)
+            // 章節分冊（v12.17.36）：選章，每章一張卡片
+            all.insert(("book.pages", .systemOrange, { [weak self] in self?.host?.makeChapterFromCard() }), at: 1)
         }
         if box.link == nil {
             // 圖片上的字（v12.17.21）：選字（原況文字）、變成文字方塊

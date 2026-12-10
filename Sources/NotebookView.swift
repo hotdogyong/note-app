@@ -8170,10 +8170,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func jumpToPin(_ id: UUID) {
         guard let pin = boardPins.first(where: { $0.id == id }) else { return }
         rememberPlace(before: isBoard ? nil : pin.pageID)            // 跳回記號（v12.16.1：白板也記）
+        // v12.17.36（使用者：跳過去維持現在的縮放就好）：只移過去，不換成插圖釘時的縮放（以前有的 5%、有的 71%）
         if isBoard {
-            boardShow(center: CGPoint(x: pin.x, y: pin.y), zoom: pin.percent * boardZoom100)
+            boardShow(center: CGPoint(x: pin.x, y: pin.y), zoom: zoom)
         } else if let pid = pin.pageID {
-            pageShow(pageID: pid, center: CGPoint(x: pin.x, y: pin.y), zoom: pin.percent)
+            pageShow(pageID: pid, center: CGPoint(x: pin.x, y: pin.y), zoom: zoom)
         }
     }
 
@@ -9206,10 +9207,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             guard let rv = rowViews[row.id] else { continue }
             if rv.frame.intersects(band) {
                 for (i, page) in row.pages.enumerated() where pageViews[page.id] == nil {
+                    let t0 = CACurrentMediaTime()
                     let pv = makePageView(page, in: rv)
                     if rv.pageFrames.indices.contains(i) { pv.frame = rv.pageFrames[i] }
                     pv.apply(scale: s)
+                    let t1 = CACurrentMediaTime()
                     pv.refreshBackground()
+                    if scrollProbe != nil {
+                        scrollProbe?.make.append((t1 - t0) * 1000)
+                        scrollProbe?.pdf.append((CACurrentMediaTime() - t1) * 1000)
+                    }
                     if isBoard { DispatchQueue.main.async { [weak self] in self?.updateBoardWindow(force: true) } }
                 }
             } else {
@@ -9218,6 +9225,49 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     unloadPageView(page.id)
                 }
             }
+        }
+    }
+
+    // MARK: 自動測試：捲動順不順（v12.17.36，場景 scroll716）
+
+    struct ScrollProbe {
+        var frames: [Double] = []          // 每一格的間隔（毫秒）
+        var make: [Double] = []            // 建一頁（畫布、讀筆跡）
+        var pdf: [Double] = []             // 畫 PDF（背景畫的話只是送出去）
+        var start: CFTimeInterval = 0
+        var last: CFTimeInterval = 0
+        var seconds: Double = 6
+        var speed: CGFloat = 40
+        var done: ((ScrollProbe) -> Void)?
+    }
+    private var scrollProbe: ScrollProbe?
+    private var scrollLink: CADisplayLink?
+
+    /// 每一格往下捲 speed 點，捲 seconds 秒，量每一格的間隔
+    func selfTestScroll(seconds: Double, speed: CGFloat, done: @escaping (ScrollProbe) -> Void) {
+        var p = ScrollProbe()
+        p.seconds = seconds
+        p.speed = speed
+        p.done = done
+        scrollProbe = p
+        let link = CADisplayLink(target: self, selector: #selector(scrollTick(_:)))
+        link.add(to: .main, forMode: .common)
+        scrollLink = link
+    }
+
+    @objc private func scrollTick(_ link: CADisplayLink) {
+        guard var p = scrollProbe else { link.invalidate(); return }
+        let now = link.timestamp
+        if p.start == 0 { p.start = now } else { p.frames.append((now - p.last) * 1000) }
+        p.last = now
+        scrollProbe = p
+        outer.contentOffset.y = clampOuterY(outer.contentOffset.y + p.speed)
+        if now - p.start >= p.seconds {
+            link.invalidate()
+            scrollLink = nil
+            let result = scrollProbe ?? p
+            scrollProbe = nil
+            result.done?(result)
         }
     }
 

@@ -188,6 +188,14 @@ final class DraftDrawerState: ObservableObject {
     @Published var drag: CGFloat?
     /// 放開了：往右的速度（點／秒），抽屜決定要停在哪、還是收回去
     @Published var released: CGFloat?
+    /// 全開（v12.17.42）：蓋住整個畫面，外面那本的分頁、工具列藏起來（像白板浮動視窗的全屏）
+    @Published var full = false
+    /// 外面那本要把上面兩排藏起來
+    var coversBars: Bool { full && open }
+
+    /// 設定：拉出來（或點把手）就直接全開，不管拉多遠（使用者要求；白板齒輪、筆記本 ⋯ 都有）
+    static let openFullKey = "draftOpenFull"
+    static var opensFull: Bool { UserDefaults.standard.bool(forKey: openFullKey) }
 }
 
 /// 筆記本畫面右邊的隨手記：收起來時只有右下角的一個小把手；拉出來是一本嵌在裡面的筆記本。
@@ -200,7 +208,10 @@ struct DraftDrawerLayer: View {
     @ObservedObject var parent: NotebookModel
     @ObservedObject var state: DraftDrawerState
     @State private var draft: NotebookMeta?
-    @State private var full = false
+    private var full: Bool {
+        get { state.full }
+        nonmutating set { state.full = newValue }
+    }
     @State private var fraction: CGFloat = {
         let saved = UserDefaults.standard.double(forKey: "draftWidth")
         return saved > 0.2 ? CGFloat(saved) : 0.45
@@ -304,6 +315,7 @@ struct DraftDrawerLayer: View {
     /// 點把手：從右邊滑進來，停在上次的寬度
     private func slideIn(size: CGSize, box: CGRect) {
         if !shown { beginReveal() }
+        if DraftDrawerState.opensFull { full = true }
         let w = restingWidth(size)
         var t = Transaction()
         t.disablesAnimations = true
@@ -358,7 +370,8 @@ struct DraftDrawerLayer: View {
         }
         // 停下來：放手的地方就是寬度（往左甩：再寬一點）
         var target = live - min(velocity, 0) * 0.15
-        if target > size.width * 0.9 {
+        // 設定成「拉出來就全開」：剛拉出來（不是拖左邊那條改寬度）就全開
+        if (target > size.width * 0.9) || (!state.open && DraftDrawerState.opensFull) {
             full = true
             target = size.width
         } else {
@@ -408,7 +421,7 @@ struct DraftDrawerLayer: View {
                 .frame(width: inner)
                 .frame(maxHeight: .infinity)
                 .clipped()
-                .background(Color(uiColor: .systemBackground))
+                .background(Color.black)          // v12.17.42：以前是系統底色，淺色模式時工具列上面露出一條白的
         }
         .frame(width: width, alignment: .leading)
         .frame(maxHeight: .infinity)

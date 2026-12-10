@@ -188,7 +188,12 @@ enum SelfTest {
             case "mindfold", "voice":
                 // v12.16.0：心智圖折疊；語音的膠囊和「一句一個方塊」
                 library.openNotebook = library.addBoard(in: nil, title: "測試白板 " + scene, width: 100 * 842, height: 100 * 595)
+            case "draftfull":
+                // v12.17.42：設定成「拉出來就全螢幕」→ 拉到一半放手也全開，白板的分頁、工具列藏起來
+                UserDefaults.standard.set(true, forKey: DraftDrawerState.openFullKey)
+                library.openNotebook = library.addBoard(in: nil, title: "PDE 拉氏／傅立葉", width: 100 * 842, height: 100 * 595)
             case "draftpull":
+                UserDefaults.standard.set(false, forKey: DraftDrawerState.openFullKey)   // 前一個場景可能打開了
                 // v12.16.1：手指從右邊緣拉出隨手記（紙跟外面這本一樣）；外面畫一條橫過交界的線要被切斷
                 library.openNotebook = library.addNotebook(in: nil, title: "熱統筆記")
             case "drafts", "draftend":

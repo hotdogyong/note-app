@@ -636,6 +636,7 @@ struct NotebookMoreMenu: View {
         prefBinding("notebookBackdrop", "dark", onSet: { model.documentView?.applyBackdrop() })
     }
     @AppStorage(TextDefaults.handwritingKey) private var handwritingZone = false
+    @AppStorage(DraftDrawerState.openFullKey) private var draftOpensFull = false
     private var textSize: Binding<Double> { prefBinding(TextDefaults.sizeKey, 16.0) }   // v12.14.0：跟實際的預設一樣是 16（以前顯示 14）
     private var textColor: Binding<String> { prefBinding(TextDefaults.colorKey, "auto") }
     private var textBold: Binding<Bool> { prefBinding(TextDefaults.boldKey, false) }
@@ -817,6 +818,9 @@ struct NotebookMoreMenu: View {
             }
             Toggle(isOn: $handwritingZone) {
                 Label("輸入時外面多一圈手寫區（所有筆記本）", systemImage: "pencil.and.scribble")
+            }
+            Toggle(isOn: $draftOpensFull) {
+                Label("隨手記拉出來就全螢幕（所有筆記本）", systemImage: "rectangle.righthalf.inset.filled")
             }
         }
     }
@@ -1991,9 +1995,10 @@ struct NotebookEditorView: View {
                     // 分頁那一排可以收起來（︿）；浮動視窗裡沒有；白板分屏時先藏起來（v12.15.1，左半邊整個給視窗）
                     // 全屏（v12.15.2，使用者要求）也先把分頁那一排收起來
                     // 全屏時可以從視窗左上的 ﹀ 叫回來（v12.15.3）
-                    if !embedded && !hasSplitWindow && (hasFullWindow ? fullTabsShown : !tabsCollapsed) { NotebookTabBar() }
+                    // 隨手記全開（v12.17.42）：分頁、工具列都藏起來，抽屜蓋滿整個畫面
+                    if !embedded && !hasSplitWindow && !drawer.coversBars && (hasFullWindow ? fullTabsShown : !tabsCollapsed) { NotebookTabBar() }
                     // 白板上有全屏的視窗：白板自己的工具列先收起來（v12.15.0）；兩個膠囊都收起來也不佔位置（v12.15.1）
-                    if !hasFullWindow && !boardToolsFloating {
+                    if !hasFullWindow && !boardToolsFloating && !drawer.coversBars {
                         toolRow
                             .padding(.top, embeddedTopGap)
                             .padding(.leading, splitPad)
@@ -2004,7 +2009,7 @@ struct NotebookEditorView: View {
                             })
                     }
                 }
-                .padding(.top, boardTopGap)                    // 白板沒有狀態列：上面留一點距離，不要貼著螢幕邊（v12.15.5）
+                .padding(.top, drawer.coversBars ? 0 : boardTopGap)   // 白板沒有狀態列：上面留一點距離，不要貼著螢幕邊（v12.15.5）
                 .background(
                     // 量上面兩排的高度，告訴白板：那一塊的觸控交給按鈕（v12.8.8）
                     GeometryReader { g in
@@ -2111,7 +2116,16 @@ struct NotebookEditorView: View {
                     if SelfTest.scene == "drafts" || (SelfTest.scene == "draftend" && !SelfTest.sceneDone) {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { state.open = true }
                     }
-                    if SelfTest.scene == "draftpull" {
+                    if SelfTest.scene == "draftfull" {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 9) {
+                            let w = model.documentView?.window?.bounds.width ?? 1
+                            let left = Drafts.edgeX ?? -1
+                            SelfTest.show("設定：拉出來就全螢幕＝\(DraftDrawerState.opensFull ? "開" : "關")\n"
+                                          + "拉到 55% 放手 → 全開＝\(state.full ? "是" : "否")（應該是）、抽屜左邊 \(Int(left))（應該 0）、畫面寬 \(Int(w))\n"
+                                          + "上面分頁、工具列藏起來＝\(state.coversBars ? "是" : "否")（應該是）")
+                        }
+                    }
+                    if SelfTest.scene == "draftpull" || SelfTest.scene == "draftfull" {
                         // 自動測試：假裝手指從右邊緣拉到畫面 55% 的地方放開
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                             let w = model.documentView?.window?.bounds.width ?? 1000

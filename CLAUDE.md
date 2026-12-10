@@ -130,6 +130,14 @@
 
 ## 7. 目前狀態（2026-12-09）
 
+- **v12.17.35 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.35.ipa`**：
+  - 文字方塊上的筆跡跟著方塊拖（`textMovePan` → `inkFollowBegin(textInkFrame)`／`inkOnImageFollow`；便利貼不算）；`endTextSelection` 跟方塊合成一步復原、重做。
+  - 刪圖片連圖上的筆跡一起刪（`deleteImage(withInk:)`、`deleteWholeGroup`，`removeInk(in:on:)`，六成以上在圖裡的筆）；剪下不刪筆跡。一步復原、重做。
+  - 🚩 長按：以前用系統 Menu 的長按，白板上叫不出來 → 自己的長按（`OutlineLongPress` 0.35 秒）＋ `PlaceMarkList` 清單（跳過去、× 拿掉一個、在這裡插旗子、拿掉全部；`model.placeMarkListShown`）。
+  - 長按圓盤：圖釘外圈「插旗子」，插在按的地方（`addPlaceMark(at:)`、`place(at:)`）。
+  - 場景 `inkmore`（全部通過）。實機要測：白板 🚩 長按叫得出清單、點一下還是插旗／跳回；圓盤圖釘外圈插旗；文字方塊拖曳帶筆跡；刪圖後上一步筆跡完整回來。
+  - **下一版：章節分冊**（使用者在側邊對話確認的規格）：白板上可以放大本筆記本某一章的卡片，打開只看那一章、跟大本同一份頁面（不複製）；範圍照大綱一章，可前後加減頁（記成相對偏移）；建立：長按卡片「做成章節分冊」、或「匯入現有的」選書後勾章（沒大綱就輸入頁碼，PDF 目錄也算）；卡片標題「書名 章名」、浮動視窗、頁碼從那章算起、刪卡片不動大本；場景測寫字同步、加減頁、大本插頁後跟著變。
+
 - **v12.17.34 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.34.ipa`**（含 v12.17.30～33；31、32 會閃退，沒給使用者裝）：
   - 圖上選字改成自己做（`ImageGlyphReader`、`ImageGlyphCache`、`ImageTextSelection`，ImageText.swift）：Vision 逐字位置（不準就照字寬比例分），字框上下照整行；手指長按圖上的字 → 選一個字，拖曳延伸（可跨行），放開出膠囊：拷貝、全選、變成文字方塊（`handleSelectPress` 開頭的 `imageTextPressing`）。系統的原況文字層不再建。場景 `imagetext`。
   - 筆盒下半段只顯示 3 個工具、其他用滑的（`PenBox.visibleTools`、`toolScroller`，選到的自動捲過去），不再擋到左下角的百分比。

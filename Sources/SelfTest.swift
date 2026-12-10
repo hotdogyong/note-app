@@ -149,9 +149,9 @@ enum SelfTest {
                         UIRectFill(bounds)
                         ("第 \(i + 1) 頁　工程數學" as NSString).draw(at: CGPoint(x: 50, y: 40),
                             withAttributes: [.font: UIFont.boldSystemFont(ofSize: 22)])
-                        for line in 0 ..< 40 {
+                        for line in 0 ..< 12 {
                             ("偏微分方程 ∂²u/∂x² + ∂²u/∂y² = 0，邊界條件 u(0,y) = f(y)，分離變數 u = X(x)Y(y)，第 \(line + 1) 行" as NSString)
-                                .draw(at: CGPoint(x: 50, y: 90 + CGFloat(line) * 18), withAttributes: [.font: UIFont.systemFont(ofSize: 11)])
+                                .draw(at: CGPoint(x: 50, y: 90 + CGFloat(line) * 50), withAttributes: [.font: UIFont.systemFont(ofSize: 11)])
                         }
                         let path = UIBezierPath()
                         for k in 0 ..< 300 {
@@ -164,6 +164,7 @@ enum SelfTest {
                     }
                 }
                 try? pdf.write(to: url)
+                print("scroll716：PDF 做好了")
                 library.openNotebook = library.importPDFNotebook(from: url, into: nil)
             case "chapters", "chapterpick":
                 library.openNotebook = library.addBoard(in: nil, title: "分冊測試白板", width: 100 * 842, height: 100 * 595)
@@ -595,7 +596,8 @@ enum SelfTest {
         }
         if scene == "scroll716", !view.model.isBoard, !sceneDone {
             sceneDone = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in
+            print("scroll716：打開了，\(view.model.notebook.rows.count) 頁")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 guard let view = view else { return }
                 func summary(_ name: String, _ p: NotebookView.ScrollProbe) -> String {
                     let slow = p.frames.filter { $0 > 25 }.count
@@ -608,6 +610,7 @@ enum SelfTest {
                 view.selfTestScroll(seconds: 6, speed: 40) { a in
                     PDFBackgroundRenderer.syncForTest = false
                     view.selfTestScroll(seconds: 6, speed: 40) { b in
+ print("scroll716 量好了")
                         show("716 頁 PDF，每格往下捲 40 點\n" + summary("以前（主執行緒畫 PDF）", a) + "\n" + summary("現在（背景畫）", b))
                     }
                 }

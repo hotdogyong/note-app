@@ -13,6 +13,8 @@ struct SavedBoardWindow: Codable, Equatable {
     var mode: String            // float、full、split
     var aspect: CGFloat?
     var split: CGFloat
+    var chapter: ChapterRef? = nil   // 章節分冊（v12.17.36）
+    var card: UUID? = nil
 }
 
 /// 一張白板上的浮動視窗
@@ -79,7 +81,8 @@ enum SessionRestore {
         load()
         let key = board.uuidString
         let items = list.map { w in
-            SavedBoardWindow(notebook: w.meta.id, frame: w.frame, mode: name(w.mode), aspect: w.aspect, split: w.split)
+            SavedBoardWindow(notebook: w.meta.id, frame: w.frame, mode: name(w.mode), aspect: w.aspect, split: w.split,
+                             chapter: w.chapter, card: w.card)
         }
         let value = SavedBoardWindows(windows: items, tucked: tucked && !items.isEmpty)
         if items.isEmpty {

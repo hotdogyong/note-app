@@ -434,7 +434,7 @@ enum RemoteAPI {
     }
 
     static func openView(_ id: UUID) -> NotebookView? {
-        let views = NotebookView.openViews.allObjects.filter { $0.model.meta.id == id }
+        let views = NotebookView.openViews.allObjects.filter { $0.model.meta.id == id && $0.model.chapter == nil }   // 分冊只有一段，不算
         return views.first(where: { $0.window != nil }) ?? views.first
     }
 

@@ -130,6 +130,15 @@
 
 ## 7. 目前狀態（2026-12-10）
 
+- **v12.17.41 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.41.ipa`**（含 v12.17.38～40）：
+  - 🚩 點一下就出清單（以前點一下＝插旗／跳回、長按才出清單）：最上面「拿掉全部」、開關「旗子顯示在頁面上」（`NotebookView.placeFlagsShown`，UserDefaults）、「跳回最新的旗子」（`placeMarkTapped`）、各旗子、在這裡插旗子。頁面上的旗子（`PlaceFlagView`）手指點一下跳過去、按住 0.2 秒拖移動（`moveFlag`，可拖到別頁，筆記本的旗子也記 x）。
+  - 同一個地方只留一面旗子（使用者：a b a b 跳會很多旗子）：`placeMarkTapped` 換位置時拿掉同地方的；`dropPlaceMarks(at:)` 跳到圖釘、跳頁時拿掉目的地的旗子。
+  - 白板書本卡片可以拷貝、剪下（`copyImage` 卡片走 `clipImages`，貼上還是卡片含分冊範圍；貼不進一般筆記本）。
+  - 太寬的獨立一行式子（$$）自動縮小到放得下（`renderBox` 裡 `.katex-display` 量 scrollWidth，最小 45%）；`layoutRevision` 10。場景 `mathwide`。
+  - 白板上拖出來的文字方塊寬度不再被自動換行的 700 點卡住（`TextBoxView.fixedWidthLimit` 4000；`MathRenderer.request` 也一樣）。
+  - 圓盤「貼上」新增的文字方塊套新文字方塊的預設框（`pasteNewText`）。
+  - 場景 `flagcard`（全部通過）。實機要測：🚩 清單、旗子拖動會不會跟捲動打架、卡片剪下貼上、寬式子、拉長方塊、貼上的框。
+
 - **v12.17.37 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.37.ipa`**（含 v12.17.36，沒單獨給使用者裝）：
   - 章節分冊（`Chapters.swift`）：白板卡片 `ImageBox.chapter`（`ChapterRef`：大綱項、起訖頁 id、before／after 偏移）；`NotebookModel(meta:chapter:)` 只載那幾頁，存檔時併回大本（`Chapters.merge`），歷史快照用 `wholeNotebook`。建立：卡片工具列橘色 book.pages「做成章節分冊」、加卡片時選書後勾章（`ChapterPickView`，沒大綱輸入頁碼，PDF 目錄先併進大綱）。⋯ 選單「分冊範圍」前後加減一頁。卡片標題「書名 章名」，刪卡片不動大本。同一本在別的浮動視窗開著會先存再關掉。場景 `chapters`、`chapterpick`（全部通過）。
   - 拖有連線的方塊：連線那邊的中線靠近（畫面 12 點）就吸成直線、畫對齊線（`textMoveSnap`）。場景 `inkmore` 最後一行。

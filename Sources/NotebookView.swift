@@ -9825,6 +9825,42 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return g
     }()
 
+    /// 自動測試（bigboard，v12.17.43）：822 個方塊的白板，量縮放放手那一下要多久（舊的做法、新的做法）和捲動
+    func selfTestBigBoard(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { done("沒有頁面"); return }
+        var out: [String] = ["方塊 \(pv.textViews.count) 個"]
+        func zoomTime(_ percent: CGFloat) -> Double {
+            let t0 = CACurrentMediaTime()
+            selfTestZoom(percent: percent)
+            layoutIfNeeded()
+            return (CACurrentMediaTime() - t0) * 1000
+        }
+        func imageMB() -> Int {
+            var bytes = 0
+            for v in pv.textViews.values { bytes += v.shownMathBytes }
+            return bytes / 1_048_576
+        }
+        _ = zoomTime(0.5)                                     // 暖機
+        _ = zoomTime(0.45)
+        for (label, fast) in [("舊的做法", false), ("新的做法", true), ("舊的做法", false), ("新的做法", true)] {
+            TextBoxView.fastLayout = fast
+            NotePageView.cullTexts = fast
+            let a = zoomTime(0.5)
+            let b = zoomTime(0.3)
+            let c = zoomTime(0.45)
+            out.append(String(format: "%@：縮放放手 50%% %.0f ms、30%% %.0f ms、45%% %.0f ms", label, a, b, c))
+        }
+        TextBoxView.fastLayout = true
+        NotePageView.cullTexts = true
+        let stale = pv.textViews.values.filter { $0.staleScale }.count
+        out.append("畫面外先不重排的方塊 \(stale) 個；畫面上的數學式圖 \(imageMB()) MB")
+        selfTestScroll(seconds: 3, speed: 30) { p in
+            let slow = p.frames.filter { $0 > 25 }.count
+            out.append(String(format: "捲動 3 秒：%d 格，超過 25 ms 的 %d 格，最久 %.0f ms", p.frames.count, slow, p.frames.max() ?? 0))
+            done(out.joined(separator: "\n"))
+        }
+    }
+
     /// 自動測試（lod22、lod8，v12.17.8）：以畫面中間為準縮到白板的 percent
     /// 場景 pastetable（v12.17.10）：AI 回覆的表格（網頁格式、Markdown 原文）、網址捷徑、文字工具列的貼上、備份
     func selfTestPasteTable(_ done: @escaping (String) -> Void) {

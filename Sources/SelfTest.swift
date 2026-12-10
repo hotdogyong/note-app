@@ -188,6 +188,63 @@ enum SelfTest {
             case "mindfold", "voice":
                 // v12.16.0：心智圖折疊；語音的膠囊和「一句一個方塊」
                 library.openNotebook = library.addBoard(in: nil, title: "測試白板 " + scene, width: 100 * 842, height: 100 * 595)
+            case "bigboard":
+                // v12.17.43（使用者：iEM 白板東西多了變卡）：跟 iEM 一樣大的白板：822 個方塊，624 個有數學式（393 個 Markdown）
+                let meta = library.addBoard(in: nil, title: "大白板測試", width: 100 * 842, height: 100 * 595)
+                var data = Store.loadNotebook(meta.id)
+                if var page = data.rows.first?.pages.first {
+                    let cx = page.spec.width / 2, cy = page.spec.height / 2
+                    var texts: [TextBox] = []
+                    let md = "### 第 %d 節　拉氏轉換的性質\n- 線性：$\\mathcal{L}\\{af+bg\\}=aF(s)+bG(s)$\n- 平移：$\\mathcal{L}\\{e^{at}f(t)\\}=F(s-a)$\n$$F(s)=\\int_0^\\infty e^{-st}f(t)\\,dt$$\n說明：收斂的條件是 $\\mathrm{Re}(s)>a$，常用在解常微分方程的初值問題。"
+                    let math = "例 %d：$y''+3y'+2y=e^{-t}$，$y(0)=0$，$y'(0)=1$，兩邊取拉氏轉換得 $(s^2+3s+2)Y=\\frac{1}{s+1}+1$"
+                    let plain = "第 %d 個重點：先判斷是不是線性、係數是不是常數，再決定要用哪一種方法；記得檢查初值條件。"
+                    for i in 0 ..< 822 {
+                        var b = TextBox()
+                        if i < 393 {
+                            b.text = String(format: md, i)
+                            b.markdown = true
+                            b.fontSize = 12
+                            b.fixedWidth = 520
+                            b.width = 520
+                        } else if i < 624 {
+                            b.text = String(format: math, i)
+                            b.fontSize = 20
+                            b.fixedWidth = 460
+                            b.width = 460
+                        } else {
+                            b.text = String(format: plain, i)
+                            b.fontSize = i % 3 == 0 ? 22 : 20
+                        }
+                        // 打散排在 26000 × 15000 的範圍（跟 iEM 一樣），一列 38 個
+                        let col = (i * 7) % 38, row = i / 38
+                        b.x = cx - 13000 + CGFloat(col) * 680
+                        b.y = cy - 5000 + CGFloat(row) * 700
+                        texts.append(b)
+                    }
+                    page.texts = texts
+                    data.rows[0].pages[0] = page
+                    Store.saveNotebook(data, id: meta.id)
+                    // 排好的數學式：先放假的圖進快取（模擬器排 600 多段要好幾分鐘），大小跟真的差不多（排版寬的 2 倍像素）
+                    let wrap = TextBoxView.maxTextWidth(pageWidth: page.spec.width)
+                    for b in texts where MathRenderer.needsRender(b) || MathRenderer.containsMath(b.text) {
+                        let r = MathRenderer.request(for: b, pageWidth: wrap)
+                        let lines: CGFloat = b.isMarkdown ? 6 : 3
+                        let size = CGSize(width: (b.fixedWidth ?? 400) * MathRenderer.scaleFactor,
+                                          height: lines * b.fontSize * 1.7 * MathRenderer.scaleFactor)
+                        let format = UIGraphicsImageRendererFormat()
+                        format.scale = 1
+                        format.opaque = false
+                        let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                            UIColor.white.withAlphaComponent(0.85).setFill()
+                            for k in 0 ..< Int(lines) {
+                                ctx.fill(CGRect(x: 0, y: CGFloat(k) * size.height / lines + 6, width: size.width * (k % 2 == 0 ? 0.9 : 0.6),
+                                                height: size.height / lines * 0.5))
+                            }
+                        }
+                        MathRenderer.shared.seedForTest(r, image: image)
+                    }
+                }
+                library.openNotebook = library.notebook(meta.id) ?? meta
             case "draftfull":
                 // v12.17.42：設定成「拉出來就全螢幕」→ 拉到一半放手也全開，白板的分頁、工具列藏起來
                 UserDefaults.standard.set(true, forKey: DraftDrawerState.openFullKey)
@@ -448,6 +505,13 @@ enum SelfTest {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                     view?.selfTestPinchJump { show($0) }
                 }
+            }
+            return
+        }
+        if scene == "bigboard", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in
+                view?.selfTestBigBoard { show($0) }
             }
             return
         }

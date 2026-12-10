@@ -66,14 +66,12 @@ struct CropButton: View {
 /// 點一下＝插旗子／跳回最新的旗子（再點跳回來）；長按＝全部記號。筆記本在左上，白板在右上
 struct PlaceMarkButton: View {
     @ObservedObject var model: NotebookModel
-    @State private var longFired = false
 
     var body: some View {
         let marks = model.placeMarks
-        // v12.17.35：以前用系統 Menu 的長按，白板上叫不出來（使用者回報）→ 自己的長按手勢（0.35 秒）跳出清單
+        // v12.17.38（使用者：要像圖釘一樣按了出選單）：點一下就是清單；「跳回」放在清單最上面
         return Button {
-            if longFired { longFired = false; return }          // 長按放開時不要再算一次點
-            model.documentView?.placeMarkTapped()
+            model.placeMarkListShown = true
         } label: {
             HStack(spacing: 2) {
                 Image(systemName: marks.isEmpty ? "flag" : "flag.fill")
@@ -85,32 +83,63 @@ struct PlaceMarkButton: View {
             }
             .foregroundStyle(marks.isEmpty ? Color.primary : Color.orange)
         }
-        .gesture(OutlineLongPress { state, _ in
-            if state == .began {
-                longFired = true
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                model.placeMarkListShown = true
-            }
-        })
         .popover(isPresented: $model.placeMarkListShown) {
             PlaceMarkList(model: model)
         }
     }
 }
 
-/// 長按 🚩 跳出的旗子清單：點一個跳過去、× 拿掉那一個、在這裡插旗子、拿掉全部
+/// 按 🚩 跳出的旗子清單：跳回、點一個跳過去、× 拿掉那一個、在這裡插旗子、拿掉全部、顯示在畫面上
 struct PlaceMarkList: View {
     @ObservedObject var model: NotebookModel
+    @State private var shown = NotebookView.placeFlagsShown
 
     var body: some View {
         let marks = Array(model.placeMarks.reversed())
         let rows = model.notebook.rows
         let board = model.isBoard
         return VStack(spacing: 0) {
-            Text(marks.isEmpty ? "還沒有旗子" : "旗子（\(marks.count)）")
-                .font(.headline)
-                .padding(.vertical, 12)
+            HStack {
+                Text(marks.isEmpty ? "還沒有旗子" : "旗子（\(marks.count)）")
+                    .font(.headline)
+                Spacer()
+                if !marks.isEmpty {
+                    Button(role: .destructive) {
+                        model.placeMarks = []
+                        model.documentView?.refreshPlaceFlags()
+                    } label: {
+                        Label("拿掉全部", systemImage: "trash")
+                            .font(.subheadline)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             Divider()
+            Toggle(isOn: $shown) {
+                Label("旗子顯示在頁面上", systemImage: "eye")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .onChange(of: shown) { _, on in model.documentView?.setPlaceFlagsShown(on) }
+            Divider()
+            if !marks.isEmpty {
+                Button {
+                    model.placeMarkListShown = false
+                    model.documentView?.placeMarkTapped()
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "arrow.uturn.backward.circle.fill").foregroundStyle(Color.orange)
+                        Text("跳回最新的旗子").foregroundStyle(Color.primary)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                Divider()
+            }
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(marks) { mark in
@@ -155,14 +184,6 @@ struct PlaceMarkList: View {
                     Label("在這裡插旗子", systemImage: "plus")
                 }
                 Spacer()
-                if !marks.isEmpty {
-                    Button(role: .destructive) {
-                        model.placeMarks = []
-                        model.documentView?.refreshPlaceFlags()
-                    } label: {
-                        Label("拿掉全部", systemImage: "trash")
-                    }
-                }
             }
             .padding(16)
         }
@@ -982,7 +1003,7 @@ final class NotebookModel: ObservableObject {
     @Published var jumpRequest: JumpPick?              // 長按空白處「跳轉」：選要跳到哪裡
     @Published var canRedo = false
     /// 跳回記號（v12.16.0）：只記到關掉這一本；最新的在最後面
-    @Published var placeMarkListShown = false            // 長按 🚩 的清單（v12.17.35）
+    @Published var placeMarkListShown = false            // 🚩 的清單（v12.17.35；v12.17.38 起點一下就出來）
     @Published var chapterPick: ChapterPickRequest?      // 卡片的「做成章節分冊」：選章（v12.17.36）
     @Published var placeMarks: [PlaceMark] = [] {
         didSet { documentView?.refreshPlaceFlags() }   // 頁面上的旗子（v12.16.1）

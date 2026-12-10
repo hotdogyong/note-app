@@ -761,7 +761,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let here = place(at: p) ?? currentPlace() else { return }
         addPlaceMark(here, auto: false)
         refreshPlaceFlags()
-        showMessage("flag.fill", "插了旗子（共 \(model.placeMarks.count) 個）。按右上角 🚩 跳回來，長按 🚩 看全部")
+        showMessage("flag.fill", "插了旗子（共 \(model.placeMarks.count) 個）。按右上角 🚩 看全部、跳回來")
     }
 
     func addPlaceMarkHere() {
@@ -786,10 +786,77 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     // 頁面上的小旗子
-    private var placeFlags: [UUID: UIView] = [:]
+    private var placeFlags: [UUID: PlaceFlagView] = [:]
 
-    private func makePlaceFlag() -> UIView {
-        let v = UIView(frame: CGRect(x: 0, y: 0, width: 30, height: 30))
+    /// 旗子要不要畫在頁面上（v12.17.38，🚩 清單的開關；每本都一樣）
+    static var placeFlagsShown: Bool {
+        get { UserDefaults.standard.object(forKey: "placeFlagsShown") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "placeFlagsShown") }
+    }
+
+    func setPlaceFlagsShown(_ on: Bool) {
+        Self.placeFlagsShown = on
+        for view in NotebookView.openViews.allObjects { view.refreshPlaceFlags() }
+    }
+
+    /// 點旗子：跳到它（白板上回到它的位置）；按住拖：移動（v12.17.38，使用者：要像圖釘一樣能移動）
+    @objc private func placeFlagTapped(_ g: UITapGestureRecognizer) {
+        guard let flag = g.view as? PlaceFlagView, let id = flag.markID else { return }
+        goToPlaceMark(id)
+    }
+
+    private var flagDragStart: CGPoint?
+
+    @objc private func placeFlagDragged(_ g: UILongPressGestureRecognizer) {
+        guard let flag = g.view as? PlaceFlagView, let id = flag.markID, let rv = flag.superview else { return }
+        let p = g.location(in: rv)
+        switch g.state {
+        case .began:
+            flagDragStart = CGPoint(x: flag.center.x - p.x, y: flag.center.y - p.y)
+            setScrolling(false)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            UIView.animate(withDuration: 0.15) { flag.transform = CGAffineTransform(scaleX: 1.25, y: 1.25) }
+        case .changed:
+            guard let d = flagDragStart else { return }
+            flag.center = CGPoint(x: p.x + d.x, y: p.y + d.y)
+        case .ended:
+            setScrolling(true)
+            UIView.animate(withDuration: 0.15) { flag.transform = .identity }
+            guard let d = flagDragStart else { return }
+            flagDragStart = nil
+            moveFlag(id, to: CGPoint(x: p.x + d.x, y: p.y + d.y), in: rv)
+        default:
+            setScrolling(true)
+            flag.transform = .identity
+            flagDragStart = nil
+            refreshPlaceFlags()
+        }
+    }
+
+    /// 旗子放到 rv 裡的 c 點：換算成那一頁的座標（放到別頁就換到那一頁；頁外面就留在最近的頁邊）
+    func moveFlag(_ id: UUID, to c: CGPoint, in rv: UIView) {
+        guard let i = model.placeMarks.firstIndex(where: { $0.id == id }) else { return }
+        let q = convert(c, from: rv)
+        var best: (page: UUID, x: CGFloat, y: CGFloat, gap: CGFloat)?
+        for (pid, pv) in pageViews where pv.window != nil {
+            let r = pv.convert(pv.bounds, to: self)
+            let k = pv.bounds.width / max(pv.page.spec.width, 1)
+            guard k > 0 else { continue }
+            let cx = min(max(q.x, r.minX), r.maxX), cy = min(max(q.y, r.minY), r.maxY)
+            let gap = hypot(q.x - cx, q.y - cy)
+            if best == nil || gap < best!.gap { best = (pid, (cx - r.minX) / k, (cy - r.minY) / k, gap) }
+        }
+        guard let b = best else { refreshPlaceFlags(); return }
+        var marks = model.placeMarks
+        marks[i].page = b.page
+        marks[i].x = b.x
+        marks[i].y = b.y
+        if isBoard, marks[i].zoom == nil { marks[i].zoom = zoom }
+        model.placeMarks = marks                                  // didSet 會重擺旗子
+    }
+
+    private func makePlaceFlag() -> PlaceFlagView {
+        let v = PlaceFlagView(frame: CGRect(x: 0, y: 0, width: 30, height: 30))
         v.backgroundColor = UIColor.systemOrange
         v.layer.cornerRadius = 15
         v.layer.borderColor = UIColor.white.cgColor
@@ -799,7 +866,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         v.layer.shadowRadius = 3
         v.layer.shadowOffset = CGSize(width: 0, height: 1)
         v.layer.zPosition = 20                                  // 在頁面、筆跡上面
-        v.isUserInteractionEnabled = false                      // 只是看的，不擋寫字
+        // v12.17.38：點一下跳過去、按住拖移動（以前只是看的）。只收手指，Pencil 照常寫字
+        let tap = UITapGestureRecognizer(target: self, action: #selector(placeFlagTapped(_:)))
+        tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        v.addGestureRecognizer(tap)
+        let drag = UILongPressGestureRecognizer(target: self, action: #selector(placeFlagDragged(_:)))
+        drag.minimumPressDuration = 0.2
+        drag.allowableMovement = .greatestFiniteMagnitude
+        drag.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        v.addGestureRecognizer(drag)
         let icon = UIImageView(image: UIImage(systemName: "flag.fill",
                                               withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)))
         icon.tintColor = .white
@@ -811,7 +886,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 記號變了、版面變了：重新擺旗子
     func refreshPlaceFlags() {
-        let marks = model.placeMarks
+        let marks = Self.placeFlagsShown ? model.placeMarks : []
         var alive = Set<UUID>()
         for (i, mark) in marks.enumerated() {
             guard let row = model.notebook.rows.first(where: { $0.pages.contains { $0.id == mark.page } }),
@@ -821,7 +896,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let k = pf.width / max(row.pages[index].spec.width, 1)
             let flag = placeFlags[mark.id] ?? makePlaceFlag()
             placeFlags[mark.id] = flag
+            flag.markID = mark.id
             if flag.superview !== rv { rv.addSubview(flag) }
+            if flagDragStart != nil, flag.transform != .identity { alive.insert(mark.id); continue }   // 正在拖的不要被拉回去
             let center: CGPoint
             if let x = mark.x {
                 center = CGPoint(x: pf.minX + x * k, y: pf.minY + mark.y * k)          // 白板：那時畫面的正中間
@@ -5033,6 +5110,38 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 自動測試：選取連到這一本的卡片（看選取後左上角的按鈕）
+    /// 場景 flagcard（v12.17.38）：旗子清單／開關／拖曳；書本卡片剪下、貼上
+    func selfTestFlagCard(_ meta: NotebookMeta, _ done: @escaping (String) -> Void) {
+        var out: [String] = []
+        model.placeMarks = []
+        addPlaceMark(at: CGPoint(x: bounds.midX - 250, y: bounds.midY - 200))
+        addPlaceMark(at: CGPoint(x: bounds.midX - 50, y: bounds.midY - 200))
+        refreshPlaceFlags()
+        out.append("插兩個旗子：畫面上 \(placeFlags.count) 個（應該 2）")
+        if let first = model.placeMarks.first, let flag = placeFlags[first.id], let rv = flag.superview {
+            let y0 = first.y
+            moveFlag(first.id, to: CGPoint(x: flag.center.x, y: flag.center.y + 150), in: rv)
+            let y1 = model.placeMarks.first(where: { $0.id == first.id })?.y ?? y0
+            out.append(String(format: "拖第一個往下 150 點：頁面上移了 %.0f（應該 %.0f）", y1 - y0, 150 / max(scale, 0.0001)))
+        }
+        setPlaceFlagsShown(false)
+        let hidden = placeFlags.count
+        setPlaceFlagsShown(true)
+        out.append("不顯示：\(hidden) 個（應該 0）；再顯示：\(placeFlags.count) 個（應該 2）")
+        // 書本卡片
+        placeCard(for: meta, at: CGPoint(x: bounds.midX + 200, y: bounds.midY + 100))
+        guard let pv = boardPV, let card = model.images(of: pv.page.id).first(where: { $0.link == meta.id }) else {
+            done(out.joined(separator: "\n") + "\n沒有放上卡片"); return
+        }
+        selectImage(card, on: pv)
+        copyImage(cut: true)
+        let afterCut = model.images(of: pv.page.id).filter { $0.link == meta.id }.count
+        pasteClipboard(at: CGPoint(x: bounds.midX - 150, y: bounds.midY + 200))
+        let pasted = model.images(of: pv.page.id).filter { $0.link == meta.id }
+        out.append("卡片剪下後：\(afterCut) 張（應該 0）；貼上後：\(pasted.count) 張（應該 1），還是卡片：\(pasted.first?.link == meta.id ? "是" : "否")")
+        done(out.joined(separator: "\n"))
+    }
+
     func selfTestSelectCard(_ link: UUID, preview: Bool) {
         guard let pv = boardPV, let box = model.images(of: pv.page.id).first(where: { $0.link == link }) else { return }
         selectImage(box, on: pv)
@@ -5162,6 +5271,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         guard !Self.clipboard.isEmpty || !Self.clipImages.isEmpty || !Self.clipTexts.isEmpty else { return }
+        if !isBoard, Self.clipboard.isEmpty, Self.clipTexts.isEmpty, Self.clipImages.allSatisfy({ $0.box.link != nil }) {
+            showMessage("rectangle.on.rectangle.slash", "書本卡片只能貼在白板上")
+            return
+        }
         var target: NotePageView?
         var anchor: CGPoint?
         if let vp = viewPoint,
@@ -5201,6 +5314,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var keptImages: [(box: ImageBox, image: UIImage)] = []
         var regroup: [UUID: UUID] = [:]                       // 一組貼上去是新的一組（不會跟原本那組連在一起）
         for item in Self.clipImages {
+            if item.box.link != nil, !isBoard { continue }          // 書本卡片只放白板（v12.17.38）
             guard let file = Store.saveImage(item.image, pageID: pv.page.id) else { continue }
             var b = item.box
             let c = CGPoint(x: b.x + b.width / 2, y: b.y + b.height / 2).applying(move)
@@ -6825,6 +6939,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func copyImage(cut: Bool) {
         guard let editor = imageEditor, let pv = editor.pageView,
               let image = Store.loadImage(editor.box.file, pageID: pv.page.id) else { return }
+        if editor.box.link != nil {
+            // 白板上的書（卡片，v12.17.38）：剪貼簿放整張卡片，長按白板 →「貼上」還是同一張卡片
+            Self.clipboard = []
+            Self.textClipboard = nil
+            Self.imageClipboard = nil
+            Self.clipTexts = []
+            Self.clipImages = [(editor.box, image)]
+            Self.clipboardScale = pageScaleFactor(pv.page.spec)
+            Self.ownPasteboardChange = UIPasteboard.general.changeCount   // 系統剪貼簿裡舊的東西不要搶先貼
+            model.canPaste = true
+            showMessage(cut ? "scissors" : "doc.on.doc", (cut ? "已剪下卡片" : "已拷貝卡片") + "。到白板上長按 →「貼上」")
+            if cut { deleteImage(withInk: false, quiet: true) } else { endImageSelection() }
+            return
+        }
         Self.imageClipboard = image
         Self.clipboard = []
         Self.clearMixedClipboard()
@@ -6999,7 +7127,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// withInk：畫在圖上的筆跡一起刪（v12.17.35，使用者：刪圖片通常筆跡要一起刪）；剪下不刪（筆跡沒跟著拷貝）
-    func deleteImage(withInk: Bool = true) {
+    func deleteImage(withInk: Bool = true, quiet: Bool = false) {
         guard let editor = imageEditor, let pv = editor.pageView else { return }
         let wasCard = editor.box.link != nil
         let b = editor.box
@@ -7014,7 +7142,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         model.setImages(images, pageID: pv.page.id)
         pv.syncImages(images)
         endImageSelection()
-        if wasCard {                                           // 卡片（v12.13.0）：只是拿掉卡片，筆記本沒有刪
+        if wasCard, !quiet {                                   // 卡片（v12.13.0）：只是拿掉卡片，筆記本沒有刪
             showMessage("trash", "卡片拿掉了，筆記本還在。按復原 ↶ 放回來；或長按白板 →「匯入現有的」再放一張")
         }
     }
@@ -12610,4 +12738,12 @@ extension NotebookView: UIDropInteractionDelegate {
 /// PKDrawing 交給背景畫圖用（只讀，不會被改）
 struct DrawingBox: @unchecked Sendable {
     let drawing: PKDrawing
+}
+
+/// 頁面上的旗子（v12.17.38：記得是哪一個，點、拖才知道要動哪個；摸得到的範圍外擴一點）
+final class PlaceFlagView: UIView {
+    var markID: UUID?
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -8, dy: -8).contains(point)
+    }
 }

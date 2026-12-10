@@ -744,6 +744,26 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 長按選單：在這裡放記號
+    /// 畫面上某一點在哪一頁的哪裡（長按圓盤「插旗子」用）
+    func place(at p: CGPoint) -> Place? {
+        for (id, pv) in pageViews where pv.window != nil {
+            let q = pv.convert(p, from: self)
+            guard pv.bounds.contains(q) else { continue }
+            let s = pv.bounds.width / max(pv.page.spec.width, 1)
+            guard s > 0 else { continue }
+            return isBoard ? Place(page: id, x: q.x / s, y: q.y / s, zoom: zoom) : Place(page: id, x: nil, y: q.y / s, zoom: nil)
+        }
+        return nil
+    }
+
+    /// 長按圓盤 → 圖釘外圈「插旗子」：插在按的地方
+    func addPlaceMark(at p: CGPoint) {
+        guard let here = place(at: p) ?? currentPlace() else { return }
+        addPlaceMark(here, auto: false)
+        refreshPlaceFlags()
+        showMessage("flag.fill", "插了旗子（共 \(model.placeMarks.count) 個）。按右上角 🚩 跳回來，長按 🚩 看全部")
+    }
+
     func addPlaceMarkHere() {
         guard let here = currentPlace() else { return }
         addPlaceMark(here, auto: false)
@@ -2166,6 +2186,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return g
     }()
     private let textDragYield = ScrollYield()
+    private var textInkStart: ImageBox?                  // 拖文字方塊開始時方塊的範圍（筆跡跟著動）
 
     /// 結束文字方塊的選取：空的方塊拿掉；這段期間的所有改動合成一步復原
     func endTextSelection() {
@@ -2197,11 +2218,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             model.setTexts(texts, pageID: tv.pageID)
             pageViews[tv.pageID]?.syncTexts(texts)
         }
-        if let snap = textSnapshot, snap.pageID == tv.pageID, snap.texts != texts {
+        inkOnImageCancel()
+        let inkU = inkUndo
+        inkUndo = nil
+        if let snap = textSnapshot, snap.pageID == tv.pageID, snap.texts != texts || inkU != nil {
             let pageID = snap.pageID
             let old = snap.texts
             history.registerUndo(withTarget: self) { notebook in
                 notebook.restoreTexts(pageID: pageID, to: old)
+                if let u = inkU { notebook.restoreDrawing(pageID: u.pageID, to: u.original) }   // 跟著方塊動的筆跡一起回去
             }
         }
         textSnapshot = nil
@@ -4011,6 +4036,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         switch g.state {
         case .began:
             moveStart = CGPoint(x: tv.box.x, y: tv.box.y)
+            textInkStart = textInkFrame(tv, on: pv)
+            if tv.box.sticky != true, let f = textInkStart { inkFollowBegin(f, on: pv) }   // 寫在方塊上的筆跡跟著動（v12.17.35）
         case .changed:
             let t = g.translation(in: self)
             let w = pv.page.spec.width, h = pv.page.spec.height
@@ -4018,8 +4045,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 box.x = min(max(moveStart.x + t.x / s, 0), max(w - 20, 0))
                 box.y = min(max(moveStart.y + t.y / s, 0), max(h - 10, 0))
             }
+            if var f = textInkStart {
+                f.x += tv.box.x - moveStart.x; f.y += tv.box.y - moveStart.y
+                inkOnImageFollow(f, commit: false)
+            }
+        case .ended:
+            if var f = textInkStart {
+                f.x += tv.box.x - moveStart.x; f.y += tv.box.y - moveStart.y
+                inkOnImageFollow(f, commit: true)
+            }
+            inkOnImageCancel()
+            textInkStart = nil
         default:
-            break
+            inkOnImageCancel()
+            textInkStart = nil
         }
     }
 
@@ -4144,7 +4183,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         items.append(RadialMenuView.Item(symbol: "doc.on.clipboard.fill", title: "貼上", tint: UIColor.black,
                                          action: { [weak self] in self?.pasteFromMenu(at: p) }))
         let pinAction: () -> Void = { [weak self] in self?.createPin(at: p) }        // 筆記本也有圖釘（v12.9）
-        items.append(RadialMenuView.Item(symbol: "mappin.circle.fill", title: "圖釘", tint: pinBlue, action: pinAction))
+        // 外圈：在這裡插旗子（v12.17.35，使用者要求）
+        items.append(RadialMenuView.Item(symbol: "mappin.circle.fill", title: "圖釘", tint: pinBlue, action: pinAction,
+                                         outerSymbol: "flag.fill", outerTitle: "插旗子", outerTint: UIColor.systemOrange,
+                                         outerAction: { [weak self] in self?.addPlaceMark(at: p) }))
         items.append(RadialMenuView.Item(symbol: "folder.fill", title: "文件", tint: filesBlue,
                                          action: { [weak self] in self?.requestInsert(InsertKind.files) }))
         items.append(RadialMenuView.Item(symbol: "photo.fill", title: "相冊", tint: UIColor.systemPink,
@@ -5289,7 +5331,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 整組：刪掉（可以按上一步復原）
     func deleteWholeGroup() {
         guard let g = proxyGroup, let pv = imageEditor?.pageView else { return }
+        inkOnImageCancel()
         var images = model.images(of: pv.page.id)
+        for b in images where b.groupID == g.gid {                // 整組上的筆跡一起刪
+            if let old = removeInk(in: CGRect(x: b.x, y: b.y, width: b.width, height: b.height), on: pv), inkUndo == nil {
+                inkUndo = (pv.page.id, old)
+            }
+        }
         images.removeAll { $0.groupID == g.gid }
         model.setImages(images, pageID: pv.page.id)
         pv.syncImages(images)
@@ -5962,6 +6010,107 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 場景 inkmore（v12.17.35）：文字方塊上的筆跡跟著方塊動、上一步／下一步；刪圖片連筆跡一起刪、上一步／下一步；圓盤插旗子、旗子清單
+    func selfTestInkMore(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        let k = pageScaleFactor(page.spec)
+        var box = TextBox()
+        box.text = "文字方塊上的筆跡"
+        box.fontSize = 28 * k
+        box.x = visible.minX + 60 * k; box.y = visible.minY + 160 * k
+        box.rgba = [1, 1, 1, 1]
+        model.setTexts([box], pageID: page.id)
+        pv.syncTexts([box])
+        let img = UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 900)).image { ctx in
+            UIColor.systemTeal.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 1600, height: 900))
+        }
+        guard let file = Store.saveImage(img, pageID: page.id) else { done("圖存不了"); return }
+        var b = ImageBox(file: file)
+        b.width = 300 * k; b.height = 168 * k
+        b.x = visible.minX + 60 * k; b.y = visible.minY + 420 * k
+        model.setImages([b], pageID: page.id)
+        pv.syncImages([b])
+        func line(_ a: CGPoint, _ c: CGPoint, _ color: UIColor) -> PKStroke {
+            var pts: [PKStrokePoint] = []
+            for i in 0 ... 30 {
+                let t = CGFloat(i) / 30
+                pts.append(PKStrokePoint(location: CGPoint(x: a.x + (c.x - a.x) * t, y: a.y + (c.y - a.y) * t), timeOffset: TimeInterval(i) * 0.01,
+                                         size: CGSize(width: 4 * k, height: 4 * k), opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2))
+            }
+            return PKStroke(ink: PKInk(.pen, color: color), path: PKStrokePath(controlPoints: pts, creationDate: Date()))
+        }
+        var out: [String] = []
+        func mid(_ i: Int) -> CGPoint {
+            let d = self.pageViews[page.id]?.canvas.drawing.strokes ?? []
+            guard d.indices.contains(i) else { return CGPoint(x: -1, y: -1) }
+            return CGPoint(x: d[i].renderBounds.midX, y: d[i].renderBounds.midY)
+        }
+        func count() -> Int { self.pageViews[page.id]?.canvas.drawing.strokes.count ?? -1 }
+        func near(_ a: CGPoint, _ c: CGPoint) -> Bool { abs(a.x - c.x) < 1 && abs(a.y - c.y) < 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self = self, let pv = self.pageViews[page.id], let tv = pv.textViews[box.id] else { done("找不到方塊"); return }
+            let f = self.textInkFrame(tv, on: pv)
+            var d = pv.canvas.drawing
+            d.strokes.append(line(CGPoint(x: f.x + 10 * k, y: f.y + f.height * 0.8), CGPoint(x: f.x + f.width - 10 * k, y: f.y + f.height * 0.8), .systemRed))   // 方塊上的底線
+            d.strokes.append(line(CGPoint(x: b.x + 30 * k, y: b.y + 60 * k), CGPoint(x: b.x + 250 * k, y: b.y + 110 * k), .systemYellow))   // 圖上
+            d.strokes.append(line(CGPoint(x: f.x, y: f.y + f.height + 120 * k), CGPoint(x: f.x + 200 * k, y: f.y + f.height + 120 * k), .white))   // 外面
+            pv.replaceSilently(d, updateBaseline: true)
+            let red0 = mid(0)
+            // 1. 拖文字方塊往右 200、往下 40（照 textMovePan 的順序）
+            self.activate(tv, edit: false)
+            self.moveStart = CGPoint(x: tv.box.x, y: tv.box.y)
+            self.textInkStart = self.textInkFrame(tv, on: pv)
+            if let s = self.textInkStart { self.inkFollowBegin(s, on: pv) }
+            self.updateActive { $0.x += 200 * k; $0.y += 40 * k }
+            if var s = self.textInkStart {
+                s.x += tv.box.x - self.moveStart.x; s.y += tv.box.y - self.moveStart.y
+                self.inkOnImageFollow(s, commit: false)
+                self.inkOnImageFollow(s, commit: true)
+            }
+            self.textInkStart = nil
+            self.endTextSelection()
+            let red1 = mid(0)
+            out.append(String(format: "方塊上的紅線跟著動：(%.0f, %.0f)（應該 +%.0f, +%.0f）；白線沒動：%@",
+                              red1.x - red0.x, red1.y - red0.y, 200 * k, 40 * k, near(mid(2), CGPoint(x: f.x + 100 * k, y: f.y + f.height + 120 * k)) ? "是" : "否"))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                self.history.undo()
+                let t = self.model.texts(of: page.id).first
+                out.append("上一步：方塊回去 \(abs((t?.x ?? 0) - box.x) < 0.5 ? "是" : "否")、紅線回去 \(near(mid(0), red0) ? "是" : "否")")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    self.history.redo()
+                    let t2 = self.model.texts(of: page.id).first
+                    out.append("下一步：方塊又過去 \(abs((t2?.x ?? 0) - box.x - 200 * k) < 0.5 ? "是" : "否")、紅線又過去 \(near(mid(0), red1) ? "是" : "否")")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        // 2. 刪圖片：圖上的黃線一起刪
+                        guard let pv = self.pageViews[page.id] else { done(out.joined(separator: "\n")); return }
+                        let n0 = count()
+                        self.selectImage(b, on: pv)
+                        self.deleteImage()
+                        out.append("刪圖片：圖 \(self.model.images(of: page.id).isEmpty ? "刪了" : "還在")、筆跡 \(n0) → \(count())（應該少 1）")
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            self.history.undo()
+                            out.append("上一步：圖 \(self.model.images(of: page.id).count == 1 ? "回來" : "沒回來")、筆跡 \(count())（應該 \(n0)）")
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                                self.history.redo()
+                                out.append("下一步：圖 \(self.model.images(of: page.id).isEmpty ? "又刪了" : "還在")、筆跡 \(count())（應該 \(n0 - 1)）")
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                                    self.history.undo()
+                                    // 3. 圓盤圖釘外圈插旗子 → 旗子清單
+                                    let spot = CGPoint(x: self.bounds.midX + 120, y: self.bounds.midY + 200)
+                                    self.addPlaceMark(at: spot)
+                                    out.append("插旗子：共 \(self.model.placeMarks.count) 個")
+                                    self.model.placeMarkListShown = true
+                                    done(out.joined(separator: "\n"))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// 場景 imagescale（v12.17.25）：左邊一張大圖，右邊一張小圖；拉小圖右下角，下緣離大圖下緣 5 點 → 吸到剛好對齊、出輔助線
     func selfTestImageScale(_ done: @escaping (String) -> Void) {
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
@@ -6243,10 +6392,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func inkOnImageBegin(_ box: ImageBox) {
         inkOnImageCancel()
         guard let pv = imageEditor?.pageView, !box.isMini, box.link == nil else { return }
-        let r = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+        inkFollowBegin(box, on: pv)
+    }
+
+    /// 大部分（六成以上面積）畫在這個範圍裡的筆跡
+    func inkIndices(in r: CGRect, of d: PKDrawing) -> (indices: [Int], bounds: CGRect) {
         var idx: [Int] = []
         var u = CGRect.null
-        for (i, s) in pv.canvas.drawing.strokes.enumerated() {
+        for (i, s) in d.strokes.enumerated() {
             let b = s.renderBounds
             guard b.intersects(r) else { continue }
             let inter = b.intersection(r)
@@ -6254,8 +6407,35 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             idx.append(i)
             u = u.union(b)
         }
-        guard !idx.isEmpty else { return }
-        inkOnImage = (pv.page.id, idx, box, u)
+        return (idx, u)
+    }
+
+    /// 開始跟著一個範圍動（圖片、文字方塊；v12.17.35 文字方塊也有）
+    func inkFollowBegin(_ box: ImageBox, on pv: NotePageView) {
+        inkOnImageCancel()
+        let found = inkIndices(in: CGRect(x: box.x, y: box.y, width: box.width, height: box.height), of: pv.canvas.drawing)
+        guard !found.indices.isEmpty else { return }
+        inkOnImage = (pv.page.id, found.indices, box, found.bounds)
+    }
+
+    /// 文字方塊在頁面上的範圍（頁面座標），包成 ImageBox 給跟著動的程式用
+    func textInkFrame(_ tv: TextBoxView, on pv: NotePageView) -> ImageBox {
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let f = tv.convert(tv.bounds, to: pv)
+        var b = ImageBox(file: "")
+        b.x = f.minX / s; b.y = f.minY / s; b.width = f.width / s; b.height = f.height / s
+        return b
+    }
+
+    /// 刪掉畫在這個範圍上的筆跡（刪圖片時一起刪）；回傳刪之前的筆跡（給復原用），沒有就 nil
+    func removeInk(in r: CGRect, on pv: NotePageView) -> PKDrawing? {
+        let full = pv.canvas.drawing
+        let found = inkIndices(in: r, of: full)
+        guard !found.indices.isEmpty else { return nil }
+        var d = full
+        for i in found.indices.sorted(by: >) { d.strokes.remove(at: i) }
+        pv.replaceSilently(d, updateBaseline: true)
+        return full
     }
 
     private func inkTransform(_ s: ImageBox, _ n: ImageBox) -> CGAffineTransform {
@@ -6461,7 +6641,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         Self.ownPasteboardChange = UIPasteboard.general.changeCount
         model.canPaste = true
         showMessage(cut ? "scissors" : "doc.on.doc", cut ? "已剪下" : "已拷貝")
-        if cut { deleteImage() } else { endImageSelection() }
+        if cut { deleteImage(withInk: false) } else { endImageSelection() }
     }
 
     func duplicateImage() {
@@ -6626,9 +6806,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     box.above ? "放到筆跡上面" : "放到筆跡下面")
     }
 
-    func deleteImage() {
+    /// withInk：畫在圖上的筆跡一起刪（v12.17.35，使用者：刪圖片通常筆跡要一起刪）；剪下不刪（筆跡沒跟著拷貝）
+    func deleteImage(withInk: Bool = true) {
         guard let editor = imageEditor, let pv = editor.pageView else { return }
         let wasCard = editor.box.link != nil
+        let b = editor.box
+        if withInk, !wasCard, !b.isMini, inkUndo == nil || inkUndo?.pageID == pv.page.id {
+            inkOnImageCancel()
+            if let old = removeInk(in: CGRect(x: b.x, y: b.y, width: b.width, height: b.height), on: pv), inkUndo == nil {
+                inkUndo = (pv.page.id, old)
+            }
+        }
         var images = model.images(of: pv.page.id)
         images.removeAll { $0.id == editor.box.id }
         model.setImages(images, pageID: pv.page.id)

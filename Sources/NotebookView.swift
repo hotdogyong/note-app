@@ -5155,6 +5155,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             boardShow(center: CGPoint(x: here.x ?? 0, y: here.y), zoom: zoom)
         }
         model.placeMarks = flagsBefore
+        // 拉長的方塊（v12.17.40）：白板上拖成 1100 點寬，不再被 700 點卡住
+        if let pv = boardPV, let here = currentPlace() {
+            var wide = TextBox()
+            wide.text = "白板上拉得很長的方塊（1100 點）"
+            wide.fontSize = 20
+            wide.x = (here.x ?? 0) - 550
+            wide.y = here.y + 250
+            wide.fixedWidth = 1100
+            wide.rgba = [1, 1, 1, 1]
+            model.setTexts(model.texts(of: pv.page.id) + [wide], pageID: pv.page.id)
+            pv.syncTexts(model.texts(of: pv.page.id))
+            out.append(String(format: "拉長的方塊：寬 %.0f（應該 1100）", pv.textViews[wide.id]?.box.width ?? -1))
+        }
         // 書本卡片
         placeCard(for: meta, at: CGPoint(x: bounds.midX + 200, y: bounds.midY + 100))
         guard let pv = boardPV, let card = model.images(of: pv.page.id).first(where: { $0.link == meta.id }) else {

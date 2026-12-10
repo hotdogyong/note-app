@@ -2065,7 +2065,7 @@ enum UnderlineMark {
 final class MathRenderer: NSObject, WKNavigationDelegate {
     static let shared = MathRenderer()
     static let katexVersion = "0.16.11"
-    static let layoutRevision = "9"           // 排版方式改了就換：舊的快取圖片不再使用（4、5：v12.14.0 等字型、等畫完才拍，避開頂端的邊緣效果；6：v12.17.3 行內分數上下留空；7：v12.17.4 上下標也留、Markdown 段落間距加大；8：v12.17.5 標題底線；9：v12.17.6 畫記選單、標題預設黃色螢光筆）
+    static let layoutRevision = "10"          // 排版方式改了就換：舊的快取圖片不再使用（10：v12.17.40 太寬的獨立式子縮小；4、5：v12.14.0 等字型、等畫完才拍，避開頂端的邊緣效果；6：v12.17.3 行內分數上下留空；7：v12.17.4 上下標也留、Markdown 段落間距加大；8：v12.17.5 標題底線；9：v12.17.6 畫記選單、標題預設黃色螢光筆）
     static let webTop: CGFloat = 160          // 看不到的網頁放在離畫面頂端這麼遠的地方（避開狀態列底下的邊緣效果）
     /// 排版時放大的倍數（圖片比較清楚）：頁面上 1 點 = 網頁裡 2 px
     static let scaleFactor: CGFloat = 2
@@ -2450,6 +2450,18 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
       b.getBoundingClientRect();
       await document.fonts.ready;
       await new Promise(function(done) { requestAnimationFrame(function() { requestAnimationFrame(done); }); });
+      // v12.17.40（使用者：獨立一行的式子比方塊寬，右邊被切掉）：放不下就把那一行的式子縮小到剛好放得下（最小縮到 45%）
+      var shrunk = false;
+      b.querySelectorAll('.katex-display').forEach(function(d) {
+        var k = d.querySelector(':scope > .katex');
+        if (!k) return;
+        var avail = d.clientWidth, w = k.scrollWidth;
+        if (avail > 0 && w > avail + 1) {
+          k.style.fontSize = (1.1 * Math.max(0.45, avail / w * 0.98)) + 'em';
+          shrunk = true;
+        }
+      });
+      if (shrunk) { await new Promise(function(done) { requestAnimationFrame(function() { requestAnimationFrame(done); }); }); }
       var r = b.getBoundingClientRect();
       return [Math.ceil(r.width), Math.ceil(r.height)];
     }

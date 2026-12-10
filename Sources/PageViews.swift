@@ -1251,6 +1251,22 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         }
     }
 
+    /// 自動測試會關掉比較快慢（v12.17.43）
+    static var cullTexts = true
+
+    /// 畫面移到附近了：先前只縮放、沒重排的方塊現在排好（v12.17.43）
+    func refreshStaleTexts(scale s: CGFloat) {
+        guard isFlat, let w = canvasWindow else { return }
+        let near = w.insetBy(dx: -w.width * 0.25, dy: -w.height * 0.25)
+        let stale = textViews.values.filter { $0.staleScale && near.intersects($0.approxPageRect) }
+        guard !stale.isEmpty else { return }
+        let paused = linkLayoutPaused
+        linkLayoutPaused = true
+        for view in stale { view.apply(scale: s) }
+        linkLayoutPaused = paused
+        if !paused { layoutLinks() }
+    }
+
     func apply(scale s: CGFloat) {
         if page.pdf != nil { pdfView.frame = bounds }
         for v in invertViews { v.frame = bounds }
@@ -1263,7 +1279,15 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         layoutCanvasWindow(scale: s)
         if !isFlat { layer.shadowPath = UIBezierPath(rect: bounds).cgPath }
         linkLayoutPaused = true
-        for view in textViews.values { view.apply(scale: s) }
+        // v12.17.43（使用者：白板東西多了變卡）：白板上離畫面很遠的方塊不重排，等畫面移過去（layoutCanvasWindow）再排
+        let near = (isFlat && Self.cullTexts) ? canvasWindow.map { $0.insetBy(dx: -$0.width * 0.25, dy: -$0.height * 0.25) } : nil
+        for view in textViews.values {
+            if let w = near, !w.intersects(view.approxPageRect) {
+                view.applyQuick(scale: s)
+            } else {
+                view.apply(scale: s)
+            }
+        }
         linkLayoutPaused = false
         layoutLinks()
         if !clips.isEmpty { layoutClips() }
@@ -1309,6 +1333,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         }
         placeCanvas(canvas, in: area, full: full, scale: s)
         if let overlay = inkOverlay { placeCanvas(overlay, in: area, full: full, scale: s) }
+        refreshStaleTexts(scale: s)
         layoutPinchInk()
         if isFlat {
             // 格線：對齊格子（格線的起點跟整頁時一樣）

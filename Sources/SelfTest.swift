@@ -166,7 +166,7 @@ enum SelfTest {
                 try? pdf.write(to: url)
                 print("scroll716：PDF 做好了")
                 library.openNotebook = library.importPDFNotebook(from: url, into: nil)
-            case "chapters", "chapterpick":
+            case "chapters", "chapterpick", "flagcard":
                 library.openNotebook = library.addBoard(in: nil, title: "分冊測試白板", width: 100 * 842, height: 100 * 595)
             case "cards":
                 // 白板上的筆記本（v12.12.0）：打開白板後放兩張卡片、開兩個浮動視窗（notebookOpened 裡做）
@@ -613,6 +613,18 @@ enum SelfTest {
  print("scroll716 量好了")
                         show("716 頁 PDF，每格往下捲 40 點\n" + summary("以前（主執行緒畫 PDF）", a) + "\n" + summary("現在（背景畫）", b))
                     }
+                }
+            }
+            return
+        }
+        if scene == "flagcard", view.model.isBoard, !view.model.embedded, !sceneDone, let library = library {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                guard let view = view else { return }
+                let book = library.addNotebook(inBoard: view.model.meta, title: "工數")
+                view.selfTestFlagCard(library.notebook(book.id) ?? book) { text in
+                    show(text)
+                    view.model.placeMarkListShown = true
                 }
             }
             return

@@ -85,7 +85,7 @@ struct PlaceMarkButton: View {
             }
             .foregroundStyle(marks.isEmpty ? Color.primary : Color.orange)
         }
-        .simultaneousGesture(OutlineLongPress { state, _ in
+        .gesture(OutlineLongPress { state, _ in
             if state == .began {
                 longFired = true
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()

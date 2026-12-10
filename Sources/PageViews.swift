@@ -1412,8 +1412,26 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         let wanted = min(bounds.width * screenScale, 2400)
         guard abs(wanted - renderedPixelWidth) > renderedPixelWidth * 0.25 || renderedPixelWidth == 0 else { return }
         renderedPixelWidth = wanted
-        pdfView.image = PDFStore.image(pdf, aspect: page.spec.height / max(page.spec.width, 1), pixelWidth: wanted)
+        let aspect = page.spec.height / max(page.spec.width, 1)
+        if PDFBackgroundRenderer.syncForTest {
+            pdfView.image = PDFStore.image(pdf, aspect: aspect, pixelWidth: wanted)
+            return
+        }
+        // v12.17.36（使用者：716 頁的工數滑動一頓一頓）：以前在主執行緒畫整頁（掃描的課本一頁幾十～一百多毫秒），
+        // 每滑到新的一頁就卡一下 → 改到背景畫、畫好再換上；畫好的留在快取。舊的圖（別的大小）先放著
+        let px = PDFBackgroundRenderer.bucket(wanted)
+        if let cached = PDFBackgroundRenderer.shared.cached(pdf, pixelWidth: px) {
+            pdfView.image = cached
+            return
+        }
+        let token = UUID()
+        pdfRenderToken = token
+        PDFBackgroundRenderer.shared.render(url: Store.pdfURL(pdf.file), ref: pdf, aspect: aspect, pixelWidth: px) { [weak self] image in
+            guard let self = self, self.pdfRenderToken == token, let image = image else { return }
+            self.pdfView.image = image
+        }
     }
+    private var pdfRenderToken: UUID?
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         host?.pencilActivity(down: true)               // 手掌防誤觸（v12.16.2）
@@ -1925,6 +1943,43 @@ final class PullIndicator: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+/// 在背景畫 PDF 頁（v12.17.36）：自己一份 PDFDocument（只在這條佇列用），畫好的圖放進快取
+final class PDFBackgroundRenderer: @unchecked Sendable {
+    static let shared = PDFBackgroundRenderer()
+    nonisolated(unsafe) static var syncForTest = false     // 自動測試：比較以前在主執行緒畫的樣子
+    private let queue = DispatchQueue(label: "pdf.render", qos: .userInitiated)
+    private var docs: [URL: PDFDocument] = [:]             // 只在 queue 裡用
+    private let cache = NSCache<NSString, UIImage>()
+
+    init() { cache.totalCostLimit = 180 * 1024 * 1024 }
+
+    /// 寬度取整到 128 像素，縮放一點點不用重畫
+    static func bucket(_ w: CGFloat) -> CGFloat { max(128, (w / 128).rounded(.up) * 128) }
+
+    private func key(_ ref: PDFRef, _ w: CGFloat) -> NSString { "\(ref.file)#\(ref.index)#\(Int(w))" as NSString }
+
+    func cached(_ ref: PDFRef, pixelWidth: CGFloat) -> UIImage? { cache.object(forKey: key(ref, pixelWidth)) }
+
+    func render(url: URL, ref: PDFRef, aspect: CGFloat, pixelWidth: CGFloat,
+                done: @escaping @MainActor @Sendable (UIImage?) -> Void) {
+        let k = key(ref, pixelWidth)
+        queue.async { [self] in
+            var image = cache.object(forKey: k)
+            if image == nil {
+                let doc = docs[url] ?? PDFDocument(url: url)
+                if let d = doc { docs[url] = d }
+                if let page = doc?.page(at: ref.index) {
+                    let size = CGSize(width: pixelWidth, height: pixelWidth * aspect)
+                    image = page.thumbnail(of: size, for: .mediaBox)
+                    if let i = image { cache.setObject(i, forKey: k, cost: Int(size.width * size.height * 4)) }
+                }
+            }
+            let result = image
+            Task { @MainActor in done(result) }
+        }
+    }
 }
 
 /// 打開過的 PDF 留在記憶體裡，不用每次重讀

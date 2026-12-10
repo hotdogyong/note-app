@@ -138,6 +138,33 @@ enum SelfTest {
             case "boardimage":
                 // 白板貼圖的大小（v12.11.1）：打開後貼三張（橫的、直的、很小的），回報各佔幾格（NotebookView.selfTestImages）
                 library.openNotebook = library.addBoard(in: nil, title: "貼圖測試白板", width: 100 * 842, height: 100 * 595)
+            case "scroll716":
+                // v12.17.36（使用者：716 頁的工數滑動一頓一頓）：716 頁的 PDF，每頁一些字和圖形
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("工數課本.pdf")
+                let bounds = CGRect(x: 0, y: 0, width: 595, height: 842)
+                let pdf = UIGraphicsPDFRenderer(bounds: bounds).pdfData { ctx in
+                    for i in 0 ..< 716 {
+                        ctx.beginPage()
+                        UIColor(white: 0.97, alpha: 1).setFill()
+                        UIRectFill(bounds)
+                        ("第 \(i + 1) 頁　工程數學" as NSString).draw(at: CGPoint(x: 50, y: 40),
+                            withAttributes: [.font: UIFont.boldSystemFont(ofSize: 22)])
+                        for line in 0 ..< 40 {
+                            ("偏微分方程 ∂²u/∂x² + ∂²u/∂y² = 0，邊界條件 u(0,y) = f(y)，分離變數 u = X(x)Y(y)，第 \(line + 1) 行" as NSString)
+                                .draw(at: CGPoint(x: 50, y: 90 + CGFloat(line) * 18), withAttributes: [.font: UIFont.systemFont(ofSize: 11)])
+                        }
+                        let path = UIBezierPath()
+                        for k in 0 ..< 300 {
+                            let x = 50 + CGFloat(k) * 1.65
+                            let y = 820 - 60 * (1 + sin(CGFloat(k) / 12 + CGFloat(i)))
+                            if k == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+                        }
+                        UIColor.systemBlue.setStroke()
+                        path.stroke()
+                    }
+                }
+                try? pdf.write(to: url)
+                library.openNotebook = library.importPDFNotebook(from: url, into: nil)
             case "chapters", "chapterpick":
                 library.openNotebook = library.addBoard(in: nil, title: "分冊測試白板", width: 100 * 842, height: 100 * 595)
             case "cards":
@@ -563,6 +590,27 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 guard let view = view else { return }
                 Task { @MainActor in await RemoteSelfTest.run(view) }
+            }
+            return
+        }
+        if scene == "scroll716", !view.model.isBoard, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in
+                guard let view = view else { return }
+                func summary(_ name: String, _ p: NotebookView.ScrollProbe) -> String {
+                    let slow = p.frames.filter { $0 > 25 }.count
+                    let avgMake = p.make.isEmpty ? 0 : p.make.reduce(0, +) / Double(p.make.count)
+                    let avgPDF = p.pdf.isEmpty ? 0 : p.pdf.reduce(0, +) / Double(p.pdf.count)
+                    return String(format: "%@：%d 格，卡（>25ms）%d 格，最慢 %.0f ms；新頁 %d 頁，建一頁 %.1f ms、PDF %.1f ms（最慢 %.0f）",
+                                  name, p.frames.count, slow, p.frames.max() ?? 0, p.make.count, avgMake, avgPDF, p.pdf.max() ?? 0)
+                }
+                PDFBackgroundRenderer.syncForTest = true
+                view.selfTestScroll(seconds: 6, speed: 40) { a in
+                    PDFBackgroundRenderer.syncForTest = false
+                    view.selfTestScroll(seconds: 6, speed: 40) { b in
+                        show("716 頁 PDF，每格往下捲 40 點\n" + summary("以前（主執行緒畫 PDF）", a) + "\n" + summary("現在（背景畫）", b))
+                    }
+                }
             }
             return
         }

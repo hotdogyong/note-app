@@ -5122,11 +5122,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 場景 flagcard（v12.17.38）：旗子清單／開關／拖曳；書本卡片剪下、貼上
     func selfTestFlagCard(_ meta: NotebookMeta, _ done: @escaping (String) -> Void) {
         var out: [String] = []
+        print("flagcard 開始")
         model.placeMarks = []
         addPlaceMark(at: CGPoint(x: bounds.midX - 250, y: bounds.midY - 200))
         addPlaceMark(at: CGPoint(x: bounds.midX - 50, y: bounds.midY - 200))
         refreshPlaceFlags()
         out.append("插兩個旗子：畫面上 \(placeFlags.count) 個（應該 2）")
+        print("flagcard 步驟 1")
         if let first = model.placeMarks.first, let flag = placeFlags[first.id], let rv = flag.superview {
             let y0 = first.y
             moveFlag(first.id, to: CGPoint(x: flag.center.x, y: flag.center.y + 150), in: rv)
@@ -5137,6 +5139,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let hidden = placeFlags.count
         setPlaceFlagsShown(true)
         out.append("不顯示：\(hidden) 個（應該 0）；再顯示：\(placeFlags.count) 個（應該 2）")
+        print("flagcard 步驟 2")
         // a b a b 來回跳：旗子不會越來越多
         let flagsBefore = model.placeMarks
         model.placeMarks = []
@@ -5163,6 +5166,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pasteClipboard(at: CGPoint(x: bounds.midX - 150, y: bounds.midY + 200))
         let pasted = model.images(of: pv.page.id).filter { $0.link == meta.id }
         out.append("卡片剪下後：\(afterCut) 張（應該 0）；貼上後：\(pasted.count) 張（應該 1），還是卡片：\(pasted.first?.link == meta.id ? "是" : "否")")
+        print("flagcard 步驟 3")
         done(out.joined(separator: "\n"))
     }
 

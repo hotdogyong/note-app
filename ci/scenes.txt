@@ -1,2 +1,3 @@
 board
 flagcard
+mathwide

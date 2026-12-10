@@ -391,6 +391,24 @@ enum SelfTest {
                 var row = PageRow()
                 row.pages = [page]
                 library.openNotebook = library.addNotebook(in: nil, title: "行距測試", data: NotebookData(rows: [row]))
+            case "mathwide":
+                // v12.17.40（使用者：獨立一行的式子比方塊寬，右邊被切掉）：使用者截圖那個方塊
+                var page = NotePage()
+                var md = TextBox()
+                md.text = "### 什麼時候有特徵基底？\n\n$$\boxed{A\ (n\times n)\ \text{可對角化} \iff \text{每個 }\lambda\text{ 的幾何重數} = \text{代數重數} \iff \sum_\lambda \dim \mathrm{Null}(A-\lambda I) = n}$$\n\n⭐ 考試重點：這是判斷可不可以對角化的核心條件。\n\n成立時，把 $n$ 個獨立的特徵向量排成 $P$ 的各行，就得到 $P^{-1}AP = D$，$D$ 的對角線就是特徵值。\n\n#### ▌兩個常用的捷徑\n\n- **特徵值全部相異**：每個代數重數都是 1，而幾何重數至少是 1，所以一定相等，必定可以對角化。\n- **實對稱矩陣或 Hermitian 矩陣**：就算有重根，幾何重數也一定等於代數重數，而且還能選出正交歸一（Orthonormal）的特徵基底。"
+                md.markdown = true
+                md.fontSize = 16
+                md.x = 30
+                md.y = 40
+                md.fixedWidth = 520
+                md.width = 520
+                md.fill = [0.55, 0.6, 1.0]
+                md.fillMode = 0
+                md.shape = 1
+                page.texts = [md]
+                var row = PageRow()
+                row.pages = [page]
+                library.openNotebook = library.addNotebook(in: nil, title: "寬式子測試", data: NotebookData(rows: [row]))
             case "dropfile":
                 // v12.17.2：從外面拖 PDF＋圖片進白板（假裝通用控制拖進來：用檔案做 NSItemProvider，走一樣的流程）
                 library.openNotebook = library.addBoard(in: nil, title: "拖放測試白板", width: 100 * 842, height: 100 * 595)
@@ -622,6 +640,7 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 guard let view = view else { return }
                 let book = library.addNotebook(inBoard: view.model.meta, title: "工數")
+                print("flagcard 叫了")
                 view.selfTestFlagCard(library.notebook(book.id) ?? book) { text in
                     show(text)
                     view.model.placeMarkListShown = true

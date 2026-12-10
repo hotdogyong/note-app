@@ -705,11 +705,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         addPlaceMark(here, auto: true)
     }
 
+    /// 跳到了 p：那裡原本的旗子拿掉（人已經在那裡了；v12.17.38，來回跳不會越插越多）
+    func dropPlaceMarks(at p: Place) {
+        let marks = model.placeMarks.filter { !samePlace($0, p) }
+        if marks.count != model.placeMarks.count { model.placeMarks = marks }
+    }
+
     /// 從面板、概覽跳到某一頁：先記住現在的位置
     func navigate(toRow r: Int, page p: Int) {
         let rows = model.notebook.rows
         guard rows.indices.contains(r), rows[r].pages.indices.contains(p) else { return }
         rememberPlace(before: rows[r].pages[p].id)
+        dropPlaceMarks(at: Place(page: rows[r].pages[p].id, x: nil, y: 0, zoom: nil))
         jump(toRow: r, page: p)
     }
 
@@ -732,12 +739,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 return
             }
             let previous = marks.remove(at: marks.count - 2)
+            marks.removeAll { m in samePlace(m, Place(page: previous.page, x: previous.x, y: previous.y, zoom: previous.zoom)) }
             marks.append(previous)
             model.placeMarks = marks
             _ = showPlace(previous)
             return
         }
         marks.removeLast()                                     // 用掉的旗子拿掉
+        marks.removeAll { samePlace($0, here) }                // v12.17.38（使用者：a b a b 跳會有很多旗子）：同一個地方只留一面
         marks.append(makeMark(here, auto: last.auto))          // 剛剛的位置插一個新的：再按一次跳回來
         model.placeMarks = marks
         _ = showPlace(last)
@@ -5128,6 +5137,21 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let hidden = placeFlags.count
         setPlaceFlagsShown(true)
         out.append("不顯示：\(hidden) 個（應該 0）；再顯示：\(placeFlags.count) 個（應該 2）")
+        // a b a b 來回跳：旗子不會越來越多
+        let flagsBefore = model.placeMarks
+        model.placeMarks = []
+        if let here = currentPlace() {
+            rememberPlace(before: nil)
+            boardShow(center: CGPoint(x: (here.x ?? 0) + 3000, y: here.y + 2000), zoom: zoom)
+            var counts: [Int] = []
+            for _ in 0 ..< 4 {
+                placeMarkTapped()
+                counts.append(model.placeMarks.count)
+            }
+            out.append("A、B 來回跳 4 次，旗子數：" + counts.map(String.init).joined(separator: "、") + "（應該都是 1）")
+            boardShow(center: CGPoint(x: here.x ?? 0, y: here.y), zoom: zoom)
+        }
+        model.placeMarks = flagsBefore
         // 書本卡片
         placeCard(for: meta, at: CGPoint(x: bounds.midX + 200, y: bounds.midY + 100))
         guard let pv = boardPV, let card = model.images(of: pv.page.id).first(where: { $0.link == meta.id }) else {
@@ -8298,6 +8322,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func jumpToPin(_ id: UUID) {
         guard let pin = boardPins.first(where: { $0.id == id }) else { return }
         rememberPlace(before: isBoard ? nil : pin.pageID)            // 跳回記號（v12.16.1：白板也記）
+        if let page = isBoard ? model.notebook.rows.first?.pages.first?.id : pin.pageID {
+            dropPlaceMarks(at: Place(page: page, x: isBoard ? pin.x : nil, y: pin.y, zoom: nil))
+        }
         // v12.17.36（使用者：跳過去維持現在的縮放就好）：只移過去，不換成插圖釘時的縮放（以前有的 5%、有的 71%）
         if isBoard {
             boardShow(center: CGPoint(x: pin.x, y: pin.y), zoom: zoom)

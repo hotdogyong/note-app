@@ -60,7 +60,7 @@ jobs:
             # --console-pty：App 印出來的字、Swift 的錯誤訊息都存進 launch.txt（閃退時看得到原因）
             ( xcrun simctl launch --console-pty "$U" com.yuan.noteapp -selftest "$scene" > "shots/$scene.launch.txt" 2>&1 & )
             sleep 20
-            case "$scene" in scroll*) sleep 25 ;; esac      # 716 頁的捲動量測要比較久（v12.17.37）
+            case "$scene" in scroll*) sleep 25 ;; bigboard) sleep 60 ;; esac      # 716 頁的捲動量測要比較久（v12.17.37）
             xcrun simctl io "$U" screenshot "shots/$scene.png"
             sips -s format jpeg -s formatOptions 70 -Z 1600 "shots/$scene.png" --out "shots/$scene.jpg" >/dev/null 2>&1 && rm -f "shots/$scene.png"
           done

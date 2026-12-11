@@ -221,6 +221,8 @@ def main():
     for k in ("x", "y", "w", "h"):
         p.add_argument("--" + k, type=float)
     p = sub.add_parser("voice"); p.add_argument("--add", nargs="+"); p.add_argument("--remove", nargs="+")
+    p = sub.add_parser("marks"); p.add_argument("notebook"); p.add_argument("--edit", help="JSON：{pins: {add, update, delete}, frames: {...}}")
+    p = sub.add_parser("jump"); p.add_argument("notebook"); p.add_argument("--pin"); p.add_argument("--frame")
     p = sub.add_parser("raw"); p.add_argument("method"); p.add_argument("path"); p.add_argument("json", nargs="?")
     a = ap.parse_args()
 
@@ -339,6 +341,14 @@ def main():
             v = getattr(a, k)
             if v is not None: q[k] = v
         out(*call("GET", "/notebooks/%s/ocr?%s" % (nb(a.notebook), urllib.parse.urlencode(q))))
+    elif a.cmd == "marks":
+        if a.edit:
+            out(*call("POST", "/notebooks/%s/marks" % nb(a.notebook), read_json(a.edit)))
+        else:
+            out(*call("GET", "/notebooks/%s/marks" % nb(a.notebook)))
+    elif a.cmd == "jump":
+        body = {"pin": a.pin} if a.pin else {"frame": a.frame}
+        out(*call("POST", "/notebooks/%s/marks/jump" % nb(a.notebook), body))
     elif a.cmd == "raw":
         body = read_json(a.json) if a.json else None
         out(*call(a.method.upper(), a.path, body))

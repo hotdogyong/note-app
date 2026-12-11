@@ -1668,6 +1668,9 @@ final class TextBoxView: UIView, UITextViewDelegate {
         relayout()
     }
 
+    /// mathView 現在這張圖是哪一段排出來的（v12.17.43）
+    private var shownMathKey: String?
+
     /// 上次真的排版時的縮放（v12.17.43）
     private var laidScale: CGFloat = 1
     /// 縮放換了、但還沒重排（畫面外的方塊先整個縮放，進到畫面附近才重排）
@@ -1729,10 +1732,13 @@ final class TextBoxView: UIView, UITextViewDelegate {
         // Markdown 方塊也用排好的圖（v12.9）；螢光筆也是（v12.17.6）
         if !greek && !editing && (MathRenderer.needsRender(box) || MathRenderer.containsMath(textView.text)) {
             let request = MathRenderer.request(for: box, pageWidth: wrapPage)
-            if let image = MathRenderer.shared.cached(request) {
+            let k = MathRenderer.key(request)
+            if k == shownMathKey, let image = mathView.image {
+                mathImage = image                              // v12.17.43：自己拿著的圖內容沒變：不用再查快取、讀磁碟
+            } else if let image = MathRenderer.shared.cached(request) {
                 mathImage = image
+                shownMathKey = k
             } else {
-                let k = MathRenderer.key(request)
                 if mathPending != k {
                     mathPending = k
                     MathRenderer.shared.render(request) { [weak self] image in
@@ -2205,7 +2211,12 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// 已經排好的圖片（記憶體或磁碟）；沒有就 nil，不會開始排
     /// 自動測試（bigboard）：放一張假的排好的圖
     func seedForTest(_ r: Request, image: UIImage) {
-        memory[Self.key(r)] = image
+        let k = Self.key(r)
+        memory[k] = image
+        if let data = image.pngData() {                    // 跟真的一樣也存一份在磁碟（記憶體快取滿了會丟）
+            Store.ensureDir(cacheDir)
+            try? data.write(to: cacheDir.appendingPathComponent(k + ".png"), options: .atomic)
+        }
     }
 
     func cached(_ r: Request) -> UIImage? {

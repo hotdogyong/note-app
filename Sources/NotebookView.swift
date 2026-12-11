@@ -1242,16 +1242,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func restoreDrawing(pageID: UUID, to drawing: PKDrawing, reselect: Bool = false) {
         dismissShapeEditor()
         let current: PKDrawing
-        if let pv = pageViews[pageID], let rv = pv.superview as? PageRowView {
+        if let pv = pageViews[pageID], pv.superview is PageRowView {
             current = pv.canvas.drawing
-            Store.saveDrawing(drawing, pageID: pageID)
-            reloadPageView(pv, showing: drawing, in: rv)          // 換一張全新的畫布，不留殘影
+            pv.swapCanvas(showing: drawing)                       // 換一張全新的畫布，不留殘影（v12.17.45：只換畫布，不重建整頁）
         } else if let pv = pageViews[pageID] {
             current = pv.canvas.drawing
             pv.replaceSilently(drawing, updateBaseline: true)
         } else {
             current = Store.loadDrawing(pageID)
-            Store.saveDrawing(drawing, pageID: pageID)
+            Store.saveDrawingLater(drawing, pageID: pageID)
         }
         history.registerUndo(withTarget: self) { notebook in       // 重做
             notebook.restoreDrawing(pageID: pageID, to: current, reselect: reselect)
@@ -1259,8 +1258,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         reveal(pageID: pageID, pageRect: Self.changedRect(current, drawing))   // 跳回改動的地方
         if reselect {
             // 回來的那幾筆重新選起來
-            let old = current.strokes.map { $0.renderBounds }
-            let back = drawing.strokes.indices.filter { !old.contains(drawing.strokes[$0].renderBounds) }
+            let old = Set(current.strokes.map { Self.rectKey($0.renderBounds) })
+            let back = drawing.strokes.indices.filter { !old.contains(Self.rectKey(drawing.strokes[$0].renderBounds)) }
             guard !back.isEmpty else { return }
             let single = back.count == 1 && isHighlighter(drawing.strokes[back[0]])
             let select: () -> Bool = { [weak self] in
@@ -1277,13 +1276,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 兩個狀態之間有變動的筆跡範圍（頁面座標）
     private static func changedRect(_ a: PKDrawing, _ b: PKDrawing) -> CGRect {
-        let ra = a.strokes.map { $0.renderBounds }
-        let rb = b.strokes.map { $0.renderBounds }
+        // v12.17.45：以前兩邊逐一比（幾千筆就是幾百萬次比較），改成查表
+        let ka = Set(a.strokes.map { rectKey($0.renderBounds) })
+        let kb = Set(b.strokes.map { rectKey($0.renderBounds) })
         var u = CGRect.null
-        for r in ra where !rb.contains(r) { u = u.union(r) }
-        for r in rb where !ra.contains(r) { u = u.union(r) }
+        for s in a.strokes where !kb.contains(rectKey(s.renderBounds)) { u = u.union(s.renderBounds) }
+        for s in b.strokes where !ka.contains(rectKey(s.renderBounds)) { u = u.union(s.renderBounds) }
         return u
     }
+
+    private static func rectKey(_ r: CGRect) -> [CGFloat] { [r.minX, r.minY, r.width, r.height] }
 
     static let surfaceTapped = Notification.Name("NotebookViewSurfaceTapped")
 
@@ -9345,27 +9347,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return pv
     }
 
-    /// 復原、重做：PencilKit 有時會殘留已經復原掉的筆跡畫面，所以直接換一張新的畫布
-    private func reloadPageView(_ old: NotePageView, showing drawing: PKDrawing, in rv: PageRowView) {
-        let tool = old.canvas.tool
-        old.replaceSilently(drawing, updateBaseline: true)    // 新畫布準備好之前，舊的先顯示正確內容
-        old.discard()
-        old.isUserInteractionEnabled = false
-        toolPicker.removeObserver(old.canvas)
-        pageViews[old.page.id] = nil
-        let pv = makePageView(model.page(old.page.id) ?? old.page, in: rv)   // 從存檔讀出剛剛存進去的內容
-        pv.frame = old.frame
-        pv.apply(scale: scale)
-        pv.refreshBackground()
-        pv.canvas.tool = tool
-        pv.syncStickyInk()
-        rv.bringSubviewToFront(old)                            // 舊的先蓋著，避免閃一下
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            old.removeFromSuperview()
-        }
-        updateBoardWindow(force: true)                         // 白板：新的畫布也放到畫面附近
-    }
-
     /// 離畫面太遠的頁面：先存檔，再釋放記憶體
     private func unloadPageView(_ id: UUID) {
         guard let pv = pageViews[id] else { return }
@@ -9859,7 +9840,32 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         selfTestScroll(seconds: 3, speed: 30) { p in
             let slow = p.frames.filter { $0 > 25 }.count
             out.append(String(format: "捲動 3 秒：%d 格，超過 25 ms 的 %d 格，最久 %.0f ms", p.frames.count, slow, p.frames.max() ?? 0))
-            done(out.joined(separator: "\n"))
+            // v12.17.45（使用者：圖、排版多的時候按上一步很卡）：畫面上放 3000 筆，寫一筆、上一步、重做
+            guard let pv = self.pageViews[page.id] else { return done(out.joined(separator: "\n")) }
+            let c = pv.canvasWindow.map { CGPoint(x: $0.midX, y: $0.midY) } ?? .zero
+            let base = BoardTileCheck.makeStrokes(count: 3000, markers: 0, origin: CGPoint(x: c.x - 600, y: c.y - 400),
+                                                  spread: CGSize(width: 1200, height: 800))
+            pv.replaceSilently(PKDrawing(strokes: base), updateBaseline: true)
+            let one = BoardTileCheck.makeStrokes(count: 1, markers: 0, origin: c, spread: CGSize(width: 50, height: 50))
+            pv.setDrawingRecorded(PKDrawing(strokes: base + one))
+            let oldCanvas = pv.canvas
+            var t0 = CACurrentMediaTime()
+            self.history.undo()
+            let undoMs = (CACurrentMediaTime() - t0) * 1000
+            let afterUndo = pv.canvas.drawing.strokes.count
+            t0 = CACurrentMediaTime()
+            self.history.redo()
+            let redoMs = (CACurrentMediaTime() - t0) * 1000
+            let afterRedo = pv.canvas.drawing.strokes.count
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                Store.finishPendingSaves()
+                let file = Store.loadDrawing(page.id).strokes.count
+                out.append(String(format: "上一步 %.0f ms（剩 %d 筆，應該 3000）、重做 %.0f ms（%d 筆，應該 3001）；換了新畫布：%@；方塊還是 %d 個；檔案 %d 筆",
+                                  undoMs, afterUndo, redoMs, afterRedo, pv.canvas !== oldCanvas ? "是" : "否",
+                                  pv.textViews.count, file))
+                print(out.last ?? "")
+                done(out.joined(separator: "\n"))
+            }
         }
     }
 

@@ -30,7 +30,6 @@ extension RemoteAPI {
         return d
     }
 
-    private static func round1(_ v: CGFloat) -> Double { (Double(v) * 10).rounded() / 10 }
 
     /// 頁的 id → 第幾個主頁（0 開始）
     private static func locate(_ pageID: UUID, in data: NotebookData) -> Int? {

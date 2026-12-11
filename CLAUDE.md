@@ -128,7 +128,14 @@
 - 匯出、縮圖裡的便利貼：展開會擋到課本（看那一塊的像素＋PDF 的字）、筆跡、其他方塊、圖片就畫成小圖示。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
-## 7. 目前狀態（2026-12-10）
+## 7. 目前狀態（2026-12-11）
+
+- **v12.17.43 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.43.ipa`**：
+  - 大白板變卡（使用者 iEM 白板：822 個方塊、624 個有數學式、393 個 Markdown、18 萬字）：以前縮放放手時 822 個 `TextBoxView` 全部 relayout（換字型、量字、UITextView sizeThatFits）。現在 (1) 有排好的圖、沒選取沒輸入 → `skipText`：底下的 UITextView 藏起來、不換字型不量字；`shownMathKey`：自己拿著的圖內容沒變就不查快取；(2) `NotePageView.apply(scale:)` 白板上 canvasWindow（外擴 25%）以外的方塊 `applyQuick`（整個視圖 transform 縮放、`staleScale`），`layoutCanvasWindow` 結尾 `refreshStaleTexts` 進到附近才重排；`linkRect` 用 `laidScale`；(3) `MathRenderer.memory` 改成 `ImageMemory`（NSCache 160 MB，以前是沒上限的字典）。場景 `bigboard`（sim.yml 多等 60 秒；假圖 `seedForTest` 也寫磁碟）：模擬器縮放放手 5.3～6.6 秒 → 0.12～0.19 秒，捲動最久 158 ms。
+  - Claude 連線：圖釘、區塊（`RemoteMarks.swift`）GET／POST `/notebooks/{id}/marks`（pins／frames 的 add、update（rename）、delete，一步上一步，`setBoardMarks`）、POST `/marks/jump`（pin 或 frame，`jumpToPin`／`jumpToFrame`）；顏色用名稱（`pinColorNames`）；鎖住的區塊不能刪；noteapp.py `marks`、`jump`；連接器 1.5.0（notes_marks、notes_edit_marks、notes_jump_mark）。場景 `remotemarks`（全部通過）。
+  - 首頁「白板裡的檔案」：左上「選取」→ 全選／全不選、勾選，「把選到的 n 本搬到首頁」（`BoardFilesSheet`）。沒有場景，只確認編譯。
+  - 使用者回報最近常閃退（12/10 21:13、12/11 08:23 兩次），傳來的 .ips 是通用剪貼簿暫存檔，讀之前已被系統刪掉 → 請他用 AirDrop 重傳。
+  - 實機要測：iEM 縮放、捲動順不順；畫面外的方塊移進來時字會不會先糊一下；Claude 加圖釘區塊；白板裡的檔案全選搬出去；閃退還有沒有。
 
 - **v12.17.42 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.42.ipa`**：隨手記全開＝真的全螢幕（`DraftDrawerState.full`、`coversBars`：外面那本的分頁、工具列藏起來，像白板浮動視窗的全屏）；設定「隨手記拉出來就全螢幕」（`draftOpenFull`，白板齒輪面板、筆記本 ⋯「新文字方塊的預設」那段）：從右邊緣拉出來或點把手就全開，左邊那條拖寬度不受影響；抽屜底色改黑（以前淺色模式露白條）。場景 `draftfull`、`draftpull`（設定關的樣子）。實機要測：開設定後拉一下就全開、縮小鈕回一半、收起來後分頁和工具列回來。
 

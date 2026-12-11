@@ -225,12 +225,9 @@ extension RemoteAPI {
 }
 
 /// 數學式排好的圖的記憶體快取（v12.17.43）：NSCache，照像素算成本，上限 160 MB
-final class ImageMemory {
-    private let cache: NSCache<NSString, UIImage> = {
-        let c = NSCache<NSString, UIImage>()
-        c.totalCostLimit = 160 * 1_048_576
-        return c
-    }()
+final class ImageMemory: @unchecked Sendable {      // NSCache 本身可以跨執行緒用
+    private let cache = NSCache<NSString, UIImage>()
+    init(limitMB: Int = 160) { cache.totalCostLimit = limitMB * 1_048_576 }
 
     subscript(key: String) -> UIImage? {
         get { cache.object(forKey: key as NSString) }

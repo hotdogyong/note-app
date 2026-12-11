@@ -272,7 +272,8 @@ enum ImageGlyphCache {
         let (file, url) = queue.removeFirst()
         Task.detached(priority: .utility) {
             var result: [[ImageGlyph]] = []
-            if let image = UIImage(contentsOfFile: url.path), let cg = image.cgImage {
+            // v12.17.44（閃退報告：Vision 讀長截圖時配置記憶體失敗）：最多 800 萬像素，大的先等比例縮小
+            if let cg = ImageDisplay.decodeLimited(url, maxPixels: 8_000_000) {
                 result = ImageGlyphReader.read(cg)
             }
             await MainActor.run {

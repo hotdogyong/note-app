@@ -2104,7 +2104,12 @@ enum PageRenderer {
         guard let ctx = UIGraphicsGetCurrentContext() else { return }
         let k = rect.width / max(page.spec.width, 1)
         for box in page.images ?? [] where box.above == above {
-            guard let image = Store.loadImage(box.file, pageID: page.id) else { continue }
+            // v12.17.44：首頁封面、小縮圖不讀原圖（以前白板封面會把板上每張原圖讀進記憶體而且一直留著）
+            let need = (box.isMini ? ImageBox.miniSide : max(box.width, box.height)) * k * 3
+            let small: UIImage? = need < 1024 && Store.imageCache[box.file] == nil
+                ? ImageDisplay.decode(Store.imagesDir(page.id).appendingPathComponent(box.file), maxPixel: max(64, Int(need)))
+                : nil
+            guard let image = small ?? Store.loadImage(box.file, pageID: page.id) else { continue }
             if box.isMini {                                       // 縮成小圖：匯出、縮圖也畫小圖
                 let r = box.miniRect
                 let target = CGRect(x: rect.minX + r.minX * k, y: rect.minY + r.minY * k, width: r.width * k, height: r.height * k)
@@ -2379,6 +2384,25 @@ final class FoldButton: UIButton {
 /// - 照圖片在頁面上的大小縮小（夠放大 3 倍看），小卡片不會解碼一張大圖
 /// - 快取有上限（約 160 MB），用不到的自己清掉
 /// 匯出、裁剪、選取時的大圖還是用 Store.loadImage 的原圖
+/// 同時最多幾件事（解碼圖片用；v12.17.44）
+actor DecodeGate {
+    private let limit: Int
+    private var running = 0
+    private var queue: [CheckedContinuation<Void, Never>] = []
+    init(limit: Int) { self.limit = limit }
+
+    func run<T: Sendable>(_ work: @Sendable () async -> T) async -> T {
+        if running >= limit {
+            await withCheckedContinuation { queue.append($0) }
+        } else {
+            running += 1
+        }
+        let result = await work()
+        if queue.isEmpty { running -= 1 } else { queue.removeFirst().resume() }   // 名額直接交給下一個
+        return result
+    }
+}
+
 enum ImageDisplay {
     nonisolated(unsafe) private static let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
@@ -2410,23 +2434,60 @@ enum ImageDisplay {
         let url = Store.imagesDir(pageID).appendingPathComponent(box.file)
         let file = box.file
         let wanted = key as String
-        Task { @MainActor [weak view] in
-            let image = await Task.detached(priority: .userInitiated) { decode(url, maxPixel: size) }.value
-            guard let view = view else { return }
-            guard let image = image else {
-                if view.image == nil { view.image = Store.loadImage(file, pageID: pageID) }   // 讀不到就照舊的方法
-                return
+        // v12.17.44（閃退報告：打開白板時 8 條執行緒同時在解碼大 PNG，記憶體用完 → 當掉）：
+        // 同一張同一個大小只解碼一次，其他的等它；全部排隊，同時最多 2 張；輪到時已經不要了就跳過
+        let waiter = Waiter(view: view, file: file, pageID: pageID)
+        if inFlight[wanted] != nil { inFlight[wanted]?.append(waiter); return }
+        inFlight[wanted] = [waiter]
+        Task { @MainActor in
+            let image: UIImage? = await gate.run {
+                let wantedNow = await MainActor.run { stillWanted(wanted) }
+                return wantedNow ? decode(url, maxPixel: size) : nil
             }
-            let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
-            cache.setObject(image, forKey: wanted as NSString, cost: cost)
-            if view.accessibilityIdentifier == wanted { view.image = image }
+            let waiters = inFlight.removeValue(forKey: wanted) ?? []
+            if let image = image {
+                let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+                cache.setObject(image, forKey: wanted as NSString, cost: cost)
+            }
+            for w in waiters {
+                guard let view = w.view, view.accessibilityIdentifier == wanted else { continue }
+                if let image = image {
+                    view.image = image
+                } else if view.image == nil {
+                    view.image = Store.loadImage(w.file, pageID: w.pageID)     // 讀不到就照舊的方法
+                }
+            }
         }
+    }
+
+    private struct Waiter {
+        weak var view: UIImageView?
+        let file: String
+        let pageID: UUID
+    }
+    @MainActor private static var inFlight: [String: [Waiter]] = [:]
+    private static let gate = DecodeGate(limit: 2)
+
+    /// 排隊期間頁面關掉、換圖了：還有沒有哪個 view 要這張
+    @MainActor private static func stillWanted(_ key: String) -> Bool {
+        (inFlight[key] ?? []).contains { $0.view?.accessibilityIdentifier == key }
+    }
+
+    /// 讀成總像素不超過 maxPixels 的圖（給 Vision 用；v12.17.44）
+    nonisolated static func decodeLimited(_ url: URL, maxPixels: CGFloat) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? CGFloat, let h = props[kCGImagePropertyPixelHeight] as? CGFloat,
+              w > 0, h > 0 else { return nil }
+        let k = min(1, sqrt(maxPixels / (w * h)))
+        return decode(url, maxPixel: Int(max(w, h) * k))?.cgImage
     }
 
     /// 用 ImageIO 直接讀成縮小、已解碼的圖（不會先把整張大圖讀進記憶體）
     nonisolated static func decode(_ url: URL, maxPixel: Int) -> UIImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
         let options: [CFString: Any] = [
+            kCGImageSourceShouldCache: false,
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,

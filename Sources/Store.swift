@@ -494,7 +494,9 @@ enum Store {
 
     // MARK: 圖片
 
-    nonisolated(unsafe) static var imageCache: [String: UIImage] = [:]
+    /// 原圖的記憶體快取。v12.17.44（閃退報告：Image IO 用到 4.6 GB）：以前是沒上限的字典，
+    /// 首頁封面、匯出、選取讀過的每張原圖都永遠留著；現在超過 200 MB 自動丟掉舊的，要用再從檔案讀
+    nonisolated(unsafe) static let imageCache = ImageMemory(limitMB: 200)
 
     static func imagesDir(_ pageID: UUID) -> URL {
         guard let owner = pageOwner[pageID] else { return dir.appendingPathComponent("圖片", isDirectory: true) }

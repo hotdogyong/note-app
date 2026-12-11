@@ -130,6 +130,12 @@
 
 ## 7. 目前狀態（2026-12-11）
 
+- **v12.17.45 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.45.ipa`**（使用者：圖、排版多的時候筆跡卡，尤其上一步）：
+  - 上一步／重做以前 `reloadPageView` 整頁重建（每張圖重新解碼、每個文字方塊和數學式重排；白板上 822 個）＋主執行緒存檔 → 改成 `NotePageView.swapCanvas(showing:)` 只換畫布（`canvas` 改 `private(set) var`，`configureCanvas` 共用設定；照抄舊畫布的 frame、縮放、捲動位置、工具、isHidden；舊畫布 0.25 秒後拿掉）；`reloadPageView` 刪掉。
+  - 筆跡存檔一律 `saveDrawingLater`（以前 1500 筆以下在主執行緒存）；`changedRect`、復原後重選改用 Set 查表（以前兩兩比對）。
+  - 場景 bigboard 最後一行：822 個方塊＋3000 筆的白板，上一步 118 ms、重做 53 ms，筆數、檔案都對、方塊沒重建；undoink、imageink 全部正確。舊做法沒量（推測跟以前縮放重排一樣是秒級）。
+  - 實機要測：圖多的頁、iEM 白板按上一步順不順；上一步後有沒有殘影或筆跡閃一下；上一步後馬上寫字正不正常。
+
 - **v12.17.44 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.44.ipa`**：閃退修正（使用者 AirDrop 來三份 .ips，都是 v12.17.41、記憶體用完：Image IO 4.1～4.6 GB）：
   - 12/10 21:13 打開 App 15 秒：Vision 讀圖上的字（`ImageGlyphCache`）配置記憶體失敗 → 改用 `ImageDisplay.decodeLimited` 最多 800 萬像素。
   - 12/11 08:23:05 首頁封面 `Thumbnail.image` 畫筆跡時丟 ObjC 例外（App 從前一晚開著）→ 原因推測是記憶體；`Store.imageCache` 以前是沒上限的字典（讀過的原圖永遠留著）→ `ImageMemory(limitMB: 200)`；封面、小縮圖的圖片改讀縮小版（`drawImages` need < 1024）。

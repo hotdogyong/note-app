@@ -273,7 +273,7 @@ final class NoteCanvas: PKCanvasView {
 
 final class NotePageView: UIView, PKCanvasViewDelegate {
     private(set) var page: NotePage
-    let canvas = NoteCanvas()
+    private(set) var canvas = NoteCanvas()
     // PDF 頁：手寫（螢光筆以外）再畫一次在最上層、正常顯示，課本的字不會疊在你的字上面
     private var inkOverlay: PKCanvasView?
     weak var host: NotebookView?
@@ -321,25 +321,12 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             addSubview(grid)                    // 一般頁：紙張（或封面）
         }
 
-        canvas.backgroundColor = .clear
-        canvas.isOpaque = false
-        canvas.drawingPolicy = .pencilOnly          // 只有 Pencil 能寫
-        canvas.overrideUserInterfaceStyle = .light  // 顏色照實顯示
-        canvas.isScrollEnabled = false
-        canvas.scrollsToTop = false
-        canvas.showsVerticalScrollIndicator = false
-        canvas.showsHorizontalScrollIndicator = false
-        canvas.bouncesZoom = false
-        canvas.contentInsetAdjustmentBehavior = .never
+        configureCanvas(canvas)
         let loadStart = CACurrentMediaTime()
         canvas.drawing = Store.loadDrawing(page.id)
         loadMillis = Int((CACurrentMediaTime() - loadStart) * 1000)
         committedDrawing = canvas.drawing
         canvas.delegate = self
-        if page.pdf != nil {
-            // PDF 頁：筆跡用「相乘」疊在課本上，螢光筆底下的黑字不會被蓋淡
-            canvas.layer.compositingFilter = "multiplyBlendMode"
-        }
         addSubview(canvas)
         if page.pdf != nil {
             let overlay = PKCanvasView()
@@ -1563,6 +1550,55 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         }
     }
 
+    private func configureCanvas(_ c: NoteCanvas) {
+        c.backgroundColor = .clear
+        c.isOpaque = false
+        c.drawingPolicy = .pencilOnly          // 只有 Pencil 能寫
+        c.overrideUserInterfaceStyle = .light  // 顏色照實顯示
+        c.isScrollEnabled = false
+        c.scrollsToTop = false
+        c.showsVerticalScrollIndicator = false
+        c.showsHorizontalScrollIndicator = false
+        c.bouncesZoom = false
+        c.contentInsetAdjustmentBehavior = .never
+        if page.pdf != nil {
+            // PDF 頁：筆跡用「相乘」疊在課本上，螢光筆底下的黑字不會被蓋淡
+            c.layer.compositingFilter = "multiplyBlendMode"
+        }
+    }
+
+    /// 復原、重做（v12.17.45）：PencilKit 有時會殘留已經復原掉的筆跡畫面，要換一張新的畫布。
+    /// 以前整頁重建（每張圖重新解碼、每個文字方塊和數學式重排，白板上幾百個）→ 圖多的頁按上一步很卡。
+    /// 現在只換畫布這一層，圖片、文字方塊都不動
+    func swapCanvas(showing drawing: PKDrawing) {
+        let old = canvas
+        replaceSilently(drawing, updateBaseline: true)          // 新畫布出來之前，舊的先顯示正確內容
+        let fresh = NoteCanvas()
+        configureCanvas(fresh)
+        fresh.tool = old.tool
+        fresh.drawingGestureRecognizer.isEnabled = old.drawingGestureRecognizer.isEnabled
+        fresh.isHidden = old.isHidden
+        fresh.alpha = old.alpha
+        fresh.transform = old.transform
+        fresh.frame = old.frame
+        fresh.minimumZoomScale = old.minimumZoomScale
+        fresh.maximumZoomScale = old.maximumZoomScale
+        fresh.zoomScale = old.zoomScale
+        fresh.drawing = drawing
+        fresh.contentSize = old.contentSize
+        fresh.contentOffset = old.contentOffset
+        fresh.delegate = self
+        insertSubview(fresh, belowSubview: old)
+        canvas = fresh
+        committedDrawing = drawing
+        old.delegate = nil
+        old.isUserInteractionEnabled = false
+        old.drawingGestureRecognizer.isEnabled = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { old.removeFromSuperview() }   // 新的畫好再拿掉，不閃
+        syncOverlay()
+        scheduleSave()
+    }
+
     /// 程式改筆跡並登記一步復原；undoTo 可以指定復原要回到哪個狀態
     func setDrawingRecorded(_ drawing: PKDrawing, undoTo old: PKDrawing? = nil) {
         let previous = old ?? committedDrawing
@@ -1602,11 +1638,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         guard dirty else { return }
         dirty = false
         let drawing = canvas.drawing
-        if drawing.strokes.count > 1500 {
-            Store.saveDrawingLater(drawing, pageID: page.id)   // v12.10.1：筆跡多（存一次要很久）就丟到背景存，寫字不會卡
-        } else {
-            Store.saveDrawing(drawing, pageID: page.id)
-        }
+        Store.saveDrawingLater(drawing, pageID: page.id)   // v12.17.45：一律丟到背景存（以前 1500 筆以下在主執行緒存，停筆後會頓一下）
         ActivityLog.touch(pageID: page.id)                     // 修改紀錄（v12.9.5）
     }
 

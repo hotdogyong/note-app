@@ -408,6 +408,12 @@ enum RemoteAPI {
                 return .json(try updateOutline(parts[1], item: parts[3], body))
             case ("DELETE", 4) where parts[0] == "notebooks" && parts[2] == "outline":
                 return .json(try deleteOutline(parts[1], item: parts[3]))
+            case ("GET", 3) where parts[0] == "notebooks" && parts[2] == "marks":
+                return .json(try marks(parts[1]))
+            case ("POST", 3) where parts[0] == "notebooks" && parts[2] == "marks":
+                return .json(try editMarks(parts[1], body))
+            case ("POST", 4) where parts[0] == "notebooks" && parts[2] == "marks" && parts[3] == "jump":
+                return .json(try jumpToMark(parts[1], body))
             case ("PATCH", 4) where parts[0] == "notebooks" && parts[2] == "pages":
                 return .json(try updatePage(parts[1], page: parts[3], body))
             default:

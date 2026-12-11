@@ -9833,7 +9833,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let t0 = CACurrentMediaTime()
             selfTestZoom(percent: percent)
             layoutIfNeeded()
-            return (CACurrentMediaTime() - t0) * 1000
+            let ms = (CACurrentMediaTime() - t0) * 1000
+            print(String(format: "bigboard 縮到 %.0f%%（fast=%@）：%.0f ms", percent * 100, TextBoxView.fastLayout ? "是" : "否", ms))
+            return ms
         }
         func imageMB() -> Int {
             var bytes = 0
@@ -9842,7 +9844,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         _ = zoomTime(0.5)                                     // 暖機
         _ = zoomTime(0.45)
-        for (label, fast) in [("舊的做法", false), ("新的做法", true), ("舊的做法", false), ("新的做法", true)] {
+        for (label, fast) in [("舊的做法", false), ("新的做法", true), ("新的做法", true)] {
             TextBoxView.fastLayout = fast
             NotePageView.cullTexts = fast
             let a = zoomTime(0.5)

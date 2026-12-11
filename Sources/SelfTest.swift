@@ -479,7 +479,7 @@ enum SelfTest {
             case "remote":
                 // v12.17.0：App 自己連自己的區網服務（跟 Mac 上的 noteapp.py 走一樣的路）：配對、加頁、加文字方塊、拿頁面的圖
                 library.openNotebook = library.addNotebook(in: nil, title: "Claude 連線測試")
-            case "remoteboard":
+            case "remoteboard", "remotemarks":
                 library.openNotebook = library.addBoard(in: nil, title: "Claude 白板測試", width: 100 * 842, height: 100 * 595)
             case "remotesettings":
                 RemoteAccess.shared.enabled = true
@@ -673,10 +673,14 @@ enum SelfTest {
             }
             return
         }
-        if scene == "remote" || scene == "remoteboard", !view.model.embedded, !sceneDone {
+        if scene == "remote" || scene == "remoteboard" || scene == "remotemarks", !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 guard let view = view else { return }
+                if scene == "remotemarks" {
+                    Task { @MainActor in await RemoteSelfTest.runMarks(view) }
+                    return
+                }
                 Task { @MainActor in await RemoteSelfTest.run(view) }
             }
             return
@@ -1130,6 +1134,50 @@ enum RemoteSelfTest {
 
     static func json(_ d: Data) -> [String: Any] {
         (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:]
+    }
+
+    /// v12.17.43：圖釘、區塊（加、改、刪、跳過去，一步上一步）
+    static func runMarks(_ view: NotebookView) async {
+        var lines: [String] = []
+        let access = RemoteAccess.shared
+        access.enabled = true
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        let (_, d1) = await call("POST", "/pair", ["code": access.pairCode])
+        token = json(d1)["token"] as? String ?? ""
+        let id = view.model.meta.id.uuidString
+        let c = view.remoteVisibleRect()?.rect ?? CGRect(x: 41000, y: 29000, width: 1200, height: 900)
+        let add: [String: Any] = [
+            "pins": ["add": [["name": "拉氏轉換", "x": c.midX - 300, "y": c.midY - 150, "color": "紅橘", "symbol": "1"],
+                             ["name": "傅立葉級數", "x": c.midX + 250, "y": c.midY - 150, "color": "綠", "symbol": "2", "group": "第四章"]]],
+            "frames": ["add": [["name": "第三章 拉氏轉換", "x": c.midX - 450, "y": c.midY - 80, "w": 400, "h": 300, "color": "橘"],
+                               ["name": "第四章 傅立葉", "x": c.midX + 50, "y": c.midY - 80, "w": 400, "h": 300, "color": "藍"]]]
+        ]
+        let (s2, d2) = await call("POST", "/notebooks/\(id)/marks", add)
+        let j2 = json(d2)
+        step(&lines, "加 2 個圖釘、2 個區塊：\(s2)，圖釘 \((j2["addedPins"] as? [Any])?.count ?? -1)、區塊 \((j2["addedFrames"] as? [Any])?.count ?? -1)" + (s2 == 200 ? "" : " " + String(decoding: d2.prefix(120), as: UTF8.self)))
+        let (s3, d3) = await call("POST", "/notebooks/\(id)/marks", [
+            "pins": ["update": [["id": "拉氏轉換", "rename": "拉氏轉換（重點）", "color": "黃"]]],
+            "frames": ["update": [["id": "第四章 傅立葉", "w": 520, "locked": true]]]
+        ] as [String: Any])
+        step(&lines, "改名、改色、改大小、鎖住：\(s3) " + String(decoding: d3.prefix(80), as: UTF8.self))
+        let (s4, d4) = await call("POST", "/notebooks/\(id)/marks", ["frames": ["delete": ["第四章 傅立葉"]]] as [String: Any])
+        step(&lines, "刪鎖住的區塊（應該 400）：\(s4) " + String(decoding: d4.prefix(60), as: UTF8.self))
+        let (s5, d5) = await call("GET", "/notebooks/\(id)/marks")
+        let j5 = json(d5)
+        let pins = (j5["pins"] as? [[String: Any]]) ?? []
+        let frames = (j5["frames"] as? [[String: Any]]) ?? []
+        step(&lines, "讀回來：\(s5)，圖釘 " + pins.map { "\($0["name"] ?? "")／\($0["color"] ?? "")" }.joined(separator: "、")
+             + "；區塊 " + frames.map { "\($0["name"] ?? "") w\($0["w"] ?? "")\(($0["locked"] as? Bool) == true ? " 鎖" : "")" }.joined(separator: "、"))
+        let (s6, d6) = await call("POST", "/notebooks/\(id)/marks/jump", ["pin": "傅立葉級數"])
+        step(&lines, "跳到圖釘：\(s6) " + String(decoding: d6.prefix(60), as: UTF8.self))
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        let vis = view.remoteVisibleRect()?.rect ?? .zero
+        step(&lines, String(format: "跳過去後畫面中心 (%.0f, %.0f)，圖釘在 (%.0f, %.0f)", vis.midX, vis.midY, c.midX + 250, c.midY - 150))
+        view.history.undo()
+        let afterUndo = (view.model.notebook.pins ?? []).count
+        view.history.undo()
+        view.history.undo()
+        step(&lines, "上一步一次：剩 \(afterUndo) 個圖釘（應該 2：還原改名那一步）；再兩次：\((view.model.notebook.pins ?? []).count) 個圖釘、\((view.model.notebook.frames ?? []).count) 個區塊（應該 0、0）")
     }
 
     static func run(_ view: NotebookView) async {

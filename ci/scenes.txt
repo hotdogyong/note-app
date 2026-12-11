@@ -1,2 +1,5 @@
 board
-bigboard
+imagesnap
+imagesharp
+imagetext
+home

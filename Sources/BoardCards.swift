@@ -714,6 +714,9 @@ struct BoardFilesSheet: View {
     @ObservedObject var library: LibraryModel
     let board: NotebookMeta
     @Environment(\.dismiss) private var dismiss
+    // v12.17.43（使用者：能不能多一個全選，然後全部搬到外面）：選取模式
+    @State private var selecting = false
+    @State private var selected: Set<UUID> = []
 
     var body: some View {
         let files = library.boardFiles(board.id)
@@ -725,24 +728,53 @@ struct BoardFilesSheet: View {
                 }
                 ForEach(files) { (meta: NotebookMeta) in
                     Button {
-                        dismiss()
-                        library.openRequest = meta
+                        if selecting {
+                            if selected.contains(meta.id) { selected.remove(meta.id) } else { selected.insert(meta.id) }
+                        } else {
+                            dismiss()
+                            library.openRequest = meta
+                        }
                     } label: {
-                        Label(meta.title, systemImage: "book.closed")
-                            .foregroundStyle(Color.primary)
+                        HStack(spacing: 12) {
+                            if selecting {
+                                Image(systemName: selected.contains(meta.id) ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3)
+                                    .foregroundStyle(selected.contains(meta.id) ? Color.blue : Color.secondary)
+                            }
+                            Label(meta.title, systemImage: "book.closed")
+                                .foregroundStyle(Color.primary)
+                        }
                     }
                     .swipeActions(edge: .trailing) {
-                        Button {
-                            library.setBoardHome(meta.id, board: nil)
-                        } label: {
-                            Label("搬到首頁", systemImage: "house")
+                        if !selecting {
+                            Button {
+                                library.setBoardHome(meta.id, board: nil)
+                            } label: {
+                                Label("搬到首頁", systemImage: "house")
+                            }
+                            .tint(Color.blue)
                         }
-                        .tint(Color.blue)
+                    }
+                }
+                if selecting && !files.isEmpty {
+                    Section {
+                        Button {
+                            for id in selected where files.contains(where: { $0.id == id }) {
+                                library.setBoardHome(id, board: nil)
+                            }
+                            selected = []
+                            selecting = false
+                        } label: {
+                            Label(selected.isEmpty ? "先勾要搬的筆記本" : "把選到的 \(selected.count) 本搬到首頁", systemImage: "house")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .disabled(selected.isEmpty)
                     }
                 }
                 if !files.isEmpty {
                     Section {
-                        Text("點一下：單獨打開。往左滑：搬到首頁（會出現在白板所在的資料夾裡；白板上的卡片還是連得到）。")
+                        Text(selecting ? "勾好之後按上面的按鈕，一次搬到首頁（會出現在白板所在的資料夾裡；白板上的卡片還是連得到）。"
+                                       : "點一下：單獨打開。往左滑：搬到首頁（會出現在白板所在的資料夾裡；白板上的卡片還是連得到）。左上「選取」可以一次搬很多本。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -751,6 +783,21 @@ struct BoardFilesSheet: View {
             .navigationTitle("「\(board.title)」裡的檔案")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItemGroup(placement: .topBarLeading) {
+                    if !files.isEmpty {
+                        if selecting {
+                            Button(selected.count == files.count ? "全不選" : "全選") {
+                                selected = selected.count == files.count ? [] : Set(files.map { $0.id })
+                            }
+                            Button("取消") {
+                                selecting = false
+                                selected = []
+                            }
+                        } else {
+                            Button("選取") { selecting = true }
+                        }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
                 }

@@ -130,6 +130,12 @@
 
 ## 7. 目前狀態（2026-12-11）
 
+- **v12.17.44 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.44.ipa`**：閃退修正（使用者 AirDrop 來三份 .ips，都是 v12.17.41、記憶體用完：Image IO 4.1～4.6 GB）：
+  - 12/10 21:13 打開 App 15 秒：Vision 讀圖上的字（`ImageGlyphCache`）配置記憶體失敗 → 改用 `ImageDisplay.decodeLimited` 最多 800 萬像素。
+  - 12/11 08:23:05 首頁封面 `Thumbnail.image` 畫筆跡時丟 ObjC 例外（App 從前一晚開著）→ 原因推測是記憶體；`Store.imageCache` 以前是沒上限的字典（讀過的原圖永遠留著）→ `ImageMemory(limitMB: 200)`；封面、小縮圖的圖片改讀縮小版（`drawImages` need < 1024）。
+  - 12/11 08:23:16 重開 11 秒：8 條執行緒同時解碼大 PNG → `ImageDisplay.show` 改排隊（`DecodeGate` 同時 2 張）、同一張同大小只解碼一次（`inFlight`）、輪到時已經沒有 view 要就跳過；ImageIO 不快取原圖（`kCGImageSourceShouldCache` false）。
+  - 場景 imagesnap、imagesharp、imagetext、home 都正常。實機要測：還會不會閃退、圖多的白板打開時圖片出來的速度。
+
 - **v12.17.43 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.43.ipa`**：
   - 大白板變卡（使用者 iEM 白板：822 個方塊、624 個有數學式、393 個 Markdown、18 萬字）：以前縮放放手時 822 個 `TextBoxView` 全部 relayout（換字型、量字、UITextView sizeThatFits）。現在 (1) 有排好的圖、沒選取沒輸入 → `skipText`：底下的 UITextView 藏起來、不換字型不量字；`shownMathKey`：自己拿著的圖內容沒變就不查快取；(2) `NotePageView.apply(scale:)` 白板上 canvasWindow（外擴 25%）以外的方塊 `applyQuick`（整個視圖 transform 縮放、`staleScale`），`layoutCanvasWindow` 結尾 `refreshStaleTexts` 進到附近才重排；`linkRect` 用 `laidScale`；(3) `MathRenderer.memory` 改成 `ImageMemory`（NSCache 160 MB，以前是沒上限的字典）。場景 `bigboard`（sim.yml 多等 60 秒；假圖 `seedForTest` 也寫磁碟）：模擬器縮放放手 5.3～6.6 秒 → 0.12～0.19 秒，捲動最久 158 ms。
   - Claude 連線：圖釘、區塊（`RemoteMarks.swift`）GET／POST `/notebooks/{id}/marks`（pins／frames 的 add、update（rename）、delete，一步上一步，`setBoardMarks`）、POST `/marks/jump`（pin 或 frame，`jumpToPin`／`jumpToFrame`）；顏色用名稱（`pinColorNames`）；鎖住的區塊不能刪；noteapp.py `marks`、`jump`；連接器 1.5.0（notes_marks、notes_edit_marks、notes_jump_mark）。場景 `remotemarks`（全部通過）。

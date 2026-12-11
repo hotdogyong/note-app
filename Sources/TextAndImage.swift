@@ -2188,7 +2188,9 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     private var cacheDir: URL { Store.systemDir.appendingPathComponent("數學式快取", isDirectory: true) }
     private var readyMarker: URL { dir.appendingPathComponent("ok-\(Self.katexVersion)") }
 
-    private var memory: [String: UIImage] = [:]
+    /// v12.17.43：以前是沒有上限的字典（800 多個方塊的白板，排好的圖全部留在記憶體）→ 有上限的快取，滿了自動丟舊的
+    /// （畫面上的方塊自己還拿著圖；丟掉的下次從磁碟讀回來）
+    private let memory = ImageMemory()
     // v12.16.3：失敗的不再永遠記著（以前排版失敗一次，那一段就一直顯示原文，要重開 App 才會再排）；30 秒後可以再試
     private var failedAt: [String: Date] = [:]
     private var renderToken = UUID()               // 這一次排版的編號：逾時或網頁當掉之後，舊的回覆不要再算

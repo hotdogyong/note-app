@@ -6,6 +6,7 @@ import ObjectiveC
 import PDFKit
 import UniformTypeIdentifiers
 import WebKit
+import PhotosUI
 
 // LibraryViews.swift：首頁的畫面：LibraryView、命名／資料夾／新建筆記本的視窗、設定、資料位置、最近刪除、首頁的格子
 // （筆記 App 的一部分；版本號與檔案清單在 ContentView.swift 開頭）
@@ -24,6 +25,10 @@ struct LibraryView: View {
     @State private var importFailed = false
     @State private var folderEdit: FolderEdit?        // 新資料夾／編輯資料夾的視窗
     @State private var boardFiles: NotebookMeta?      // 「白板裡的檔案」要看哪一張白板（v12.12.0）
+    @State private var coverPhotoFor: UUID?           // 長按 →「封面」→ 選一張照片（v12.17.50）
+    @State private var showCoverPhoto = false
+    @State private var coverPhotoItem: PhotosPickerItem?
+    @State private var coverPhotoFailed = false
     @State private var showNewNotebook = false
     @State private var showSettings = false
     @State private var dragging: UUID?                // 長按拖曳中的項目
@@ -371,6 +376,69 @@ struct LibraryView: View {
             .sheet(item: $boardFiles) { board in
                 BoardFilesSheet(library: library, board: board)
             }
+            .photosPicker(isPresented: $showCoverPhoto, selection: $coverPhotoItem, matching: .images)
+            .onChange(of: coverPhotoItem) { _, item in
+                guard let item = item, let id = coverPhotoFor else { return }
+                coverPhotoItem = nil
+                Task { @MainActor in
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       await CoverStore.savePhoto(data, id: id) {
+                        library.setCover(id, kind: "photo")
+                    } else {
+                        coverPhotoFailed = true
+                    }
+                }
+            }
+            .alert("沒辦法用這張照片當封面", isPresented: $coverPhotoFailed) {
+                Button("好", role: .cancel) {}
+            }
+    }
+
+    /// 長按 →「封面」（v12.17.50）
+    @ViewBuilder
+    private func coverMenu(_ meta: NotebookMeta) -> some View {
+        Menu {
+            Button {
+                library.setCover(meta.id, kind: nil)
+            } label: {
+                if meta.isBoard == true {
+                    Label("離開時的畫面（自動）", systemImage: meta.coverKind == nil ? "checkmark" : "rectangle.dashed")
+                } else {
+                    Label("第一頁（自動）", systemImage: meta.coverKind == nil ? "checkmark" : "doc")
+                }
+            }
+            Button {
+                coverPhotoFor = meta.id
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 350_000_000)     // 等選單收起來
+                    showCoverPhoto = true
+                }
+            } label: {
+                Label("選一張照片…", systemImage: meta.coverKind == "photo" ? "checkmark" : "photo")
+            }
+            Menu {
+                ForEach(CoverStore.colors.indices, id: \.self) { i in
+                    Button {
+                        library.setCover(meta.id, kind: "color", color: i)
+                    } label: {
+                        if meta.coverKind == "color" && (meta.coverColor ?? 0) == i {
+                            Label(CoverStore.colors[i].name, systemImage: "checkmark")
+                        } else {
+                            Label {
+                                Text(CoverStore.colors[i].name)
+                            } icon: {
+                                Image(systemName: "circle.fill")
+                                    .foregroundStyle(Color(CoverStore.colors[i].color), Color(CoverStore.colors[i].color))
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Label("純色＋名稱", systemImage: meta.coverKind == "color" ? "checkmark" : "paintpalette")
+            }
+        } label: {
+            Label("封面", systemImage: "photo.on.rectangle")
+        }
     }
 
     private var sheetsB: some View {
@@ -497,6 +565,9 @@ struct LibraryView: View {
             } label: {
                 Label("白板裡的檔案（\(library.boardFiles(id).count)）", systemImage: "books.vertical")
             }
+        }
+        if case .notebook(let id) = ref, let meta = library.notebook(id) {
+            coverMenu(meta)
         }
         Button {
             withAnimation(.easeInOut(duration: 0.25)) { library.togglePin(ref) }
@@ -1492,9 +1563,14 @@ struct NotebookItemView: View {
                 .foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
-        .task(id: meta.modified) {
+        .task(id: coverTaskID) {
             image = await library.cover(for: meta)
         }
+    }
+
+    /// 修改時間、封面種類、離開白板存了新畫面（coverVersion）任何一個變了就重讀
+    private var coverTaskID: String {
+        "\(meta.modified.timeIntervalSince1970)-\(meta.coverKind ?? "")-\(meta.coverColor ?? 0)-\(library.coverVersion[meta.id] ?? 0)-\(meta.title)"
     }
 
     @ViewBuilder

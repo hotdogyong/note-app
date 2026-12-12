@@ -508,6 +508,59 @@ enum SelfTest {
                          + "\n卡頓 \(report["hitchCount"] ?? 0) 次，共 \(report["hitchMs"] ?? 0) ms，記憶體 \(report["memoryMB"] ?? 0) MB"
                          + "\n舊的畫法（白板封面在主執行緒畫）：\(old) ms")
                 }
+            case "boardcover":
+                // v12.17.50（使用者選：白板封面＝離開時的畫面＋可自選）：打開白板 8 秒後回首頁，
+                // 首頁：白板的封面是離開時的畫面、一本純色＋名稱、一本照片
+                let meta = library.addBoard(in: nil, title: "封面白板", width: 100 * 842, height: 100 * 595)
+                var data = Store.loadNotebook(meta.id)
+                guard var page = data.rows.first?.pages.first else { return }
+                let cx = page.spec.width / 2, cy = page.spec.height / 2
+                page.texts = (0..<12).map { i in
+                    var t = TextBox()
+                    t.text = i == 0 ? "# 離開時的畫面" : "重點 \(i)：$\\int_0^1 x^{\(i)}\\,dx = \\frac{1}{\(i + 1)}$"
+                    t.markdown = i == 0
+                    t.fontSize = i == 0 ? 40 : 20
+                    t.x = cx - 420 + CGFloat(i % 3) * 300
+                    t.y = cy - 260 + CGFloat(i / 3) * 130
+                    t.width = 270
+                    t.fill = [0.45, 0.72, 1.0]
+                    t.fillMode = 2
+                    t.shape = 1
+                    return t
+                }
+                data.rows[0].pages[0] = page
+                Store.saveNotebook(data, id: meta.id)
+                Store.finishPendingSaves()
+                Store.saveDrawing(PKDrawing(strokes: BoardTileCheck.makeStrokes(count: 300, markers: 0,
+                                                                                origin: CGPoint(x: cx - 500, y: cy - 400),
+                                                                                spread: CGSize(width: 1000, height: 800))),
+                                  pageID: page.id)
+                let colored = library.addNotebook(in: nil, title: "電磁學 第三章")
+                library.setCover(colored.id, kind: "color", color: 4)
+                let photo = library.addNotebook(in: nil, title: "照片封面")
+                let sample = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 400)).image { ctx in
+                    UIColor.systemTeal.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 300, height: 400))
+                    UIColor.white.setFill(); ctx.fill(CGRect(x: 40, y: 120, width: 220, height: 160))
+                    UIColor.systemPink.setFill(); ctx.cgContext.fillEllipse(in: CGRect(x: 100, y: 150, width: 100, height: 100))
+                }
+                Task { @MainActor in
+                    if let jpg = sample.jpegData(compressionQuality: 0.9), await CoverStore.savePhoto(jpg, id: photo.id) {
+                        library.setCover(photo.id, kind: "photo")
+                    }
+                }
+                library.openNotebook = meta
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    withAnimation(.easeInOut(duration: 0.25)) { library.openNotebook = nil }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
+                    let url = CoverStore.viewURL(meta.id, in: CoverStore.dir)
+                    let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+                    let report = PerfLog.report(clear: false)
+                    let works = (report["works"] as? [[String: Any]] ?? [])
+                        .filter { ($0["name"] as? String ?? "").hasPrefix("封面") }
+                        .map { "\($0["name"] ?? "")：\($0["count"] ?? 0) 次，最久 \($0["maxMs"] ?? 0) ms" }
+                    show("白板離開時的畫面：\(size > 0 ? "有存（\(size / 1024) KB）" : "沒有存")\n" + works.joined(separator: "\n"))
+                }
             case "quotecut":
                 // v12.17.48（使用者：開頭是引用的 Markdown 方塊下面被切到）：使用者微積分白板那一塊＋開頭是 $$ 的固定寬度方塊
                 var page = NotePage()

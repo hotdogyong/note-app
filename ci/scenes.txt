@@ -1,4 +1,3 @@
 board
+boardcover
 coverperf
-bigboard
-imageboard

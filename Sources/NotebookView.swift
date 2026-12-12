@@ -1414,6 +1414,29 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
     override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
 
+    override func willMove(toWindow newWindow: UIWindow?) {
+        if newWindow == nil, window != nil { saveLeaveCover() }
+        super.willMove(toWindow: newWindow)
+    }
+
+    /// 白板離開時看到的畫面當首頁封面（v12.17.50；CoverStore）：只拍捲動區（不含左下角的按鈕），寬 440 像素
+    func saveLeaveCover() {
+        guard isBoard, !model.embedded, model.meta.deletedAt == nil,
+              outer.bounds.width > 50, outer.bounds.height > 50 else { return }
+        let size = outer.bounds.size
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 440 / size.width
+        format.opaque = true
+        let image = PerfLog.measure("封面（離開白板）") {
+            UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                (backgroundColor ?? .systemBackground).setFill()
+                ctx.fill(CGRect(origin: .zero, size: size))
+                outer.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false)
+            }
+        }
+        CoverStore.saveView(image, id: model.meta.id)
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil { refocus() }

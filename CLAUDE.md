@@ -128,7 +128,14 @@
 - 匯出、縮圖裡的便利貼：展開會擋到課本（看那一塊的像素＋PDF 的字）、筆跡、其他方塊、圖片就畫成小圖示。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
-## 7. 目前狀態（2026-12-11）
+## 7. 目前狀態（2026-12-12）
+
+- **v12.17.46 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.46.ipa`**（使用者：最近什麼都卡，選資料夾、拖卡片；又一份 .ips：v12.17.44 在背景時主執行緒 `refreshOverviewWhenIdle` → `renderInk` 配置失敗，CG Raster Data 2.3 GB）：
+  - 整本存檔改背景（`Store.saveNotebook` → `pendingNotebooks`＋`saveQueue` 0.3 秒合併；`peekNotebook` 先拿記憶體那份；`finishPendingSaves` 也寫筆記本；`moveDirectory`、`deleteNotebook`、`copyAll`、`useFolder`、備份 `makeZip` 前先寫完）。以前每改一個方塊、拖一張圖都在主執行緒 JSON 編碼＋寫檔。
+  - 首頁封面（`LibraryModel.cover` 改 async）：存 `_App資料/封面快取/<id>-<毫秒>.jpg`，背景讀；沒有才畫，一次一本（`coverBusy`），筆記本在背景讀（`NotebookDataBox`）。
+  - 閃退：`refreshOverviewWhenIdle` 不在前景／不在畫面就不畫、改背景畫；App 進背景 `MemoryTrim.enteredBackground`（存檔寫完、`ImageDisplay`／`Store.imageCache`／`MathRenderer` 記憶體／PDF 快取清掉，白板 `overviewCache` 放掉）。
+  - 場景 bigboard 最後一行：放手寫進資料 0.0 ms（模擬器那本 JSON 287 KB，主執行緒編碼一次 6 ms；實機大本會更多）、檔案位置對；undoink、imageink、home 正常。
+  - 還沒處理：拖有筆跡在上面的圖時整張白板畫布換兩次（開始、放手）；每個文字方塊自己拿著數學式圖（不受快取上限）。實機要測：首頁第一次和第二次進資料夾、拖卡片、改方塊順不順；閃退還有沒有。
 
 - **v12.17.45 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.45.ipa`**（使用者：圖、排版多的時候筆跡卡，尤其上一步）：
   - 上一步／重做以前 `reloadPageView` 整頁重建（每張圖重新解碼、每個文字方塊和數學式重排；白板上 822 個）＋主執行緒存檔 → 改成 `NotePageView.swapCanvas(showing:)` 只換畫布（`canvas` 改 `private(set) var`，`configureCanvas` 共用設定；照抄舊畫布的 frame、縮放、捲動位置、工具、isHidden；舊畫布 0.25 秒後拿掉）；`reloadPageView` 刪掉。

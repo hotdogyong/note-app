@@ -346,6 +346,9 @@ enum SelfTest {
                 library.openNotebook = library.notebook(meta.id) ?? meta
             case "fracmerge":
                 library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
+            case "imageboard":
+                // v12.17.46（使用者：微積分白板 165 張截圖，縮放、移動都卡）
+                library.openNotebook = library.addBoard(in: nil, title: "圖多白板測試", width: 100 * 842, height: 100 * 595)
             case "imagesharp":
                 library.openNotebook = library.addBoard(in: nil, title: "圖片清晰度測試", width: 20 * 842, height: 20 * 595)
             case "voicepolish":
@@ -589,6 +592,13 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak view] in
                 view?.selfTestVideo { show($0) }
+            }
+            return
+        }
+        if scene == "imageboard", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                view?.selfTestImageBoard { show($0) }
             }
             return
         }

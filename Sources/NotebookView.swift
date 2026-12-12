@@ -1032,6 +1032,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 四周各多留 45%（v12.8.1：以前 35%，捲快一點畫布就要換位置，換的時候字會閃一下）
         pv.canvasWindow = visible.insetBy(dx: -visible.width * 0.45, dy: -visible.height * 0.45)
         pv.layoutCanvasWindow(scale: s)
+        // v12.17.46：捲到別的地方，新進畫面的圖換成夠清楚的、遠離的圖降下來（以前只有縮放放手才換，捲過去的圖會糊）
+        if NotePageView.adaptiveImages, !boardPinching, !isPinching { pv.refreshImageResolution() }
     }
 
     private static let fingerOnly = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
@@ -9984,6 +9986,98 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 done(out.joined(separator: "\n"))
             }
         }
+    }
+
+    /// 自動測試（imageboard，v12.17.46）：165 張 1920×1080 截圖的白板（像使用者的微積分白板），
+    /// 舊做法（圖一直留大圖、每張都先找字）和新做法各走一遍：縮小 → 放大到 300% → 往下捲 → 跳到遠處 → 縮回 30%
+    func selfTestImageBoard(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        var out: [String] = []
+        let t0 = CACurrentMediaTime()
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        fmt.opaque = true
+        let origin = CGPoint(x: visible.minX + 40, y: visible.minY + 40)
+        var boxes: [ImageBox] = []
+        for i in 0 ..< 165 {
+            let img = UIGraphicsImageRenderer(size: CGSize(width: 1920, height: 1080), format: fmt).image { ctx in
+                UIColor(hue: CGFloat(i % 12) / 12, saturation: 0.35, brightness: 0.3, alpha: 1).setFill()
+                ctx.fill(CGRect(x: 0, y: 0, width: 1920, height: 1080))
+                let t = "截圖 \(i)：∫ tan⁴x dx = ∫ tan²x sec²x dx − ∫ tan²x dx" as NSString
+                for k in 0 ..< 6 {
+                    t.draw(at: CGPoint(x: 60, y: 80 + CGFloat(k) * 150),
+                           withAttributes: [.font: UIFont.systemFont(ofSize: 56), .foregroundColor: UIColor.white])
+                }
+            }
+            guard let file = Store.saveImage(img, pageID: page.id) else { continue }
+            Store.imageCache[file] = nil                       // 剛存的原圖不要留在記憶體（實際使用時是從檔案讀）
+            var b = ImageBox(file: file)
+            b.width = 300
+            b.height = 168.75
+            b.x = origin.x + CGFloat(i % 15) * 320
+            b.y = origin.y + CGFloat(i / 15) * 190
+            boxes.append(b)
+        }
+        for j in stride(from: 0, to: boxes.count - 1, by: 3) where j % 15 != 14 {   // 兩張一組（像接起來的截圖）
+            let g = UUID()
+            boxes[j].groupID = g
+            boxes[j + 1].groupID = g
+        }
+        Store.imageCache.removeAll()
+        model.setImages(boxes, pageID: page.id)
+        pv.syncImages(boxes)
+        out.append(String(format: "%d 張圖存好 %.1f 秒", boxes.count, CACurrentMediaTime() - t0))
+        let near = CGPoint(x: origin.x + 600, y: origin.y + 300)
+        let farPoint = CGPoint(x: origin.x + 4200, y: origin.y + 1800)
+        func stats(_ tag: String) -> String {
+            let s = pv.decodedImageStats()
+            return String(format: "%@：圖解碼後共 %d MB、2048 以上 %d 張；App 記憶體 %d MB；找過字 %d 張", tag, s.mb, s.big,
+                          Self.footprintMB(), ImageGlyphCache.doneCount)
+        }
+        func run(_ label: String, adaptive: Bool, then next: @escaping () -> Void) {
+            NotePageView.adaptiveImages = adaptive
+            self.boardShow(center: near, zoom: self.boardZoom100 * 0.3)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                var t = CACurrentMediaTime()
+                self.boardShow(center: near, zoom: self.boardZoom100 * 3)
+                let zoomIn = (CACurrentMediaTime() - t) * 1000
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    self.selfTestScroll(seconds: 4, speed: 14) { p in
+                        let slow = p.frames.filter { $0 > 25 }.count
+                        out.append(String(format: "%@：放大到 300%% %.0f ms；300%% 往下捲 4 秒 %d 格，超過 25 ms 的 %d 格，最久 %.0f ms",
+                                          label, zoomIn, p.frames.count, slow, p.frames.max() ?? 0))
+                        self.boardShow(center: farPoint, zoom: self.boardZoom100 * 3)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                            out.append(stats(label + "，跳到遠處 300%"))
+                            t = CACurrentMediaTime()
+                            self.boardShow(center: farPoint, zoom: self.boardZoom100 * 0.3)
+                            let zoomOut = (CACurrentMediaTime() - t) * 1000
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                                out.append(stats(String(format: "%@，縮回 30%%（%.0f ms）", label, zoomOut)))
+                                print(out.suffix(3).joined(separator: "\n"))
+                                next()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        run("舊的做法", adaptive: false) {
+            run("新的做法", adaptive: true) {
+                done(out.joined(separator: "\n"))
+            }
+        }
+    }
+
+    /// App 現在用了多少記憶體（跟系統算的一樣：phys_footprint）
+    static func footprintMB() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let r = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return r == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
     }
 
     private func selfTestCorner(_ image: UIImage, at r: CGRect, title: String) {

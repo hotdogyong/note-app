@@ -257,6 +257,7 @@ enum ImageGlyphCache {
     private static var running = false
 
     static func cached(_ file: String) -> [[ImageGlyph]]? { done[file] }
+    static var doneCount: Int { done.count }
 
     static func read(file: String, url: URL, _ got: (([[ImageGlyph]]) -> Void)? = nil) {
         if let d = done[file] { got?(d); return }

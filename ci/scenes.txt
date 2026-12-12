@@ -1,5 +1,5 @@
 board
-bigboard
-home
-undoink
-imageink
+imageboard
+imagetext
+imagesharp
+imagesnap

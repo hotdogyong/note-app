@@ -564,22 +564,46 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         }
     }
 
-    /// 縮放放手後：看得到的圖需要更大的解碼就在背景重新解碼（舊的那張先留著，不閃）；縮小不降
+    /// 縮放放手後、白板捲到別的地方時：看得到的圖照現在的大小重新解碼（舊的那張先留著，不閃）
+    /// v12.17.46（使用者：圖多的白板縮放、移動都卡）：
+    /// - 以前「縮小不降」：放大看過的圖一直留著 3072、4096 像素的大圖（一張 20～40 MB），165 張的白板逛一圈就好幾 GB，
+    ///   記憶體一緊，畫面就卡、最後閃退。現在離畫面遠的降到 512；看得到但已經縮很小的（大了 4 倍以上）也降
+    /// - 以前每張看得到的圖都先用 Vision 找字（長按選字用），開白板後背景一直在跑、跟畫面搶顯示卡；
+    ///   現在長按時才找（第一次長按會等一下）
+    static var adaptiveImages = true
     func refreshImageResolution() {
         guard let f = screenPixelFactor() else { return }
         let seen = convert(window?.bounds ?? .zero, from: nil).insetBy(dx: -200, dy: -200)
+        let far = seen.insetBy(dx: -seen.width, dy: -seen.height)
+        let adaptive = Self.adaptiveImages
         for (id, box) in imageBoxes {
-            guard let view = imageViews[id], view.frame.intersects(seen) else { continue }
-            // 圖上的字（v12.17.30）：先在背景找好每個字的位置，長按時馬上能選
-            if !box.isMini, box.link == nil, box.url == nil {
-                ImageGlyphCache.read(file: box.file, url: Store.imagesDir(page.id).appendingPathComponent(box.file))
-            }
-            let size = ImageDisplay.pixelSize(box, factor: f)
-            if size > (decodedSize[id] ?? 0) {
-                ImageDisplay.show(box, pageID: page.id, in: view, size: size)
-                decodedSize[id] = size
+            guard let view = imageViews[id] else { continue }
+            let have = decodedSize[id] ?? 0
+            if view.frame.intersects(seen) {
+                if !adaptive, !box.isMini, box.link == nil, box.url == nil {
+                    ImageGlyphCache.read(file: box.file, url: Store.imagesDir(page.id).appendingPathComponent(box.file))
+                }
+                let size = ImageDisplay.pixelSize(box, factor: f)
+                if size > have || (adaptive && have >= size * 4) {
+                    ImageDisplay.show(box, pageID: page.id, in: view, size: size)
+                    decodedSize[id] = size
+                }
+            } else if adaptive, have > 512, !view.frame.intersects(far) {
+                ImageDisplay.show(box, pageID: page.id, in: view, size: 512)
+                decodedSize[id] = 512
             }
         }
+    }
+
+    /// 自動測試：現在所有圖片解碼後一共多大（MB）、幾張是 2048 像素以上
+    func decodedImageStats() -> (mb: Int, big: Int) {
+        var bytes = 0, big = 0
+        for v in imageViews.values {
+            guard let cg = v.image?.cgImage else { continue }
+            bytes += cg.bytesPerRow * cg.height
+            if max(cg.width, cg.height) >= 2048 { big += 1 }
+        }
+        return (bytes / 1_048_576, big)
     }
 
     override func didMoveToWindow() {

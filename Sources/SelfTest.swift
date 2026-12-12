@@ -559,6 +559,16 @@ enum SelfTest {
                     let works = (report["works"] as? [[String: Any]] ?? [])
                         .filter { ($0["name"] as? String ?? "").hasPrefix("封面") }
                         .map { "\($0["name"] ?? "")：\($0["count"] ?? 0) 次，最久 \($0["maxMs"] ?? 0) ms" }
+                    if let data = try? Data(contentsOf: url), let shot = UIImage(data: data),
+                       let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow {
+                        let w = window.bounds.width - 120
+                        let v = UIImageView(image: shot)
+                        v.contentMode = .scaleAspectFit
+                        v.frame = CGRect(x: 60, y: 560, width: w, height: min(window.bounds.height - 620, w * shot.size.height / max(1, shot.size.width)))
+                        v.layer.borderColor = UIColor.systemPink.cgColor
+                        v.layer.borderWidth = 3
+                        window.addSubview(v)
+                    }
                     show("白板離開時的畫面：\(size > 0 ? "有存（\(size / 1024) KB）" : "沒有存")（\(CoverStore.lastViewSave)）\n" + works.joined(separator: "\n"))
                 }
             case "quotecut":
@@ -631,6 +641,16 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "boardcover", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            // 跳到方塊那邊，離開時拍到的才有東西
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                guard let view = view, let page = view.model.notebook.rows.first?.pages.first else { return }
+                let cx = page.spec.width / 2, cy = page.spec.height / 2
+                view.jumpTo(pageID: page.id, rect: CGRect(x: cx - 450, y: cy - 300, width: 900, height: 560))
+            }
+            return
+        }
         if scene == "pinchjump", view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in

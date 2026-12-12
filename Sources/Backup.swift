@@ -211,6 +211,7 @@ final class BackupManager: ObservableObject {
 
     /// 壓成 zip（系統的檔案協調器，「準備上傳」就會給一個 zip），回傳暫存的 zip 位置
     nonisolated static func makeZip(source: URL) -> Result<URL, BackupError> {
+        Store.finishPendingSaves()                             // 排隊中的存檔先寫進去（v12.17.46）
         // 先看空間：zip 最多跟原本差不多大，再多留 300 MB
         let size = folderSize(source)
         let free = (try? source.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?

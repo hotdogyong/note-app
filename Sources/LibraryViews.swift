@@ -1493,7 +1493,7 @@ struct NotebookItemView: View {
         }
         .contentShape(Rectangle())
         .task(id: meta.modified) {
-            image = library.cover(for: meta)
+            image = await library.cover(for: meta)
         }
     }
 

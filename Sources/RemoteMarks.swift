@@ -228,6 +228,7 @@ extension RemoteAPI {
 final class ImageMemory: @unchecked Sendable {      // NSCache 本身可以跨執行緒用
     private let cache = NSCache<NSString, UIImage>()
     init(limitMB: Int = 160) { cache.totalCostLimit = limitMB * 1_048_576 }
+    func removeAll() { cache.removeAllObjects() }
 
     subscript(key: String) -> UIImage? {
         get { cache.object(forKey: key as NSString) }

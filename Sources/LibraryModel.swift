@@ -512,14 +512,49 @@ final class LibraryModel: ObservableObject {
     // 筆記本的第一頁預覽（照修改時間快取；離開筆記本後會自動更新）
     private var covers: [String: UIImage] = [:]
 
-    func cover(for meta: NotebookMeta) -> UIImage? {
-        let key = "\(meta.id.uuidString)-\(meta.modified.timeIntervalSince1970)"
+    /// v12.17.46（使用者：從 App 選資料夾就卡）：以前每次開 App，每本的封面都在主執行緒讀整本、畫第一頁
+    /// （白板要畫整張：幾千筆筆跡、幾百個方塊、上百張圖）。現在畫好的封面存在磁碟（_App資料/封面快取），
+    /// 背景讀回來；沒有的才畫，一次畫一本、中間讓畫面喘口氣
+    private static var coverDir: URL { Store.systemDir.appendingPathComponent("封面快取", isDirectory: true) }
+    private var coverBusy = false
+
+    func cover(for meta: NotebookMeta) async -> UIImage? {
+        let stamp = Int(meta.modified.timeIntervalSince1970 * 1000)
+        let key = "\(meta.id.uuidString)-\(stamp)"
         if let image = covers[key] { return image }
-        let data = Store.loadNotebook(meta.id)
+        let url = Self.coverDir.appendingPathComponent(key + ".jpg")
+        let bytes = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: url) }.value
+        if let bytes = bytes, let image = UIImage(data: bytes, scale: 2) {
+            covers[key] = image
+            return image
+        }
+        // 一次只畫一本（畫面捲動、點資料夾的空檔才畫）
+        while coverBusy { try? await Task.sleep(nanoseconds: 30_000_000) }
+        if Task.isCancelled { return nil }
+        if let image = covers[key] { return image }
+        coverBusy = true
+        defer { coverBusy = false }
+        await Task.yield()
+        let id = meta.id
+        let data = await Task.detached(priority: .userInitiated) { NotebookDataBox(data: Store.peekNotebook(id)) }.value.data
+        if Task.isCancelled { return nil }
+        Store.register(data, id: id)
         guard let row = data.rows.first, row.pages.indices.contains(row.mainIndex) else { return nil }
         let image = Thumbnail.image(for: row.pages[row.mainIndex], width: 220)
         covers = covers.filter { !$0.key.hasPrefix(meta.id.uuidString) }
         covers[key] = image
+        if let jpg = image.jpegData(compressionQuality: 0.8) {
+            let dir = Self.coverDir
+            let prefix = meta.id.uuidString
+            Task.detached(priority: .utility) {
+                Store.ensureDir(dir)
+                let fm = FileManager.default
+                for old in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where old.hasPrefix(prefix) {
+                    try? fm.removeItem(at: dir.appendingPathComponent(old))   // 同一本舊的封面（快取，不是使用者資料）
+                }
+                try? jpg.write(to: dir.appendingPathComponent(prefix + "-\(stamp).jpg"), options: .atomic)
+            }
+        }
         return image
     }
 
@@ -983,3 +1018,6 @@ final class LibraryModel: ObservableObject {
         save()
     }
 }
+
+/// 背景讀好的筆記本交回主執行緒用（v12.17.46）
+struct NotebookDataBox: @unchecked Sendable { let data: NotebookData }

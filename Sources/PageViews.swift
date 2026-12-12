@@ -2011,6 +2011,7 @@ final class PDFBackgroundRenderer: @unchecked Sendable {
     private let cache = NSCache<NSString, UIImage>()
 
     init() { cache.totalCostLimit = 180 * 1024 * 1024 }
+    func purge() { cache.removeAllObjects() }
 
     /// 寬度取整到 128 像素，縮放一點點不用重畫
     static func bucket(_ w: CGFloat) -> CGFloat { max(128, (w / 128).rounded(.up) * 128) }
@@ -2435,7 +2436,23 @@ actor DecodeGate {
     }
 }
 
+/// App 進背景（v12.17.46，閃退報告：App 在背景時記憶體 2.3 GB、配置失敗）：
+/// 排隊中的存檔寫完，快取的圖全部放掉（畫面上的圖片、數學式自己還拿著，回來不用重讀）
+@MainActor
+enum MemoryTrim {
+    static func enteredBackground() {
+        Store.finishPendingSaves()
+        ImageDisplay.purge()
+        Store.imageCache.removeAll()
+        MathRenderer.shared.purgeMemory()
+        PDFBackgroundRenderer.shared.purge()
+        NotificationCenter.default.post(name: trimmed, object: nil)
+    }
+    static let trimmed = Notification.Name("MemoryTrimmed")
+}
+
 enum ImageDisplay {
+    static func purge() { cache.removeAllObjects() }
     nonisolated(unsafe) private static let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
         c.totalCostLimit = 160 * 1024 * 1024

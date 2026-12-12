@@ -1,4 +1,5 @@
 board
 bigboard
+home
 undoink
 imageink

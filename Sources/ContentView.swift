@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 // 版本：v12.7（首頁最下方也會顯示，用來確認跑的是哪一版）
-let appVersion = "v12.17.45"
+let appVersion = "v12.17.46"
 //
 // v12.0 起，程式拆成下面這些檔案（同一個 App 專案裡，檔案之間可以直接互相使用，不用另外 import）：
 //   ContentView.swift     最外層：版本號、側邊欄＋首頁的外框（ContentView）、側邊欄的資料夾列與排列順序
@@ -142,6 +142,7 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             SessionRestore.touch()                     // v12.16.0：記下離開的時間（6 小時內重進回到這裡）
+            MemoryTrim.enteredBackground()             // v12.17.46：存檔寫完、快取放掉
             if SelfTest.scene == nil { VoiceLearn.scanIfDue() }   // v12.17.16：從筆記學語音的術語（一天一次）
         }
         .alert("iPad 的空間快滿了", isPresented: Binding(get: { lowSpace != nil }, set: { if !$0 { lowSpace = nil } })) {

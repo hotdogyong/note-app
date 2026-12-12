@@ -130,6 +130,12 @@
 
 ## 7. 目前狀態（2026-12-12）
 
+- **v12.17.47 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.47.ipa`**（使用者：v12.17.46 還是很卡，縮放、移動；微積分白板 165 張截圖、105 張成組）：
+  - `NotePageView.refreshImageResolution`（`adaptiveImages`）：以前「縮小不降」，放大看過的圖一直留大圖；現在離畫面遠（畫面外再一個畫面）的降到 512，看得到但解碼比需要大 4 倍以上的也降。白板捲動時 `updateBoardWindow` 換畫布位置後也呼叫（以前只有縮放放手）。
+  - 不再對每張看得到的圖先跑 Vision 找字（`ImageGlyphCache.read` 預讀拿掉），長按時才找（第一次長按會跳「正在找圖上的字…」等一下）。
+  - 場景 `imageboard`（sim.yml 多等 60 秒；165 張 1920×1080、兩張一組）：舊做法逛一圈圖解碼後共 1305 MB，新做法 136 MB（遠處 300%）／92 MB（縮回 30%）；模擬器捲動格數兩邊一樣（沒顯示卡，看不出順不順）。imagetext 正常（要多等，sim.yml imagetext 多 30 秒）。
+  - 實機要測：微積分白板縮放、移動順不順；捲過去的圖會不會先糊一下再變清楚；長按圖上選字第一次要等多久。
+
 - **v12.17.46 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.46.ipa`**（使用者：最近什麼都卡，選資料夾、拖卡片；又一份 .ips：v12.17.44 在背景時主執行緒 `refreshOverviewWhenIdle` → `renderInk` 配置失敗，CG Raster Data 2.3 GB）：
   - 整本存檔改背景（`Store.saveNotebook` → `pendingNotebooks`＋`saveQueue` 0.3 秒合併；`peekNotebook` 先拿記憶體那份；`finishPendingSaves` 也寫筆記本；`moveDirectory`、`deleteNotebook`、`copyAll`、`useFolder`、備份 `makeZip` 前先寫完）。以前每改一個方塊、拖一張圖都在主執行緒 JSON 編碼＋寫檔。
   - 首頁封面（`LibraryModel.cover` 改 async）：存 `_App資料/封面快取/<id>-<毫秒>.jpg`，背景讀；沒有才畫，一次一本（`coverBusy`），筆記本在背景讀（`NotebookDataBox`）。

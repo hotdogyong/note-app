@@ -2226,12 +2226,23 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let url = cacheDir.appendingPathComponent(k + ".png")
         if let data = try? Data(contentsOf: url), let image = UIImage(data: data, scale: UIScreen.main.scale) {
             memory[k] = image
-            // 記下「最近用過」（v12.6）：清理時只刪 30 天沒用到的
-            try? FileManager.default.setAttributes([FileAttributeKey.modificationDate: Date()], ofItemAtPath: url.path)
+            // 記下「最近用過」（v12.6）：清理時只刪 30 天沒用到的。v12.17.48：改到背景寫（以前每讀一張就在主執行緒寫一次檔案資訊）
+            let path = url.path
+            DispatchQueue.global(qos: .utility).async {
+                try? FileManager.default.setAttributes([FileAttributeKey.modificationDate: Date()], ofItemAtPath: path)
+            }
             return image
         }
         return nil
     }
+
+    /// 封面（v12.17.48）：記憶體裡沒有的話，回傳快取檔的位置讓背景去讀
+    func uncachedFile(_ r: Request) -> (String, URL)? {
+        let k = Self.key(r)
+        if memory[k] != nil { return nil }
+        return (k, cacheDir.appendingPathComponent(k + ".png"))
+    }
+    func remember(_ key: String, _ image: UIImage) { memory[key] = image }
 
     /// 清理數學式快取（v12.6）：刪掉 30 天沒用到的圖片。同一段數學式換了字級、寬度就會多存一張，不清理會越來越多。
     /// 刪掉的下次用到時會重新排版，不會影響內容

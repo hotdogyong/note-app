@@ -456,6 +456,58 @@ enum SelfTest {
                 var row = PageRow()
                 row.pages = [page]
                 library.openNotebook = library.addNotebook(in: nil, title: "行距測試", data: NotebookData(rows: [row]))
+            case "coverperf":
+                // v12.17.48（使用者：回首頁、進資料夾卡住）：首頁封面以前在主執行緒畫；大白板（很多數學式方塊＋筆跡）一畫就停住。
+                // 做一張 400 個方塊、3000 筆的白板和一本 40 個方塊的筆記本，停在首頁讓封面在背景畫，最後比較舊的畫法
+                let meta = library.addBoard(in: nil, title: "封面測試白板", width: 100 * 842, height: 100 * 595)
+                var data = Store.loadNotebook(meta.id)
+                guard var page = data.rows.first?.pages.first else { return }
+                var texts: [TextBox] = []
+                for i in 0..<400 {
+                    var t = TextBox()
+                    t.text = i % 2 == 0 ? "第 \(i) 個：$\\int_0^{\\pi} \\sin^{\\,\(i % 7 + 2)} x\\,dx$ 的算法" : "## 標題 \(i)\n- 重點一\n- 重點二 $e^{i\\pi}$"
+                    t.markdown = i % 2 == 1
+                    t.fontSize = 18
+                    t.x = page.spec.width / 2 - 3000 + CGFloat(i % 20) * 300
+                    t.y = page.spec.height / 2 - 3000 + CGFloat(i / 20) * 300
+                    t.width = 260
+                    t.fill = [0.55, 0.6, 1.0]
+                    t.fillMode = 2
+                    t.shape = 1
+                    texts.append(t)
+                }
+                page.texts = texts
+                data.rows[0].pages[0] = page
+                Store.saveNotebook(data, id: meta.id)
+                Store.finishPendingSaves()
+                let strokes = BoardTileCheck.makeStrokes(count: 3000, markers: 0,
+                                                         origin: CGPoint(x: page.spec.width / 2 - 3000, y: page.spec.height / 2 - 3000),
+                                                         spread: CGSize(width: 6000, height: 6000))
+                Store.saveDrawing(PKDrawing(strokes: strokes), pageID: page.id)
+                var small = NotePage()
+                small.texts = (0..<40).map { i in
+                    var t = TextBox()
+                    t.text = "第 \(i) 行 $x^{\(i)}$"
+                    t.fontSize = 14
+                    t.x = 30
+                    t.y = 30 + CGFloat(i) * 19
+                    t.width = 300
+                    return t
+                }
+                var row = PageRow()
+                row.pages = [small]
+                _ = library.addNotebook(in: nil, title: "封面測試筆記本", data: NotebookData(rows: [row]))
+                library.objectWillChange.send()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
+                    let report = PerfLog.report(clear: false)
+                    let works = (report["works"] as? [[String: Any]] ?? []).map { "\($0["name"] ?? "")：\($0["count"] ?? 0) 次，最久 \($0["maxMs"] ?? 0) ms" }
+                    let t0 = CACurrentMediaTime()
+                    _ = Thumbnail.image(for: page, width: 220)        // 舊的畫法（主執行緒）
+                    let old = Int((CACurrentMediaTime() - t0) * 1000)
+                    show("首頁封面（新：背景準備、主執行緒只貼圖）\n" + works.joined(separator: "\n")
+                         + "\n卡頓 \(report["hitchCount"] ?? 0) 次，共 \(report["hitchMs"] ?? 0) ms，記憶體 \(report["memoryMB"] ?? 0) MB"
+                         + "\n舊的畫法（白板封面在主執行緒畫）：\(old) ms")
+                }
             case "quotecut":
                 // v12.17.48（使用者：開頭是引用的 Markdown 方塊下面被切到）：使用者微積分白板那一塊＋開頭是 $$ 的固定寬度方塊
                 var page = NotePage()

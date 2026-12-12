@@ -540,7 +540,7 @@ final class LibraryModel: ObservableObject {
         if Task.isCancelled { return nil }
         Store.register(data, id: id)
         guard let row = data.rows.first, row.pages.indices.contains(row.mainIndex) else { return nil }
-        let image = Thumbnail.image(for: row.pages[row.mainIndex], width: 220)
+        let image = await Thumbnail.cover(for: row.pages[row.mainIndex], width: 220)   // v12.17.48：讀檔、畫筆跡在背景
         covers = covers.filter { !$0.key.hasPrefix(meta.id.uuidString) }
         covers[key] = image
         if let jpg = image.jpegData(compressionQuality: 0.8) {

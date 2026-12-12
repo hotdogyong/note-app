@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 // 版本：v12.7（首頁最下方也會顯示，用來確認跑的是哪一版）
-let appVersion = "v12.17.48"
+let appVersion = "v12.17.49"
 //
 // v12.0 起，程式拆成下面這些檔案（同一個 App 專案裡，檔案之間可以直接互相使用，不用另外 import）：
 //   ContentView.swift     最外層：版本號、側邊欄＋首頁的外框（ContentView）、側邊欄的資料夾列與排列順序
@@ -133,6 +133,7 @@ struct ContentView: View {
         .environmentObject(library)
         .onAppear {
             RemoteAccess.shared.boot(library: library)  // 讓 Mac 上的 Claude 連進來（v12.17.0；打開過才會開服務）
+            PerfLog.start()                            // 卡頓紀錄（v12.17.48；Claude 用 GET /perf 讀）
             SelfTest.run(library)                      // 自動測試的場景（v12.9.9）；平常不會做任何事
             checkSpace()
         }

@@ -80,7 +80,7 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
             frames.append(frame)
             if let pv = host?.loadedPageView(page.id) {
                 pv.frame = frame
-                pv.apply(scale: s)
+                PerfLog.measure("頁面重排") { pv.apply(scale: s) }
             }
             var lo = x - m
             var hi = x + w + m - viewWidth
@@ -1273,7 +1273,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         guard !stale.isEmpty else { return }
         let paused = linkLayoutPaused
         linkLayoutPaused = true
-        for view in stale { view.apply(scale: s) }
+        PerfLog.measure("文字方塊重排（進到附近）", detail: "\(stale.count) 個") { for view in stale { view.apply(scale: s) } }
         linkLayoutPaused = paused
         if !paused { layoutLinks() }
     }
@@ -2101,6 +2101,15 @@ enum PDFStore {
 /// 畫一整張頁面（背景 + 筆跡），給概覽縮圖和匯出 PDF 用
 @MainActor
 enum PageRenderer {
+    /// 首頁封面（v12.17.48，使用者：回首頁、進資料夾卡住）：筆跡圖、圖片、數學式先在背景準備好，
+    /// 主執行緒畫封面時只貼上去，不讀檔、不畫筆跡。nil＝一般的畫法（匯出、概覽）
+    struct CoverAssets: @unchecked Sendable {
+        var images: [String: UIImage] = [:]
+        var ink: UIImage?
+        var skipTexts = false            // 超大的白板：文字方塊小到看不見，不畫（以前 800 多個方塊每個都量字）
+    }
+    static var coverAssets: CoverAssets?
+
     static func drawGrid(in cg: CGContext, rect: CGRect) {
         UIColor(white: 0.19, alpha: 1).setFill()
         cg.fill(rect)
@@ -2132,6 +2141,14 @@ enum PageRenderer {
             PaperRenderer.draw(page.paperStyle, cover: page.cover, in: rect, pageWidth: page.spec.width)
         }
         drawImages(page, rect: rect, above: false)
+        if let assets = coverAssets {
+            if let ink = assets.ink {
+                ink.draw(in: rect, blendMode: page.pdf != nil ? .multiply : .normal, alpha: 1)
+            }
+            drawImages(page, rect: rect, above: true)
+            if !assets.skipTexts { drawTexts(page, rect: rect) }
+            return
+        }
         let drawing = override ?? Store.loadDrawing(page.id)
         if !drawing.strokes.isEmpty {
             let fullPage = CGRect(x: 0, y: 0, width: page.spec.width, height: page.spec.height)
@@ -2161,6 +2178,16 @@ enum PageRenderer {
         guard let ctx = UIGraphicsGetCurrentContext() else { return }
         let k = rect.width / max(page.spec.width, 1)
         for box in page.images ?? [] where box.above == above {
+            if let assets = coverAssets {                          // 封面：只用背景讀好的小圖
+                guard let image = assets.images[box.file] else { continue }
+                let f = box.isMini ? box.miniRect : CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+                ctx.saveGState()
+                ctx.translateBy(x: rect.minX + f.midX * k, y: rect.minY + f.midY * k)
+                if !box.isMini { ctx.rotate(by: box.rotation) }
+                image.draw(in: CGRect(x: -f.width * k / 2, y: -f.height * k / 2, width: f.width * k, height: f.height * k))
+                ctx.restoreGState()
+                continue
+            }
             // v12.17.44：首頁封面、小縮圖不讀原圖（以前白板封面會把板上每張原圖讀進記憶體而且一直留著）
             let need = (box.isMini ? ImageBox.miniSide : max(box.width, box.height)) * k * 3
             let small: UIImage? = need < 1024 && Store.imageCache[box.file] == nil
@@ -2415,6 +2442,58 @@ enum PageRenderer {
 
 @MainActor
 enum Thumbnail {
+    /// 首頁封面（v12.17.48）：讀檔、畫筆跡、解碼圖片都在背景做，主執行緒只貼圖（幾毫秒）
+    static func cover(for page: NotePage, width: CGFloat) async -> UIImage {
+        let k = width / max(page.spec.width, 1)
+        let inkScale = k * 2
+        let skipTexts = k * 16 < 1.2                         // 一般字級畫出來不到 1 像素多：白板封面
+        // 數學式：主執行緒只算檔名（不讀檔），背景讀進來放進記憶體
+        var mathFiles: [(String, URL)] = []
+        if !skipTexts {
+            for t in page.texts ?? [] where !t.text.isEmpty && MathRenderer.needsRender(t) {
+                if let file = MathRenderer.shared.uncachedFile(MathRenderer.request(for: t, pageWidth: textWrapWidth(page.spec))) {
+                    mathFiles.append(file)
+                }
+            }
+        }
+        let pageID = page.id
+        let spec = page.spec
+        let boxes = (page.images ?? []).map { ($0.file, $0.isMini ? ImageBox.miniSide : max($0.width, $0.height)) }
+        let screenScale = UIScreen.main.scale
+        let started = CFAbsoluteTimeGetCurrent()
+        let assets = await Task.detached(priority: .userInitiated) { () -> (PageRenderer.CoverAssets, [(String, UIImage)]) in
+            var a = PageRenderer.CoverAssets()
+            a.skipTexts = skipTexts
+            let dir = Store.imagesDir(pageID)
+            for (file, side) in boxes where a.images[file] == nil {
+                let need = max(64, Int(side * k * 3))
+                if let image = ImageDisplay.decode(dir.appendingPathComponent(file), maxPixel: min(need, 1024)) { a.images[file] = image }
+            }
+            let drawing = Store.loadDrawing(pageID)
+            if !drawing.strokes.isEmpty {
+                let full = CGRect(x: 0, y: 0, width: spec.width, height: spec.height)
+                var ink = UIImage()
+                UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+                    ink = NotebookView.renderInkOffMain(drawing, region: full, pxPerPt: inkScale)
+                }
+                a.ink = ink
+            }
+            var math: [(String, UIImage)] = []
+            for (key, url) in mathFiles {
+                if let data = try? Data(contentsOf: url), let image = UIImage(data: data, scale: screenScale) { math.append((key, image)) }
+            }
+            return (a, math)
+        }.value
+        for (key, image) in assets.1 { MathRenderer.shared.remember(key, image) }
+        let mainStart = CFAbsoluteTimeGetCurrent()
+        PageRenderer.coverAssets = assets.0
+        defer { PageRenderer.coverAssets = nil }
+        let image = Self.image(for: page, width: width)
+        PerfLog.note("封面", ms: (CFAbsoluteTimeGetCurrent() - mainStart) * 1000,
+                     detail: "背景 \(Int((mainStart - started) * 1000)) ms")
+        return image
+    }
+
     static func image(for page: NotePage, width: CGFloat, drawing: PKDrawing? = nil) -> UIImage {
         let size = CGSize(width: width, height: width * page.spec.height / max(page.spec.width, 1))
         let format = UIGraphicsImageRendererFormat()

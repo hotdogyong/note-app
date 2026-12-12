@@ -1,5 +1,2 @@
 board
-imageboard
 imagetext
-imagesharp
-imagesnap

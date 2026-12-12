@@ -1,0 +1,134 @@
+import UIKit
+
+/// 卡頓紀錄（v12.17.48，使用者：縮放、移動、回首頁都很卡，模擬器沒有顯示卡量不出來）：
+/// 畫面每一格檢查一次，主執行緒停超過 50 毫秒就記下來：什麼時候、停多久、那時在做什麼（activity）、
+/// 那段時間裡量過的工作（measure／note）。Mac 上的 Claude 用 GET /perf 讀（noteapp.py perf）。
+/// 只記在記憶體裡（最近 300 筆），不存檔
+@MainActor
+enum PerfLog {
+    struct Work {
+        let at: CFTimeInterval
+        let name: String
+        let ms: Double
+        let detail: String?
+    }
+    struct Hitch {
+        let at: Date
+        let ms: Double
+        let activity: String
+        let works: [Work]
+    }
+
+    private static var works: [Work] = []
+    private static var hitches: [Hitch] = []
+    private static var totals: [String: (count: Int, ms: Double, max: Double)] = [:]
+    private static var link: CADisplayLink?
+    private static var last: CFTimeInterval = 0
+    private static var frames = 0
+    private static var since = Date()
+    /// 現在在做什麼（白板縮放、白板捲動、首頁…）：卡的時候一起記
+    static var activity = ""
+
+    static func start() {
+        guard link == nil else { return }
+        let target = Tick()
+        let l = CADisplayLink(target: target, selector: #selector(Tick.tick(_:)))
+        l.add(to: .main, forMode: .common)
+        link = l
+        ticker = target
+    }
+    private static var ticker: Tick?
+
+    private final class Tick: NSObject {
+        @objc func tick(_ l: CADisplayLink) {
+            MainActor.assumeIsolated { PerfLog.frame(l.timestamp) }
+        }
+    }
+
+    private static func frame(_ now: CFTimeInterval) {
+        defer { last = now }
+        guard last > 0 else { return }
+        frames += 1
+        let gap = (now - last) * 1000
+        guard gap > 50 else { return }
+        // App 剛回前景、剛解鎖的那一格不算
+        guard UIApplication.shared.applicationState == .active else { return }
+        let inside = works.filter { $0.at >= last - 0.002 && $0.at <= now + 0.002 }
+        hitches.append(Hitch(at: Date(), ms: gap, activity: activity, works: inside))
+        if hitches.count > 300 { hitches.removeFirst(hitches.count - 300) }
+    }
+
+    /// 量一段主執行緒的工作（超過 2 毫秒才記）
+    @discardableResult
+    static func measure<T>(_ name: String, detail: String? = nil, _ body: () -> T) -> T {
+        let t0 = CACurrentMediaTime()
+        let result = body()
+        let ms = (CACurrentMediaTime() - t0) * 1000
+        if ms > 2 { record(name, ms: ms, detail: detail) }
+        return result
+    }
+
+    /// 已經量好的時間（例如背景做完、回主執行緒貼上的那一段）
+    static func note(_ name: String, ms: Double, detail: String? = nil) {
+        record(name, ms: ms, detail: detail)
+    }
+
+    private static func record(_ name: String, ms: Double, detail: String?) {
+        works.append(Work(at: CACurrentMediaTime(), name: name, ms: ms, detail: detail))
+        if works.count > 2000 { works.removeFirst(works.count - 2000) }
+        var t = totals[name] ?? (0, 0, 0)
+        t.count += 1
+        t.ms += ms
+        t.max = max(t.max, ms)
+        totals[name] = t
+    }
+
+    static func report(clear: Bool) -> [String: Any] {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "HH:mm:ss.SSS"
+        let seconds = Date().timeIntervalSince(since)
+        var out: [String: Any] = [
+            "seconds": Int(seconds),
+            "frames": frames,
+            "hitchCount": hitches.count,
+            "hitchMs": Int(hitches.reduce(0) { $0 + $1.ms }),
+            "memoryMB": Int(footprintMB()),
+            "hitches": hitches.suffix(120).map { h -> [String: Any] in
+                [
+                    "at": fmt.string(from: h.at),
+                    "ms": Int(h.ms),
+                    "activity": h.activity,
+                    "works": h.works.map { w -> String in
+                        "\(w.name) \(Int(w.ms)) ms" + (w.detail.map { "（\($0)）" } ?? "")
+                    }
+                ]
+            },
+            "works": totals.sorted { $0.value.ms > $1.value.ms }.prefix(40).map { (name, t) -> [String: Any] in
+                ["name": name, "count": t.count, "totalMs": Int(t.ms), "maxMs": Int(t.max)]
+            }
+        ]
+        out["note"] = "hitches：主執行緒停超過 50 ms 的那幾格；works：那一格裡量到的工作。沒有 works 的卡頓＝沒量到的地方（PencilKit、系統排版、圖片上傳顯示卡…）"
+        if clear {
+            works = []
+            hitches = []
+            totals = [:]
+            frames = 0
+            since = Date()
+        }
+        return out
+    }
+
+    static func footprintMB() -> Double {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return kr == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : 0
+    }
+}
+
+/// 背景傳圖用（UIImage 本身不能直接跨過 Swift 6 的檢查）
+struct ImageBoxSendable: @unchecked Sendable { let image: UIImage }

@@ -365,6 +365,8 @@ enum RemoteAPI {
                 return .json(try createNotebook(body))
             case ("GET", 1) where parts[0] == "current":
                 return .json(current())
+            case ("GET", 1) where parts[0] == "perf":            // 卡頓紀錄（v12.17.48）；?clear=1 讀完清掉
+                return .json(PerfLog.report(clear: r.query["clear"] == "1"))
             case ("GET", 2) where parts[0] == "notebooks":
                 return .json(try detail(parts[1], query: r.query))
             case ("GET", 3) where parts[0] == "notebooks" && parts[2] == "image":

@@ -1018,7 +1018,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 畫面移動或縮放後：白板的畫布還蓋得住畫面就不動；蓋不住、或比需要的大太多，就換到畫面附近（四周多留 35%）
     func updateBoardWindow(force: Bool = false) {
-        updateBoardHUD()                                       // 左下角的百分比、位置條、位置預覽
+        PerfLog.measure("白板位置提示") { updateBoardHUD() }   // 左下角的百分比、位置條、位置預覽
         guard isBoard, let row = model.notebook.rows.first, let page = row.pages.first,
               let pv = pageViews[page.id], bounds.width > 0 else { return }
         let s = pv.bounds.width / max(page.spec.width, 1)
@@ -1031,9 +1031,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
            current.width < visible.width * 2.5, current.height < visible.height * 2.5 { return }
         // 四周各多留 45%（v12.8.1：以前 35%，捲快一點畫布就要換位置，換的時候字會閃一下）
         pv.canvasWindow = visible.insetBy(dx: -visible.width * 0.45, dy: -visible.height * 0.45)
-        pv.layoutCanvasWindow(scale: s)
+        PerfLog.measure("畫布換位置") { pv.layoutCanvasWindow(scale: s) }
         // v12.17.46：捲到別的地方，新進畫面的圖換成夠清楚的、遠離的圖降下來（以前只有縮放放手才換，捲過去的圖會糊）
-        if NotePageView.adaptiveImages, !boardPinching, !isPinching { pv.refreshImageResolution() }
+        if NotePageView.adaptiveImages, !boardPinching, !isPinching { PerfLog.measure("圖片換清楚度") { pv.refreshImageResolution() } }
     }
 
     private static let fingerOnly = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
@@ -9374,7 +9374,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     let t0 = CACurrentMediaTime()
                     let pv = makePageView(page, in: rv)
                     if rv.pageFrames.indices.contains(i) { pv.frame = rv.pageFrames[i] }
-                    pv.apply(scale: s)
+                    PerfLog.measure("頁面重排") { pv.apply(scale: s) }
                     let t1 = CACurrentMediaTime()
                     pv.refreshBackground()
                     if scrollProbe != nil {
@@ -9508,6 +9508,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         guard scrollView === outer else { return }
+        PerfLog.activity = isBoard ? "白板捲動" : "筆記本捲動"
         let maxY = clampOuterY(.greatestFiniteMagnitude)
         startedAtTop = outer.contentOffset.y <= 6
         startedAtBottom = outer.contentOffset.y >= maxY - 6
@@ -9539,8 +9540,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         bottomPull.progress = (outer.isTracking && startedAtBottom)
             ? (outer.contentOffset.y - maxY) / pullThreshold : 0
         if !isPinching {
-            updateFocus()
-            updateLoadedPages()
+            PerfLog.measure("目前頁") { updateFocus() }
+            PerfLog.measure("載入附近的頁") { updateLoadedPages() }
         }
         updateBoardWindow()                                    // 白板：畫布跟著畫面
         if !isBoard, selectedPinID != nil { positionPinBar() }  // 筆記本的圖釘工具列跟著走
@@ -9557,8 +9558,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         startedAtBottom = false
     }
 
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        guard scrollView === outer else { return }
+        scrollSettled()
+    }
+
+    /// 捲動停下來（v12.17.48）：記錄用的狀態換回來；白板先準備好縮放要用的筆跡圖
+    private func scrollSettled() {
+        PerfLog.activity = isBoard ? "白板" : "筆記本"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.preparePinchInk() }
+    }
+
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         guard scrollView === outer else { return }
+        if !decelerate { scrollSettled() }
         if pendingTopAdd {
             pendingTopAdd = false
             Task { @MainActor [weak self] in self?.insertRow(at: 0) }
@@ -10394,6 +10407,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// App 進背景（MemoryTrim）：縮放用的筆跡圖放掉，下次縮放再畫
     @objc private func memoryTrimmed() {
+        pinchPunched = nil
         overviewCache = nil
         overviewDirty = true
     }
@@ -10410,26 +10424,95 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             center.addObserver(self, selector: #selector(boardContentChanged), name: .NSUndoManagerDidUndoChange, object: history)
             center.addObserver(self, selector: #selector(boardContentChanged), name: .NSUndoManagerDidRedoChange, object: history)
         }
+        _ = visible
+        guard let n = pinchNeed(pv: pv, page: page) else { return nil }
+        // 舊的圖蓋得住就直接用：剛寫的字在畫布那一塊（清楚的畫布蓋在上面），看不出圖是舊的；放手後再找空檔重畫
+        if let c = overviewCache, Self.cacheFits(c, n) {
+            return (c.image, c.region)
+        }
+        // v12.17.48（使用者：縮放卡）：以前蓋不滿就在主執行緒當場畫一張約螢幕 3 倍大的筆跡圖，兩指一捏下去先停住。
+        // 現在有舊的就先用（外圍可能缺一塊、比較糊），背景重畫；完全沒有（剛打開）才當場畫
+        if let c = overviewCache, c.region.intersects(n.need) {
+            preparePinchInk(force: true)
+            return (c.image, c.region)
+        }
+        let image = PerfLog.measure("縮放筆跡圖（主執行緒）") { Self.renderInk(pv.canvas.drawing, region: n.region, pxPerPt: n.px) }
+        overviewCache = (image, n.region, n.px)
+        overviewDirty = false
+        return (image, n.region)
+    }
+
+    /// 縮放時外圍要墊的筆跡圖：要蓋住的範圍、畫的範圍（再大一點）、清楚度
+    private func pinchNeed(pv: NotePageView, page: NotePage) -> (need: CGRect, region: CGRect, px: CGFloat)? {
+        guard let visible = boardVisibleRect() else { return nil }
+        let s = pv.bounds.width / max(page.spec.width, 1)
+        guard s > 0 else { return nil }
         let full = CGRect(x: 0, y: 0, width: page.spec.width, height: page.spec.height)
         let k = max(zoom / max(minZoom, 0.0001), 1) * 1.35
         let need = CGRect(x: visible.midX - visible.width * k / 2, y: visible.midY - visible.height * k / 2,
                           width: visible.width * k, height: visible.height * k).intersection(full)
         guard !need.isNull, need.width > 1, need.height > 1 else { return nil }
         let pxPerPt = s * (minZoom / max(zoom, 0.0001)) * 1.5
-        // 舊的圖蓋得住就直接用：剛寫的字在畫布那一塊（清楚的畫布蓋在上面），看不出圖是舊的；放手後再找空檔重畫
-        if let c = overviewCache, c.region.contains(need), c.pxPerPt >= pxPerPt * 0.6, c.pxPerPt <= pxPerPt * 3 {
-            return (c.image, c.region)
-        }
         let more = need.insetBy(dx: -need.width * 0.25, dy: -need.height * 0.25).intersection(full)
-        let region = more.isNull ? need : more
-        let image = Self.renderInk(pv.canvas.drawing, region: region, pxPerPt: pxPerPt)
-        overviewCache = (image, region, pxPerPt)
-        overviewDirty = false
-        return (image, region)
+        return (need, more.isNull ? need : more, pxPerPt)
     }
 
+    private static func cacheFits(_ c: (image: UIImage, region: CGRect, pxPerPt: CGFloat),
+                                  _ n: (need: CGRect, region: CGRect, px: CGFloat)) -> Bool {
+        c.region.contains(n.need) && c.pxPerPt >= n.px * 0.6 && c.pxPerPt <= n.px * 3
+    }
+
+    /// 縮放的筆跡圖先準備好（v12.17.48）：捲動停下來、縮放放手後，在背景畫好蓋得住的筆跡圖，
+    /// 再把畫布那一塊挖掉（以前兩指一捏下去才在主執行緒畫、挖洞，筆跡多的白板每次縮放開頭都會頓一下）
+    func preparePinchInk(force: Bool = false) {
+        guard isBoard, !pinchPrepBusy, window != nil, UIApplication.shared.applicationState == .active,
+              let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              !pv.isDrawing, let n = pinchNeed(pv: pv, page: page) else { return }
+        if !force, boardPinching || outer.isTracking || outer.isDecelerating { return }
+        let s = pv.bounds.width / max(page.spec.width, 1)
+        let canvasFrame = pv.canvas.frame
+        let fits = overviewCache.map { Self.cacheFits($0, n) } ?? false
+        if fits, let c = overviewCache, let p = pinchPunched, p.source === c.image,
+           p.canvas == canvasFrame, abs(p.scale - s) < 0.000001 { return }    // 已經準備好了
+        pinchPrepBusy = true
+        let ink = fits ? nil : DrawingBox(drawing: pv.canvas.drawing)
+        let old = overviewCache
+        Task { @MainActor [weak self] in
+            var cache = old
+            if let ink = ink {
+                let region = n.region, px = n.px
+                let image = await Task.detached(priority: .utility) { () -> UIImage in
+                    var out = UIImage()
+                    UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+                        out = NotebookView.renderInkOffMain(ink.drawing, region: region, pxPerPt: px)
+                    }
+                    return out
+                }.value
+                cache = (image, region, px)
+            }
+            guard let self = self, let c = cache else { self?.pinchPrepBusy = false; return }
+            if ink != nil {
+                self.overviewCache = c
+                self.overviewDirty = false
+            }
+            // 挖洞也在背景做
+            let k = c.image.size.width / max(c.region.width, 1)
+            let hole = CGRect(x: (canvasFrame.minX / max(s, 0.0001) - c.region.minX) * k,
+                              y: (canvasFrame.minY / max(s, 0.0001) - c.region.minY) * k,
+                              width: canvasFrame.width / max(s, 0.0001) * k, height: canvasFrame.height / max(s, 0.0001) * k)
+            let source = ImageBoxSendable(image: c.image)
+            let punched = await Task.detached(priority: .utility) { ImageBoxSendable(image: NotebookView.punch(source.image, hole: hole)) }.value
+            self.pinchPrepBusy = false
+            guard self.overviewCache?.image === c.image else { return }
+            self.pinchPunched = (c.image, canvasFrame, s, punched.image)
+        }
+    }
+    private var pinchPrepBusy = false
+    /// 已經挖好畫布那一塊的筆跡圖：哪一張圖、挖的時候畫布在哪、白板縮放
+    private var pinchPunched: (source: UIImage, canvas: CGRect, scale: CGFloat, image: UIImage)?
+
     /// 圖上挖掉一塊（變透明）
-    private static func punch(_ image: UIImage, hole: CGRect) -> UIImage {
+    nonisolated static func punch(_ image: UIImage, hole: CGRect) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale
         format.opaque = false
@@ -10498,6 +10581,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     private func startBoardPinch(at p: CGPoint) {
+        PerfLog.activity = "白板縮放"
+        let t0 = CACurrentMediaTime()
+        defer { PerfLog.note("縮放開始", ms: (CACurrentMediaTime() - t0) * 1000) }
         pinchStartPoint = p
         pinchLastPoint = p
         pinchLastZoom = zoom
@@ -10521,7 +10607,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let c = pv.canvas.frame
             let hole = CGRect(x: (c.minX / max(s, 0.0001) - ink.region.minX) * k, y: (c.minY / max(s, 0.0001) - ink.region.minY) * k,
                               width: c.width / max(s, 0.0001) * k, height: c.height / max(s, 0.0001) * k)
-            pv.showPinchInk(Self.punch(ink.image, hole: hole), region: ink.region)
+            if let p = pinchPunched, p.source === ink.image, p.canvas == c, abs(p.scale - s) < 0.000001 {
+                pv.showPinchInk(p.image, region: ink.region)              // v12.17.48：背景已經挖好了
+            } else {
+                let punched = PerfLog.measure("縮放筆跡圖挖洞（主執行緒）") { Self.punch(ink.image, hole: hole) }
+                pv.showPinchInk(punched, region: ink.region)
+            }
             // 格線只先鋪到畫面四周各一個畫面那麼大（v12.8.9：以前鋪到縮到最小時的整個範圍，線太多、太長，iPad 的畫面系統吃不消）
             if let v = boardVisibleRect() {
                 pv.pinchGrid(area: v.insetBy(dx: -v.width, dy: -v.height).intersection(ink.region))
@@ -10557,6 +10648,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 這個 commit 就是最外層、馬上送上螢幕 → 有一格是「沒放大、還沒重排」的舊畫面。
     /// 現在歸位、重排、捲動位置、finishZoom 全部包在同一個交易裡，做完才一起送出
     private func endPinchTogether() {
+        let t0 = CACurrentMediaTime()
+        defer {
+            PerfLog.note("縮放放手", ms: (CACurrentMediaTime() - t0) * 1000)
+            PerfLog.activity = isBoard ? "白板" : "筆記本"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.preparePinchInk() }
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         endBoardPinch()
@@ -10615,7 +10712,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private func zoomLive(to z: CGFloat, at p: CGPoint) {
         zoom = z
         updatePageZoomHUD()
-        layoutDocument()
+        PerfLog.measure("整本重排") { layoutDocument() }
         for (id, index, fraction) in zoomAnchors {
             guard let rv = rowViews[id], rv.pageFrames.indices.contains(index),
                   rv.ranges.indices.contains(index) else { continue }
@@ -10630,8 +10727,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     private func finishZoom() {
-        if isBoard { refreshInkOverview() }
-        for pv in pageViews.values { pv.refreshImageResolution() }      // v12.17.16：放大後圖片重新解碼得更清楚
+        if isBoard { PerfLog.measure("縮小筆跡預覽") { refreshInkOverview() } }
+        PerfLog.measure("圖片換清楚度") { for pv in pageViews.values { pv.refreshImageResolution() } }      // v12.17.16：放大後圖片重新解碼得更清楚
         updatePageZoomHUD()
         isPinching = false
         updateLoadedPages()

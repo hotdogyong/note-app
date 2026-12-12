@@ -456,6 +456,32 @@ enum SelfTest {
                 var row = PageRow()
                 row.pages = [page]
                 library.openNotebook = library.addNotebook(in: nil, title: "行距測試", data: NotebookData(rows: [row]))
+            case "quotecut":
+                // v12.17.48（使用者：開頭是引用的 Markdown 方塊下面被切到）：使用者微積分白板那一塊＋開頭是 $$ 的固定寬度方塊
+                var page = NotePage()
+                func make(_ text: String, md: Bool, y: CGFloat, fixed: CGFloat?) -> TextBox {
+                    var t = TextBox()
+                    t.text = text
+                    t.markdown = md
+                    t.fontSize = 16
+                    t.x = 30
+                    t.y = y
+                    if let fixed { t.fixedWidth = fixed; t.width = fixed }
+                    t.fill = [0.55, 0.6, 1.0]
+                    t.fillMode = 0
+                    t.shape = 1
+                    return t
+                }
+                let quote = "> **選一個變數，讓分母只剩那個變數的單一次方。**\n次數和是偶數時，換 $\\tan$ 一定能做到這件事，所以優先換 $\\tan$"
+                page.texts = [
+                    make(quote, md: true, y: 40, fixed: 520),
+                    make(quote, md: true, y: 170, fixed: nil),
+                    make("> 第一行引用\n> 第二行引用\n\n- 條列一\n- 條列二\n\n最後一行 $\\frac{a}{b}$ 的下緣ygjpq", md: true, y: 300, fixed: 520),
+                    make("$$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$\n下面這行不能被切ygjpq", md: false, y: 520, fixed: 520)
+                ]
+                var row = PageRow()
+                row.pages = [page]
+                library.openNotebook = library.addNotebook(in: nil, title: "引用切到測試", data: NotebookData(rows: [row]))
             case "mathwide":
                 // v12.17.40（使用者：獨立一行的式子比方塊寬，右邊被切掉）：使用者截圖那個方塊
                 var page = NotePage()

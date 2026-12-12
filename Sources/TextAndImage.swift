@@ -2128,7 +2128,7 @@ enum UnderlineMark {
 final class MathRenderer: NSObject, WKNavigationDelegate {
     static let shared = MathRenderer()
     static let katexVersion = "0.16.11"
-    static let layoutRevision = "10"          // 排版方式改了就換：舊的快取圖片不再使用（10：v12.17.40 太寬的獨立式子縮小；4、5：v12.14.0 等字型、等畫完才拍，避開頂端的邊緣效果；6：v12.17.3 行內分數上下留空；7：v12.17.4 上下標也留、Markdown 段落間距加大；8：v12.17.5 標題底線；9：v12.17.6 畫記選單、標題預設黃色螢光筆）
+    static let layoutRevision = "11"          // 排版方式改了就換：舊的快取圖片不再使用（11：v12.17.48 固定寬度的方塊裡第一段的上邊距漏到外面、下面被切；10：v12.17.40 太寬的獨立式子縮小；4、5：v12.14.0 等字型、等畫完才拍，避開頂端的邊緣效果；6：v12.17.3 行內分數上下留空；7：v12.17.4 上下標也留、Markdown 段落間距加大；8：v12.17.5 標題底線；9：v12.17.6 畫記選單、標題預設黃色螢光筆）
     static let webTop: CGFloat = 160          // 看不到的網頁放在離畫面頂端這麼遠的地方（避開狀態列底下的邊緣效果）
     /// 排版時放大的倍數（圖片比較清楚）：頁面上 1 點 = 網頁裡 2 px
     static let scaleFactor: CGFloat = 2
@@ -2467,6 +2467,8 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     #box.md ul, #box.md ol { margin: 0.3em 0; padding-left: 1.5em; }
     #box.md li { margin: 0.12em 0; }
     #box.md blockquote { margin: 0.4em 0; padding-left: 0.8em; border-left: 3px solid currentColor; opacity: 0.8; }
+    #box.md blockquote > :first-child { margin-top: 0; }
+    #box.md blockquote > :last-child { margin-bottom: 0; }
     #box.md code { font-family: Menlo, monospace; font-size: 0.9em; background: rgba(127,127,127,0.22); padding: 0 0.25em; border-radius: 4px; }
     #box.md pre { background: rgba(127,127,127,0.16); padding: 0.5em 0.7em; border-radius: 6px; white-space: pre-wrap; }
     #box.md pre code { background: none; padding: 0; }
@@ -2478,7 +2480,9 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     <script>
     async function renderBox(text, width, fixed, size, color, bold, align, md, underline) {
       var b = document.getElementById('box');
-      if (fixed) { b.style.display = 'block'; b.style.width = width + 'px'; b.style.maxWidth = ''; }
+      // v12.17.48（使用者：開頭是引用的 Markdown 方塊下面被切到）：以前固定寬度用 block，裡面第一段（引用裡的段落、$$ 式子）的上邊距
+      // 會穿出方塊、把整塊往下推，量到的高度卻不含這段，從最上面拍就切掉最下面那截 → flow-root 讓邊距留在方塊裡
+      if (fixed) { b.style.display = 'flow-root'; b.style.width = width + 'px'; b.style.maxWidth = ''; }
       else { b.style.display = 'inline-block'; b.style.width = 'auto'; b.style.maxWidth = width + 'px'; }
       b.style.fontSize = size + 'px';
       b.style.color = color;
@@ -2539,7 +2543,9 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
       });
       if (shrunk) { await new Promise(function(done) { requestAnimationFrame(function() { requestAnimationFrame(done); }); }); }
       var r = b.getBoundingClientRect();
-      return [Math.ceil(r.width), Math.ceil(r.height)];
+      // 方塊不一定在網頁的最左上角：連位置一起回傳，照真的位置拍
+      return [Math.ceil(r.width + (r.left - Math.floor(r.left))), Math.ceil(r.height + (r.top - Math.floor(r.top))),
+              Math.floor(r.left), Math.floor(r.top)];
     }
     // 割刀（v12.17.13）：每個切點前面那一段排出來有多高（第一個是整段），用來把筆劃的高度對到真的行
     async function measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline) {
@@ -2675,20 +2681,27 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             // 先在這裡把結果換成數字，再回到主執行緒處理
             var w: Double = 0
             var h: Double = 0
-            if case .success(let value) = result, let dims = value as? [Any], dims.count == 2 {
+            var x: Double = 0
+            var y: Double = 0
+            if case .success(let value) = result, let dims = value as? [Any], dims.count >= 2 {
                 w = (dims[0] as? NSNumber)?.doubleValue ?? 0
                 h = (dims[1] as? NSNumber)?.doubleValue ?? 0
+                if dims.count >= 4 {
+                    x = max(0, (dims[2] as? NSNumber)?.doubleValue ?? 0)
+                    y = max(0, (dims[3] as? NSNumber)?.doubleValue ?? 0)
+                }
             }
             let width = w
             let height = h
+            let origin = CGPoint(x: x, y: y)
             Task { @MainActor in
                 guard self.renderToken == token else { return }      // 已經逾時放棄了
-                self.snapshot(k, web: web, width: width, height: height, token: token)
+                self.snapshot(k, web: web, origin: origin, width: width, height: height, token: token)
             }
         }
     }
 
-    private func snapshot(_ k: String, web: WKWebView, width w: Double, height h: Double, token: UUID) {
+    private func snapshot(_ k: String, web: WKWebView, origin: CGPoint, width w: Double, height h: Double, token: UUID) {
         guard w > 0, h > 0 else {
             resetWebView()                                   // 多半是網頁出問題了：下一段換一個新的
             renderToken = UUID()
@@ -2698,10 +2711,10 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             return
         }
         // v12.9.3 修正：排出來比網頁的高度（3000）還高時，超出的部分截不到，整張變空白（長的 Markdown 頁）
-        let needHeight = CGFloat(h) + 20
+        let needHeight = origin.y + CGFloat(h) + 20
         if web.frame.height < needHeight { web.frame.size.height = needHeight }
         let config = WKSnapshotConfiguration()
-        config.rect = CGRect(x: 0, y: 0, width: w, height: h)
+        config.rect = CGRect(x: origin.x, y: origin.y, width: w, height: h)
         config.afterScreenUpdates = true
         web.takeSnapshot(with: config) { image, _ in
             Task { @MainActor in

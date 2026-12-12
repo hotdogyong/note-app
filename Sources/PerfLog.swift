@@ -41,7 +41,8 @@ enum PerfLog {
 
     private final class Tick: NSObject {
         @objc func tick(_ l: CADisplayLink) {
-            MainActor.assumeIsolated { PerfLog.frame(l.timestamp) }
+            let now = l.timestamp
+            MainActor.assumeIsolated { PerfLog.frame(now) }
         }
     }
 

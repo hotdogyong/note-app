@@ -2172,6 +2172,15 @@ struct NotebookEditorView: View {
             .onChange(of: penBox.minimized) { _, _ in
                 model.documentView?.layoutBoardHUD()
             }
+            .onChange(of: library.openNotebook?.id) { old, new in
+                // v12.17.50：換掉正在看的白板（回首頁、換分頁）那一刻白板還在畫面上 → 拍下來當封面
+                // （關掉後 SwiftUI 不一定把畫面拿掉，所以不能等 willMove(toWindow:)）
+                if !embedded, old == model.meta.id, new != old { model.documentView?.saveLeaveCover() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                // 開著白板直接回 iPad 主畫面：也存一張
+                if !embedded, library.openNotebook?.id == model.meta.id { model.documentView?.saveLeaveCover() }
+            }
             .onDisappear {
                 model.documentView?.flushAll()
                 if !embedded { penBox.leaveNotebook(model.meta.id) }

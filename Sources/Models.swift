@@ -527,6 +527,8 @@ struct NotebookMeta: Codable, Hashable, Identifiable {
     var boardID: UUID? = nil          // 有值：這本的「家」在那張白板裡（v12.12.0），首頁不列出來；檔案還是放在 folderID 那個資料夾
     var pinned: Date? = nil           // 釘選的時間（v12.15.11）
     var draftOf: UUID? = nil          // 有值：這是那一本的「隨手記」（v12.16.0；Drafts.swift），首頁、搜尋、日誌都不列
+    var coverKind: String? = nil      // 首頁封面（v12.17.50；CoverStore）：nil＝自動（白板＝離開時的畫面、筆記本＝第一頁）、"photo"、"color"
+    var coverColor: Int? = nil        // coverKind == "color" 時用 CoverStore.colors 的第幾個
 }
 
 /// 匯出旁頁的順序

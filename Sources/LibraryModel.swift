@@ -57,6 +57,11 @@ final class LibraryModel: ObservableObject {
                 self.openNotebook = meta
             }
         }
+        // v12.17.50：離開白板時存好畫面 → 首頁封面換掉
+        NotificationCenter.default.addObserver(forName: CoverStore.changed, object: nil, queue: .main) { [weak self] note in
+            guard let id = note.object as? UUID else { return }
+            MainActor.assumeIsolated { self?.coverChanged(id) }
+        }
     }
 
     // MARK: 上面的分頁（v12.8.2）
@@ -518,7 +523,45 @@ final class LibraryModel: ObservableObject {
     private static var coverDir: URL { Store.systemDir.appendingPathComponent("封面快取", isDirectory: true) }
     private var coverBusy = false
 
+    /// 封面換了的次數（首頁格子的 .task 看這個重讀；v12.17.50）
+    @Published private(set) var coverVersion: [UUID: Int] = [:]
+
+    func coverChanged(_ id: UUID) {
+        covers = covers.filter { !$0.key.hasPrefix(id.uuidString) }
+        coverVersion[id, default: 0] += 1
+    }
+
+    /// 長按 →「封面」：nil＝自動、"photo"（照片要先 CoverStore.savePhoto）、"color"
+    func setCover(_ id: UUID, kind: String?, color: Int? = nil) {
+        guard let i = library.notebooks.firstIndex(where: { $0.id == id }) else { return }
+        library.notebooks[i].coverKind = kind
+        library.notebooks[i].coverColor = color
+        save()
+        coverChanged(id)
+    }
+
     func cover(for meta: NotebookMeta) async -> UIImage? {
+        // v12.17.50：自己選的封面、白板離開時的畫面
+        let version = coverVersion[meta.id] ?? 0
+        let special = "\(meta.id.uuidString)-v\(version)-\(meta.coverKind ?? "auto")-\(meta.coverColor ?? 0)"
+        if meta.coverKind == "color" {
+            let colorKey = special + "-" + meta.title
+            if let image = covers[colorKey] { return image }
+            let image = CoverStore.colorCover(title: meta.title, color: meta.coverColor ?? 0)
+            covers[colorKey] = image
+            return image
+        }
+        if meta.coverKind == "photo" || meta.isBoard == true {
+            if let image = covers[special] { return image }
+            let url = meta.coverKind == "photo" ? CoverStore.photoURL(meta.id, in: CoverStore.dir)
+                                                : CoverStore.viewURL(meta.id, in: CoverStore.dir)
+            if let image = await CoverStore.load(url) {
+                covers = covers.filter { !$0.key.hasPrefix(meta.id.uuidString) }
+                covers[special] = image
+                return image
+            }
+            // 還沒有（舊的白板、照片檔不見）→ 照以前畫第一頁
+        }
         let stamp = Int(meta.modified.timeIntervalSince1970 * 1000)
         let key = "\(meta.id.uuidString)-\(stamp)"
         if let image = covers[key] { return image }

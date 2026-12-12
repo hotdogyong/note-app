@@ -1,0 +1,16 @@
+bigboard 縮到 50%（fast=是）：167 ms
+bigboard 縮到 45%（fast=是）：113 ms
+bigboard 縮到 50%（fast=否）：5546 ms
+bigboard 縮到 30%（fast=否）：5322 ms
+bigboard 縮到 45%（fast=否）：5221 ms
+bigboard 縮到 50%（fast=是）：108 ms
+bigboard 縮到 30%（fast=是）：182 ms
+bigboard 縮到 45%（fast=是）：182 ms
+bigboard 縮到 50%（fast=是）：145 ms
+bigboard 縮到 30%（fast=是）：216 ms
+bigboard 縮到 45%（fast=是）：218 ms
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+上一步 100 ms（剩 3000 筆，應該 3000）、重做 43 ms（3001 筆，應該 3001）；換了新畫布：是；方塊還是 822 個；檔案 3001 筆
+放手寫進資料（現在）：平均 0.0 ms；整本 JSON 287 KB 在主執行緒編碼一次（以前每次都要）6 ms；寫進檔案的位置對：是
+com.yuan.noteapp: 6447

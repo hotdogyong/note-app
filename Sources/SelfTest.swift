@@ -559,7 +559,7 @@ enum SelfTest {
                     let works = (report["works"] as? [[String: Any]] ?? [])
                         .filter { ($0["name"] as? String ?? "").hasPrefix("封面") }
                         .map { "\($0["name"] ?? "")：\($0["count"] ?? 0) 次，最久 \($0["maxMs"] ?? 0) ms" }
-                    show("白板離開時的畫面：\(size > 0 ? "有存（\(size / 1024) KB）" : "沒有存")\n" + works.joined(separator: "\n"))
+                    show("白板離開時的畫面：\(size > 0 ? "有存（\(size / 1024) KB）" : "沒有存")（\(CoverStore.lastViewSave)）\n" + works.joined(separator: "\n"))
                 }
             case "quotecut":
                 // v12.17.48（使用者：開頭是引用的 Markdown 方塊下面被切到）：使用者微積分白板那一塊＋開頭是 $$ 的固定寬度方塊

@@ -27,19 +27,28 @@ enum CoverStore {
         ("黑", UIColor(red: 0.13, green: 0.14, blue: 0.16, alpha: 1)),
     ]
 
-    /// 存離開時的畫面（主執行緒拍、縮小；編碼、寫檔在背景）
+    /// 存離開時的畫面（主執行緒拍、縮小、編碼（440 像素，幾毫秒）；寫檔在背景）
+    static var lastViewSave = "還沒存過"          // 場景 boardcover 看哪一步出問題
     static func saveView(_ image: UIImage, id: UUID) {
+        guard let jpg = image.jpegData(compressionQuality: 0.8) else {
+            lastViewSave = "編碼失敗（\(Int(image.size.width))×\(Int(image.size.height))，scale \(image.scale)）"
+            return
+        }
         let folder = dir
-        let box = ImageBoxSendable(image: image)
+        lastViewSave = "編碼好 \(jpg.count / 1024) KB，寫檔中"
         Task.detached(priority: .utility) {
-            guard let jpg = box.image.jpegData(compressionQuality: 0.8) else { return }
-            Store.ensureDir(folder)
+            let result: String
             do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try jpg.write(to: viewURL(id, in: folder), options: .atomic)
+                result = "寫好 \(jpg.count / 1024) KB"
             } catch {
-                return          // 封面只是方便看，寫不進去就照舊的樣子
+                result = "寫檔失敗：\(error.localizedDescription)"      // 封面只是方便看，寫不進去就照舊的樣子
             }
-            await MainActor.run { NotificationCenter.default.post(name: changed, object: id) }
+            await MainActor.run {
+                lastViewSave = result
+                NotificationCenter.default.post(name: changed, object: id)
+            }
         }
     }
 

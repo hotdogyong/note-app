@@ -130,6 +130,10 @@
 
 ## 7. 目前狀態（2026-12-12）
 
+- **v12.17.50 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.50.ipa`**（使用者選：白板封面＝離開時的畫面＋可自選）：
+  - 白板封面預設＝離開時看到的畫面（`NotebookView.saveLeaveCover`：只拍 `outer` 捲動區、寬 440 像素；主執行緒編碼、背景寫 `_App資料/封面/<id>-畫面.jpg`）。**時機：`NotebookEditorView` 的 `.onChange(of: library.openNotebook?.id)`（回首頁、換分頁那一刻白板還在畫面上）＋ App 進背景**；`willMove(toWindow:)` 不能用（關掉後 SwiftUI 不一定把畫面拿掉，CI 上從沒呼叫）。還沒有畫面的舊白板照以前畫整張。
+  - 長按首頁卡片 →「封面」（`CoverStore.swift`、`LibraryView.coverMenu`）：自動（白板＝離開時的畫面、筆記本＝第一頁）、選一張照片（PhotosPicker，縮到 900 像素存 `<id>-照片.jpg`）、純色＋名稱（9 色，`CoverStore.colorCover`）。`NotebookMeta.coverKind`／`coverColor`；`LibraryModel.coverVersion` 變了首頁格子重讀。
+  - 場景 `boardcover`：照片、純色、離開時的畫面都對；拍一次模擬器 119 ms。實機要測：離開白板後首頁封面是不是剛剛的畫面、換分頁、直接回 iPad 主畫面；長按選照片、純色、改回自動。
 - **v12.17.49 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.49.ipa`**（含 v12.17.48；使用者：還是很卡，首頁甚至卡住、封面空白；這版只要順暢度）：
   - 首頁封面以前在主執行緒畫（白板封面要讀全部筆跡、每個數學式方塊讀 3 次快取檔＋寫檔案資訊）→ `Thumbnail.cover`：圖片小圖、筆跡圖（`renderInkOffMain`）、數學式 PNG 在背景準備，主執行緒只貼（`PageRenderer.coverAssets`）；超大白板（字畫出來不到 1.2 像素）不畫文字方塊。`MathRenderer.cached` 的「最近用過」改背景寫。場景 `coverperf`：主執行緒最多 46 ms，舊畫法 410 ms。
   - 白板縮放：以前兩指一捏下去，筆跡圖蓋不滿就在主執行緒畫一張約螢幕 3 倍大的圖，再整張複製挖洞 → `preparePinchInk`：捲動停下、縮放放手 0.6 秒後在背景畫好、挖好（`pinchPunched`）；縮放開始時蓋不滿就先用舊的、背景重畫；完全沒有才當場畫。

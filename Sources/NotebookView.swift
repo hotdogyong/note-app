@@ -1175,6 +1175,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
         NotificationCenter.default.addObserver(self, selector: #selector(flushAll),
                                                name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(memoryTrimmed), name: MemoryTrim.trimmed, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardFrameChanged(_:)),
                                                name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         rebuild()
@@ -9864,6 +9865,25 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                                   undoMs, afterUndo, redoMs, afterRedo, pv.canvas !== oldCanvas ? "是" : "否",
                                   pv.textViews.count, file))
                 print(out.last ?? "")
+                // v12.17.46（使用者：拖卡片、改東西都卡）：放手寫進資料（以前在主執行緒整本存檔）要多久
+                let imgs = self.model.images(of: page.id)
+                var moves: [Double] = []
+                for i in 0..<5 where !imgs.isEmpty {
+                    var changed = imgs
+                    changed[0].x += CGFloat(i + 1) * 3
+                    let t = CACurrentMediaTime()
+                    self.model.setImages(changed, pageID: page.id)
+                    moves.append((CACurrentMediaTime() - t) * 1000)
+                }
+                let t1 = CACurrentMediaTime()
+                let json = (try? JSONEncoder().encode(self.model.notebook))?.count ?? 0
+                let encodeMs = (CACurrentMediaTime() - t1) * 1000
+                Store.finishPendingSaves()
+                let saved = Store.peekNotebook(self.model.meta.id).rows.first?.pages.first?.images?.first?.x
+                out.append(String(format: "放手寫進資料（現在）：平均 %.1f ms；整本 JSON %d KB 在主執行緒編碼一次（以前每次都要）%.0f ms；寫進檔案的位置對：%@",
+                                  moves.isEmpty ? 0 : moves.reduce(0, +) / Double(moves.count), json / 1024, encodeMs,
+                                  saved == (imgs.first.map { $0.x + 15 }) ? "是" : "否"))
+                print(out.last ?? "")
                 done(out.joined(separator: "\n"))
             }
         }
@@ -10251,16 +10271,37 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 縮放放手 1.5 秒後：內容改過的話，趁沒在寫字、捲動、縮放時重畫筆跡圖
+    /// v12.17.46（閃退報告：App 在背景時這裡在主執行緒畫大張筆跡圖，記憶體不夠閃退）：
+    /// App 不在前景、白板不在畫面上就不畫；改在背景畫，畫好時內容又改了就丟掉
     private func refreshOverviewWhenIdle() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self = self, self.isBoard, self.overviewDirty, !self.boardPinching, !self.isPinching,
+            guard let self = self, self.isBoard, self.overviewDirty, !self.overviewIdleBusy, self.window != nil,
+                  UIApplication.shared.applicationState == .active,
+                  !self.boardPinching, !self.isPinching,
                   !self.outer.isTracking, !self.outer.isDecelerating,
                   let page = self.model.notebook.rows.first?.pages.first, let pv = self.pageViews[page.id],
                   !pv.isDrawing, let old = self.overviewCache else { return }
-            let image = Self.renderInk(pv.canvas.drawing, region: old.region, pxPerPt: old.pxPerPt)
-            self.overviewCache = (image, old.region, old.pxPerPt)
             self.overviewDirty = false
+            self.overviewIdleBusy = true
+            let ink = DrawingBox(drawing: pv.canvas.drawing)
+            let region = old.region, px = old.pxPerPt
+            Task { @MainActor [weak self] in
+                let image = await Task.detached(priority: .utility) {
+                    NotebookView.renderInkOffMain(ink.drawing, region: region, pxPerPt: px)
+                }.value
+                guard let self = self else { return }
+                self.overviewIdleBusy = false
+                guard !self.overviewDirty, self.overviewCache != nil else { return }   // 畫的時候又改了（或快取被清掉）：不要這張
+                self.overviewCache = (image, region, px)
+            }
         }
+    }
+    private var overviewIdleBusy = false
+
+    /// App 進背景（MemoryTrim）：縮放用的筆跡圖放掉，下次縮放再畫
+    @objc private func memoryTrimmed() {
+        overviewCache = nil
+        overviewDirty = true
     }
 
     /// 縮到最小時看得到的範圍的筆跡圖（有快取：舊的蓋得住就用舊的）

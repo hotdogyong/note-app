@@ -211,15 +211,60 @@ enum Store {
     }
 
     static func loadNotebook(_ id: UUID) -> NotebookData {
-        let data = decode(NotebookData.self, notebookURL(id)) ?? decode(NotebookData.self, legacyNotebookURL(id))
-            ?? NotebookData()
+        let data = peekNotebook(id)
         register(data, id: id)
         return data
     }
 
+    /// 讀筆記本但不登記頁面（背景執行緒可以用；還在排隊存的那一份比檔案新）
+    static func peekNotebook(_ id: UUID) -> NotebookData {
+        saveLock.lock()
+        let waiting = pendingNotebooks[id]?.data
+        saveLock.unlock()
+        if let waiting = waiting { return waiting }
+        return decode(NotebookData.self, notebookURL(id)) ?? decode(NotebookData.self, legacyNotebookURL(id))
+            ?? NotebookData()
+    }
+
+    /// v12.17.46（使用者：最近什麼都卡卡的）：以前每改一個方塊、拖一張圖，都在主執行緒把整本 JSON 編碼、寫檔
+    /// （iEM 白板 18 萬字，一次要一兩百毫秒）。現在跟筆跡一樣排進背景佇列，0.3 秒內連續改只寫最後一份；
+    /// 還沒寫進檔案前 loadNotebook 拿記憶體這份；搬資料夾、刪除、進背景前會先寫完（finishPendingSaves）
     static func saveNotebook(_ notebook: NotebookData, id: UUID) {
         register(notebook, id: id)
-        encode(notebook, to: notebookURL(id))
+        let url = notebookURL(id)
+        saveLock.lock()
+        saveGeneration += 1
+        let first = pendingNotebooks[id] == nil
+        pendingNotebooks[id] = (saveGeneration, notebook, url)
+        saveLock.unlock()
+        if first { saveQueue.asyncAfter(deadline: .now() + 0.3) { writePendingNotebook(id) } }
+    }
+
+    nonisolated(unsafe) private static var pendingNotebooks: [UUID: (generation: Int, data: NotebookData, url: URL)] = [:]
+
+    private static func writePendingNotebook(_ id: UUID) {
+        saveLock.lock()
+        let job = pendingNotebooks[id]
+        saveLock.unlock()
+        guard let job = job else { return }
+        var ok = true
+        do {
+            let data = try JSONEncoder().encode(job.data)
+            ensureDir(job.url.deletingLastPathComponent())
+            try data.write(to: job.url, options: .atomic)
+        } catch {
+            ok = false
+            reportWriteFailure(error)
+        }
+        saveLock.lock()
+        let newer = pendingNotebooks[id].map { $0.generation != job.generation } ?? false
+        if ok, !newer { pendingNotebooks[id] = nil }
+        saveLock.unlock()
+        if !ok {
+            saveQueue.asyncAfter(deadline: .now() + 15) { writePendingNotebook(id) }   // 存不進去（空間滿）：留著記憶體這份，過一下再試
+        } else if newer {
+            saveQueue.asyncAfter(deadline: .now() + 0.3) { writePendingNotebook(id) }  // 寫的時候又改了：再寫一次
+        }
     }
 
     // MARK: 筆跡
@@ -305,7 +350,12 @@ enum Store {
 
     /// 等背景的存檔都做完（離開筆記本、App 進背景、要複製筆跡檔之前）
     static func finishPendingSaves() {
-        saveQueue.sync { }
+        saveQueue.sync {
+            saveLock.lock()
+            let ids = Array(pendingNotebooks.keys)
+            saveLock.unlock()
+            for id in ids { writePendingNotebook(id) }
+        }
     }
 
     // MARK: 歷史版本
@@ -644,6 +694,10 @@ enum Store {
     }
 
     static func deleteNotebook(_ id: UUID) {
+        finishPendingSaves()
+        saveLock.lock()
+        pendingNotebooks[id] = nil
+        saveLock.unlock()
         let notebook = loadNotebook(id)
         for row in notebook.rows {
             for page in row.pages {
@@ -657,7 +711,9 @@ enum Store {
 
     /// 改名或搬動後：把舊的資料夾搬到新的位置
     static func moveDirectory(from old: URL, to new: URL) {
-        guard old.standardizedFileURL != new.standardizedFileURL, exists(old) else { return }
+        guard old.standardizedFileURL != new.standardizedFileURL else { return }
+        finishPendingSaves()                                   // 排隊中的存檔先寫進舊位置，再整個搬走
+        guard exists(old) else { return }
         ensureDir(new.deletingLastPathComponent())
         try? FileManager.default.moveItem(at: old, to: new)
     }
@@ -759,6 +815,7 @@ enum Store {
 
     /// 把一個資料夾裡的東西整個複製到另一個資料夾（同名的會被取代）
     static func copyAll(from source: URL, to target: URL) -> Bool {
+        finishPendingSaves()
         let fm = FileManager.default
         var ok = true
         let items = (try? fm.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)) ?? []
@@ -772,6 +829,7 @@ enum Store {
 
     /// 改用某個資料夾（nil：改回 App 自己的資料夾）
     static func useFolder(_ folder: URL?) {
+        finishPendingSaves()                                   // 換資料夾前，排隊中的存檔先寫進舊的
         if let folder = folder {
             _ = folder.startAccessingSecurityScopedResource()
             customDir = folder

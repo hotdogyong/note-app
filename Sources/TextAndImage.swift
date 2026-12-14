@@ -262,8 +262,8 @@ final class ImageEditorView: UIView, EdgeDragging {
         if isGroupProxy {
             // 整組：拆開、拷貝、剪下、複製一份、疊放、刪除整組（v12.17.27）
             for (symbol, tint, action) in [("rectangle.badge.minus", UIColor.systemTeal, { [weak self] in self?.host?.ungroupWholeGroup() }),
-                                           ("doc.on.doc", UIColor.white, { [weak self] in self?.host?.copyWholeGroup(cut: false) }),
                                            ("scissors", UIColor.white, { [weak self] in self?.host?.copyWholeGroup(cut: true) }),
+                                           ("doc.on.doc", UIColor.white, { [weak self] in self?.host?.copyWholeGroup(cut: false) }),
                                            ("plus.square.on.square", UIColor.white, { [weak self] in self?.host?.duplicateWholeGroup() }),
                                            ("square.3.layers.3d", UIColor.white, { [weak self] in self?.host?.toggleWholeGroupLayer() }),
                                            ("trash", UIColor.systemRed, { [weak self] in self?.host?.deleteWholeGroup() })] as [(String, UIColor, () -> Void)] {
@@ -281,8 +281,8 @@ final class ImageEditorView: UIView, EdgeDragging {
         bar.addSubview(lockButton)
         barItems.append(lockButton)
         let items: [(String, UIColor, () -> Void)] = [
+            ("scissors", .white, { [weak self] in self?.host?.copyImage(cut: true) }),     // v12.17.51：照剪下、拷貝、複製（跟文字一樣）
             ("doc.on.doc", .white, { [weak self] in self?.host?.copyImage(cut: false) }),
-            ("scissors", .white, { [weak self] in self?.host?.copyImage(cut: true) }),
             ("plus.square.on.square", .white, { [weak self] in self?.host?.duplicateImage() }),
             ("square.3.layers.3d", .white, { [weak self] in self?.host?.toggleImageLayer() }),
             ("arrow.down.right.and.arrow.up.left", .white, { [weak self] in self?.host?.miniImage() }),   // 縮成小圖（v12.8.3）

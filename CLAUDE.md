@@ -130,6 +130,9 @@
 
 ## 7. 目前狀態（2026-12-12）
 
+- **v12.17.51 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.51.ipa`**：
+  - 圖片工具列（單張、整組）改成剪下、拷貝、複製一份的順序（跟文字一樣）。
+  - 剪刀剪題目到旁頁（使用者：沒有 PDF 的頁貼上的題目照片，貼過去變整張）：`cropInkToSidePage` 以前圖片中心在框裡就整張搬；現在框只蓋到一部分就只剪那一塊（`NotebookView.cropImage(_:fraction:)` 存成新圖），整張在框裡才整張搬；旋轉過的、卡片、小圖、影片照舊。場景 `cropside`（旁頁只有左上紅色 200×200）。實機要測：剪題目到旁頁、旁頁的圖清不清楚。
 - **v12.17.50 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.50.ipa`**（使用者選：白板封面＝離開時的畫面＋可自選）：
   - 白板封面預設＝離開時看到的畫面（`NotebookView.saveLeaveCover`：只拍 `outer` 捲動區、寬 440 像素；主執行緒編碼、背景寫 `_App資料/封面/<id>-畫面.jpg`）。**時機：`NotebookEditorView` 的 `.onChange(of: library.openNotebook?.id)`（回首頁、換分頁那一刻白板還在畫面上）＋ App 進背景**；`willMove(toWindow:)` 不能用（關掉後 SwiftUI 不一定把畫面拿掉，CI 上從沒呼叫）。還沒有畫面的舊白板照以前畫整張。
   - 長按首頁卡片 →「封面」（`CoverStore.swift`、`LibraryView.coverMenu`）：自動（白板＝離開時的畫面、筆記本＝第一頁）、選一張照片（PhotosPicker，縮到 900 像素存 `<id>-照片.jpg`）、純色＋名稱（9 色，`CoverStore.colorCover`）。`NotebookMeta.coverKind`／`coverColor`；`LibraryModel.coverVersion` 變了首頁格子重讀。

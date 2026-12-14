@@ -67,7 +67,7 @@ enum SelfTest {
                     _ = BoardTiles.enable(page.id, drawing: drawing)
                 }
                 library.openNotebook = meta
-            case "notebook":
+            case "notebook", "cropside":
                 library.openNotebook = library.addNotebook(in: nil)
             case "collapsed":
                 // 直式、分頁收起來、名稱很長（v12.12.1）：上面那一排要放得下，四宮格和頁數排成一列
@@ -641,6 +641,24 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "cropside", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                guard let view = view else { return }
+                let (text, piece) = view.selfTestCropSide()
+                show("剪刀剪題目到旁頁（只框四色圖的左上紅色那塊）\n" + text)
+                if let piece, let window = view.window {
+                    let v = UIImageView(image: piece)
+                    v.contentMode = .scaleAspectFit
+                    v.frame = CGRect(x: window.bounds.width - 330, y: window.bounds.height - 360, width: 300, height: 300)
+                    v.backgroundColor = .white
+                    v.layer.borderColor = UIColor.systemPink.cgColor
+                    v.layer.borderWidth = 3
+                    window.addSubview(v)
+                }
+            }
+            return
+        }
         if scene == "boardcover", view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             // 跳到方塊那邊，離開時拍到的才有東西

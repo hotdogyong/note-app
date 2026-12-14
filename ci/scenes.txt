@@ -1,3 +1,2 @@
 board
-boardcover
-coverperf
+cropside

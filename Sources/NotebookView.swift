@@ -4806,6 +4806,33 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 自動測試（cropside，v12.17.51）：格線紙上貼一張四色的大圖，剪刀只框左上那一塊 → 往右新建旁頁，
+    /// 新旁頁上應該只有左上那一塊（紅色），不是整張
+    func selfTestCropSide() -> (String, UIImage?) {
+        guard let page = model.notebook.rows.first?.pages.first else { return ("沒有頁面", nil) }
+        let quad = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 400)).image { ctx in
+            UIColor.systemRed.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+            UIColor.systemGreen.setFill(); ctx.fill(CGRect(x: 200, y: 0, width: 200, height: 200))
+            UIColor.systemBlue.setFill(); ctx.fill(CGRect(x: 0, y: 200, width: 200, height: 200))
+            UIColor.systemYellow.setFill(); ctx.fill(CGRect(x: 200, y: 200, width: 200, height: 200))
+        }
+        guard let file = Store.saveImage(quad, pageID: page.id) else { return ("存圖失敗", nil) }
+        var box = ImageBox(file: file)
+        box.x = 60; box.y = 100; box.width = 400; box.height = 400
+        model.setImages([box], pageID: page.id)
+        pageViews[page.id]?.syncImages([box])
+        // 框：圖的左上那一塊（頁面 60～260、100～300）再往外多 10 點
+        cropResult = (page.id, CGRect(x: 50, y: 90, width: 210, height: 210))
+        cropToSidePage(left: false)
+        guard let row = model.notebook.rows.first, row.pages.count > 1, let side = row.pages.last,
+              let images = side.images, let copy = images.first,
+              let piece = Store.loadImage(copy.file, pageID: side.id) else { return ("旁頁沒有圖", nil) }
+        let text = String(format: "旁頁 %d 張圖；位置 (%.0f, %.0f) 大小 %.0f×%.0f（應該 200×200）；圖 %.0f×%.0f 像素",
+                          images.count, copy.x, copy.y, copy.width, copy.height,
+                          piece.size.width * piece.scale, piece.size.height * piece.scale)
+        return (text, piece)
+    }
+
     /// 自動測試（undoink，v12.15.7）：照 PencilKit 叫代理的順序假裝寫字（開始 → 筆跡改變 → 放開；
     /// 也試「開始 → 放開 → 筆跡改變」），中間按上一步、重做、再寫，每一步記下畫布和檔案裡各有幾筆
     func selfTestUndoInk(_ done: @escaping (String) -> Void) {
@@ -11607,7 +11634,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let drawing = pageViews[source.id]?.canvas.drawing ?? Store.loadDrawing(source.id)
         let picked = drawing.strokes.filter { rect.contains(CGPoint(x: $0.renderBounds.midX, y: $0.renderBounds.midY)) }
         let texts = (source.texts ?? []).filter { rect.contains(CGPoint(x: $0.x, y: $0.y)) }
-        let images = (source.images ?? []).filter { rect.contains(CGPoint(x: $0.x + $0.width / 2, y: $0.y + $0.height / 2)) }
+        // v12.17.51（使用者：剪題目貼到旁頁變成整張照片）：以前圖片中心在框裡就整張搬過去。
+        // 現在框只蓋到圖的一部分 → 只剪框裡那一塊（新的一張圖）；整張都在框裡才整張搬；旋轉過的、卡片照舊看中心
+        let images = (source.images ?? []).filter { box in
+            let frame = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+            if box.rotation != 0 || box.link != nil || box.isMini || box.url != nil {
+                return rect.contains(CGPoint(x: frame.midX, y: frame.midY))
+            }
+            let inter = frame.intersection(rect)
+            return !inter.isNull && inter.width > 2 && inter.height > 2
+        }
         guard !picked.isEmpty || !texts.isEmpty || !images.isEmpty else {
             showMessage("scissors", "框裡沒有筆跡")
             return
@@ -11638,11 +11674,31 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if !images.isEmpty {
             var copies: [ImageBox] = []
             for box in images {
-                guard let image = Store.loadImage(box.file, pageID: source.id),
-                      let file = Store.saveImage(image, pageID: newID) else { continue }
+                guard let image = Store.loadImage(box.file, pageID: source.id) else { continue }
+                let frame = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
+                let inter = frame.intersection(rect)
+                let partial = box.rotation == 0 && box.link == nil && !box.isMini && box.url == nil
+                    && !rect.insetBy(dx: -1, dy: -1).contains(frame)
                 var copy = box
+                if partial {
+                    let frac = CGRect(x: (inter.minX - frame.minX) / frame.width, y: (inter.minY - frame.minY) / frame.height,
+                                      width: inter.width / frame.width, height: inter.height / frame.height)
+                    guard let piece = Self.cropImage(image, fraction: frac),
+                          let file = Store.saveImage(piece, pageID: newID) else { continue }
+                    copy.file = file
+                    copy.x = inter.minX
+                    copy.y = inter.minY
+                    copy.width = inter.width
+                    copy.height = inter.height
+                    copy.groupID = nil
+                    copy.sourceNotebook = nil
+                    copy.sourcePage = nil
+                    copy.sourceRect = nil
+                } else {
+                    guard let file = Store.saveImage(image, pageID: newID) else { continue }
+                    copy.file = file
+                }
                 copy.id = UUID()
-                copy.file = file
                 copy.x += dx
                 copy.y += dy
                 copies.append(copy)
@@ -11651,6 +11707,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             pageViews[newID]?.syncImages(copies)
         }
         showMessage(left ? "arrow.left.square" : "arrow.right.square", left ? "筆跡已貼到最左邊的新旁頁" : "筆跡已貼到最右邊的新旁頁")
+    }
+
+    /// 剪出圖的一部分（fraction：0～1，照圖的方向；v12.17.51）
+    static func cropImage(_ image: UIImage, fraction f: CGRect) -> UIImage? {
+        let size = image.size
+        let out = CGSize(width: max(1, (f.width * size.width).rounded()), height: max(1, (f.height * size.height).rounded()))
+        guard out.width >= 1, out.height >= 1 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: out, format: format).image { _ in
+            image.draw(in: CGRect(x: -f.minX * size.width, y: -f.minY * size.height, width: size.width, height: size.height))
+        }
     }
 
     /// 新增旁頁：插在某一張（index）的左邊或右邊（在右 1 往左新增，新頁插在主頁和右 1 中間）

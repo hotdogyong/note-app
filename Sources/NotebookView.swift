@@ -2205,6 +2205,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             box.shape = style.shape
             box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
         }
+        // 設成新方塊預設的模板（v12.17.56）：字級、顏色、框都照模板
+        if let t = TextTemplates.defaultTemplate {
+            let auto = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !darkPage)
+            t.apply(to: &box, scale: pageScaleFactor(pv.page.spec), autoRGBA: auto)
+            box.y = min(max(local.y / s - box.fontSize * 0.7, 0), max(pv.page.spec.height - 30, 0))
+        }
         let before = model.texts(of: pv.page.id)
         model.setTexts(before + [box], pageID: pv.page.id)
         pv.syncTexts(model.texts(of: pv.page.id))
@@ -2485,13 +2491,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
         }
         let dark = pageViews[tv.pageID]?.page.isDarkBackground ?? false
-        let panel = TextStylePanel(fill: box.fill, mode: box.fillMode ?? 0, shape: box.shape ?? 1, dark: dark, tidy: tidy, align: align) { [weak self] fill, mode, shape in
+        let panel = TextStylePanel(fill: box.fill, mode: box.fillMode ?? 0, shape: box.shape ?? 1, dark: dark, tidy: tidy, align: align,
+                                   applyTemplate: { [weak self] t in self?.applyTextTemplate(t) },
+                                   currentTemplate: { [weak self] in self?.activeTextTemplate() },
+                                   scrollToTemplates: SelfTest.scene == "templates") { [weak self] fill, mode, shape in
             self?.applyTextStyle(fill: fill, mode: mode, shape: shape)
         }
         let vc = UIHostingController(rootView: panel)
         stylePanel = vc
         vc.modalPresentationStyle = .popover
-        vc.preferredContentSize = CGSize(width: 300, height: tidy == nil ? 560 : 660)   // v12.16.2：以前太矮，上下被切掉；放不下時面板裡可以滑
+        // v12.16.2：以前太矮，上下被切掉；放不下時面板裡可以滑。v12.17.56 下面多了模板
+        vc.preferredContentSize = CGSize(width: 300, height: min(tidy == nil ? 700 : 780, max(bounds.height - 120, 400)))
         if let pop = vc.popoverPresentationController {
             pop.sourceView = textBar
             pop.sourceRect = textBar.styleButton.frame
@@ -3623,6 +3633,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         showMessage("align.horizontal.left", moved == 0 ? "已經是整齊的了" : "排整齊了 \(moved) 個方塊（樣子沒改）。不喜歡按復原 ↶")
     }
 
+    /// 模板（v12.17.56；TextTemplates.swift）：整個套到選取的方塊（框、字級、粗體、顏色、對齊、畫記），一步復原
+    func applyTextTemplate(_ t: TextTemplate) {
+        guard let tv = activeText, let page = model.page(tv.pageID) else { return }
+        let k = pageScaleFactor(page.spec)
+        let auto = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !page.isDarkBackground)
+        updateActive { t.apply(to: &$0, scale: k, autoRGBA: auto) }
+    }
+
+    /// 選取的方塊現在的樣子（新增模板時先照它填）
+    func activeTextTemplate() -> TextTemplate? {
+        guard let tv = activeText, let page = model.page(tv.pageID) else { return nil }
+        return TextTemplate(name: "", box: tv.box, scale: pageScaleFactor(page.spec))
+    }
+
     private func applyTextStyle(fill: [Double]?, mode: Int, shape: Int) {
         updateActive { box in
             box.fill = fill
@@ -3850,6 +3874,59 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let tv = pv.textViews[b.id] { activate(tv, edit: false) }
         if panel {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.showTextStyle() }
+        }
+    }
+
+    /// 自動測試（templates 場景，v12.17.56）：套模板、從方塊新增模板、設成預設後點兩下新增的方塊照模板；最後打開卡片樣式面板看模板那一段
+    func selfTestTemplates(done: @escaping @MainActor (String) -> Void) {
+        UserDefaults.standard.removeObject(forKey: TextTemplates.key)
+        UserDefaults.standard.removeObject(forKey: TextTemplates.defaultKey)
+        selfTestLinks(panel: false)
+        guard let tv = activeText, let page = model.page(tv.pageID) else { done("沒有選到方塊"); return }
+        let k = pageScaleFactor(page.spec)
+        var lines: [String] = []
+        var oks = 0
+        func check(_ ok: Bool, _ text: String) {
+            lines.append((ok ? "✅ " : "❌ ") + text)
+            if ok { oks += 1 }
+        }
+        let starters = TextTemplates.all
+        check(starters.map(\.name) == ["標題", "藍框", "重點"], "一開始有三個模板：" + starters.map(\.name).joined(separator: "、"))
+        applyTextTemplate(starters[0])
+        var b = activeText?.box ?? TextBox()
+        check(abs(b.fontSize - 28 * k) < 0.01 && b.bold && b.fill == nil && b.underline == true && b.underlineStyle == 3,
+              String(format: "套「標題」：字級 %.0f、粗體 %@、沒有框、螢光筆", b.fontSize / k, b.bold ? "是" : "否"))
+        applyTextTemplate(starters[2])
+        b = activeText?.box ?? TextBox()
+        check(b.fill == TextBoxStyle.palette[7] && b.fillMode == 0 && b.rgba == [0, 0, 0, 1] && b.underline == false,
+              String(format: "套「重點」：黃色填滿、黑字、字級 %.0f、畫記拿掉", b.fontSize / k))
+        guard var mine = activeTextTemplate() else { done("拿不到方塊的樣子"); return }
+        mine.name = "我的模板"
+        mine.fontSize = 36
+        mine.fill = TextBoxStyle.palette[12]
+        mine.fillMode = 2
+        TextTemplates.upsert(mine)
+        TextTemplates.defaultID = mine.id
+        check(TextTemplates.all.count == 4 && TextTemplates.defaultTemplate?.name == "我的模板", "新增「我的模板」（字級 36、天藍框），設成新方塊的預設")
+        endTextSelection()
+        createText(at: CGPoint(x: bounds.midX + 260, y: bounds.midY + 260))
+        b = activeText?.box ?? TextBox()
+        check(abs(b.fontSize - 36 * k) < 0.01 && b.fill == TextBoxStyle.palette[12] && b.fillMode == 2 && b.bold,
+              String(format: "點兩下新增的方塊：字級 %.0f、天藍框、粗體", b.fontSize / k))
+        TextStyleDefault.setChoice(.blue, dark: page.isDarkBackground)
+        check(TextTemplates.defaultID == nil, "白板設定選「藍框」→ 不再用模板")
+        TextTemplates.defaultID = mine.id
+        endTextSelection()
+        // 選回一個有外框的方塊，打開面板（捲到模板）
+        if let first = model.texts(of: page.id).first(where: { $0.text == "靜電學\n第二行" }),
+           let ftv = pageViews[page.id]?.textViews[first.id] {
+            activate(ftv, edit: false)
+        }
+        let result = (oks == lines.count ? "全部通過\n" : "有沒過的\n") + lines.joined(separator: "\n")
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            self.showTextStyle()
+            done(result)
         }
     }
 

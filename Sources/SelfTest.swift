@@ -67,7 +67,7 @@ enum SelfTest {
                     _ = BoardTiles.enable(page.id, drawing: drawing)
                 }
                 library.openNotebook = meta
-            case "notebook", "cropside", "editwrap":
+            case "notebook", "cropside", "editwrap", "sidemove":
                 library.openNotebook = library.addNotebook(in: nil)
             case "collapsed":
                 // 直式、分頁收起來、名稱很長（v12.12.1）：上面那一排要放得下，四宮格和頁數排成一列
@@ -641,6 +641,25 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "sidemove", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                view?.selfTestSideMove { text in
+                    // 概覽縮圖快取：第一次畫、第二次（拖曳時重畫畫面）各多久
+                    let store = OverviewThumbStore()
+                    let pages = view?.model.notebook.rows.flatMap(\.pages) ?? []
+                    let t0 = CACurrentMediaTime()
+                    for page in pages { _ = store.image(page, width: 110) }
+                    let t1 = CACurrentMediaTime()
+                    for page in pages { _ = store.image(page, width: 110) }
+                    let t2 = CACurrentMediaTime()
+                    show("概覽：旁頁拖到別列（v12.17.53）\n" + text
+                         + String(format: "\n縮圖 %d 張：第一次 %.1f ms、再一次 %.2f ms（實際畫了 %d 張）",
+                                  pages.count, (t1 - t0) * 1000, (t2 - t1) * 1000, store.renders))
+                }
+            }
+            return
+        }
         if scene == "editwrap", !view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in

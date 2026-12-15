@@ -1850,7 +1850,13 @@ final class TextBoxView: UIView, UITextViewDelegate {
                 let left = max(0, box.x - 60)
                 let top = max(0, box.y - 160)
                 let right = min(pageWidth, box.x + maxWidth + Self.insetX * 2 + 8)
-                let bottom = min(pageHeight, box.y + 900)
+                // v12.17.57（使用者：編輯時下面的字不見、字多的方塊不顯示）：以前固定往下 900 點，長的方塊超過的部分輸入時被切掉
+                // → 照字真正需要的高度再多留 400 點
+                let wrapW = max(box.fixedWidth ?? maxWidth, 40)
+                let need = (textView.text as NSString).boundingRect(with: CGSize(width: wrapW, height: .greatestFiniteMagnitude),
+                                                                    options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                                                    attributes: [.font: Self.font(for: box, scale: 1)], context: nil).height
+                let bottom = min(pageHeight, box.y + max(900, ceil(need) + Self.insetY * 2 + 400, (lastHeight?.h ?? 0) + 400))
                 area = CGRect(x: left, y: top, width: max(right - left, 40), height: max(bottom - top, 40))
             }
             // v12.17.52（使用者：輸入中點不到框外面的字）：固定寬度的方塊以前輸入時照頁面右邊換行，

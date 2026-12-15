@@ -2717,6 +2717,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             box.shape = style.shape
             box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
         }
+        applyDefaultTemplate(&box, page: page)
         let font = TextBoxView.font(for: box, scale: 1)
         let natural = ceil((text as NSString).size(withAttributes: [.font: font]).width) + 2
         let limit = min(420 * pageScaleFactor(page.spec), maxWidth, max(page.spec.width - p.x - 20, 120))
@@ -3658,6 +3659,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 從點拉出來的新方塊：字跟來源一樣；外框跟來源一樣（來源沒有外框：淡紫藍的圓角外框）。
     /// 位置：線接到的那一邊的中點剛好在手指放開的地方（pp，頁面座標）
+    /// 設成新方塊預設的模板（v12.17.56；v12.17.57 拉出來、貼上、語音、圖上的字也用）：有就套上去
+    @discardableResult
+    private func applyDefaultTemplate(_ box: inout TextBox, page: NotePage) -> Bool {
+        guard let t = TextTemplates.defaultTemplate else { return false }
+        let auto = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !page.isDarkBackground)
+        t.apply(to: &box, scale: pageScaleFactor(page.spec), autoRGBA: auto)
+        return true
+    }
+
     private func newLinkedBox(like source: TextBox, arrival: Int, at pp: CGPoint, page: NotePage) -> TextBox {
         var box = TextBox()
         box.fontSize = source.fontSize
@@ -3673,6 +3683,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             box.fillMode = 2
             box.shape = 1
         }
+        applyDefaultTemplate(&box, page: page)                // v12.17.57：設了預設模板就照模板（不照來源）
         let font = TextBoxView.font(for: box, scale: 1)
         box.width = ceil(("輸入文字" as NSString).size(withAttributes: [.font: font]).width) + 2
         let content = PageRenderer.textContentRect(box, page: page)
@@ -3913,20 +3924,61 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         b = activeText?.box ?? TextBox()
         check(abs(b.fontSize - 36 * k) < 0.01 && b.fill == TextBoxStyle.palette[12] && b.fillMode == 2 && b.bold,
               String(format: "點兩下新增的方塊：字級 %.0f、天藍框、粗體", b.fontSize / k))
+        // v12.17.57：從灰點拉出來、圓盤貼上的也照預設模板
+        if let pv = pageViews[page.id], let newTV = activeText {
+            let from = BoxLinkPath.anchor(newTV.linkRect, side: 2)
+            addLinkedText(from: newTV, side: 2, at: CGPoint(x: from.x, y: from.y + 160 * k), on: pv)
+            b = activeText?.box ?? TextBox()
+            check(abs(b.fontSize - 36 * k) < 0.01 && b.fill == TextBoxStyle.palette[12],
+                  String(format: "拉出來的方塊：字級 %.0f、天藍框", b.fontSize / k))
+        }
+        pasteNewText("貼上的字", at: CGPoint(x: bounds.midX - 300, y: bounds.midY + 300))
+        b = activeText?.box ?? TextBox()
+        check(b.text == "貼上的字" && abs(b.fontSize - 36 * k) < 0.01 && b.fill == TextBoxStyle.palette[12],
+              String(format: "貼上的方塊：字級 %.0f、天藍框", b.fontSize / k))
         TextStyleDefault.setChoice(.blue, dark: page.isDarkBackground)
         check(TextTemplates.defaultID == nil, "白板設定選「藍框」→ 不再用模板")
         TextTemplates.defaultID = mine.id
         endTextSelection()
-        // 選回一個有外框的方塊，打開面板（捲到模板）
-        if let first = model.texts(of: page.id).first(where: { $0.text == "靜電學\n第二行" }),
-           let ftv = pageViews[page.id]?.textViews[first.id] {
-            activate(ftv, edit: false)
+        TextTemplates.defaultID = nil
+        // v12.17.57：很長的方塊（約 1500 點高）在白板上輸入：最後一行要在打字區裡面（以前往下只留 900 點）
+        var long = TextBox()
+        long.text = (1...60).map { "第 \($0) 行：很長的方塊輸入時下面的字不能不見" }.joined(separator: "\n")
+        long.fontSize = 16 * k
+        long.rgba = [1, 1, 1, 1]
+        if let pv = pageViews[page.id] {
+            let sc = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
+            let corner = pv.convert(CGPoint(x: bounds.maxX - 380, y: bounds.minY + 120), from: self)
+            long.x = corner.x / sc
+            long.y = corner.y / sc
         }
-        let result = (oks == lines.count ? "全部通過\n" : "有沒過的\n") + lines.joined(separator: "\n")
+        model.setTexts(model.texts(of: page.id) + [long], pageID: page.id)
+        pageViews[page.id]?.syncTexts(model.texts(of: page.id))
+        let longID = long.id
+        let mineID = mine.id
+        let summary = (lines, oks)
         Task { @MainActor in
+            var (lines, oks) = summary
+            if let ltv = self.pageViews[page.id]?.textViews[longID] {
+                self.activate(ltv, edit: true)
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                let t = ltv.textView
+                let caret = t.caretRect(for: t.endOfDocument)
+                let ok = t.isFirstResponder && caret.maxY <= t.bounds.height + 1 && t.contentOffset.y < 1
+                lines.append((ok ? "✅ " : "❌ ") + String(format: "60 行的長方塊輸入中：最後一行底 %.0f、打字區高 %.0f（畫面點）", caret.maxY, t.bounds.height))
+                if ok { oks += 1 }
+                self.endTextSelection()
+            } else {
+                lines.append("❌ 長方塊沒出來")
+            }
+            TextTemplates.defaultID = mineID
+            if let first = self.model.texts(of: page.id).first(where: { $0.text == "靜電學\n第二行" }),
+               let ftv = self.pageViews[page.id]?.textViews[first.id] {
+                self.activate(ftv, edit: false)
+            }
             try? await Task.sleep(nanoseconds: 500_000_000)
             self.showTextStyle()
-            done(result)
+            done((oks == lines.count ? "全部通過\n" : "有沒過的\n") + lines.joined(separator: "\n"))
         }
     }
 
@@ -4475,12 +4527,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             box.shape = style.shape
             box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
         }
+        applyDefaultTemplate(&box, page: pv.page)
         // v12.17.10（使用者：貼 AI 回覆的表格貼不了）：有表格 → Markdown 方塊（排成表格），寬度固定、不超出頁面
         if HTMLListText.wantsMarkdown(string) {
             let k = pageScaleFactor(pv.page.spec)
             box.markdown = true
             box.fixedWidth = max(min(pv.page.spec.width - box.x - 20 * k, 640 * k), 120 * k)
             box.width = box.fixedWidth ?? box.width
+            if box.underline == false { box.underline = nil }   // Markdown 的標題照它的預設畫記
         }
         let before = model.texts(of: pv.page.id)
         model.setTexts(before + [box], pageID: pv.page.id)
@@ -6838,6 +6892,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 box.shape = style.shape
                 box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
             }
+            applyDefaultTemplate(&box, page: page)
             box.x = x
             box.y = y
             texts.append(box)

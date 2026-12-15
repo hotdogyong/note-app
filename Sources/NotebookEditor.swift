@@ -657,6 +657,7 @@ struct NotebookMoreMenu: View {
     @State private var showHistory = false
     @State private var showSnap = false                      // 停筆設定（v12.2）
     @State private var showEngineTest = false                // 新白板引擎的測試（v12.8.8）
+    @State private var showClearAll = false                  // 清除所有頁面（v12.17.55）
 
     /// 現在筆記本裡有的頁面（預覽歷史版本時標出「目前沒有這一頁」）
     private var currentPageIDs: Set<UUID> {
@@ -764,6 +765,13 @@ struct NotebookMoreMenu: View {
                     } label: {
                         Label("刪除目前頁面", systemImage: "trash")
                     }
+                    if model.chapter == nil {                    // 分冊只是大本的一段，不能整本清（v12.17.55）
+                        Button(role: .destructive) {
+                            showClearAll = true
+                        } label: {
+                            Label("清除所有頁面…", systemImage: "trash.slash")
+                        }
+                    }
                 }
             }
         } label: {
@@ -779,6 +787,12 @@ struct NotebookMoreMenu: View {
         }
         .fullScreenCover(isPresented: $showEngineTest, onDismiss: { model.documentView?.refocus() }) {
             BoardEngineTestView(close: { showEngineTest = false })
+        }
+        .alert("清除所有頁面？", isPresented: $showClearAll) {
+            Button("取消", role: .cancel) { }
+            Button("全部清除", role: .destructive) { model.documentView?.clearAllPages() }
+        } message: {
+            Text("這本的 \(model.notebook.rows.reduce(0) { $0 + $1.pages.count }) 頁（含旁頁、手寫、文字、圖片）會全部拿掉，只留一張空白頁；大綱、書籤、旗子也清掉。清之前會自動存一份歷史版本，有內容的頁也會放進「最近刪除」；馬上反悔可以按上一步。")
         }
         .alert("這本的設定回到預設？", isPresented: $showPrefsReset) {
             Button("取消", role: .cancel) { }

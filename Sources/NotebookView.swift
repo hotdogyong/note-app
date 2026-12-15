@@ -11205,6 +11205,77 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         refocus()
     }
 
+    /// 清除所有頁面（v12.17.55，使用者：有一本專門寫題目、寫完傳給 Claude 看，寫完要整本清掉）：
+    /// 只留一張空白頁（照第一頁的紙張、大小）；大綱、書籤、旗子一起清掉。
+    /// 清之前存一份歷史版本「清除所有頁面前」、有內容的頁放進最近刪除；可以按上一步（筆跡檔不刪）
+    func clearAllPages() {
+        guard !isBoard, !readOnly, model.chapter == nil else { return }
+        flushAll()
+        // 不用 autoSnapshot：它 2 分鐘內同一個原因只存一次，連清兩次第二次會沒存到
+        if !sameAsLatest(addReason: "清除所有頁面前") {
+            _ = Store.makeSnapshot(model.wholeNotebook, id: model.meta.id, manual: false, reason: "清除所有頁面前")
+        }
+        trashIfWorthKeeping(model.notebook.rows)
+        let before = model.notebook
+        let first = model.notebook.rows.first.flatMap { $0.pages.indices.contains($0.mainIndex) ? $0.pages[$0.mainIndex] : nil }
+        let blank = first.map { NotePage(spec: $0.pdf == nil ? $0.spec : PageSpec(), paper: $0.paper) } ?? NotePage()
+        model.notebook.rows = [PageRow(pages: [blank], mainIndex: 0)]
+        model.notebook.outline = nil
+        model.notebook.outlineManual = nil
+        model.notebook.bookmarks = nil
+        model.notebook.pins = nil
+        model.notebook.lastPage = nil
+        model.placeMarks = []
+        model.save()
+        undoManager?.removeAllActions()
+        registerStructureUndo(before, drawings: [:], name: "清除所有頁面")
+        rebuild()
+        focusRow = 0
+        outer.contentOffset.y = clampOuterY(0)
+        updateFocus(force: true)
+        refreshPlaceFlags()
+        refocus()
+    }
+
+    /// 場景 clearall：3 列（含旁頁、文字方塊、大綱、書籤）→ 清除 → 只剩一張空白頁、歷史版本多一份 → 上一步回來
+    func selfTestClearAll(done: @escaping @MainActor (String) -> Void) {
+        let spec = model.notebook.rows[0].pages[0].spec
+        let paper = model.notebook.rows[0].pages[0].paper
+        func pg(_ text: String) -> NotePage {
+            var p = NotePage(spec: spec, paper: paper)
+            var box = TextBox(); box.text = text; box.x = 60; box.y = 80; box.fontSize = 24
+            p.texts = [box]
+            return p
+        }
+        model.notebook.rows = [PageRow(pages: [pg("第一題"), pg("旁頁")], mainIndex: 0),
+                               PageRow(pages: [pg("第二題")], mainIndex: 0),
+                               PageRow(pages: [pg("第三題")], mainIndex: 0)]
+        model.notebook.bookmarks = [model.notebook.rows[1].pages[0].id]
+        model.save(); rebuild()
+        model.addOutline(title: "第二題", pageID: model.notebook.rows[1].pages[0].id)
+        let snapsBefore = Store.snapshots(model.meta.id).count
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            self.clearAllPages()
+            let rows = self.model.notebook.rows
+            let blank = rows.count == 1 && rows[0].pages.count == 1 && (rows[0].pages[0].texts ?? []).isEmpty
+            let cleared = (self.model.notebook.outline ?? []).isEmpty && (self.model.notebook.bookmarks ?? []).isEmpty
+            let snaps = Store.snapshots(self.model.meta.id)
+            let snapOK = snaps.count == snapsBefore + 1 && snaps.first?.reason.contains("清除所有頁面前") == true
+            var lines = ["清除後：\(rows.count) 列、\(rows.first?.pages.count ?? 0) 張、空白：\(blank ? "是" : "否")（應該 1、1、是）",
+                         "大綱、書籤清掉：\(cleared ? "是" : "否")",
+                         "歷史版本：\(snapsBefore) → \(snaps.count)，最新的原因「\(snaps.first?.reason ?? "")」"]
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            self.history.undo()
+            let back = self.model.notebook.rows
+            let undoOK = back.count == 3 && back[0].pages.count == 2 && back[1].pages[0].texts?.first?.text == "第二題"
+            lines.append("上一步：\(back.count) 列、第一列 \(back.first?.pages.count ?? 0) 張、第二頁的字「\(back.count > 1 ? (back[1].pages[0].texts?.first?.text ?? "") : "")」")
+            let all = blank && cleared && snapOK && undoOK
+            lines.insert("清除所有頁面：" + (all ? "全部通過" : "有錯 \([blank, cleared, snapOK, undoOK])"), at: 0)
+            done(lines.joined(separator: "\n"))
+        }
+    }
+
     /// 移出頁面（v11.23；v11.24 改成「選哪幾張就搬哪幾張」）。搬到 targetID 那本筆記本的最後面。
     /// 同一列裡：主頁有搬 → 在目的地還是一列，主頁＋一起搬的旁頁；主頁沒搬 → 搬的旁頁各自變成一張主頁。
     /// 原本那列：主頁被搬走、還剩旁頁時，最靠近的旁頁變成新的主頁（右邊優先）。

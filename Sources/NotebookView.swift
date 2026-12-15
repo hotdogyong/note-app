@@ -4715,6 +4715,39 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                       r.maxX, page.spec.width, tv.box.fixedWidth ?? -1, style.fill == nil ? "沒有" : "淡紫藍外框")
     }
 
+    /// 自動測試（editwrap，v12.17.52）：固定寬度、自動寬度的方塊打長長的 LaTeX 原文，輸入中字會不會跑到框外、最後一個字點不點得到
+    func selfTestEditWrap(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return done("沒有頁面") }
+        let raw = "$F_\\theta$ 穿過的面，有一邊沿著緯線，長度 $r\\sin\\theta\\,d\\phi$。越靠近赤道，緯線圈越大，所以截面正比於 $\\sin\\theta$，要綁進微分裡、外面除回 $\\sin\\theta$。另外，沿 $\\theta$ 走一步的實際長度是 $r\\,d\\theta$，所以還要再除一個 $r$"
+        var fixed = TextBox()
+        fixed.text = raw
+        fixed.fontSize = 16
+        fixed.x = 60; fixed.y = 80
+        fixed.fixedWidth = 300; fixed.width = 300
+        fixed.fill = [0.45, 0.72, 1.0]; fixed.fillMode = 2; fixed.shape = 1
+        var auto = TextBox()
+        auto.text = raw
+        auto.fontSize = 16
+        auto.x = 60; auto.y = 460
+        model.setTexts([fixed, auto], pageID: page.id)
+        pv.syncTexts([fixed, auto])
+        var lines: [String] = []
+        func check(_ id: UUID, _ name: String, next: @escaping () -> Void) {
+            guard let tv = pv.textViews[id] else { lines.append(name + "：方塊沒出來"); return next() }
+            activate(tv, edit: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                let r = tv.selfTestTypedOverflow()
+                lines.append(String(format: "%@：字右邊 %.0f、框右邊 %.0f（字應該 ≤ 框）；最後一個字點得到：%@",
+                                    name, r.text.maxX, r.box.maxX, r.lastHit ? "是" : "否"))
+                next()
+            }
+        }
+        check(fixed.id, "固定寬度 300") {
+            self.endTextSelection()
+            check(auto.id, "自動寬度") { done(lines.joined(separator: "\n")) }
+        }
+    }
+
     /// 自動測試（invert，v12.16.0）：一頁寫幾筆、打一行字，打開反相
     func selfTestInvert() -> String {
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return "沒有頁面" }

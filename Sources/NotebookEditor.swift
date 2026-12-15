@@ -66,12 +66,20 @@ struct CropButton: View {
 /// 點一下＝插旗子／跳回最新的旗子（再點跳回來）；長按＝全部記號。筆記本在左上，白板在右上
 struct PlaceMarkButton: View {
     @ObservedObject var model: NotebookModel
+    @State private var longFired = false
 
     var body: some View {
         let marks = model.placeMarks
-        // v12.17.38（使用者：要像圖釘一樣按了出選單）：點一下就是清單；「跳回」放在清單最上面
+        // 白板（v12.17.38，使用者：要像圖釘一樣按了出選單）：點一下就是清單
+        // 筆記本（v12.17.54，使用者：筆記本的旗子像以前一樣）：點一下＝插旗子／跳回並互換，長按 0.35 秒才出清單
+        let board = model.isBoard
         return Button {
-            model.placeMarkListShown = true
+            if board {
+                model.placeMarkListShown = true
+            } else {
+                if longFired { longFired = false; return }      // 長按放開時不要再算一次點
+                model.documentView?.placeMarkTapped()
+            }
         } label: {
             HStack(spacing: 2) {
                 Image(systemName: marks.isEmpty ? "flag" : "flag.fill")
@@ -83,6 +91,12 @@ struct PlaceMarkButton: View {
             }
             .foregroundStyle(marks.isEmpty ? Color.primary : Color.orange)
         }
+        .gesture(OutlineLongPress { state, _ in
+            guard !board, state == .began else { return }
+            longFired = true
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            model.placeMarkListShown = true
+        })
         .popover(isPresented: $model.placeMarkListShown) {
             PlaceMarkList(model: model)
         }

@@ -1641,8 +1641,25 @@ final class TextBoxView: UIView, UITextViewDelegate {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         if super.point(inside: point, with: event) { return true }
         if isActive, frameRect.contains(point) { return true }      // 有外框的：框比視圖大一圈
+        if textView.isFirstResponder, typedTextRect().contains(point) { return true }   // v12.17.52：輸入中，字跑到框外也點得到
         if dots.contains(where: { !$0.isHidden && $0.frame.contains(point) }) { return true }
         return handles.contains { !$0.isHidden && $0.frame.insetBy(dx: -8, dy: -8).contains(point) }
+    }
+    /// 自動測試（editwrap）：輸入中字的範圍、方塊的範圍、最後一個字點不點得到
+    func selfTestTypedOverflow() -> (text: CGRect, box: CGRect, lastHit: Bool) {
+        let t = typedTextRect().insetBy(dx: 6, dy: 6)
+        let end = textView.endOfDocument
+        let caret = textView.caretRect(for: end)
+        let p = textView.convert(CGPoint(x: caret.minX - 4, y: caret.midY), to: self)
+        return (t, contentRect, point(inside: p, with: nil))
+    }
+
+    /// 輸入中實際排出來的字的範圍（這個視圖的座標）
+    private func typedTextRect() -> CGRect {
+        let used = textView.layoutManager.usedRect(for: textView.textContainer)
+        let inset = textView.textContainerInset
+        let r = used.offsetBy(dx: inset.left - textView.contentOffset.x, dy: inset.top - textView.contentOffset.y)
+        return textView.convert(r, to: self).insetBy(dx: -6, dy: -6)
     }
     private let borderLayer = CAShapeLayer()     // 藍框：只框住實際的文字
     /// 實際文字的範圍（這個視圖自己的座標）；輸入中整個視圖會比它大（多了書寫區）
@@ -1849,8 +1866,17 @@ final class TextBoxView: UIView, UITextViewDelegate {
                 if !near.intersection(area).isNull, near.width > 1, near.height > 1 { zone = near.intersection(area) }
             }
             frame = CGRect(x: zone.minX * s, y: zone.minY * s, width: zone.width * s, height: zone.height * s)
+            // v12.17.52（使用者：輸入中點不到框外面的字）：固定寬度的方塊以前輸入時照頁面右邊換行，
+            // 原始字（LaTeX）比框寬就跑到框外、點不到 → 固定寬度照方塊自己的右邊換行
+            var rightInset = (8 + Self.insetX) * s
+            if box.fixedWidth != nil {
+                rightInset = max(rightInset, (area.maxX - box.x) * s - contentW + ix)
+            } else if !box.isMarkdownPage {
+                // 自動寬度：照量寬度用的 maxWidth 換行（框和字一樣寬）
+                rightInset = max(rightInset, (area.maxX - box.x - maxWidth - 2) * s - ix)
+            }
             textView.textContainerInset = UIEdgeInsets(top: (box.y - area.minY) * s + iy, left: (box.x - area.minX) * s + ix,
-                                                       bottom: iy, right: (8 + Self.insetX) * s)
+                                                       bottom: iy, right: rightInset)
             contentRect = CGRect(x: (box.x - zone.minX) * s, y: (box.y - zone.minY) * s, width: contentW, height: contentH)
             textView.frame = CGRect(x: (area.minX - zone.minX) * s, y: (area.minY - zone.minY) * s,
                                     width: area.width * s, height: area.height * s)

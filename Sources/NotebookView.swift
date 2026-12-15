@@ -10956,6 +10956,90 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         updateFocus(force: true)
     }
 
+    /// 概覽裡把一張旁頁拖到別列（v12.17.53，使用者：旁頁沒辦法移去其他頁；以前會把整列搬過去）。
+    /// 放在 target 那張上：它換到那張的位置，那張往外推（主頁上＝變成右 1）；target 是 nil＝接在那列最右邊。
+    /// 原本那列少一張；主頁不變。
+    @discardableResult
+    func moveSidePage(pageID: UUID, toRow targetRowID: UUID, beside targetPageID: UUID?) -> Bool {
+        guard let from = model.notebook.rows.firstIndex(where: { $0.pages.contains { $0.id == pageID } }),
+              let p = model.notebook.rows[from].pages.firstIndex(where: { $0.id == pageID }),
+              p != model.notebook.rows[from].mainIndex,
+              model.notebook.rows[from].id != targetRowID,
+              model.notebook.rows.contains(where: { $0.id == targetRowID }) else { return false }
+        flushAll()
+        registerStructureUndo(model.notebook, drawings: [:], name: "搬移旁頁")
+        let page = model.notebook.rows[from].pages.remove(at: p)
+        if p < model.notebook.rows[from].mainIndex { model.notebook.rows[from].mainIndex -= 1 }
+        guard let to = model.notebook.rows.firstIndex(where: { $0.id == targetRowID }) else { return false }
+        var row = model.notebook.rows[to]
+        let main = row.mainIndex
+        var at = row.pages.count
+        if let targetPageID, let q = row.pages.firstIndex(where: { $0.id == targetPageID }) {
+            at = q < main ? q + 1 : (q == main ? main + 1 : q)
+        }
+        // 左邊的旁頁：放在那張靠主頁那一側（那張往左推）
+        if at <= main { row.mainIndex += 1; at = min(at, row.mainIndex - 1) }
+        row.pages.insert(page, at: at)
+        model.notebook.rows[to] = row
+        model.save()
+        rebuild()
+        updateFocus(force: true)
+        return true
+    }
+
+    /// 場景 sidemove：旁頁拖到別列的主頁上、右邊旁頁上、列的空白處；主頁不算旁頁；上一步。
+    /// 每一步隔 0.3 秒（同一個事件裡的復原紀錄會併成一步）
+    func selfTestSideMove(done: @escaping @MainActor (String) -> Void) {
+        func pg() -> NotePage { NotePage(spec: model.notebook.rows[0].pages[0].spec, paper: model.notebook.rows[0].pages[0].paper) }
+        model.notebook.rows = [PageRow(pages: [pg(), pg(), pg()], mainIndex: 0),
+                               PageRow(pages: [pg(), pg()], mainIndex: 0),
+                               PageRow(pages: [pg()], mainIndex: 0),
+                               PageRow(pages: [pg()], mainIndex: 0)]
+        model.save(); rebuild()
+        let r = model.notebook.rows
+        let a1 = r[0].pages[1].id, a2 = r[0].pages[2].id, b0 = r[1].pages[0].id, b1 = r[1].pages[1].id
+        Task { @MainActor in
+            func pause() async { try? await Task.sleep(nanoseconds: 300_000_000) }
+            var lines: [String] = []
+            var oks: [Bool] = []
+            func shape() -> String {
+                self.model.notebook.rows.map { row in
+                    row.pages.enumerated().map { i, pg in
+                        let n = pg.id == a1 ? "A1" : pg.id == a2 ? "A2" : pg.id == b0 ? "B" : pg.id == b1 ? "B1" : "x"
+                        return i == row.mainIndex ? "[\(n)]" : n
+                    }.joined(separator: " ")
+                }.joined(separator: " | ")
+            }
+            await pause()
+            // 1. A1 拖到第 2 列的主頁上 → 變成第 2 列的右 1
+            self.moveSidePage(pageID: a1, toRow: r[1].id, beside: b0)
+            lines.append("1 A1→第2列主頁：" + shape())
+            oks.append(self.model.notebook.rows[1].pages.map(\.id) == [b0, a1, b1] && self.model.notebook.rows[0].pages.count == 2)
+            await pause()
+            // 2. A2 拖到第 2 列的 B1（右 2）上 → 換到那個位置，B1 往外推
+            self.moveSidePage(pageID: a2, toRow: r[1].id, beside: b1)
+            lines.append("2 A2→第2列 B1：" + shape())
+            oks.append(self.model.notebook.rows[1].pages.map(\.id) == [b0, a1, a2, b1] && self.model.notebook.rows[0].pages.count == 1)
+            await pause()
+            // 3. B1 拖到第 4 列空白處 → 接在最右邊
+            self.moveSidePage(pageID: b1, toRow: r[3].id, beside: nil)
+            lines.append("3 B1→第4列空白：" + shape())
+            oks.append(self.model.notebook.rows[3].pages.last?.id == b1 && self.model.notebook.rows[3].mainIndex == 0)
+            // 4. 主頁不是旁頁：不動（整列搬走另外走 moveRow）
+            let ok4 = !self.moveSidePage(pageID: b0, toRow: r[2].id, beside: nil)
+            lines.append("4 主頁不能當旁頁搬：\(ok4 ? "對" : "錯")")
+            oks.append(ok4)
+            await pause()
+            // 5. 上一步回到 3 之前
+            self.history.undo()
+            lines.append("5 上一步：" + shape())
+            oks.append(self.model.notebook.rows[1].pages.last?.id == b1 && self.model.notebook.rows[3].pages.count == 1)
+            let all = oks.allSatisfy { $0 }
+            lines.insert("旁頁搬到別列：" + (all ? "全部通過" : "有錯 \(oks)"), at: 0)
+            done(lines.joined(separator: "\n"))
+        }
+    }
+
     /// 概覽裡長按拖曳：同一列的兩張頁面交換位置。主頁的「位置」不變，
     /// 所以把旁頁拖到主頁上，那張旁頁就會變成主頁，原本的主頁移到它原來的位置。
     func swapPages(rowID: UUID, pageID: UUID, with otherID: UUID) {

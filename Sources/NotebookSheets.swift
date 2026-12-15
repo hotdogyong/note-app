@@ -1053,6 +1053,54 @@ enum PendingDelete: Equatable {
     case page(row: Int, page: Int)
 }
 
+/// 概覽的縮圖快取（v12.17.53）。概覽開著時頁面內容不會變（只換順序、加刪旁頁），
+/// 所以同一張頁、同一個寬度畫一次就好；關掉概覽就丟掉，下次打開是最新的筆跡。
+@MainActor
+final class OverviewThumbStore: ObservableObject {
+    private var cache: [String: UIImage] = [:]
+    private(set) var renders = 0                       // 真的畫了幾張（場景用）
+
+    func cached(_ page: NotePage, width: CGFloat) -> UIImage? {
+        cache["\(page.id.uuidString)-\(Int(width))"]
+    }
+
+    func image(_ page: NotePage, width: CGFloat) -> UIImage {
+        let key = "\(page.id.uuidString)-\(Int(width))"
+        if let image = cache[key] { return image }
+        let image = Thumbnail.image(for: page, width: width)
+        cache[key] = image
+        renders += 1
+        return image
+    }
+}
+
+/// 概覽的一張縮圖：有快取直接用；沒有先放空白，下一輪再畫（打開概覽不用等全部畫完）
+struct OverviewThumb: View {
+    let page: NotePage
+    let width: CGFloat
+    let store: OverviewThumbStore
+    @State private var image: UIImage?
+
+    var body: some View {
+        let shown = image ?? store.cached(page, width: width)
+        Group {
+            if let shown {
+                Image(uiImage: shown).resizable().scaledToFit()
+            } else {
+                Rectangle()
+                    .fill(Color.gray.opacity(0.15))
+                    .aspectRatio(page.spec.width / max(page.spec.height, 1), contentMode: .fit)
+            }
+        }
+        .frame(width: width)
+        .task(id: "\(page.id.uuidString)-\(Int(width))") {
+            if let hit = store.cached(page, width: width) { image = hit; return }
+            await Task.yield()
+            image = store.image(page, width: width)
+        }
+    }
+}
+
 struct OverviewSheet: View {
     @ObservedObject var model: NotebookModel
     @ObservedObject var library: LibraryModel
@@ -1066,6 +1114,7 @@ struct OverviewSheet: View {
     @State private var showDelete = false
     @State private var dropTarget: UUID?
     @State private var dropTargetPage: UUID?
+    @StateObject private var thumbs = OverviewThumbStore()   // 縮圖快取（v12.17.53：拖曳時每經過一列，全部縮圖都在主執行緒重畫，一次 120～700 ms）
 
     var body: some View {
         NavigationStack {
@@ -1074,7 +1123,7 @@ struct OverviewSheet: View {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         Text(selecting
                              ? "點縮圖勾選要移出的頁，勾到哪幾張就搬哪幾張。主頁沒搬走時，搬走的旁頁到了那本會各自變成一頁；主頁搬走、旁頁留下時，最靠近的旁頁變成新的主頁。"
-                             : "長按縮圖拖到同一列的另一張上，兩張會交換位置（拖到主頁上，它就變成主頁）；拖到別的列上，可以移動整列。")
+                             : "長按縮圖拖到同一列的另一張上，兩張會交換位置（拖到主頁上，它就變成主頁）。旁頁拖到別的列：只搬那一張（放在哪張上就換到那張的位置，放在空白處接在最右邊）。主頁拖到別的列：整列一起移動。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
 
@@ -1226,6 +1275,13 @@ struct OverviewSheet: View {
         }
     }
 
+    /// 拖的是不是旁頁（不是那列的主頁）
+    private func isSidePage(_ pageID: UUID, rowID: UUID) -> Bool {
+        guard let row = model.notebook.rows.first(where: { $0.id == rowID }),
+              let i = row.pages.firstIndex(where: { $0.id == pageID }) else { return false }
+        return i != row.mainIndex
+    }
+
     /// 拖曳內容的格式是「列 ID|頁 ID」
     private func parseDrag(_ items: [String]) -> (row: UUID, page: UUID?)? {
         guard let text = items.first else { return nil }
@@ -1271,7 +1327,13 @@ struct OverviewSheet: View {
         )
         .dropDestination(for: String.self) { items, _ in
             guard let parsed = parseDrag(items) else { return false }
-            model.documentView?.moveRow(id: parsed.row, toIndex: index)
+            if let pageID = parsed.page, isSidePage(pageID, rowID: parsed.row) {
+                // 旁頁拖到別列的空白處：接在那列最右邊（v12.17.53）
+                guard parsed.row != row.id else { return false }
+                model.documentView?.moveSidePage(pageID: pageID, toRow: row.id, beside: nil)
+            } else {
+                model.documentView?.moveRow(id: parsed.row, toIndex: index)
+            }
             return true
         } isTargeted: { targeted in
             if targeted {
@@ -1282,7 +1344,7 @@ struct OverviewSheet: View {
         }
     }
 
-    // 一張縮圖：點一下跳過去；長按拖曳移動整列；「⋯」是這張頁面的操作
+    // 一張縮圖：點一下跳過去；長按拖曳（主頁＝移動整列、旁頁＝只搬這張）；「⋯」是這張頁面的操作
     @ViewBuilder
     private func pageCell(rowIndex: Int, row: PageRow, pageIndex: Int, page: NotePage) -> some View {
         let isMain = pageIndex == row.mainIndex
@@ -1291,10 +1353,7 @@ struct OverviewSheet: View {
         let caption = isMain ? "主頁" : (offset < 0 ? "左 \(-offset)" : "右 \(offset)")
 
         VStack(spacing: 4) {
-            Image(uiImage: Thumbnail.image(for: page, width: width))
-                .resizable()
-                .scaledToFit()
-                .frame(width: width)
+            OverviewThumb(page: page, width: width, store: thumbs)
                 .overlay(
                     RoundedRectangle(cornerRadius: 3)
                         .stroke(isMain ? Color.accentColor : Color.gray.opacity(0.5), lineWidth: isMain ? 3 : 1)
@@ -1329,8 +1388,11 @@ struct OverviewSheet: View {
                     if parsed.row == row.id, let pageID = parsed.page {
                         // 同一列：兩張交換位置（主頁的位置不變，所以拖到主頁上的那張會變成主頁）
                         model.documentView?.swapPages(rowID: row.id, pageID: pageID, with: page.id)
+                    } else if let pageID = parsed.page, isSidePage(pageID, rowID: parsed.row) {
+                        // 旁頁拖到別列的某張上：只搬這張，換到那張的位置、那張往外推（主頁上＝變成右 1）（v12.17.53）
+                        model.documentView?.moveSidePage(pageID: pageID, toRow: row.id, beside: page.id)
                     } else {
-                        // 別的列：移動整列
+                        // 主頁拖到別列：移動整列
                         model.documentView?.moveRow(id: parsed.row, toIndex: rowIndex)
                     }
                     return true

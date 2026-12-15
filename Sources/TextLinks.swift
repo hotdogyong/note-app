@@ -69,14 +69,18 @@ struct TextStyleDefault: Codable, Equatable {
     /// 右上角設定裡的快速選擇（v12.16.4，使用者：最常用沒框的和藍框的，要能直接按）
     enum Choice: String { case none, blue, custom }
 
+    @MainActor
     static func choice(dark: Bool) -> Choice {
+        if TextTemplates.defaultID != nil, TextTemplates.defaultTemplate != nil { return .custom }
         let s = load(dark: dark)
         if s.fill == nil { return .none }
         if s == builtIn { return .blue }
         return .custom
     }
 
+    @MainActor
     static func setChoice(_ c: Choice, dark: Bool) {
+        TextTemplates.defaultID = nil                        // 選沒有框／藍框：不再用模板（v12.17.56）
         switch c {
         case .none: save(TextStyleDefault(fill: nil, fillMode: nil, shape: nil), dark: dark)
         case .blue: save(builtIn, dark: dark)
@@ -662,11 +666,19 @@ struct TextStylePanel: View {
     private let dark: Bool                       // 這一頁是深色的紙（預設分深色、淺色紙各一個；v12.16.2）
     private let editingDefault: Bool             // 改的是「新文字方塊的預設」（v12.16.5，右上角設定的「其他…」）
     private let close: (() -> Void)?
+    private let applyTemplate: ((TextTemplate) -> Void)?     // 模板（v12.17.56）：套到選取的方塊
+    private let currentTemplate: () -> TextTemplate?         // 選取的方塊現在的樣子（新增模板時先照它）
+    private let scrollToTemplates: Bool                      // 打開就捲到模板（自動測試截圖用）
     @State private var note = ""
 
     init(fill: [Double]?, mode: Int, shape: Int, dark: Bool, tidy: (() -> Void)? = nil, align: (() -> Void)? = nil,
          editingDefault: Bool = false, close: (() -> Void)? = nil,
+         applyTemplate: ((TextTemplate) -> Void)? = nil, currentTemplate: @escaping () -> TextTemplate? = { nil },
+         scrollToTemplates: Bool = false,
          change: @escaping ([Double]?, Int, Int) -> Void) {
+        self.applyTemplate = applyTemplate
+        self.currentTemplate = currentTemplate
+        self.scrollToTemplates = scrollToTemplates
         self.dark = dark
         self.editingDefault = editingDefault
         self.close = close
@@ -682,10 +694,17 @@ struct TextStylePanel: View {
 
     var body: some View {
         // v12.16.2（使用者截圖：上面的標題、下面的按鈕被切掉）：放不下就可以上下滑
-        ScrollView(.vertical) {
-            content
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                content
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onAppear {
+                if scrollToTemplates {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo("templates", anchor: .bottom) }
+                }
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
     }
 
     private var content: some View {
@@ -739,6 +758,7 @@ struct TextStylePanel: View {
                     push()
                 }
                 action("存成預設") {
+                    TextTemplates.defaultID = nil
                     TextStyleDefault.save(TextStyleDefault(fill: fill, fillMode: mode, shape: shape), dark: dark)
                     let paper = dark ? "深色紙" : "淺色紙（課本、白紙）"
                     note = fill == nil ? "\(paper)上新的文字方塊：沒有樣式" : "之後\(paper)上新的文字方塊都用這個樣式"
@@ -761,6 +781,18 @@ struct TextStylePanel: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            Divider()
+            TextTemplateSection(dark: dark, editingDefault: editingDefault, apply: { t in
+                if editingDefault {
+                    note = "新文字方塊用模板「\(t.name)」（字級、顏色、框都照模板）"
+                } else {
+                    fill = t.fill
+                    mode = t.fillMode ?? 2
+                    shape = t.shape ?? 1
+                    note = "已套用「\(t.name)」"
+                    applyTemplate?(t)
+                }
+            }, current: currentTemplate)
         }
         .padding(16)
         .frame(width: 300)
@@ -913,11 +945,12 @@ extension TextStyleDefault {
                                        holder?.dismiss(animated: true)
                                        done()
                                    }) { fill, mode, shape in
+            TextTemplates.defaultID = nil
             save(TextStyleDefault(fill: fill, fillMode: mode, shape: shape), dark: dark)
         }
         let vc = UIHostingController(rootView: panel)
         vc.modalPresentationStyle = .formSheet
-        vc.preferredContentSize = CGSize(width: 340, height: 560)
+        vc.preferredContentSize = CGSize(width: 340, height: 680)
         holder = vc
         Presenter.present(vc)
     }
@@ -942,7 +975,7 @@ struct TextFrameDefaultRow: View {
                     TextStyleDefault.setChoice(.blue, dark: dark)
                     tick += 1
                 }
-                pill(choice == .custom ? "其他（已選）" : "其他…", selected: choice == .custom) {
+                pill(choice == .custom ? (TextTemplates.defaultTemplate.map { "模板：" + $0.name } ?? "其他（已選）") : "其他…", selected: choice == .custom) {
                     TextStyleDefault.presentEditor(dark: dark) { tick += 1 }
                 }
             }
@@ -982,7 +1015,7 @@ struct TextFrameDefaultMenuItems: View {
             Text("沒有框").tag(TextStyleDefault.Choice.none.rawValue)
             Text("藍框").tag(TextStyleDefault.Choice.blue.rawValue)
             if TextStyleDefault.choice(dark: dark) == .custom {
-                Text("其他（卡片樣式選的）").tag(TextStyleDefault.Choice.custom.rawValue)
+                Text(TextTemplates.defaultTemplate.map { "模板：" + $0.name } ?? "其他（卡片樣式選的）").tag(TextStyleDefault.Choice.custom.rawValue)
             }
         } label: {
             Label("框（" + (dark ? "深色紙" : "淺色紙") + "）", systemImage: "rectangle.dashed")

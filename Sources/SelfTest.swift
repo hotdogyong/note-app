@@ -285,6 +285,9 @@ enum SelfTest {
             case "textedge":
                 // v12.16.2：方塊超出頁面右邊要收進來；預設樣式；卡片樣式面板放不下可以滑
                 library.openNotebook = library.addNotebook(in: nil, title: "文字邊界測試")
+            case "templates":
+                // 文字方塊的模板（v12.17.56）
+                library.openNotebook = library.addBoard(in: nil, title: "模板測試白板", width: 100 * 842, height: 100 * 595)
             case "textstyle":
                 // 同上，在一般筆記本裡，而且打開「卡片樣式」面板
                 library.openNotebook = library.addNotebook(in: nil, title: "連線測試")
@@ -641,6 +644,13 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "templates", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                view?.selfTestTemplates { show("文字方塊的模板（v12.17.56）\n" + $0) }
+            }
+            return
+        }
         if scene == "clearall", !view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in

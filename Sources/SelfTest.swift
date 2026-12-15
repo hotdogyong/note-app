@@ -285,6 +285,17 @@ enum SelfTest {
             case "textedge":
                 // v12.16.2：方塊超出頁面右邊要收進來；預設樣式；卡片樣式面板放不下可以滑
                 library.openNotebook = library.addNotebook(in: nil, title: "文字邊界測試")
+            case "templateedit":
+                // 新增模板的畫面（v12.17.56）
+                library.openNotebook = library.addBoard(in: nil, title: "模板測試白板", width: 100 * 842, height: 100 * 595)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    var t = TextTemplate(name: "章節標題", fill: TextBoxStyle.palette[12], fillMode: 1, shape: 1, fontSize: 24, bold: true,
+                                         underlineStyle: 3, underlineRGB: [1.0, 0.85, 0.2])
+                    t.align = 1
+                    let vc = UIHostingController(rootView: TextTemplateEditor(template: t, dark: true, isNew: true) { _ in })
+                    vc.modalPresentationStyle = .formSheet
+                    Presenter.present(vc)
+                }
             case "templates":
                 // 文字方塊的模板（v12.17.56）
                 library.openNotebook = library.addBoard(in: nil, title: "模板測試白板", width: 100 * 842, height: 100 * 595)

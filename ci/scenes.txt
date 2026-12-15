@@ -1,2 +1,2 @@
 board
-templates
+templateedit

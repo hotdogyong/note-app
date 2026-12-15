@@ -11002,7 +11002,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             func pause() async { try? await Task.sleep(nanoseconds: 300_000_000) }
             var lines: [String] = []
             var oks: [Bool] = []
-            func shape() -> String {
+            @MainActor func shape() -> String {
                 self.model.notebook.rows.map { row in
                     row.pages.enumerated().map { i, pg in
                         let n = pg.id == a1 ? "A1" : pg.id == a2 ? "A2" : pg.id == b0 ? "B" : pg.id == b1 ? "B1" : "x"

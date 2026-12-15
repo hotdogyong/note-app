@@ -1811,7 +1811,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
                               options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
             displayW = max(displayW, ceil(shown.width) + 2)
         }
-        let contentW = displayW + ix * 2
+        var contentW = displayW + ix * 2
         var contentH: CGFloat
         let heightKey = "\(box.text.hashValue)|\(box.width)|\(box.fontSize)|\(box.isMarkdown)"
         if greek {
@@ -1853,6 +1853,27 @@ final class TextBoxView: UIView, UITextViewDelegate {
                 let bottom = min(pageHeight, box.y + 900)
                 area = CGRect(x: left, y: top, width: max(right - left, 40), height: max(bottom - top, 40))
             }
+            // v12.17.52（使用者：輸入中點不到框外面的字）：固定寬度的方塊以前輸入時照頁面右邊換行，
+            // 原始字（LaTeX）比框寬就跑到框外、點不到 → 固定寬度照方塊自己的右邊換行
+            var rightInset = (8 + Self.insetX) * s
+            if box.fixedWidth != nil {
+                rightInset = max(rightInset, (area.maxX - box.x) * s - contentW + ix)
+            } else if !box.isMarkdownPage {
+                // 自動寬度：照量寬度用的 maxWidth 換行（框和字一樣寬）
+                rightInset = max(rightInset, (area.maxX - box.x - maxWidth - 2) * s - ix)
+            }
+            textView.textContainerInset = UIEdgeInsets(top: (box.y - area.minY) * s + iy, left: (box.x - area.minX) * s + ix,
+                                                       bottom: iy, right: rightInset)
+            // 框照真的排出來的字（以前照 100% 的字量，畫面上的字寬一點就多一行，最後一行掉到框外）
+            if !box.isMarkdownPage {
+                if textView.bounds.size != CGSize(width: area.width * s, height: area.height * s) {
+                    textView.bounds.size = CGSize(width: area.width * s, height: area.height * s)
+                }
+                textView.layoutManager.ensureLayout(for: textView.textContainer)
+                let used = textView.layoutManager.usedRect(for: textView.textContainer)
+                contentW = max(contentW, ceil(used.maxX) + ix * 2 - textView.textContainer.lineFragmentPadding)
+                contentH = max(contentH, ceil(used.height) + iy * 2)
+            }
             // v12.14.0（使用者：基本上都用鍵盤，手寫的範圍不用那麼大）：淡藍色的書寫區（Pencil 寫了會變成字、手指點了算在方塊裡的範圍）
             // 只留方塊附近一圈；文字本身的排版還是照整塊 area 算（換行的位置不變），只是這個視圖變小了。
             // Markdown 頁那一整頁的方塊照舊（整頁都是打字的地方）
@@ -1866,17 +1887,6 @@ final class TextBoxView: UIView, UITextViewDelegate {
                 if !near.intersection(area).isNull, near.width > 1, near.height > 1 { zone = near.intersection(area) }
             }
             frame = CGRect(x: zone.minX * s, y: zone.minY * s, width: zone.width * s, height: zone.height * s)
-            // v12.17.52（使用者：輸入中點不到框外面的字）：固定寬度的方塊以前輸入時照頁面右邊換行，
-            // 原始字（LaTeX）比框寬就跑到框外、點不到 → 固定寬度照方塊自己的右邊換行
-            var rightInset = (8 + Self.insetX) * s
-            if box.fixedWidth != nil {
-                rightInset = max(rightInset, (area.maxX - box.x) * s - contentW + ix)
-            } else if !box.isMarkdownPage {
-                // 自動寬度：照量寬度用的 maxWidth 換行（框和字一樣寬）
-                rightInset = max(rightInset, (area.maxX - box.x - maxWidth - 2) * s - ix)
-            }
-            textView.textContainerInset = UIEdgeInsets(top: (box.y - area.minY) * s + iy, left: (box.x - area.minX) * s + ix,
-                                                       bottom: iy, right: rightInset)
             contentRect = CGRect(x: (box.x - zone.minX) * s, y: (box.y - zone.minY) * s, width: contentW, height: contentH)
             textView.frame = CGRect(x: (area.minX - zone.minX) * s, y: (area.minY - zone.minY) * s,
                                     width: area.width * s, height: area.height * s)

@@ -4737,8 +4737,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             activate(tv, edit: true)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 let r = tv.selfTestTypedOverflow()
-                lines.append(String(format: "%@：字右邊 %.0f、框右邊 %.0f（字應該 ≤ 框）；最後一個字點得到：%@",
-                                    name, r.text.maxX, r.box.maxX, r.lastHit ? "是" : "否"))
+                lines.append(String(format: "%@：字右邊 %.0f、框右邊 %.0f；字下緣 %.0f、框下緣 %.0f（字都應該 ≤ 框）；最後一個字點得到：%@",
+                                    name, r.text.maxX, r.box.maxX, r.text.maxY, r.box.maxY, r.lastHit ? "是" : "否"))
                 next()
             }
         }

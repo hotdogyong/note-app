@@ -67,7 +67,7 @@ enum SelfTest {
                     _ = BoardTiles.enable(page.id, drawing: drawing)
                 }
                 library.openNotebook = meta
-            case "notebook", "cropside", "editwrap", "sidemove", "clearall":
+            case "notebook", "cropside", "editwrap", "sidemove", "clearall", "inkhit":
                 library.openNotebook = library.addNotebook(in: nil)
             case "collapsed":
                 // 直式、分頁收起來、名稱很長（v12.12.1）：上面那一排要放得下，四宮格和頁數排成一列
@@ -285,6 +285,8 @@ enum SelfTest {
             case "textedge":
                 // v12.16.2：方塊超出頁面右邊要收進來；預設樣式；卡片樣式面板放不下可以滑
                 library.openNotebook = library.addNotebook(in: nil, title: "文字邊界測試")
+            case "inkhitboard":
+                library.openNotebook = library.addBoard(in: nil, title: "筆跡測試白板", width: 100 * 842, height: 100 * 595)
             case "templateedit":
                 // 新增模板的畫面（v12.17.56）
                 library.openNotebook = library.addBoard(in: nil, title: "模板測試白板", width: 100 * 842, height: 100 * 595)
@@ -655,6 +657,28 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "inkhit", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            Task { @MainActor [weak view] in
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                guard let view = view else { return }
+                let a = view.selfTestInkHit(label: "一般筆記本")
+                view.clearAllPages()
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                let b = view.selfTestInkHit(label: "清除所有頁面之後")
+                show("筆跡寫不寫得進去（v12.17.58）\n" + a + "\n" + b)
+            }
+            return
+        }
+        if scene == "inkhitboard", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            Task { @MainActor [weak view] in
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard let view = view else { return }
+                show("筆跡寫不寫得進去（v12.17.58）\n" + view.selfTestInkHit(label: "白板"))
+            }
+            return
+        }
         if scene == "templates", view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in

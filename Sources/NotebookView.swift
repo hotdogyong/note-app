@@ -11369,6 +11369,64 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         refocus()
     }
 
+    /// 場景 inkhit、inkhitboard（v12.17.58，使用者：筆跡寫不出來）：畫面中間（和四個角附近）Pencil 落下時最上面是誰、畫布的狀態、
+    /// 假裝寫一筆有沒有進資料。筆記本另外做一次「清除所有頁面」再查
+    func selfTestInkHit(label: String) -> String {
+        guard let win = window else { return label + "：沒有 window" }
+        let pv: NotePageView? = boardPV ?? pageViews.values.min(by: {
+            abs($0.convert($0.bounds, to: self).midY - bounds.midY) < abs($1.convert($1.bounds, to: self).midY - bounds.midY)
+        })
+        guard let pv = pv else { return label + "：沒有頁面" }
+        let c = pv.canvas
+        var out = [label + String(format: "：readOnly %@、畫布 hidden %@、alpha %.2f、觸控 %@、筆劃手勢 %@、policy %ld、在畫面上 %@",
+                                  readOnly ? "是" : "否", c.isHidden ? "是" : "否", c.alpha, c.isUserInteractionEnabled ? "開" : "關",
+                                  c.drawingGestureRecognizer.isEnabled ? "開" : "關", c.drawingPolicy.rawValue,
+                                  c.window == nil ? "否" : "是")]
+        let visible = pv.convert(pv.bounds, to: self).intersection(bounds)
+        let pts = [CGPoint(x: visible.midX, y: visible.midY),
+                   CGPoint(x: visible.minX + 120, y: visible.minY + 160),
+                   CGPoint(x: visible.maxX - 160, y: visible.maxY - 200)]
+        for (i, p) in pts.enumerated() {
+            let wp = convert(p, to: win)
+            let hit = win.hitTest(wp, with: nil)
+            var chain: [String] = []
+            var v = hit
+            var onCanvas = false
+            while let x = v, chain.count < 4 {
+                if x === c { onCanvas = true }
+                chain.append(String(describing: type(of: x)))
+                v = x.superview
+            }
+            var u = hit
+            while let x = u { if x === c { onCanvas = true }; u = x.superview }
+            out.append("點 \(i + 1)：" + (onCanvas ? "✅ 畫布" : "❌ 被擋：") + (onCanvas ? "" : chain.joined(separator: " < ")))
+        }
+        // 擋在上面、會收 Pencil 的手勢
+        var blockers: [String] = []
+        var v: UIView? = c
+        while let x = v {
+            for g in x.gestureRecognizers ?? [] where g.isEnabled && g !== c.drawingGestureRecognizer {
+                let pencil = g.allowedTouchTypes.contains(NSNumber(value: UITouch.TouchType.pencil.rawValue))
+                if pencil, g.cancelsTouchesInView, !(g is UIPanGestureRecognizer && (x is UIScrollView)) {
+                    blockers.append(String(describing: type(of: g)) + "@" + String(describing: type(of: x)))
+                }
+            }
+            v = x.superview
+        }
+        out.append("路上會收 Pencil 的手勢：" + (blockers.isEmpty ? "沒有" : blockers.prefix(8).joined(separator: "、")))
+        // 假裝寫一筆
+        let before = c.drawing.strokes.count
+        let stroke = BoardTileCheck.makeStrokes(count: 1, markers: 0, origin: CGPoint(x: 100, y: 140), spread: CGSize(width: 200, height: 100))
+        pv.canvasViewDidBeginUsingTool(c)
+        var d = c.drawing
+        d.strokes.append(contentsOf: stroke)
+        c.drawing = d
+        pv.canvasViewDidEndUsingTool(c)
+        Store.finishPendingSaves()
+        out.append("假裝寫一筆：畫布 \(before) → \(c.drawing.strokes.count)、檔案 \(Store.loadDrawing(pv.page.id).strokes.count)")
+        return out.joined(separator: "\n")
+    }
+
     /// 場景 clearall：3 列（含旁頁、文字方塊、大綱、書籤）→ 清除 → 只剩一張空白頁、歷史版本多一份 → 上一步回來
     func selfTestClearAll(done: @escaping @MainActor (String) -> Void) {
         let spec = model.notebook.rows[0].pages[0].spec

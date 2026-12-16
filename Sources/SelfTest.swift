@@ -666,7 +666,10 @@ enum SelfTest {
                 view.clearAllPages()
                 try? await Task.sleep(nanoseconds: 800_000_000)
                 let b = view.selfTestInkHit(label: "清除所有頁面之後")
-                show("筆跡寫不寫得進去（v12.17.58）\n" + a + "\n" + b)
+                let diag = InkDebug.report(clear: false)
+                let ev = (diag["events"] as? [String] ?? []).suffix(4).joined(separator: "\n")
+                let cv = (diag["canvases"] as? [[String: Any]])?.count ?? -1
+                show("筆跡寫不寫得進去（v12.17.58）\n" + a + "\n" + b + "\n/debug/ink：畫布 \(cv) 個，最後幾筆紀錄：\n" + ev)
             }
             return
         }

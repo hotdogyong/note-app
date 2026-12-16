@@ -1470,6 +1470,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     private var pdfRenderToken: UUID?
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+        InkDebug.log("畫布：開始寫（\(InkDebug.toolName(canvasView.tool))、\(canvasView.drawing.strokes.count) 筆）")
         host?.pencilActivity(down: true)               // 手掌防誤觸（v12.16.2）
         host?.dismissShapeEditor()                     // 開始寫下一筆：結束調整
         host?.endTextSelection()
@@ -1491,6 +1492,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
+        InkDebug.log("畫布：寫完（\(canvasView.drawing.strokes.count) 筆）")
         host?.pencilActivity(down: false)
         let usedMarker = (canvasView.tool as? PKInkingTool).map { isHighlighterInk($0.inkType, $0.color) } ?? false
         toolActive = false
@@ -1544,6 +1546,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
+        if !silent { InkDebug.log("畫布：筆跡變了（\(canvasView.drawing.strokes.count) 筆）") }
         if toolActive && !silent { host?.pencilActivity(down: nil) }   // 程式自己改筆跡（白板載入）不算 Pencil 在寫
         if !silent { restoreDroppedStrokes(canvasView) }
         syncOverlay()

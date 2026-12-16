@@ -11369,20 +11369,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         refocus()
     }
 
-    /// 筆跡診斷（v12.17.58，GET /debug/ink）：畫面上每頁畫布的狀態
-    func inkDebugState() -> [[String: Any]] {
-        pageViews.values.filter { $0.window != nil }.map { pv in
-            let c = pv.canvas
-            let onScreen = pv.convert(pv.bounds, to: self).intersects(bounds)
-            return ["page": pv.page.id.uuidString, "onScreen": onScreen, "hidden": c.isHidden, "alpha": Double(c.alpha),
-                    "touch": c.isUserInteractionEnabled, "drawingGesture": c.drawingGestureRecognizer.isEnabled,
-                    "policy": c.drawingPolicy.rawValue, "tool": InkDebug.toolName(c.tool), "strokes": c.drawing.strokes.count,
-                    "canvasFrame": RemoteAPI.rectDict(c.frame), "pageBounds": RemoteAPI.rectDict(pv.bounds),
-                    "pageTouch": pv.isUserInteractionEnabled, "readOnly": readOnly,
-                    "overviewMode": overviewPencil.isEnabled, "zoom": Double(outer.zoomScale)] as [String: Any]
-        }
-    }
-
     /// 場景 inkhit、inkhitboard（v12.17.58，使用者：筆跡寫不出來）：畫面中間（和四個角附近）Pencil 落下時最上面是誰、畫布的狀態、
     /// 假裝寫一筆有沒有進資料。筆記本另外做一次「清除所有頁面」再查
     func selfTestInkHit(label: String) -> String {

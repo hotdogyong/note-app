@@ -130,7 +130,7 @@
 
 ## 7. 目前狀態（2026-12-15）
 
-- **v12.17.58、v12.17.59（診斷版，安裝檔在 `../安裝檔/`）**：使用者更新 iPadOS 27.3 後說筆跡寫不出來 → 加 `InkDebug.swift`（window 掛只看不搶的手勢、畫布 touchesBegan、開始寫／寫完，`GET /debug/ink`）和場景 inkhit、inkhitboard。讀到的紀錄：App 完全沒收到 Pencil 觸控；最後是 **Pencil 沒連上 iPad**（使用者自己的問題，不是 App）。以後說寫不出來，先請他確認 Pencil 連線、電量。診斷碼還留著（每次觸控記一行，影響很小）。
+- **v12.17.58、v12.17.59（診斷版，安裝檔在 `../安裝檔/`）**：使用者更新 iPadOS 27.3 後說筆跡寫不出來 → 加 `InkDebug.swift`（window 掛只看不搶的手勢、畫布 touchesBegan、開始寫／寫完，`GET /debug/ink`）和場景 inkhit、inkhitboard。讀到的紀錄：App 完全沒收到 Pencil 觸控；最後是 **Pencil 沒連上 iPad**（使用者自己的問題，不是 App）。以後說寫不出來，先請他確認 Pencil 連線、電量。v12.17.60 已拿掉診斷碼（使用者要求；場景 inkhit、inkhitboard 留著）。
 - **v12.17.57 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.57.ipa`**：
   - 預設模板也用在拉出來（`newLinkedBox`，不再照來源的樣子）、圓盤貼上（`pasteNewText`；Markdown 方塊的畫記回預設）、語音一句一個方塊、圖上的字變方塊（`applyDefaultTemplate`）。
   - 使用者：編輯時下面的字不見、字多的方塊不顯示 → 白板上輸入中的打字區（`TextBoxView.relayout` 的 area）以前只到方塊上緣往下 900 點，長方塊超過的字輸入時被切掉（看著下半段點進去就整塊像不見）；現在照字需要的高度＋400 點。**「字多不顯示」推測是同一個原因，沒能在實機確認**；使用者白板上的長方塊匯出圖正常。

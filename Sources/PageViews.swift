@@ -204,12 +204,6 @@ final class NoteCanvas: PKCanvasView {
 
     override var undoManager: UndoManager? { Self.ignoredUndo }
 
-    // 筆跡診斷（v12.17.59）：畫布自己收到的觸控
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        InkDebug.log("畫布收到觸控：type " + touches.map { "\($0.type.rawValue)" }.joined(separator: ","))
-        super.touchesBegan(touches, with: event)
-    }
-
     // PencilKit 自己的選單（插入空間、全選、貼上…）一律不要
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { false }
 
@@ -224,6 +218,7 @@ final class NoteCanvas: PKCanvasView {
 
     // 畫布只需要 Pencil：手指的觸碰不交給 PencilKit（它的選單是手指點出來的）
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        InkDebug.log("畫布收到觸控：type " + touches.map { "\($0.type.rawValue)" }.joined(separator: ","))   // 筆跡診斷（v12.17.59）
         stripSystemMenus()
         let pencil = touches.filter { $0.type == .pencil }
         if !pencil.isEmpty { super.touchesBegan(pencil, with: event) }
@@ -252,6 +247,7 @@ final class NoteCanvas: PKCanvasView {
 
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         if g !== drawingGestureRecognizer, g is UITapGestureRecognizer || g is UILongPressGestureRecognizer {
+            InkDebug.log("畫布擋掉手勢 " + InkDebug.name(g))
             return false
         }
         return super.gestureRecognizerShouldBegin(g)

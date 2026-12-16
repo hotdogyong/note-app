@@ -11377,7 +11377,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return ["page": pv.page.id.uuidString, "onScreen": onScreen, "hidden": c.isHidden, "alpha": Double(c.alpha),
                     "touch": c.isUserInteractionEnabled, "drawingGesture": c.drawingGestureRecognizer.isEnabled,
                     "policy": c.drawingPolicy.rawValue, "tool": InkDebug.toolName(c.tool), "strokes": c.drawing.strokes.count,
-                    "canvasFrame": RemoteAccess.rectDict(c.frame), "pageBounds": RemoteAccess.rectDict(pv.bounds),
+                    "canvasFrame": RemoteAPI.rectDict(c.frame), "pageBounds": RemoteAPI.rectDict(pv.bounds),
                     "pageTouch": pv.isUserInteractionEnabled, "readOnly": readOnly,
                     "overviewMode": overviewPencil.isEnabled, "zoom": Double(outer.zoomScale)] as [String: Any]
         }

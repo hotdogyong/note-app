@@ -35,7 +35,7 @@ enum InkDebug {
 
     static func report(clear: Bool) -> [String: Any] {
         var d: [String: Any] = ["system": UIDevice.current.systemVersion, "events": events]
-        if let view = RemoteAccess.frontView() { d["canvases"] = view.inkDebugState() }
+        if let view = RemoteAPI.frontView() { d["canvases"] = view.inkDebugState() }
         if clear { events.removeAll() }
         return d
     }

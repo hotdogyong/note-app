@@ -204,6 +204,12 @@ final class NoteCanvas: PKCanvasView {
 
     override var undoManager: UndoManager? { Self.ignoredUndo }
 
+    // 筆跡診斷（v12.17.59）：畫布自己收到的觸控
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        InkDebug.log("畫布收到觸控：type " + touches.map { "\($0.type.rawValue)" }.joined(separator: ","))
+        super.touchesBegan(touches, with: event)
+    }
+
     // PencilKit 自己的選單（插入空間、全選、貼上…）一律不要
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { false }
 

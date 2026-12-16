@@ -23,18 +23,20 @@ enum InkDebug {
         guard !installed else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-            guard let win = windows.first(where: \.isKeyWindow) ?? windows.first else {
+            guard !windows.isEmpty else {
                 install()
                 return
             }
             installed = true
-            win.addGestureRecognizer(InkProbe())
-            log("診斷已掛上（\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)）")
+            for win in windows { win.addGestureRecognizer(InkProbe()) }
+            log("診斷已掛上（\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)）；window \(windows.count) 個："
+                + windows.map { name($0) + ($0.isKeyWindow ? "(key)" : "") + ($0.isHidden ? "(藏)" : "") }.joined(separator: "、"))
         }
     }
 
     static func report(clear: Bool) -> [String: Any] {
-        var d: [String: Any] = ["system": UIDevice.current.systemVersion, "events": events]
+        var d: [String: Any] = ["system": UIDevice.current.systemVersion, "events": events,
+                                "prefersPencilOnlyDrawing": UIPencilInteraction.prefersPencilOnlyDrawing]
         if let view = RemoteAPI.frontView() { d["canvases"] = view.inkDebugState() }
         if clear { events.removeAll() }
         return d
@@ -69,8 +71,11 @@ final class InkProbe: UIGestureRecognizer, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        for t in touches where t.type == .pencil {
+        for t in touches {
             guard let win = view as? UIWindow else { continue }
+            InkDebug.log(String(format: "觸控下：type %ld（0 手指、2 Pencil）、半徑 %.1f、壓力 %.2f／%.2f、高度角 %.2f",
+                                t.type.rawValue, t.majorRadius, t.force, t.maximumPossibleForce, t.altitudeAngle))
+            guard t.type == .pencil || t.majorRadius < 3 else { continue }
             let p = t.location(in: win)
             var chain: [String] = []
             var v = win.hitTest(p, with: event)
@@ -104,12 +109,12 @@ final class InkProbe: UIGestureRecognizer, UIGestureRecognizerDelegate {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        if touches.contains(where: { $0.type == .pencil }) { InkDebug.log("Pencil 放開") }
+        InkDebug.log("觸控放開（type " + touches.map { "\($0.type.rawValue)" }.joined(separator: ",") + "）")
         state = .failed
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        if touches.contains(where: { $0.type == .pencil }) { InkDebug.log("Pencil 觸控被取消（被系統或別的手勢搶走）") }
+        InkDebug.log("觸控被取消（type " + touches.map { "\($0.type.rawValue)" }.joined(separator: ",") + "；被系統或別的手勢搶走）")
         state = .failed
     }
 

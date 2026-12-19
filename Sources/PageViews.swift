@@ -368,6 +368,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     private var boardFrames: [BoardFrame] = []
     private var boardPins: [BoardPin] = []
     private(set) var selectedFrameID: UUID?
+    private(set) var editingFrameID: UUID?             // 「編輯裡面」中的區塊（v12.17.63）
     private var hiddenMarks = Set<UUID>()              // 拖曳區塊時暫時藏起來的
 
     /// 依資料更新區塊、圖釘（新增、更新、移除）
@@ -396,6 +397,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 frameTitles[f.id] = title
             }
             frameBodies[f.id]?.colorIndex = f.color
+            frameBodies[f.id]?.fillColor = f.fillUIColor
             frameBodies[f.id]?.collapsed = f.isCollapsed
             frameTitles[f.id]?.configure(name: f.name, color: f.color, locked: f.isLocked, collapsed: f.isCollapsed)
         }
@@ -435,6 +437,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             if let view = frameBodies[f.id] {
                 view.frame = body
                 view.selected = f.id == selectedFrameID
+                view.editing = f.id == editingFrameID
                 view.isHidden = hiddenMarks.contains(f.id)
             }
             if let title = frameTitles[f.id] {
@@ -471,6 +474,11 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     func setSelectedFrame(_ id: UUID?) {
         selectedFrameID = id
+        layoutBoardMarks()
+    }
+
+    func setEditingFrame(_ id: UUID?) {
+        editingFrameID = id
         layoutBoardMarks()
     }
 

@@ -1600,7 +1600,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 那個方向已經是這一列的最後一頁（v12.2）：停久一點（1.2 秒）就新增一張旁頁，再捲過去
         var side = 0
         var adds = false
-        if speed == 0, !isBoard, let pv = edgeDragTarget?.pageView, let rv = pv.superview as? PageRowView {
+        if speed == 0, isBoard, frameScroller != nil {          // 拖區塊（v12.17.63）：白板左右邊緣也捲
+            if p.x < 44 { side = -1 } else if p.x > bounds.width - 44 { side = 1 }
+        } else if speed == 0, !isBoard, let pv = edgeDragTarget?.pageView, let rv = pv.superview as? PageRowView {
             if p.x < 44 {
                 side = -1
             } else if p.x > bounds.width - 44 {
@@ -1777,7 +1779,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 正在拖到畫面邊緣的東西：選取框，或選取中的圖片（v12.16.2）
-    private var edgeDragTarget: EdgeDragging? { shapeEditor ?? imageEditor }
+    private var edgeDragTarget: EdgeDragging? { shapeEditor ?? imageEditor ?? frameScroller }
 
     /// 選取中的圖片拖到另一頁（上下、左右的旁頁）放開：搬過去，位置、大小照兩頁的比例換算（v12.16.2）
     func transferImage(_ moved: ImageBox) -> Bool {
@@ -1917,11 +1919,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // 手指點一下：點到筆跡就選取，點到空白就退出編輯
     // 手指點一下：點到文字方塊就選取它；其他地方收起選取框和文字方塊（選取筆跡要長按或用套索）
     @objc private func handleSingleTap(_ g: UITapGestureRecognizer) {
+        singleTap(at: g.location(in: self))
+    }
+
+    /// 手指點一下（自動測試也直接呼叫這裡）
+    func singleTap(at p: CGPoint) {
         // 告訴其他開著的畫面（白板 ↔ 浮動視窗）：點了這裡，它們選取中的東西要結束（v12.15.2：視窗裡的空文字方塊點白板不會消失）
         NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
         hidePasteButton()
         if imageTextSel != nil { clearImageTextSelection(); return }   // 圖上選字中：點別的地方＝取消
-        let p = g.location(in: self)
         if textSelectMode { return }                           // 選取文字中（v12.15.11）：點擊交給 PDF 的文字
         if cropMode {
             if let r = cropRectView, r.insetBy(dx: -12, dy: -12).contains(p) { return }
@@ -1937,7 +1943,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             showMessage("rectangle.dashed", "取消新區塊")
             return
         }
-        if isBoard, boardPercent <= 0.3, let id = frameAt(p) {   // 縮到 30% 以下：點區塊裡面＝選取它（再點一次取消）
+        // 「編輯裡面」中點到那個區塊外面＝結束（v12.17.63；跑出邊界的東西拉回區塊裡）
+        if let e = editingFrameID, !frameContains(e, p) {
+            finishFrameEditing()
+        }
+        // v12.17.63（使用者選：區塊設好之後裡面的東西通常不動）：點區塊裡任何地方（包括裡面的字、圖）＝選取整個區塊（再點一次取消）；
+        // 要改裡面的東西按區塊工具列的「編輯裡面」。以前只有縮到 30% 以下才這樣
+        if isBoard, !readOnly, let id = frameAt(p), id != editingFrameID, !tapKeepsCurrentSelection(at: p) {
             hidePinBar()
             if selectedFrameID == id { deselectFrame() } else { selectFrame(id) }
             return
@@ -2144,6 +2156,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if textSelectMode { return }                           // 選取文字中（v12.15.11）
         NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
         let p = g.location(in: self)
+        // 區塊裡的方塊（v12.17.63）：沒有在「編輯裡面」時點兩下也是選取整個區塊（點兩下空白處照樣新增方塊）
+        if isBoard, let tv = textBox(at: p), tv !== activeText, let id = frameAt(p), id != editingFrameID {
+            hidePinBar()
+            selectFrame(id)
+            return
+        }
         if let tv = textBox(at: p) {
             // 點兩下文字方塊：直接進入輸入，游標放在點的位置
             if tv !== activeText {
@@ -3894,6 +3912,72 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let tv = pv.textViews[b.id] { activate(tv, edit: false) }
         if panel {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.showTextStyle() }
+        }
+    }
+
+    /// 自動測試（frametap 場景，v12.17.63）：點區塊裡的方塊＝選取整個區塊；「編輯裡面」才能選到方塊；
+    /// 結束時超出邊界的方塊拉回來；區塊裡面的顏色（黃、中）
+    func selfTestFrameTap(done: @escaping @MainActor (String) -> Void) {
+        guard let pv = boardPV else { done("沒有白板"); return }
+        let id = pv.page.id
+        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
+        let c = pv.convert(CGPoint(x: bounds.midX, y: bounds.midY), from: self)
+        let center = CGPoint(x: c.x / s, y: c.y / s)
+        let rect = CGRect(x: center.x - 220, y: center.y - 160, width: 440, height: 300)
+        var newFrame = BoardFrame(name: "第二章", x: rect.minX, y: rect.minY, width: rect.width, height: rect.height, color: 0)
+        newFrame.fill = [0.97, 0.78, 0.31]
+        newFrame.fillAlpha = 0.25
+        let frame = newFrame
+        func make(_ text: String, _ x: CGFloat, _ y: CGFloat) -> TextBox {
+            var b = TextBox()
+            b.text = text
+            b.fontSize = 18
+            b.x = x
+            b.y = y
+            b.rgba = [1, 1, 1, 1]
+            b.fill = [0.53, 0.58, 0.95]
+            b.fillMode = 2
+            b.shape = 1
+            return b
+        }
+        let inside = make("區塊裡的方塊", rect.minX + 40, rect.minY + 50)
+        let outside = make("外面的方塊", rect.minX + 40, rect.maxY + 80)
+        model.setTexts(model.texts(of: id) + [inside, outside], pageID: id)
+        pv.syncTexts(model.texts(of: id))
+        setBoardMarks(frames: boardFrames + [frame], pins: boardPins)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard let self else { return }
+            var lines = ["點區塊＝選整個區塊（v12.17.63）"]
+            var oks = 0
+            @MainActor func check(_ ok: Bool, _ text: String) { if ok { oks += 1 }; lines.append((ok ? "✅ " : "❌ ") + text) }
+            @MainActor func screen(_ q: CGPoint) -> CGPoint { pv.convert(CGPoint(x: q.x * s, y: q.y * s), to: self) }
+            @MainActor func boxCenter(_ bid: UUID) -> CGPoint {
+                let r = pv.textViews[bid]?.linkRect ?? .zero
+                return screen(CGPoint(x: r.midX, y: r.midY))
+            }
+            self.singleTap(at: boxCenter(inside.id))
+            check(self.selectedFrameID == frame.id && self.activeText == nil, "點區塊裡的方塊 → 選到整個區塊")
+            self.singleTap(at: boxCenter(outside.id))
+            check(self.selectedFrameID == nil && self.activeText?.box.id == outside.id, "點區塊外的方塊 → 照舊選方塊")
+            self.endTextSelection()
+            self.singleTap(at: screen(CGPoint(x: rect.maxX - 30, y: rect.maxY - 30)))
+            check(self.selectedFrameID == frame.id, "點區塊裡的空白 → 選到區塊")
+            self.startFrameEditing()
+            self.singleTap(at: boxCenter(inside.id))
+            check(self.activeText?.box.id == inside.id && self.editingFrameID == frame.id, "按「編輯裡面」後點方塊 → 選到方塊")
+            // 假裝把方塊往右拖到一半超出邊界
+            self.endTextSelection()
+            var texts = self.model.texts(of: id)
+            if let i = texts.firstIndex(where: { $0.id == inside.id }) { texts[i].x = rect.maxX - 60 }
+            self.setTextsRecorded(texts, pageID: id)
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            self.singleTap(at: screen(CGPoint(x: rect.maxX + 300, y: rect.minY - 200)))
+            let r = pv.textViews[inside.id]?.linkRect ?? .zero
+            check(self.editingFrameID == nil && rect.contains(r), "點區塊外面結束 → 超出的方塊拉回裡面（右緣 \(Int(r.maxX)) ≤ \(Int(rect.maxX))）")
+            lines.insert("\(oks)／5 通過；區塊底色應該是淡黃色", at: 1)
+            self.selectFrame(frame.id)
+            done(lines.joined(separator: "\n"))
         }
     }
 
@@ -8882,6 +8966,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 點區塊的標題：選取（出現工具列和右下角的把手）
     func selectFrame(_ id: UUID) {
         if readOnly { return }
+        if editingFrameID != nil { finishFrameEditing() }
         hidePinBar()
         endTextSelection()
         dismissShapeEditor()
@@ -8923,7 +9008,33 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 self?.recolorSelectedFrame(i)
             })
         }
-        color.menu = UIMenu(title: "顏色", children: colorActions)
+        // 裡面的顏色（v12.17.63）
+        var fillActions: [UIMenuElement] = [
+            UIAction(title: "預設（外框色淡淡的）", image: UIImage(systemName: "circle.dashed")) { [weak self] _ in
+                self?.refillSelectedFrame { $0.fill = nil; $0.fillAlpha = nil }
+            },
+            UIAction(title: "沒有底色", image: UIImage(systemName: "circle.slash")) { [weak self] _ in
+                self?.refillSelectedFrame { $0.fillAlpha = 0 }
+            }
+        ]
+        for (k, rgb) in TextBoxStyle.palette.compactMap({ $0 }).enumerated() {
+            let swatch = UIImage(systemName: "circle.fill")?.withTintColor(TextBoxStyle.color(rgb), renderingMode: .alwaysOriginal)
+            let name = k < BoardFrame.fillNames.count ? BoardFrame.fillNames[k] : "顏色 \(k + 1)"
+            fillActions.append(UIAction(title: name, image: swatch) { [weak self] _ in
+                self?.refillSelectedFrame { f in
+                    f.fill = rgb
+                    if f.fillAlpha == 0 { f.fillAlpha = nil }
+                }
+            })
+        }
+        let levels: [UIMenuElement] = BoardFrame.fillLevels.map { level in
+            UIAction(title: level.name) { [weak self] _ in self?.refillSelectedFrame { $0.fillAlpha = level.alpha } }
+        }
+        color.menu = UIMenu(title: "顏色", children: [
+            UIMenu(title: "外框", image: UIImage(systemName: "square"), children: colorActions),
+            UIMenu(title: "裡面", image: UIImage(systemName: "square.fill"), children: fillActions),
+            UIMenu(title: "裡面的深淺", image: UIImage(systemName: "circle.lefthalf.filled"), children: levels)
+        ])
         let fit = make("arrow.up.left.and.arrow.down.right")
         fit.addAction(UIAction { [weak self] _ in
             if let id = self?.selectedFrameID { self?.jumpToFrame(id) }
@@ -8932,6 +9043,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         frameCollapseButton.addAction(UIAction { [weak self] _ in self?.toggleCollapseSelectedFrame() }, for: .touchUpInside)
         frameLockButton = make("lock.open")
         frameLockButton.addAction(UIAction { [weak self] _ in self?.toggleLockSelectedFrame() }, for: .touchUpInside)
+        let editInside = make("hand.point.up.left")             // 編輯裡面（v12.17.63）
+        editInside.addAction(UIAction { [weak self] _ in self?.startFrameEditing() }, for: .touchUpInside)
         let more = make("ellipsis.circle")
         more.showsMenuAsPrimaryAction = true
         more.menu = UIMenu(children: [
@@ -8957,7 +9070,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 self?.deleteSelectedFrame(withContent: true)
             }
         ])
-        let buttons = [rename, color, fit, frameCollapseButton, frameLockButton, more, frameDeleteButton]
+        let buttons = [rename, color, editInside, fit, frameCollapseButton, frameLockButton, more, frameDeleteButton]
         for (i, b) in buttons.enumerated() {
             b.frame = CGRect(x: CGFloat(i) * 50 + 6, y: 2, width: 50, height: 44)
             if i > 0 {
@@ -9265,6 +9378,95 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    private func refillSelectedFrame(_ change: (inout BoardFrame) -> Void) {
+        guard let id = selectedFrameID else { return }
+        var frames = boardFrames
+        guard let i = frames.firstIndex(where: { $0.id == id }) else { return }
+        change(&frames[i])
+        setBoardMarks(frames: frames, pins: boardPins)
+    }
+
+    // MARK: 區塊「編輯裡面」（v12.17.63）
+    // 平常點區塊裡任何地方都是選取整個區塊；按工具列的手指鈕才能點、拖裡面的東西。點區塊外面結束：
+    // 這段時間動過、新加的東西，沒整個拉出去但超出邊界的，拉回區塊裡（整個拉出去的當作拿出來，不動）
+
+    private(set) var editingFrameID: UUID?
+    private var editingBefore: (texts: [TextBox], images: [ImageBox])?
+
+    func startFrameEditing() {
+        guard let id = selectedFrameID, let pv = boardPV else { return }
+        deselectFrame()
+        editingFrameID = id
+        editingBefore = (model.texts(of: pv.page.id), model.images(of: pv.page.id))
+        pv.setEditingFrame(id)
+        showMessage("hand.point.up.left", "可以點、拖區塊裡的東西了（點區塊外面結束）")
+    }
+
+    /// 結束「編輯裡面」；回傳拉回區塊裡幾個（自動測試用）
+    @discardableResult
+    func finishFrameEditing() -> Int {
+        guard let id = editingFrameID, let pv = boardPV else { return 0 }
+        editingFrameID = nil
+        pv.setEditingFrame(nil)
+        let before = editingBefore
+        editingBefore = nil
+        endTextSelection()
+        endImageSelection()
+        guard let f = boardFrames.first(where: { $0.id == id }), !f.isCollapsed, let before else { return 0 }
+        let r = f.rect
+        let oldTexts = Dictionary(before.texts.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let oldImages = Dictionary(before.images.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        func pulled(_ rect: CGRect) -> CGPoint? {
+            guard rect.intersects(r), !r.contains(rect) else { return nil }      // 整個在裡面、整個在外面：不動
+            var dx: CGFloat = 0
+            var dy: CGFloat = 0
+            if rect.width > r.width - 8 { dx = r.minX + 4 - rect.minX }
+            else if rect.minX < r.minX + 4 { dx = r.minX + 4 - rect.minX }
+            else if rect.maxX > r.maxX - 4 { dx = r.maxX - 4 - rect.maxX }
+            if rect.height > r.height - 8 { dy = r.minY + 4 - rect.minY }
+            else if rect.minY < r.minY + 4 { dy = r.minY + 4 - rect.minY }
+            else if rect.maxY > r.maxY - 4 { dy = r.maxY - 4 - rect.maxY }
+            return dx == 0 && dy == 0 ? nil : CGPoint(x: dx, y: dy)
+        }
+        var count = 0
+        var texts = model.texts(of: pv.page.id)
+        for i in texts.indices where oldTexts[texts[i].id] != texts[i] {
+            let rect = pv.textViews[texts[i].id]?.linkRect ?? CGRect(x: texts[i].x, y: texts[i].y, width: 40, height: 20)
+            if let d = pulled(rect) {
+                texts[i].x += d.x
+                texts[i].y += d.y
+                count += 1
+            }
+        }
+        var images = model.images(of: pv.page.id)
+        for i in images.indices where oldImages[images[i].id] != images[i] && images[i].file != ImageBox.groupProxyFile {
+            if let d = pulled(SelectionEditorView.imageBounds(of: images[i])) {
+                images[i].x += d.x
+                images[i].y += d.y
+                count += 1
+            }
+        }
+        guard count > 0 else { return 0 }
+        history.beginUndoGrouping()
+        setTextsRecorded(texts, pageID: pv.page.id)
+        setImagesRecorded(images, pageID: pv.page.id)
+        history.endUndoGrouping()
+        showMessage("rectangle.inset.filled", "\(count) 個超出邊界的東西拉回區塊裡了")
+        return count
+    }
+
+    private func frameContains(_ id: UUID, _ p: CGPoint) -> Bool {
+        guard let f = boardFrames.first(where: { $0.id == id }), let q = boardPoint(p) else { return false }
+        return f.rect.contains(q)
+    }
+
+    /// 點的地方是目前選取中的文字方塊、圖片：照舊交給它們（例如剛點兩下新增、正在打字的方塊）
+    private func tapKeepsCurrentSelection(at p: CGPoint) -> Bool {
+        if let tv = activeText, textBox(at: p) === tv { return true }
+        if let editor = imageEditor, let hit = imageHit(at: p), hit.1.id == editor.box.id { return true }
+        return false
+    }
+
     private func recolorSelectedFrame(_ color: Int) {
         guard let id = selectedFrameID else { return }
         var frames = boardFrames
@@ -9358,6 +9560,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var shotOrigin: CGPoint
     }
     private var frameDrag: FrameDrag?
+    private var frameScroller: FrameDragScroller?         // 拖區塊到畫面邊緣自動捲動（v12.17.63）
+    private var frameDragFinger = CGPoint.zero             // 手指在這個畫面上的位置（捲動時重新換算到頁面）
+
+    /// 自動捲動後：截圖跟著手指（手指在畫面上沒動，但頁面捲走了）
+    fileprivate func frameDragFollowScroll() {
+        guard let d = frameDrag, let pv = boardPV else { return }
+        let p = pv.convert(frameDragFinger, from: self)
+        d.shot?.frame.origin = CGPoint(x: d.shotOrigin.x + p.x - d.start.x, y: d.shotOrigin.y + p.y - d.start.y)
+    }
 
     func frameTitleDragged(_ id: UUID, gesture g: UILongPressGestureRecognizer) {
         guard !readOnly, let pv = boardPV else { return }
@@ -9382,14 +9593,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             pv.setHiddenMarks(m.frames.union(m.pins))
             if let shot = shot { pv.addSubview(shot) }
             frameDrag = FrameDrag(id: id, start: p, members: m, original: original, shot: shot, shotOrigin: area.origin)
+            frameScroller = FrameDragScroller(host: self, pageView: pv)
+            frameDragFinger = g.location(in: self)
             frameBar.isHidden = true
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case .changed:
             guard let d = frameDrag else { return }
             d.shot?.frame.origin = CGPoint(x: d.shotOrigin.x + p.x - d.start.x, y: d.shotOrigin.y + p.y - d.start.y)
+            frameDragFinger = g.location(in: self)
+            selectionDragged(to: frameDragFinger, box: .null)
         case .ended, .cancelled, .failed:
             guard let d = frameDrag else { return }
             frameDrag = nil
+            stopAutoScroll()
+            frameScroller = nil
             d.shot?.removeFromSuperview()
             for id in d.members.images { pv.imageViews[id]?.isHidden = false }
             for id in d.members.texts { pv.textViews[id]?.isHidden = false }
@@ -13467,6 +13684,20 @@ protocol EdgeDragging: AnyObject {
     func scrolled(by dy: CGFloat)
     func scrolledSideways(by dx: CGFloat)
     func prepareForRelayout()
+}
+
+/// 拖區塊時的自動捲動（v12.17.63）：捲了之後讓截圖跟著手指
+@MainActor
+final class FrameDragScroller: EdgeDragging {
+    private weak var host: NotebookView?
+    weak var pageView: NotePageView?
+    init(host: NotebookView, pageView: NotePageView) {
+        self.host = host
+        self.pageView = pageView
+    }
+    func scrolled(by dy: CGFloat) { host?.frameDragFollowScroll() }
+    func scrolledSideways(by dx: CGFloat) { host?.frameDragFollowScroll() }
+    func prepareForRelayout() {}
 }
 
 // MARK: - 從外面拖進來（v12.17.2，使用者：在 Mac 上用通用控制把 PDF 拖進白板）

@@ -115,6 +115,7 @@
 - v12.17.1 加的（實務上常用）：`batch`（同一頁一次 delete／update／move（ids 或 rect＋dx、dy）／unlink／add／links，一步上一步；**整排移動、大量修改一律用這個**）、`measure`（畫面上量到的實際大小，數學式排好才算 measured）、`addimage`（Mac 上的 PNG／JPEG）、`search`（文字方塊、大綱、名稱）、`open`（iPad 打開某本、跳到某頁某塊，跳前自動插旗）、`ocr`（手寫變文字，數學式常認錯）。連接器 1.1.0 共 16 個工具。Mac 端逾時 45 秒、逾時不重送。
 - v12.17.14 補齊修改（連接器 1.2.0，19 個工具）：PATCH texts／batch update 收 markdown、sticky、folded、url、fixedWidth（數字／false）、branchFolded、fill／fillMode／shape、locked；batch update 的 id 是圖片就改圖（x、y、width 等比例）；batch `group`／`ungroup`（圖片成組）、`updateLinks`（arrow、route、color、dash、側邊）；PATCH／DELETE `/notebooks/{id}/outline/{項}`（改名、parent、page；刪連同底下）；PATCH `/notebooks/{id}/pages/{頁}`（paper、paperColor；白板 pages/1；打開中可復原，`NotebookView.remoteSetPaper`）。GET 的方塊多回 folded、fixedWidth（數字）、url、branchFolded、align、locked；連線多回 arrow、route、color、dash；圖片多回 group、url。
 - 方塊寬度用原始字估：有 LaTeX 的方塊在畫面上框會比排好的式子寬一點，要精準就給 width。
+- v12.17.64 起 x、y、w、h 讀寫都是外框；measure 沒打開也量得到（MathRenderer 排）；read／measure 可只看一塊範圍；連接器 1.7.0。
 
 ## 6. 踩過的雷（改之前先看）
 
@@ -130,6 +131,13 @@
 
 ## 7. 目前狀態（2026-12-15）
 
+- **v12.17.64 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.64.ipa`**（另一個 Claude 對話用白板後的回饋，使用者轉達）：
+  - 座標讀寫一致：寫進去的 x、y 以前當成字的左上角、讀出來是外框 → 有框的方塊差 x−8、y−5。現在寫的 x、y 也是外框（`RemoteAPI.placeOuter`，makeBox 最後、applyChanges 最後才算）；新增 `w`＝外框寬（`setOuterWidth`），`width` 還是字的換行寬度。
+  - 量大小不用打開（`measureBoxes`）：畫面量到的優先（by screen），其他數學式／Markdown 方塊請 MathRenderer 排好再用快取算（by layout），一般字用系統字型（by text）；measure 可給 ids、x/y/w/h、visible=1。加方塊自動往下排前先把數學式排好（下一個不會疊上去），回傳的大小也是真的。
+  - notes_read 可給 x/y/w/h 或 visible 只回那塊的方塊、圖、連線；白板多回 `frames`。
+  - 區塊自動撐大（`grownFrames`，只在 Claude 連線改的時候）：這次改過、新加的方塊中心在區塊裡但超出 → 區塊撐大包住（多 16），跟方塊同一步上一步；回傳 `framesGrown`。
+  - 區塊的讀寫（notes_marks／notes_edit_marks）v12.17.43 就有，那個對話是舊的工具清單（桌面 App 要重開才載入新工具）。
+  - 連接器 1.7.0；場景 `remotefit`（9／9）。
 - **v12.17.63 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.63.ipa`**（使用者：區塊拖到邊緣要能捲；點一下區塊就可移動，裡面的東西通常不動；區塊要有裡面顏色；順便加 Claude 能用的指令）：
   - 點區塊裡任何地方（包括裡面的字、圖）＝選取整個區塊（使用者選的；以前只有縮到 30% 以下才這樣），再點一次取消；選取後按住拖＝連內容一起移動（原本的 frameBodyPress）。點兩下區塊裡的方塊也是選區塊，點兩下空白處照樣新增方塊。正在打字的方塊、選取中的圖片照舊（`tapKeepsCurrentSelection`）。`handleSingleTap` 改成 `singleTap(at:)`（自動測試直接呼叫）。
   - 區塊工具列多一顆手指鈕「編輯裡面」（`startFrameEditing`／`finishFrameEditing`、`editingFrameID`，橘色虛線框）：可以點、拖裡面的東西；點區塊外面或選別的區塊結束，這段時間動過、新加的方塊和圖片沒整個拉出去但超出邊界的拉回裡面（整個拉出去的當作拿出來）。

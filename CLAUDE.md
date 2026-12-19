@@ -130,8 +130,16 @@
 
 ## 7. 目前狀態（2026-12-15）
 
+- **v12.17.63 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.63.ipa`**（使用者：區塊拖到邊緣要能捲；點一下區塊就可移動，裡面的東西通常不動；區塊要有裡面顏色；順便加 Claude 能用的指令）：
+  - 點區塊裡任何地方（包括裡面的字、圖）＝選取整個區塊（使用者選的；以前只有縮到 30% 以下才這樣），再點一次取消；選取後按住拖＝連內容一起移動（原本的 frameBodyPress）。點兩下區塊裡的方塊也是選區塊，點兩下空白處照樣新增方塊。正在打字的方塊、選取中的圖片照舊（`tapKeepsCurrentSelection`）。`handleSingleTap` 改成 `singleTap(at:)`（自動測試直接呼叫）。
+  - 區塊工具列多一顆手指鈕「編輯裡面」（`startFrameEditing`／`finishFrameEditing`、`editingFrameID`，橘色虛線框）：可以點、拖裡面的東西；點區塊外面或選別的區塊結束，這段時間動過、新加的方塊和圖片沒整個拉出去但超出邊界的拉回裡面（整個拉出去的當作拿出來）。
+  - 拖區塊（標題或選取後按住）到畫面邊緣自動捲動：`FrameDragScroller` 當 `edgeDragTarget`，上下走原本的自動捲動、白板左右邊緣也捲；捲動時截圖跟著手指（`frameDragFollowScroll`）。
+  - 裡面的顏色：`BoardFrame.fill`（文字方塊的調色盤）、`fillAlpha`（淡 0.12／中 0.25／深 0.45／實心 0.9；0＝沒有底色；nil＝以前的外框色 0.10）。工具列調色盤分「外框」「裡面」「裡面的深淺」。
+  - Claude 連線（連接器 1.6.0）：區塊 fill、fillLevel、dx／dy（連內容移動，`remoteMoveFrame`）、collapsed、fit（`remoteFrameAction`；這三個要白板打開著）；連線 fromSide／toSide 收 top／right／bottom／left、上右下左；`POST /notebooks/{id}/undo|redo`（times，`remoteUndo`）→ notes_undo、noteapp.py `undo`；`GET /templates` → notes_templates、noteapp.py `templates`；加方塊、改方塊收 `template`（模板名稱）。
+  - 場景 `frametap`（8／9：「選著區塊時點外面的方塊」照舊只取消選取、不會直接選方塊，跟以前一樣，沒改）。
+  - CI：sim.yml 每個 simctl 加時間限制（perl alarm）、記 `progress.txt`、場景那一步 14 分鐘上限。12/19 下午 GitHub 的 xcode-27 機器卡住好幾次（超過 30 分鐘也停不下來，要手動 cancel），不是 App 的問題。
+  - 實機要測：點區塊裡的字選到整個區塊、按住拖、拖到邊緣捲動；編輯裡面、拖出邊界被拉回；裡面顏色和深淺。
 - **v12.17.62 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.62.ipa`**（使用者：補箭頭接不到方塊上面；上一步要能讓箭頭消失）：拉線放手接到哪一邊改成手指離哪條邊最近（`BoxLinkPath.dropSide`；以前照離起點最近的邊中點，扁寬的方塊幾乎都接側邊）；已經有同方向的線、這次接的邊不同 → 改接（不再直接拿掉），邊一樣才拿掉；`toggleLink` 改走 `setLinksRecorded`、`addLinkedText` 登記 `restoreTextsAndLinks`（以前兩個都不能上一步）。場景 `linkdrop`（7／7 通過）。實機要測：拉到方塊上緣接上面、上一步。
-- **下一個（使用者 12/19 提的，等他回答細節）**：區塊拖到畫面邊緣自動捲動；點區塊就進可移動狀態（裡面的東西通常已經不動，要動另外按鈕，注意別跑出區塊）；區塊除了外框顏色還要能選裡面的顏色（像文字方塊）。
 - **v12.17.61 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.61.ipa`**（含 v12.17.60 拿掉筆跡診斷）：使用者 griffiths_claude 白板書下面那個 3520 點寬的 Markdown 方塊（Claude 連線加的，fixedWidth 3520）只剩框、字不顯示（匯出圖也空）→ `MathRenderer` 排版網頁寬 = 寬度×2，拍出來 14080 像素寬，拍照拿到的是空白圖。改成 `renderFactor(width)`＝min(2, 3800／寬度)，拍好 `normalized` 調 scale 讓大小照舊用 `scaleFactor` 換算；快取讀回也照這個 scale；用小倍數排的快取 key 多 `rf…`（舊的空白圖不再用）。場景 `widebox`：舊倍數 2 → 有字像素 0，新做法有字。太寬的方塊放大看會比較糊（3520 點寬約 1.08 倍）。實機要測：那個方塊字出來沒、放大清不清楚。
 - **v12.17.58、v12.17.59（診斷版，安裝檔在 `../安裝檔/`）**：使用者更新 iPadOS 27.3 後說筆跡寫不出來 → 加 `InkDebug.swift`（window 掛只看不搶的手勢、畫布 touchesBegan、開始寫／寫完，`GET /debug/ink`）和場景 inkhit、inkhitboard。讀到的紀錄：App 完全沒收到 Pencil 觸控；最後是 **Pencil 沒連上 iPad**（使用者自己的問題，不是 App）。以後說寫不出來，先請他確認 Pencil 連線、電量。v12.17.60 已拿掉診斷碼（使用者要求；場景 inkhit、inkhitboard 留著）。
 - **v12.17.57 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.57.ipa`**：

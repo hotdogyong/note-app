@@ -205,6 +205,13 @@ enum BoxLinkPath {
     }
 
     /// rect 的四邊裡，中點離 p 最近的那一邊
+    /// 拉線放手時接到哪一邊（v12.17.62，使用者：接不到方塊的上面）：手指離哪一條邊最近就接哪一邊。
+    /// 以前照「離起點最近的邊中點」，又扁又寬的方塊幾乎都接到側邊，想接上面接不到
+    static func dropSide(_ rect: CGRect, at p: CGPoint) -> Int {
+        let d = [abs(p.y - rect.minY), abs(p.x - rect.maxX), abs(p.y - rect.maxY), abs(p.x - rect.minX)]
+        return d.indices.min { d[$0] < d[$1] } ?? 0
+    }
+
     static func nearestSide(_ rect: CGRect, to p: CGPoint) -> Int {
         var best = 0
         var bestDistance = CGFloat.greatestFiniteMagnitude

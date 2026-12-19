@@ -40,6 +40,8 @@ enum SelfTest {
             switch scene {
             case "board":
                 library.openNotebook = library.addBoard(in: nil, title: "測試白板", width: 100 * 842, height: 100 * 595)
+            case "linkdrop":
+                library.openNotebook = library.addBoard(in: nil, title: "拉線測試白板", width: 100 * 842, height: 100 * 595)
             case "widebox":
                 library.openNotebook = library.addBoard(in: nil, title: "寬方塊測試白板", width: 100 * 842, height: 100 * 595)
             case "frame":
@@ -1241,6 +1243,13 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 guard let view = view else { return }
                 show(view.selfTestLinkEdit(tidy: tidy))
+            }
+            return
+        }
+        if scene == "linkdrop", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                view?.selfTestLinkDrop { show($0) }
             }
             return
         }

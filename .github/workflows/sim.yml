@@ -47,25 +47,31 @@ jobs:
           tail -n 5 simbuild.log
 
       - name: Run scenes and take screenshots
+        timeout-minutes: 14             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
         run: |
           set +e
           U="${{ steps.pick.outputs.udid }}"
           APP=simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app
           mkdir -p shots
-          xcrun simctl boot "$U"
-          xcrun simctl bootstatus "$U" -b
-          xcrun simctl install "$U" "$APP"
+          # 每個 simctl 最多等這麼多秒（macOS 沒有 timeout 指令，用 perl 的 alarm）
+          lim() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
+          stamp() { echo "$(date -u +%T) $*" | tee -a shots/progress.txt; }
+          stamp boot; lim 240 xcrun simctl boot "$U"
+          stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
+          stamp install; lim 180 xcrun simctl install "$U" "$APP"
           for scene in $(cat ci/scenes.txt); do
-            xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
+            stamp "scene $scene"
+            lim 30 xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
             # --console-pty：App 印出來的字、Swift 的錯誤訊息都存進 launch.txt（閃退時看得到原因）
             ( xcrun simctl launch --console-pty "$U" com.yuan.noteapp -selftest "$scene" > "shots/$scene.launch.txt" 2>&1 & )
             sleep 20
             case "$scene" in scroll*) sleep 25 ;; bigboard|imageboard) sleep 60 ;; imagetext) sleep 30 ;; esac      # 716 頁的捲動量測要比較久（v12.17.37）
-            xcrun simctl io "$U" screenshot "shots/$scene.png"
+            lim 60 xcrun simctl io "$U" screenshot "shots/$scene.png"
             sips -s format jpeg -s formatOptions 70 -Z 1600 "shots/$scene.png" --out "shots/$scene.jpg" >/dev/null 2>&1 && rm -f "shots/$scene.png"
           done
           # 當掉的報告（App 閃退時看是哪一行）
-          xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
+          stamp done
+          lim 30 xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
           sleep 2
           for f in shots/*.launch.txt; do tail -c 20000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
           find ~/Library/Logs/DiagnosticReports -name '*.ips' -mmin -60 2>/dev/null | while read -r f; do

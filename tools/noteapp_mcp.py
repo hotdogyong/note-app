@@ -19,19 +19,20 @@ sys.dont_write_bytecode = True
 import noteapp  # noqa: E402
 
 SERVER_NAME = "noteapp"
-SERVER_VERSION = "1.6.0"
+SERVER_VERSION = "1.7.0"
 
 INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體（自己做的 App，用來準備研究所考試：物理、線性代數、工程數學）。
 條件：iPad 上筆記軟體開在前景、設定裡「讓 Claude 連進來」打開、跟這台 Mac 在同一個網路。連不到時照錯誤訊息請使用者檢查，不要一直重試。
 
 工作方式：
 - 使用者說「我現在看的地方」「這頁」，先用 notes_current 看他開著哪一本、哪一頁、看得到的範圍（visible，頁面座標）。
-- **可以直接改沒打開的筆記本、白板**（用名稱或 id 指定），不用請使用者切過去，也不會打擾他正在看的畫面；只要 iPad 上筆記軟體開在前景就好。沒打開的：改動直接寫進檔案（不能用上一步復原）、notes_measure 量不到（大小是估的），排版用 notes_image 給 x、y、w、h 看那一塊；白板沒給位置時會接在最下面那個方塊下面。
+- **可以直接改沒打開的筆記本、白板**（用名稱或 id 指定），不用請使用者切過去，也不會打擾他正在看的畫面；只要 iPad 上筆記軟體開在前景就好。沒打開的：改動直接寫進檔案（不能用上一步復原）、notes_measure 照樣量得到（排版網頁排好數學式算的），排版用 notes_image 給 x、y、w、h 看那一塊；白板沒給位置時會接在最下面那個方塊下面。
 - 加東西之前先用 notes_read 看那頁已經有哪些文字方塊（x、y、w、h），必要時用 notes_image 看那頁的圖（手寫筆跡只看得到圖）。放在空白的地方，不要蓋到手寫、課本的字、別的方塊。
 - 座標是頁面座標：一般 A4 頁 595×842（左上角是 0,0）；白板是一整張很大的頁面，要放在 notes_current 的 visible 範圍裡。
 - size 是字級，跟 App 工具列上的數字一樣（以 A4 為準，平常 16～24）。數學式用 $...$ 或 $$...$$（KaTeX）。
 - frame：none（沒有框）、blue（淡紫藍圓角框）、default（使用者設的預設）、或 "#RRGGBB"（例如使用者喜歡的天藍 #73B8FF）。
-- 加完之後看回傳的 w、h（measured＝true 是畫面上量到的實際大小，含排好的數學式），或用 notes_image 看一次排版；有疊到就調整。
+- 加完之後看回傳的 w、h（measured＝true 是實際大小，含排好的數學式；沒打開的也量得到），或用 notes_image 看一次排版；有疊到就調整。
+- v12.17.64：**x、y、w、h 讀和寫一律是外框**（有框的方塊外框比字多 8、5；以前寫進去當成字的位置，讀回來差 x−8、y−5，現在不用補）；寫的 width 還是字的換行寬度，要照外框寬給 w。notes_read、notes_measure 可以給 x、y、w、h 或 visible:true 只看一塊（白板整張很大，先用 notes_current 的 visible 或已知的範圍）；notes_measure 不用打開、可給 ids；notes_read 白板也回 frames（區塊）。改過、新加的方塊撐出區塊（中心在區塊裡）時區塊自動撐大，回傳的 framesGrown 會列出來。**不要再用空白行的文字方塊假裝外框，用 notes_edit_marks 加區塊**。
 - 一次動很多個方塊（整排往下移、改一堆字級、刪一批、加一組再連線）一律用 notes_batch，一次完成、使用者按一次上一步就全部還原；不要一個一個呼叫 notes_edit_text。
 - 整區往下挪：notes_batch 的 move 給 rect（範圍裡的方塊和圖片一起動）和 dy。
 - 使用者說「找我寫過的 XX」用 notes_search；要讓使用者看到某個地方用 notes_open（會跳過去，跳之前自動插旗子，使用者可以跳回來）。
@@ -50,9 +51,10 @@ BOX_SCHEMA = {
     "properties": {
         "key": {"type": "string", "description": "自己取的代號，連線 links 用"},
         "text": {"type": "string", "description": "內容；數學式用 $...$"},
-        "x": {"type": "number", "description": "左上角 x（頁面座標）；不給就自動往下排"},
-        "y": {"type": "number"},
-        "width": {"type": "number", "description": "固定寬度（會換行）；不給就照字的長度"},
+        "x": {"type": "number", "description": "外框左上角 x（頁面座標，跟讀出來的 x 一樣）；不給就自動往下排"},
+        "y": {"type": "number", "description": "外框左上角 y（跟讀出來的 y 一樣）"},
+        "width": {"type": "number", "description": "字的換行寬度（固定寬度）；不給就照字的長度"},
+        "w": {"type": "number", "description": "外框的寬（跟讀出來的 w 一樣；有 width 時不看這個）"},
         "size": {"type": "number", "description": "字級（以 A4 為準）"},
         "bold": {"type": "boolean"},
         "underline": {"description": "畫記：true／false，或 single（底線）、thick（粗底線）、double（雙底線）、marker（螢光筆）、none。一般方塊畫整段；Markdown 方塊畫 # ～ ### 標題（不設＝黃色螢光筆）"},
@@ -87,6 +89,16 @@ LINK_SCHEMA = {
 NOTEBOOK = {"type": "string", "description": "筆記本的編號、完整名稱、名稱的一部分（只有一本符合時），或 current（iPad 現在開著的）"}
 PAGE = {"description": "第幾頁（1 開始）、current（畫面上那頁）、last，或頁的 id；白板不用給"}
 
+def region_args(args):
+    """x、y、w、h 四個都給才算範圍；visible＝畫面看得到的那塊"""
+    q = {}
+    if all(args.get(k) is not None for k in ("x", "y", "w", "h")):
+        for k in ("x", "y", "w", "h"): q[k] = args[k]
+    elif args.get("visible"):
+        q["visible"] = 1
+    return q
+
+
 TOOLS = [
     {"name": "notes_list", "description": "列出所有筆記本和白板（編號、名稱、資料夾、有沒有開著）",
      "inputSchema": {"type": "object", "properties": {}}},
@@ -96,7 +108,9 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {
          "notebook": NOTEBOOK,
          "from": {"type": "integer", "description": "從第幾頁"}, "to": {"type": "integer", "description": "到第幾頁"},
-         "texts": {"type": "boolean", "description": "false＝只要頁的資訊、不要方塊內容（大本筆記先看概況用）"}},
+         "texts": {"type": "boolean", "description": "false＝只要頁的資訊、不要方塊內容（大本筆記先看概況用）"},
+         "x": {"type": "number", "description": "只看這塊範圍（頁面座標，跟 y、w、h 一起給）"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"},
+         "visible": {"type": "boolean", "description": "只看 iPad 畫面看得到的那塊（要開著）"},},
          "required": ["notebook"]}},
     {"name": "notes_image", "description": "把一頁（或白板的一塊）畫成圖片回傳，用來看手寫、課本內容、排版",
      "inputSchema": {"type": "object", "properties": {
@@ -124,7 +138,7 @@ TOOLS = [
     {"name": "notes_edit_text", "description": "改一個文字方塊：內容、位置、寬度、字級、顏色、外框、Markdown、便利貼、網址捷徑…（工具列做得到的都可以；改使用者自己寫的之前先問）",
      "inputSchema": {"type": "object", "properties": {
          "notebook": NOTEBOOK, "box": {"type": "string", "description": "方塊的 id"},
-         "text": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"},
+         "text": {"type": "string"}, "x": {"type": "number", "description": "外框左上角"}, "y": {"type": "number", "description": "外框左上角"}, "width": {"type": "number", "description": "字的換行寬度"}, "w": {"type": "number", "description": "外框的寬"},
          "size": {"type": "number"}, "bold": {"type": "boolean"}, "underline": {}, "underlineColor": {"type": "string"},
          "color": {"type": "string"}, "frame": {},
          "markdown": {"type": "boolean", "description": "Markdown 排版開關（有 # 標題、表格時要打開才排得出來）"},
@@ -154,8 +168,8 @@ TOOLS = [
          "delete": {"type": "array", "items": {"type": "string"}, "description": "要刪的方塊 id（使用者同意才刪）"},
          "deleteImages": {"type": "array", "items": {"type": "string"}},
          "update": {"type": "array", "items": {"type": "object", "properties": {
-             "id": {"type": "string"}, "text": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"},
-             "width": {"type": "number"}, "size": {"type": "number"}, "bold": {"type": "boolean"}, "underline": {}, "underlineColor": {"type": "string"},
+             "id": {"type": "string"}, "text": {"type": "string"}, "x": {"type": "number", "description": "外框左上角"}, "y": {"type": "number", "description": "外框左上角"},
+             "width": {"type": "number", "description": "字的換行寬度"}, "w": {"type": "number", "description": "外框的寬"}, "size": {"type": "number"}, "bold": {"type": "boolean"}, "underline": {}, "underlineColor": {"type": "string"},
              "color": {"type": "string"}, "frame": {},
              "markdown": {"type": "boolean", "description": "Markdown 排版開關（有 # 標題、表格時要打開才排得出來）"},
          "sticky": {"type": "boolean", "description": "便利貼開關（關掉會還原原本的外框）"},
@@ -208,8 +222,11 @@ TOOLS = [
          "add": {"type": "array", "items": {"type": "string"}, "description": "要加的行，例如「布洛赫波」或「布洛和波 → 布洛赫波」"},
          "remove": {"type": "array", "items": {"type": "string"}},
          "text": {"type": "string"}, "mathLaTeX": {"type": "boolean"}}}},
-    {"name": "notes_measure", "description": "量這頁每個方塊在畫面上的實際大小（含排好的數學式）。筆記本要開著",
-     "inputSchema": {"type": "object", "properties": {"notebook": NOTEBOOK, "page": PAGE}, "required": ["notebook"]}},
+    {"name": "notes_measure", "description": "量方塊的實際大小（含排好的數學式；不用打開）。白板請給範圍或 ids，不然整張都量",
+     "inputSchema": {"type": "object", "properties": {"notebook": NOTEBOOK, "page": PAGE,
+         "x": {"type": "number", "description": "只看這塊範圍（頁面座標，跟 y、w、h 一起給）"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"},
+         "visible": {"type": "boolean", "description": "只看 iPad 畫面看得到的那塊（要開著）"},
+         "ids": {"type": "array", "items": {"type": "string"}, "description": "只量這幾個方塊"}}, "required": ["notebook"]}},
     {"name": "notes_add_image", "description": "把 Mac 上的一張圖（PNG／JPEG）放進某一頁",
      "inputSchema": {"type": "object", "properties": {
          "notebook": NOTEBOOK, "page": PAGE, "path": {"type": "string", "description": "Mac 上圖片檔的完整路徑"},
@@ -305,6 +322,7 @@ def run_tool(name, args):
         if args.get("from"): q["from"] = args["from"]
         if args.get("to"): q["to"] = args["to"]
         if args.get("texts") is False: q["texts"] = 0
+        q.update(region_args(args))
         return text_result(api("GET", "/notebooks/%s?%s" % (nb(args), urllib.parse.urlencode(q))))
     if name == "notes_image":
         q = pick(args, ["page", "x", "y", "w", "h", "width"])
@@ -362,6 +380,8 @@ def run_tool(name, args):
         return text_result(api("POST", "/notebooks/%s/marks/jump" % nb(args), pick(args, ["pin", "frame"])))
     if name == "notes_measure":
         q = pick(args, ["page"])
+        q.update(region_args(args))
+        if args.get("ids"): q["ids"] = ",".join(args["ids"])
         return text_result(api("GET", "/notebooks/%s/measure?%s" % (nb(args), urllib.parse.urlencode(q))))
     if name == "notes_add_image":
         path = os.path.expanduser(str(args.get("path", "")))

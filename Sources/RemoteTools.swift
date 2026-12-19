@@ -14,22 +14,65 @@ extension RemoteAPI {
 
     /// 改完之後量畫面上的實際大小（等數學式排好；沒開著的筆記本量不到，回空的）
     /// 不另外叫數學式排版（排版一次只能排一個，多叫會拖慢畫面上的）；還沒排好的數學式方塊不算量到
-    static func measuredAfterChange(_ t: Target, page: NotePage) async -> [UUID: CGRect] {
-        guard let view = t.view else { return [:] }
-        try? await Task.sleep(nanoseconds: 500_000_000)         // 等畫面排好
-        return view.remoteMeasured(page.id)                     // 數學式還是原文的不算量到（TextBoxView.mathNotShown）
+    static func measuredAfterChange(_ t: Target, page: NotePage, only ids: Set<UUID>? = nil) async -> [UUID: CGRect] {
+        await measureBoxes(t, page: page, ids: ids).rects
     }
 
-    /// GET /notebooks/{id}/measure?page=：這頁每個方塊畫面上的實際範圍（要開著）
+    /// 量實際大小（v12.17.64：不用打開）：畫面上量到的優先（by＝screen）；其他的數學式、Markdown 方塊請排版網頁
+    /// 排好（跟畫面上同一套，by＝layout）；一般的字用系統字型量（by＝text，跟畫面上的 UITextView 一樣）。
+    /// 排版一次排一個，太多個時超過時間的就不算量到
+    static func measureBoxes(_ t: Target, page: NotePage, ids: Set<UUID>?, timeout: Double = 25) async
+        -> (rects: [UUID: CGRect], by: [UUID: String]) {
+        var rects: [UUID: CGRect] = [:]
+        var by: [UUID: String] = [:]
+        let boxes = (page.texts ?? []).filter { ids?.contains($0.id) ?? true }
+        if let view = t.view {
+            try? await Task.sleep(nanoseconds: 500_000_000)     // 等畫面排好
+            for (id, r) in view.remoteMeasured(page.id) where ids?.contains(id) ?? true {   // 數學式還是原文的不算（mathNotShown）
+                rects[id] = r
+                by[id] = "screen"
+            }
+        }
+        let wrap = textWrapWidth(page.spec)
+        let rest = boxes.filter { rects[$0.id] == nil }
+        let math = rest.filter { !$0.text.isEmpty && MathRenderer.needsRender($0) }
+        if !math.isEmpty { await renderMath(math, wrap: wrap, timeout: min(timeout, 3 + Double(math.count) * 0.8)) }
+        for b in rest {
+            if !b.text.isEmpty && MathRenderer.needsRender(b) {
+                guard MathRenderer.shared.cached(MathRenderer.request(for: b, pageWidth: wrap)) != nil else { continue }
+                by[b.id] = "layout"
+            } else {
+                by[b.id] = "text"
+            }
+            rects[b.id] = PageRenderer.textFrameRect(b, page: page)
+        }
+        return (rects, by)
+    }
+
+    /// GET /notebooks/{id}/measure?page=&x=&y=&w=&h=（或 visible=1、ids=a,b）：方塊的實際範圍（v12.17.64 起不用打開）
     static func measure(_ key: String, query: [String: String]) async throws -> [String: Any] {
         let t = try target(key)
-        guard t.view != nil else { throw RemoteError(400, "這本沒開著，量不到實際大小：先用 open 打開") }
         let loc = try page(query["page"], in: t)
         let page = t.data.rows[loc.row].pages[loc.index]
-        let sizes = await measuredAfterChange(t, page: page)
-        let boxes = (page.texts ?? []).map { boxDict($0, page: page, measured: sizes[$0.id]) }
-        return ["page": loc.row + 1, "pageID": page.id.uuidString, "boxes": boxes,
-                "note": "measured＝false：不在畫面附近（頁還沒載入）或數學式還沒排好，大小是估的；過一兩秒再量一次"]
+        var ids: Set<UUID>? = nil
+        if let list = query["ids"], !list.isEmpty {
+            ids = Set(list.split(separator: ",").compactMap { UUID(uuidString: $0.trimmingCharacters(in: .whitespaces)) })
+        }
+        let region = queryRegion(query, view: t.view, pageID: page.id)
+        if let region = region {
+            let hit = Set((page.texts ?? []).filter { PageRenderer.textFrameRect($0, page: page).intersects(region) }.map { $0.id })
+            ids = ids.map { $0.intersection(hit) } ?? hit
+        }
+        let m = await measureBoxes(t, page: page, ids: ids)
+        let boxes = (page.texts ?? []).filter { ids?.contains($0.id) ?? true }.map { b -> [String: Any] in
+            var d = boxDict(b, page: page, measured: m.rects[b.id])
+            if let w = m.by[b.id] { d["by"] = w }
+            return d
+        }
+        var result: [String: Any] = ["page": loc.row + 1, "pageID": page.id.uuidString, "boxes": boxes,
+                                     "note": "x、y、w、h 是外框；by：screen＝畫面上量的、layout＝排版網頁排好的、text＝系統字型量的；measured＝false 是排版逾時，過幾秒再量一次"]
+        if let region = region { result["region"] = rectDict(region) }
+        return result
     }
 
     // MARK: 批次
@@ -193,10 +236,10 @@ extension RemoteAPI {
         page.texts = texts
         var focus = CGRect.null
         for b in texts where touched.contains(b.id) { focus = focus.union(PageRenderer.textFrameRect(b, page: page)) }
-        commit(&t, row: loc.row, index: loc.index, texts: texts, links: links, images: imagesChanged ? images : nil,
-               focus: focus.isNull ? nil : focus, message: summary.joined(separator: "、"))
+        let grown = commit(&t, row: loc.row, index: loc.index, texts: texts, links: links, images: imagesChanged ? images : nil,
+                           focus: focus.isNull ? nil : focus, message: summary.joined(separator: "、"))
         let saved = t.data.rows[loc.row].pages[loc.index]
-        let sizes = await measuredAfterChange(t, page: saved)
+        let sizes = await measuredAfterChange(t, page: saved, only: touched)
         let keyOf = Dictionary(created.compactMap { k, id in k.map { (id, $0) } }, uniquingKeysWith: { a, _ in a })
         let boxes: [[String: Any]] = (saved.texts ?? []).filter { touched.contains($0.id) }.map { b in
             var d = boxDict(b, page: saved, measured: sizes[b.id])
@@ -204,7 +247,7 @@ extension RemoteAPI {
             return d
         }
         let bottom = (saved.texts ?? []).map { PageRenderer.textFrameRect($0, page: saved).maxY }.max() ?? 0
-        return ["page": loc.row + 1, "pageID": saved.id.uuidString, "done": summary, "boxes": boxes,
+        return ["page": loc.row + 1, "pageID": saved.id.uuidString, "done": summary, "boxes": boxes, "framesGrown": grown,
                 "overflow": bottom > saved.spec.height]
     }
 

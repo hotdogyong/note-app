@@ -40,6 +40,8 @@ enum SelfTest {
             switch scene {
             case "board":
                 library.openNotebook = library.addBoard(in: nil, title: "測試白板", width: 100 * 842, height: 100 * 595)
+            case "widebox":
+                library.openNotebook = library.addBoard(in: nil, title: "寬方塊測試白板", width: 100 * 842, height: 100 * 595)
             case "frame":
                 // 白板＋筆盒選「區塊」工具：看筆盒有沒有多一顆、提示有沒有出來
                 library.openNotebook = library.addBoard(in: nil, title: "測試白板", width: 100 * 842, height: 100 * 595)
@@ -657,6 +659,39 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "widebox", view.model.isBoard, !view.model.embedded, !sceneDone {
+            // v12.17.61（使用者：白板上 3520 點寬的 Markdown 方塊字不顯示）：用舊的倍數和新的倍數各排一次，看拍不拍得出來
+            sceneDone = true
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                let text = "**第 2 章的核心問題｜Griffiths 3rd ed.**\n\n已知位能 $V(x)$ 和初始波函數 $\\Psi(x,0)$，怎麼求出之後任意時刻的 $\\Psi(x,t)$？"
+                @MainActor func one(_ label: String, width: CGFloat, force: CGFloat?, tag: String) async -> String {
+                    MathRenderer.testForceFactor = force
+                    let r = MathRenderer.Request(text: text + tag, width: width, fixed: true, fontSize: 13, color: "#FFFFFF",
+                                                 bold: false, align: "left", markdown: true, underline: "")
+                    let image: UIImage? = await withCheckedContinuation { c in MathRenderer.shared.render(r) { c.resume(returning: $0) } }
+                    MathRenderer.testForceFactor = nil
+                    guard let image, let cg = image.cgImage else { return label + "：拍不出來（nil）" }
+                    // 有沒有字：縮成小圖數不透明的像素
+                    let w = 200, h = max(4, Int(200 * CGFloat(cg.height) / CGFloat(cg.width)))
+                    var px = [UInt8](repeating: 0, count: w * h * 4)
+                    let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                    ctx?.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+                    var ink = 0
+                    for i in stride(from: 3, to: px.count, by: 4) where px[i] > 40 { ink += 1 }
+                    let pt = image.size.width / MathRenderer.scaleFactor
+                    return label + "：\(cg.width)×\(cg.height) 像素、換算 \(Int(pt.rounded())) 點寬、有字的像素 \(ink)"
+                }
+                var lines = ["寬方塊拍不拍得出來（v12.17.61）"]
+                lines.append(await one("520 點（對照）", width: 520, force: nil, tag: ""))
+                lines.append(await one("3520 點 舊倍數 2", width: 3520, force: 2, tag: " "))
+                lines.append(await one("3520 點 新做法", width: 3520, force: nil, tag: "  "))
+                lines.append(await one("4000 點 新做法", width: 4000, force: nil, tag: "   "))
+                show(lines.joined(separator: "\n"))
+            }
+            return
+        }
         if scene == "inkhit", !view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             Task { @MainActor [weak view] in

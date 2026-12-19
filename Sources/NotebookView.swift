@@ -3767,7 +3767,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         switch state {
         case .began, .changed:
             if let target = target {
-                let toSide = BoxLinkPath.nearestSide(target.rect, to: start)
+                let toSide = BoxLinkPath.dropSide(target.rect, at: pp)
                 pv.showLinkPreview(from: start, fromSide: side, to: BoxLinkPath.anchor(target.rect, side: toSide),
                                    toSide: toSide, ghost: nil)
             } else {
@@ -3778,7 +3778,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         case .ended:
             pv.hideLinkPreview()
             if let target = target {
-                toggleLink(from: src, side: side, to: target, on: pv)
+                toggleLink(from: src, side: side, to: target, toSide: BoxLinkPath.dropSide(target.rect, at: pp), on: pv)
                 return
             }
             // 拉得太短（還在點的旁邊）：不算
@@ -3802,21 +3802,24 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         linkDrag(LinkSource(id: box.id, rect: rect, style: nil), side: side, state: state, at: point, on: pv)
     }
 
-    /// 兩個東西之間：沒有線就連起來；已經有線（不管方向）就拿掉
-    private func toggleLink(from src: LinkSource, side: Int, to target: (id: UUID, rect: CGRect), on pv: NotePageView) {
+    /// 兩個東西之間：沒有線就連起來；已經有同方向的線、但這次接的邊不一樣 → 改接到這兩邊（v12.17.62）；
+    /// 接的邊一樣（或方向相反）就拿掉。都登記一步復原（v12.17.62，使用者：上一步要能讓箭頭消失）
+    private func toggleLink(from src: LinkSource, side: Int, to target: (id: UUID, rect: CGRect), toSide: Int, on pv: NotePageView) {
         let id = pv.page.id
         var links = model.links(of: id)
         let a = src.id
         let b = target.id
-        if let i = links.firstIndex(where: { ($0.from == a && $0.to == b) || ($0.from == b && $0.to == a) }) {
+        if let i = links.firstIndex(where: { $0.from == a && $0.to == b }), links[i].fromSide != side || links[i].toSide != toSide {
+            links[i].fromSide = side
+            links[i].toSide = toSide
+            showMessage("arrow.triangle.turn.up.right.diamond", "線改接到這兩邊了")
+        } else if let i = links.firstIndex(where: { ($0.from == a && $0.to == b) || ($0.from == b && $0.to == a) }) {
             links.remove(at: i)
             showMessage("minus.circle", "這兩個之間的線拿掉了")
         } else {
-            let start = BoxLinkPath.anchor(src.rect, side: side)
-            links.append(BoxLink(from: a, fromSide: side, to: b, toSide: BoxLinkPath.nearestSide(target.rect, to: start)))
+            links.append(BoxLink(from: a, fromSide: side, to: b, toSide: toSide))
         }
-        model.setLinks(links, pageID: id)
-        pv.syncLinks(links)
+        setLinksRecorded(links, pageID: id)
     }
 
     private func addLinkedText(from tv: TextBoxView, side: Int, at pp: CGPoint, on pv: NotePageView) {
@@ -3829,12 +3832,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let start = BoxLinkPath.anchor(src.rect, side: side)
         let arrival = BoxLinkPath.arrivalSide(from: start, fromSide: side, to: pp)
         let box = newLinkedBox(like: src.style ?? plainLinkedStyle(pv), arrival: arrival, at: pp, page: pv.page)
-        var links = model.links(of: id)
+        let beforeTexts = model.texts(of: id)
+        let beforeLinks = model.links(of: id)
+        var links = beforeLinks
         links.append(BoxLink(from: src.id, fromSide: side, to: box.id, toSide: arrival))
         model.setLinks(links, pageID: id)
         model.setTexts(model.texts(of: id) + [box], pageID: id)
         pv.syncLinks(links)
         pv.syncTexts(model.texts(of: id))
+        // v12.17.62：拉出新方塊＋線一步復原（以前沒登記，上一步拿不掉）
+        history.registerUndo(withTarget: self) { notebook in
+            notebook.restoreTextsAndLinks(pageID: id, texts: beforeTexts, links: beforeLinks)
+        }
         endImageSelection()
         if let created = pv.textViews[box.id] { activate(created, edit: false) }
     }
@@ -3885,6 +3894,83 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let tv = pv.textViews[b.id] { activate(tv, edit: false) }
         if panel {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.showTextStyle() }
+        }
+    }
+
+    /// 自動測試（linkdrop 場景，v12.17.62）：像使用者 griffiths 白板那樣，上面一個方塊、左下一個又寬又扁的方塊。
+    /// 從上面方塊下緣的點拉到下面方塊的上緣附近 → 要接到上面（以前接到側邊）；上一步線消失、重做回來；
+    /// 再拉一次到側邊 → 改接側邊；拉到空白處新增方塊 → 上一步方塊和線一起消失
+    func selfTestLinkDrop(done: @escaping @MainActor (String) -> Void) {
+        guard let pv = boardPV ?? pageViews.values.first else { done("沒有頁面"); return }
+        let id = pv.page.id
+        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
+        let c = pv.convert(CGPoint(x: bounds.midX, y: bounds.midY), from: self)
+        let center = CGPoint(x: c.x / s, y: c.y / s)
+        func make(_ text: String, x: CGFloat, y: CGFloat, w: CGFloat) -> TextBox {
+            var b = TextBox()
+            b.text = text
+            b.markdown = true
+            b.fontSize = 11
+            b.fixedWidth = w
+            b.width = w
+            b.x = x
+            b.y = y
+            b.rgba = [1, 1, 1, 1]
+            b.fill = [0.5, 0.56, 0.65]
+            b.fillMode = 2
+            b.shape = 1
+            return b
+        }
+        let top = make("**分離變數**\n\n先找能寫成 $R(r)Y(\\theta,\\phi)$ 的解", x: center.x - 150, y: center.y - 260, w: 520)
+        let wide = make("**徑向 → F**\n\n$\\displaystyle \\frac{1}{R}\\frac{d}{dr}\\left(r^2\\frac{dR}{dr}\\right)=\\ell(\\ell+1)$", x: center.x - 650, y: center.y, w: 520)
+        model.setTexts(model.texts(of: id) + [top, wide], pageID: id)
+        pv.syncTexts(model.texts(of: id))
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)       // 等數學式排好
+            guard let self, let tv = pv.textViews[top.id], let target = pv.textViews[wide.id] else { done("方塊沒建好"); return }
+            self.activate(tv, edit: false)
+            var lines = ["拉線接到哪一邊、上一步（v12.17.62）"]
+            var oks = 0
+            @MainActor func check(_ ok: Bool, _ text: String) { if ok { oks += 1 }; lines.append((ok ? "✅ " : "❌ ") + text) }
+            @MainActor func drag(to p: CGPoint) {
+                let src = LinkSource(id: tv.box.id, rect: tv.linkRect, style: tv.box)
+                let v = CGPoint(x: p.x * s, y: p.y * s)
+                self.linkDrag(src, side: 2, state: .began, at: v, on: pv)
+                self.linkDrag(src, side: 2, state: .changed, at: v, on: pv)
+                self.linkDrag(src, side: 2, state: .ended, at: v, on: pv)
+            }
+            @MainActor func link() -> BoxLink? { self.model.links(of: id).first { $0.from == top.id && $0.to == wide.id } }
+            let r = target.linkRect
+            // 下面方塊的上緣、偏右的地方（以前離起點最近的是右邊的中點 → 接到右邊）
+            drag(to: CGPoint(x: r.maxX - 60, y: r.minY + 6))
+            check(link()?.toSide == 0, "放在上緣附近 → 接到上面（toSide \(link().map { "\($0.toSide)" } ?? "沒有線")）")
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            self.history.undo()
+            check(link() == nil, "上一步 → 線消失")
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            self.history.redo()
+            check(link()?.toSide == 0, "重做 → 線回來")
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if let tv2 = pv.textViews[top.id] { self.activate(tv2, edit: false) }
+            drag(to: CGPoint(x: r.maxX - 4, y: r.midY))
+            check(link()?.toSide == 1, "再拉到右邊緣 → 改接右邊（toSide \(link().map { "\($0.toSide)" } ?? "沒有線")）")
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            self.history.undo()
+            check(link()?.toSide == 0, "上一步 → 回到接上面")
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            let before = self.model.texts(of: id).count
+            let linksBefore = self.model.links(of: id).count
+            if let tv2 = pv.textViews[top.id] { self.activate(tv2, edit: false) }
+            let src2 = pv.textViews[top.id]?.linkRect ?? tv.linkRect
+            drag(to: CGPoint(x: src2.maxX + 200, y: src2.maxY + 250))
+            check(self.model.texts(of: id).count == before + 1 && self.model.links(of: id).count == linksBefore + 1, "拉到空白處 → 多一個方塊和一條線")
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            self.endTextSelection()
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            self.history.undo()
+            check(self.model.texts(of: id).count == before && self.model.links(of: id).count == linksBefore, "上一步 → 新方塊和線一起消失")
+            lines.insert("\(oks)／7 通過", at: 1)
+            done(lines.joined(separator: "\n"))
         }
     }
 

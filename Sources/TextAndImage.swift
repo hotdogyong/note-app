@@ -2174,6 +2174,20 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     static let webTop: CGFloat = 160          // 看不到的網頁放在離畫面頂端這麼遠的地方（避開狀態列底下的邊緣效果）
     /// 排版時放大的倍數（圖片比較清楚）：頁面上 1 點 = 網頁裡 2 px
     static let scaleFactor: CGFloat = 2
+    /// v12.17.61（使用者：白板上很寬的方塊字不顯示）：方塊很寬時（例如 3520 點），網頁寬 7000 多、拍出來的圖一萬多像素寬，
+    /// 超過拍照和顯示卡的上限 → 拍不出來，整塊只剩框。太寬的改用比較小的倍數排（排出來的樣子一樣，只是解析度低一點），
+    /// 拍好再把圖的 scale 調回來，大小照舊用 scaleFactor 換算
+    static let maxLayoutWidth: CGFloat = 3800
+    static var testForceFactor: CGFloat?      // 自動測試：強制用某個倍數（比較舊的做法）
+    static func renderFactor(_ width: CGFloat) -> CGFloat {
+        if let f = testForceFactor { return f }
+        return min(scaleFactor, maxLayoutWidth / max(width, 1))
+    }
+    /// 用 renderFactor 排的圖：把 scale 調成「跟用 scaleFactor 排的一樣大」
+    static func normalized(_ image: UIImage, factor: CGFloat) -> UIImage {
+        guard factor < scaleFactor, let cg = image.cgImage else { return image }
+        return UIImage(cgImage: cg, scale: image.scale * factor / scaleFactor, orientation: .up)
+    }
 
     struct Request {
         var text: String
@@ -2223,6 +2237,8 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         var parts = [katexVersion + "-" + layoutRevision, r.text, "\(Int(r.width * 10))", r.fixed ? "f" : "a", "\(Int(r.fontSize * 10))",
                      r.color, r.bold ? "b" : "n", r.align]
         if r.markdown { parts.append("md2") }
+        let rf = renderFactor(r.width)
+        if rf < scaleFactor { parts.append("rf\(Int(rf * 1000))") }         // v12.17.61：太寬用小倍數排的另外存（以前拍壞的空白圖不再用）
         if !r.underline.isEmpty { parts.append("u" + r.underline) }               // 有底線的另外存（沒底線的快取不受影響）               // Markdown 的另外存（一般的快取不受影響）；md2：v12.9.3 修好長頁空白後重排
         var hash: UInt64 = 0xcbf29ce484222325
         for byte in parts.joined(separator: "\u{1}").utf8 {
@@ -2266,7 +2282,8 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let k = Self.key(r)
         if let image = memory[k] { return image }
         let url = cacheDir.appendingPathComponent(k + ".png")
-        if let data = try? Data(contentsOf: url), let image = UIImage(data: data, scale: UIScreen.main.scale) {
+        if let data = try? Data(contentsOf: url),
+           let image = UIImage(data: data, scale: UIScreen.main.scale * Self.renderFactor(r.width) / Self.scaleFactor) {
             memory[k] = image
             // 記下「最近用過」（v12.6）：清理時只刪 30 天沒用到的。v12.17.48：改到背景寫（以前每讀一張就在主執行緒寫一次檔案資訊）
             let path = url.path
@@ -2684,7 +2701,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             busy = false
             pump()
         }
-        let f = Self.scaleFactor
+        let f = Self.renderFactor(r.width)
         let layoutWidth = r.width * f
         web.frame = CGRect(x: 0, y: Self.webTop, width: layoutWidth + 40, height: 3000)
         let args: [String: Any] = [
@@ -2706,7 +2723,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     }
 
     private func renderNow(_ k: String, _ r: Request, in web: WKWebView) {
-        let f = Self.scaleFactor
+        let f = Self.renderFactor(r.width)
         let layoutWidth = r.width * f
         // v12.14.0：網頁不要放在畫面最上面（狀態列底下）。iPadOS 26 會在捲動畫面的頂端加一層模糊、變暗的邊緣效果，
         // 拍出來第一行（Markdown 的大標題）上面就多一條黑色、糊掉的字
@@ -2749,12 +2766,12 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             let origin = CGPoint(x: x, y: y)
             Task { @MainActor in
                 guard self.renderToken == token else { return }      // 已經逾時放棄了
-                self.snapshot(k, web: web, origin: origin, width: width, height: height, token: token)
+                self.snapshot(k, web: web, origin: origin, width: width, height: height, factor: f, token: token)
             }
         }
     }
 
-    private func snapshot(_ k: String, web: WKWebView, origin: CGPoint, width w: Double, height h: Double, token: UUID) {
+    private func snapshot(_ k: String, web: WKWebView, origin: CGPoint, width w: Double, height h: Double, factor: CGFloat, token: UUID) {
         guard w > 0, h > 0 else {
             resetWebView()                                   // 多半是網頁出問題了：下一段換一個新的
             renderToken = UUID()
@@ -2773,7 +2790,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             Task { @MainActor in
                 guard self.renderToken == token else { return }
                 self.renderToken = UUID()
-                self.finish(k, image)
+                self.finish(k, image.map { Self.normalized($0, factor: factor) })
                 self.busy = false
                 self.pump()
             }

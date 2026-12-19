@@ -198,6 +198,8 @@ def main():
     sub.add_parser("ping"); sub.add_parser("list"); sub.add_parser("current")
     p = sub.add_parser("show"); p.add_argument("notebook"); p.add_argument("--from", dest="frm", type=int)
     p.add_argument("--to", type=int); p.add_argument("--no-texts", action="store_true")
+    for k in ("x", "y", "w", "h"): p.add_argument("--" + k, type=float)
+    p.add_argument("--visible", action="store_true", help="只看畫面看得到的那塊")
     p = sub.add_parser("image"); p.add_argument("notebook"); p.add_argument("--page")
     for k in ("x", "y", "w", "h"):
         p.add_argument("--" + k, type=float)
@@ -212,6 +214,8 @@ def main():
     p.add_argument("--folder")
     p = sub.add_parser("batch"); p.add_argument("notebook"); p.add_argument("json")
     p = sub.add_parser("measure"); p.add_argument("notebook"); p.add_argument("--page")
+    for k in ("x", "y", "w", "h"): p.add_argument("--" + k, type=float)
+    p.add_argument("--visible", action="store_true"); p.add_argument("--ids", help="方塊 id，逗號分開")
     p = sub.add_parser("addimage"); p.add_argument("notebook"); p.add_argument("file"); p.add_argument("--page")
     for k in ("x", "y", "width", "height"):
         p.add_argument("--" + k, type=float)
@@ -267,6 +271,9 @@ def main():
         if a.frm: q["from"] = a.frm
         if a.to: q["to"] = a.to
         if a.no_texts: q["texts"] = 0
+        if a.x is not None and a.y is not None and a.w is not None and a.h is not None:
+            q.update({"x": a.x, "y": a.y, "w": a.w, "h": a.h})
+        elif a.visible: q["visible"] = 1
         out(*call("GET", "/notebooks/%s?%s" % (nb(a.notebook), urllib.parse.urlencode(q))))
     elif a.cmd == "image":
         q = {}
@@ -302,6 +309,10 @@ def main():
         out(*call("POST", "/notebooks/%s/batch" % nb(a.notebook), read_json(a.json)))
     elif a.cmd == "measure":
         q = {"page": a.page} if a.page else {}
+        if a.x is not None and a.y is not None and a.w is not None and a.h is not None:
+            q.update({"x": a.x, "y": a.y, "w": a.w, "h": a.h})
+        elif a.visible: q["visible"] = 1
+        if a.ids: q["ids"] = a.ids
         out(*call("GET", "/notebooks/%s/measure?%s" % (nb(a.notebook), urllib.parse.urlencode(q))))
     elif a.cmd == "addimage":
         import base64

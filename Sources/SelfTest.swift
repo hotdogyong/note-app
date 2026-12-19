@@ -645,7 +645,7 @@ enum SelfTest {
             case "remote":
                 // v12.17.0：App 自己連自己的區網服務（跟 Mac 上的 noteapp.py 走一樣的路）：配對、加頁、加文字方塊、拿頁面的圖
                 library.openNotebook = library.addNotebook(in: nil, title: "Claude 連線測試")
-            case "remoteboard", "remotemarks":
+            case "remoteboard", "remotemarks", "remotefit":
                 library.openNotebook = library.addBoard(in: nil, title: "Claude 白板測試", width: 100 * 842, height: 100 * 595)
             case "remotesettings":
                 RemoteAccess.shared.enabled = true
@@ -969,10 +969,14 @@ enum SelfTest {
             }
             return
         }
-        if scene == "remote" || scene == "remoteboard" || scene == "remotemarks", !view.model.embedded, !sceneDone {
+        if scene == "remote" || scene == "remoteboard" || scene == "remotemarks" || scene == "remotefit", !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 guard let view = view else { return }
+                if scene == "remotefit" {
+                    Task { @MainActor in await RemoteSelfTest.runFit(view, library: library) }
+                    return
+                }
                 if scene == "remotemarks" {
                     Task { @MainActor in await RemoteSelfTest.runMarks(view) }
                     return
@@ -1447,6 +1451,89 @@ enum RemoteSelfTest {
     }
 
     /// v12.17.43：圖釘、區塊（加、改、刪、跳過去，一步上一步）
+    /// v12.17.64（另一個 Claude 用白板的回饋）：座標讀寫一致、沒打開也量得到數學式、只讀一塊範圍、區塊跟著撐大
+    static func runFit(_ view: NotebookView, library: LibraryModel?) async {
+        var lines = ["Claude 連線：座標、量大小、範圍、區塊（v12.17.64）"]
+        var oks = 0, total = 0
+        func check(_ ok: Bool, _ text: String) {
+            total += 1
+            if ok { oks += 1 }
+            lines.append((ok ? "✅ " : "❌ ") + text)
+            overlay(lines.joined(separator: "\n"), image: nil)
+            print("remotefit：" + (ok ? "✅ " : "❌ ") + text)
+        }
+        func num(_ v: Any?) -> Double { (v as? Double) ?? Double((v as? Int) ?? -9999) }
+        let access = RemoteAccess.shared
+        access.enabled = true
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        let (_, d1) = await call("POST", "/pair", ["code": access.pairCode])
+        token = json(d1)["token"] as? String ?? ""
+        let id = view.model.meta.id.uuidString
+        let c = view.remoteVisibleRect()?.rect ?? CGRect(x: 41000, y: 29000, width: 1200, height: 900)
+        let x0 = (c.minX + 80).rounded(), y0 = (c.minY + 80).rounded()
+
+        // 1. 有框的方塊：寫進去的 x、y 讀回來一樣
+        let (_, a1) = await call("POST", "/notebooks/\(id)/texts", ["boxes": [
+            ["key": "a", "text": "有框的方塊", "x": x0, "y": y0, "frame": "blue", "size": 20],
+            ["key": "b", "text": "圓頭 $E=mc^2$", "x": x0, "y": y0 + 120, "frame": "#73B8FF", "shape": 2, "size": 20]]])
+        let boxes = (json(a1)["boxes"] as? [[String: Any]]) ?? []
+        let bA = boxes.first { $0["key"] as? String == "a" } ?? [:]
+        let bB = boxes.first { $0["key"] as? String == "b" } ?? [:]
+        check(abs(num(bA["x"]) - x0) < 0.6 && abs(num(bA["y"]) - y0) < 0.6,
+              "有框方塊寫 (\(Int(x0)), \(Int(y0))) 讀回 (\(num(bA["x"])), \(num(bA["y"])))")
+        check(abs(num(bB["x"]) - x0) < 1.5 && abs(num(bB["y"]) - (y0 + 120)) < 1.5,
+              "數學式方塊寫 y \(Int(y0 + 120)) 讀回 (\(num(bB["x"])), \(num(bB["y"])))")
+        let idA = bA["id"] as? String ?? ""
+        let (_, p1) = await call("PATCH", "/notebooks/\(id)/texts/\(idA)", ["x": x0 + 37, "y": y0 + 11, "w": 300])
+        let pb = (json(p1)["box"] as? [String: Any]) ?? [:]
+        check(abs(num(pb["x"]) - (x0 + 37)) < 0.6 && abs(num(pb["y"]) - (y0 + 11)) < 0.6 && abs(num(pb["w"]) - 300) < 1.5,
+              "改位置、外框寬 300：讀回 x \(num(pb["x"])) y \(num(pb["y"])) w \(num(pb["w"]))")
+
+        // 2. 只讀一塊範圍
+        let q = "x=\(Int(x0 - 10))&y=\(Int(y0 - 10))&w=400&h=80"
+        let (_, r1) = await call("GET", "/notebooks/\(id)?" + q)
+        let page0 = ((json(r1)["pages"] as? [[String: Any]]) ?? []).first ?? [:]
+        let inRegion = (page0["texts"] as? [[String: Any]])?.count ?? -1
+        check(inRegion == 1, "讀一塊範圍：\(inRegion) 個方塊（應該 1）；整份回傳 \(r1.count) 位元組")
+        let (_, m0) = await call("GET", "/notebooks/\(id)/measure?" + q)
+        check(((json(m0)["boxes"] as? [[String: Any]])?.count ?? -1) == 1, "量一塊範圍：\((json(m0)["boxes"] as? [[String: Any]])?.count ?? -1) 個")
+
+        // 3. 沒打開的白板也量得到數學式排好的高度
+        if let library = library {
+            let closed = library.addBoard(in: nil, title: "沒打開的白板", width: 100 * 842, height: 100 * 595)
+            let cid = closed.id.uuidString
+            let tall = "$$\\int_0^1 \\frac{x^2}{1+x}\\,dx = \\sum_{n=0}^{\\infty} \\frac{(-1)^n}{n+3}$$"
+            let (s3, a3) = await call("POST", "/notebooks/\(cid)/texts", ["boxes": [["key": "m", "text": tall, "x": 1000, "y": 1000, "size": 20]]])
+            let mb = ((json(a3)["boxes"] as? [[String: Any]]) ?? []).first ?? [:]
+            let mid = mb["id"] as? String ?? ""
+            let (_, m1) = await call("GET", "/notebooks/\(cid)/measure?ids=\(mid)")
+            let one = ((json(m1)["boxes"] as? [[String: Any]]) ?? []).first ?? [:]
+            check(s3 == 200 && one["measured"] as? Bool == true && one["by"] as? String == "layout" && num(one["h"]) > 45,
+                  "沒打開的白板量數學式：measured \(one["measured"] ?? "?")、by \(one["by"] ?? "?")、h \(num(one["h"]))（字估的會只有一行高）")
+        } else {
+            check(false, "沒有 library，沒辦法建沒打開的白板")
+        }
+
+        // 4. 區塊跟著撐大
+        let fx = x0, fy = y0 + 300
+        _ = await call("POST", "/notebooks/\(id)/marks", ["frames": ["add": [["name": "測試區塊", "x": fx, "y": fy, "w": 300, "h": 120]]]] as [String: Any])
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        let (_, a4) = await call("POST", "/notebooks/\(id)/texts", ["boxes": [["text": "一段很長的字\n第二行\n第三行\n第四行\n第五行", "x": fx + 40, "y": fy + 30, "width": 420, "size": 20]]])
+        let grown = (json(a4)["framesGrown"] as? [String]) ?? []
+        let frame = (view.model.notebook.frames ?? []).first { $0.name == "測試區塊" }
+        check(grown == ["測試區塊"] && (frame?.width ?? 0) > 440 && (frame?.height ?? 0) > 120,
+              "方塊撐出區塊：framesGrown \(grown)、區塊變成 \(Int(frame?.width ?? 0))×\(Int(frame?.height ?? 0))")
+        let (_, r2) = await call("GET", "/notebooks/\(id)?" + "x=\(Int(fx))&y=\(Int(fy))&w=100&h=100")
+        check(((json(r2)["frames"] as? [[String: Any]]) ?? []).contains { $0["name"] as? String == "測試區塊" }, "讀白板回 frames")
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        view.history.undo()
+        let back = (view.model.notebook.frames ?? []).first { $0.name == "測試區塊" }
+        check(back?.width == 300 && back?.height == 120, "上一步一次：區塊回 \(Int(back?.width ?? 0))×\(Int(back?.height ?? 0))、方塊拿掉")
+        lines.insert("\(oks)／\(total) 通過", at: 1)
+        overlay(lines.joined(separator: "\n"), image: nil)
+        print("remotefit 完成 \(oks)／\(total)")
+    }
+
     static func runMarks(_ view: NotebookView) async {
         var lines: [String] = []
         let access = RemoteAccess.shared

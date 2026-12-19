@@ -606,10 +606,20 @@ enum RemoteAPI {
                     if FileManager.default.fileExists(atPath: Store.drawingURL(p.id).path) || BoardTiles.isTiled(p.id) {
                         d["ink"] = true
                     }
+                    let region = queryRegion(query, view: t.view, pageID: nil)
+                    var inside: Set<UUID>? = nil
+                    if let region = region {
+                        var ids = Set<UUID>()
+                        for b in p.texts ?? [] where PageRenderer.textFrameRect(b, page: p).intersects(region) { ids.insert(b.id) }
+                        for b in p.images ?? [] where CGRect(x: b.x, y: b.y, width: b.width, height: b.height).intersects(region) { ids.insert(b.id) }
+                        inside = ids
+                        d["region"] = rectDict(region)
+                    }
+                    func keep(_ id: UUID) -> Bool { inside?.contains(id) ?? true }
                     if withText {
                         let sizes = t.view?.remoteMeasured(p.id) ?? [:]
-                        d["texts"] = (p.texts ?? []).map { boxDict($0, page: p, measured: sizes[$0.id]) }
-                        let links = (p.links ?? []).map { l -> [String: Any] in
+                        d["texts"] = (p.texts ?? []).filter { keep($0.id) }.map { boxDict($0, page: p, measured: sizes[$0.id]) }
+                        let links = (p.links ?? []).filter { keep($0.from) || keep($0.to) }.map { l -> [String: Any] in
                             var d: [String: Any] = ["id": l.id.uuidString, "from": l.from.uuidString, "to": l.to.uuidString,
                                                     "fromSide": l.fromSide, "toSide": l.toSide,
                                                     "arrow": ["end", "none", "both"][min(max(l.arrow ?? 0, 0), 2)],
@@ -623,9 +633,9 @@ enum RemoteAPI {
                         }
                         if !links.isEmpty { d["links"] = links }
                     } else {
-                        d["textCount"] = (p.texts ?? []).count
+                        d["textCount"] = (p.texts ?? []).filter { keep($0.id) }.count
                     }
-                    let images = (p.images ?? []).map { b -> [String: Any] in
+                    let images = (p.images ?? []).filter { keep($0.id) }.map { b -> [String: Any] in
                         var x: [String: Any] = ["id": b.id.uuidString, "x": round1(b.x), "y": round1(b.y),
                                                 "w": round1(b.width), "h": round1(b.height)]
                         if let c = b.caption { x["caption"] = c }
@@ -649,6 +659,10 @@ enum RemoteAPI {
         }
         var result: [String: Any] = ["id": t.meta.id.uuidString, "title": t.meta.title, "board": t.isBoard,
                                      "pageCount": rows.count, "open": t.view != nil, "pages": pages, "outline": outline]
+        if t.isBoard, let frames = t.data.frames, !frames.isEmpty {     // 白板的區塊也一起回（v12.17.64）
+            let region = queryRegion(query, view: t.view, pageID: nil)
+            result["frames"] = frames.filter { region == nil || $0.rect.intersects(region!) }.map { frameDict($0) }
+        }
         if let view = t.view, let seen = view.remoteVisibleRect(), let loc = view.model.location(of: seen.page) {
             result["visible"] = ["page": loc.row + 1, "side": loc.page, "rect": rectDict(seen.rect)]
         }
@@ -713,8 +727,12 @@ enum RemoteAPI {
 
     /// 數學式還沒排好的先排（匯出只畫排好的；最多等 8 秒）
     static func renderMath(_ page: NotePage, timeout: Double = 8) async {
-        let width = textWrapWidth(page.spec)
-        let requests = (page.texts ?? []).filter { MathRenderer.needsRender($0) }
+        await renderMath(page.texts ?? [], wrap: textWrapWidth(page.spec), timeout: timeout)
+    }
+
+    /// 請排版網頁排好這幾個方塊（不用打開筆記本；排好的圖進快取，之後 textFrameRect 就是真的大小）
+    static func renderMath(_ boxes: [TextBox], wrap width: CGFloat, timeout: Double = 8) async {
+        let requests = boxes.filter { !$0.text.isEmpty && MathRenderer.needsRender($0) }
             .map { MathRenderer.request(for: $0, pageWidth: width) }
             .filter { MathRenderer.shared.cached($0) == nil }
         guard !requests.isEmpty else { return }
@@ -869,10 +887,35 @@ enum RemoteAPI {
                 box.width = max(natural, 20)
             }
         }
-        box.x = min(max(x, 0), max(page.spec.width - box.width - 10, 0))
-        box.y = min(max(y, 0), max(page.spec.height - 30, 0))
+        box.x = x
+        box.y = y
         try applyTemplate(d["template"], to: &box, page: page)
+        if let w = number(d["w"]), d["width"] == nil { setOuterWidth(&box, w, page: page) }
+        placeOuter(&box, x: x, y: y, page: page)
+        box.x = min(max(box.x, 0), max(page.spec.width - box.width - 10, 0))
+        box.y = min(max(box.y, 0), max(page.spec.height - 30, 0))
         return box
+    }
+
+    /// x、y 一律是外框的左上角（跟讀出來的 x、y 一樣；v12.17.64）。
+    /// 以前寫進去當成字的左上角，有外框的方塊讀回來會變成 x−8、y−5（外框比字多出去的那一圈）
+    static func placeOuter(_ box: inout TextBox, x: CGFloat?, y: CGFloat?, page: NotePage) {
+        guard x != nil || y != nil else { return }
+        if let x = x { box.x = x }
+        if let y = y { box.y = y }
+        let f = PageRenderer.textFrameRect(box, page: page)
+        if let x = x { box.x += x - f.minX }
+        if let y = y { box.y += y - f.minY }
+    }
+
+    /// w＝外框的寬（跟讀出來的 w 一樣）；width 還是字的換行寬度
+    static func setOuterWidth(_ box: inout TextBox, _ w: CGFloat, page: NotePage) {
+        box.fixedWidth = max(w, 40)
+        box.width = max(w, 40)
+        let f = PageRenderer.textFrameRect(box, page: page)
+        let extra = f.width - box.width
+        box.fixedWidth = max(w - extra, 40)
+        box.width = box.fixedWidth ?? w
     }
 
     /// 連線預設從哪一邊出來：右邊有空就右→左，不然下→上
@@ -914,14 +957,31 @@ enum RemoteAPI {
     }
 
     /// 一頁的文字方塊、連線改好之後寫回去：打開中的走畫面（可復原），沒打開的直接存檔
+    @discardableResult
     static func commit(_ t: inout Target, row: Int, index: Int, texts: [TextBox], links: [BoxLink],
-                       images: [ImageBox]? = nil, focus: CGRect?, message: String) {
+                       images: [ImageBox]? = nil, focus: CGRect?, message: String) -> [String] {
         let pageID = t.data.rows[row].pages[index].id
+        // 白板：改過、新加的方塊撐出區塊就把區塊撐大（v12.17.64）
+        var grown: [String] = []
+        var newFrames: [BoardFrame]? = nil
+        if t.isBoard, let frames = t.data.frames, !frames.isEmpty {
+            let old = t.data.rows[row].pages[index]
+            var after = old
+            after.texts = texts
+            let r = grownFrames(frames, old: old, new: after)
+            if !r.names.isEmpty { newFrames = r.frames; grown = r.names }
+        }
         if let view = t.view {
+            if newFrames != nil { view.history.beginUndoGrouping() }
             view.remoteApply(pageID: pageID, texts: texts, links: links, images: images, focus: focus, message: message)
+            if let f = newFrames {
+                view.setBoardMarks(frames: f, pins: view.model.notebook.pins ?? [])
+                view.history.endUndoGrouping()
+            }
             t.data = view.model.notebook
         } else {
             var data = Store.loadNotebook(t.meta.id)
+            if let f = newFrames { data.frames = f }
             for r in data.rows.indices {
                 if let i = data.rows[r].pages.firstIndex(where: { $0.id == pageID }) {
                     data.rows[r].pages[i].texts = texts.isEmpty ? nil : texts
@@ -935,7 +995,45 @@ enum RemoteAPI {
             t.data = data
         }
         library?.touchNotebook(t.meta.id)
-        RemoteAccess.shared.note("「\(t.meta.title)」" + message)
+        RemoteAccess.shared.note("「\(t.meta.title)」" + message + (grown.isEmpty ? "" : "（區塊「\(grown.joined(separator: "、"))」跟著變大）"))
+        return grown
+    }
+
+    /// 方塊中心在區塊裡、但方塊超出區塊 → 區塊撐大到包住它（外面多留 16）。只看這次改過、新加的方塊：
+    /// 使用者自己放著超出去的不動；整個搬出去（中心在外面）的當作拿出來。收合中的區塊不動
+    static func grownFrames(_ frames: [BoardFrame], old: NotePage, new: NotePage) -> (frames: [BoardFrame], names: [String]) {
+        var before: [UUID: (CGRect, String)] = [:]
+        for b in old.texts ?? [] { before[b.id] = (PageRenderer.textFrameRect(b, page: old), b.text) }
+        var result = frames
+        var names: [String] = []
+        for b in new.texts ?? [] {
+            let r = PageRenderer.textFrameRect(b, page: new)
+            if let was = before[b.id], was.0 == r, was.1 == b.text { continue }
+            for i in result.indices where !result[i].isCollapsed {
+                let f = result[i].rect
+                guard f.contains(CGPoint(x: r.midX, y: r.midY)), !f.contains(r) else { continue }
+                let u = f.union(r.insetBy(dx: -16, dy: -16))
+                result[i].x = u.minX
+                result[i].y = u.minY
+                result[i].width = u.width
+                result[i].height = u.height
+                if !names.contains(result[i].name) { names.append(result[i].name) }
+            }
+        }
+        return (result, names)
+    }
+
+    /// 只看一塊範圍（v12.17.64，Claude 回饋：白板整張讀回來十幾萬字）：x、y、w、h，或 visible=1（畫面看得到的那塊）
+    static func queryRegion(_ query: [String: String], view: NotebookView?, pageID: UUID?) -> CGRect? {
+        if let x = Double(query["x"] ?? ""), let y = Double(query["y"] ?? ""),
+           let w = Double(query["w"] ?? ""), let h = Double(query["h"] ?? "") {
+            return CGRect(x: x, y: y, width: w, height: h)
+        }
+        if query["visible"] == "1" || query["visible"] == "true", let seen = view?.remoteVisibleRect(),
+           pageID == nil || seen.page == pageID {
+            return seen.rect
+        }
+        return nil
     }
 
     /// POST /notebooks/{id}/texts：{page, boxes:[{key, text, x, y, width, size, color, frame, bold, align, markdown, sticky}], links:[{from, to}]}
@@ -956,7 +1054,11 @@ enum RemoteAPI {
         var created: [(String?, TextBox)] = []
         var union = CGRect.null
         for d in list {
-            let box = try makeBox(d, page: page, notebookID: t.meta.id, board: board, at: cursor)
+            var box = try makeBox(d, page: page, notebookID: t.meta.id, board: board, at: cursor)
+            if MathRenderer.needsRender(box), !box.text.isEmpty {
+                await renderMath([box], wrap: textWrapWidth(page.spec), timeout: 6)
+                placeOuter(&box, x: number(d["x"]) ?? cursor.x, y: number(d["y"]) ?? cursor.y, page: page)   // 圓頭的框照真的高度
+            }
             texts.append(box)
             page.texts = texts
             if let key = d["key"] as? String { keys[key] = box.id }
@@ -970,18 +1072,18 @@ enum RemoteAPI {
         if let ls = body["links"] as? [[String: Any]] {
             links += try makeLinks(ls, keys: keys, page: page)
         }
-        commit(&t, row: loc.row, index: loc.index, texts: texts, links: links, focus: union,
-               message: "加了 \(created.count) 個文字方塊")
+        let grown = commit(&t, row: loc.row, index: loc.index, texts: texts, links: links, focus: union,
+                           message: "加了 \(created.count) 個文字方塊")
         let saved = t.data.rows[loc.row].pages[loc.index]
-        let sizes = await measuredAfterChange(t, page: saved)
+        let sizes = await measuredAfterChange(t, page: saved, only: Set(created.map { $0.1.id }))
         let boxes: [[String: Any]] = created.map { key, box in
             var d = boxDict(box, page: saved, measured: sizes[box.id])
             if let key = key { d["key"] = key }
             return d
         }
-        return ["page": loc.row + 1, "pageID": saved.id.uuidString, "boxes": boxes,
+        return ["page": loc.row + 1, "pageID": saved.id.uuidString, "boxes": boxes, "framesGrown": grown,
                 "overflow": union.maxY > saved.spec.height,
-                "note": sizes.isEmpty ? "這本沒開著：大小是用字估的，數學式排版後可能不同" : "measured＝true 的是畫面上量到的實際大小"]
+                "note": "x、y、w、h 都是外框；measured＝true 是實際大小（畫面上量到，或排版網頁排好數學式算的）"]
     }
 
     static func findBox(_ t: Target, _ boxKey: String) throws -> (row: Int, index: Int, box: Int) {
@@ -1005,9 +1107,9 @@ enum RemoteAPI {
         texts[loc.box] = box
         var after = page
         after.texts = texts
-        commit(&t, row: loc.row, index: loc.index, texts: texts, links: page.links ?? [],
-               focus: PageRenderer.textFrameRect(box, page: after), message: "改了 1 個文字方塊")
-        return ["box": boxDict(box, page: after)]
+        let grown = commit(&t, row: loc.row, index: loc.index, texts: texts, links: page.links ?? [],
+                           focus: PageRenderer.textFrameRect(box, page: after), message: "改了 1 個文字方塊")
+        return ["box": boxDict(box, page: after), "framesGrown": grown]
     }
 
     /// 改一個方塊：text、x、y、width、size、bold、color、frame、align（PATCH 和 batch 共用）
@@ -1031,8 +1133,6 @@ enum RemoteAPI {
                 }
             }
         }
-        if let x = number(body["x"]) { box.x = x }
-        if let y = number(body["y"]) { box.y = y }
         if let w = number(body["width"]) {
             box.fixedWidth = max(w, 40)
             box.width = box.fixedWidth ?? w
@@ -1102,6 +1202,9 @@ enum RemoteAPI {
             box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
         }
         if let l = body["locked"] as? Bool { box.locked = l ? true : nil }
+        // 位置、外框寬最後才算：外框、字級、模板都改好了，外框左上角才會剛好在給的 x、y（v12.17.64）
+        if let w = number(body["w"]), body["width"] == nil, body["fixedWidth"] == nil { setOuterWidth(&box, w, page: page) }
+        placeOuter(&box, x: number(body["x"]), y: number(body["y"]), page: page)
     }
 
     /// 便利貼開關（跟工具列的便利貼鈕一樣：記住原本的樣子，關掉時還原）

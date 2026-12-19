@@ -1,0 +1,7 @@
+06:25:03 boot
+06:25:08 bootstatus
+06:26:33 install
+06:29:02 scene board
+06:30:13 scene remotefit
+06:30:41 scene remotemarks
+06:31:17 done

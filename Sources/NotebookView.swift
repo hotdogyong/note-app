@@ -3956,6 +3956,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 let r = pv.textViews[bid]?.linkRect ?? .zero
                 return screen(CGPoint(x: r.midX, y: r.midY))
             }
+            print("frametap：開始")
             self.singleTap(at: boxCenter(inside.id))
             check(self.selectedFrameID == frame.id && self.activeText == nil, "點區塊裡的方塊 → 選到整個區塊")
             self.singleTap(at: boxCenter(outside.id))
@@ -3975,6 +3976,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.singleTap(at: screen(CGPoint(x: rect.maxX + 300, y: rect.minY - 200)))
             let r = pv.textViews[inside.id]?.linkRect ?? .zero
             check(self.editingFrameID == nil && rect.contains(r), "點區塊外面結束 → 超出的方塊拉回裡面（右緣 \(Int(r.maxX)) ≤ \(Int(rect.maxX))）")
+            print("frametap：點擊的部分跑完")
             // Claude 連線的新指令（v12.17.63）：裡面顏色、連內容一起移動、上一步、重做、模板
             let x0 = self.boardFrames.first { $0.id == frame.id }?.x ?? 0
             let tx0 = self.model.texts(of: id).first { $0.id == inside.id }?.x ?? 0
@@ -3995,8 +3997,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 check(false, "連線出錯：\(error)")
             }
             lines.insert("\(oks)／9 通過；區塊底色應該是天藍色", at: 1)
+            print("frametap：測試跑完 " + lines.joined(separator: " / "))
             self.selectFrame(frame.id)
+            print("frametap：選好區塊")
             done(lines.joined(separator: "\n"))
+            print("frametap：結果顯示了")
+            for n in 1 ... 12 {                                   // 看主執行緒有沒有卡住（2026-12-19 模擬器截圖一直卡住）
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                print("frametap：還活著 \(n)")
+            }
         }
     }
 

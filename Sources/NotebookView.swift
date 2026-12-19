@@ -3975,7 +3975,26 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.singleTap(at: screen(CGPoint(x: rect.maxX + 300, y: rect.minY - 200)))
             let r = pv.textViews[inside.id]?.linkRect ?? .zero
             check(self.editingFrameID == nil && rect.contains(r), "點區塊外面結束 → 超出的方塊拉回裡面（右緣 \(Int(r.maxX)) ≤ \(Int(rect.maxX))）")
-            lines.insert("\(oks)／5 通過；區塊底色應該是淡黃色", at: 1)
+            // Claude 連線的新指令（v12.17.63）：裡面顏色、連內容一起移動、上一步、重做、模板
+            let x0 = self.boardFrames.first { $0.id == frame.id }?.x ?? 0
+            let tx0 = self.model.texts(of: id).first { $0.id == inside.id }?.x ?? 0
+            do {
+                _ = try RemoteAPI.editMarks("current", ["frames": ["update": [["id": frame.id.uuidString, "fill": "天藍", "fillLevel": "中", "dx": 60]]]])
+                let f1 = self.boardFrames.first { $0.id == frame.id }
+                let tx1 = self.model.texts(of: id).first { $0.id == inside.id }?.x ?? 0
+                check(abs((f1?.x ?? 0) - x0 - 60) < 0.5 && abs(tx1 - tx0 - 60) < 0.5 && f1?.fill != nil,
+                      "連線：天藍底色＋連裡面一起右移 60（框 \(Int((f1?.x ?? 0) - x0))、方塊 \(Int(tx1 - tx0))）")
+                let u = try RemoteAPI.undo("current", redo: false, [:])
+                let f2 = self.boardFrames.first { $0.id == frame.id }
+                check(abs((f2?.x ?? 0) - x0) < 0.5 && (u["done"] as? Int) == 1, "連線：上一步一次全部還原")
+                _ = try RemoteAPI.undo("current", redo: true, [:])
+                check(abs((self.boardFrames.first { $0.id == frame.id }?.x ?? 0) - x0 - 60) < 0.5, "連線：重做")
+                let tl = (RemoteAPI.templateList()["templates"] as? [Any])?.count ?? 0
+                check(tl > 0, "連線：列出模板 \(tl) 個")
+            } catch {
+                check(false, "連線出錯：\(error)")
+            }
+            lines.insert("\(oks)／9 通過；區塊底色應該是天藍色", at: 1)
             self.selectFrame(frame.id)
             done(lines.joined(separator: "\n"))
         }
@@ -9376,6 +9395,47 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             if let i = frames.firstIndex(where: { $0.id == id }) { frames[i].name = text }
             self.setBoardMarks(frames: frames, pins: self.boardPins)
         }
+    }
+
+    // MARK: Claude 連線用（v12.17.63）
+
+    /// 區塊連裡面的東西一起移動（跟拖標題一樣，一步上一步）
+    func remoteMoveFrame(_ id: UUID, by delta: CGPoint) throws {
+        guard let pv = boardPV, let f = boardFrames.first(where: { $0.id == id }) else { throw RemoteError(404, "找不到區塊") }
+        if f.isLocked { throw RemoteError(400, "區塊「\(f.name)」鎖住了，要先 locked:false") }
+        if f.isCollapsed { throw RemoteError(400, "區塊「\(f.name)」收合著，要先 collapsed:false") }
+        let d = FrameDrag(id: id, start: .zero, members: members(of: f), original: pv.canvas.drawing, shot: nil, shotOrigin: .zero)
+        applyFrameMove(d, delta: delta, on: pv)
+    }
+
+    /// 區塊收合／展開、大小貼合裡面的東西
+    func remoteFrameAction(_ id: UUID, collapse: Bool?, fit: Bool) throws {
+        guard let f = boardFrames.first(where: { $0.id == id }) else { throw RemoteError(404, "找不到區塊") }
+        if f.isLocked { throw RemoteError(400, "區塊「\(f.name)」鎖住了，要先 locked:false") }
+        let keep = selectedFrameID
+        selectedFrameID = id
+        if let c = collapse, c != f.isCollapsed { toggleCollapseSelectedFrame() }
+        if fit, !(boardFrames.first(where: { $0.id == id })?.isCollapsed ?? false) { fitSelectedFrameToContent() }
+        selectedFrameID = keep
+        if keep != nil { refreshFrameBar(); positionFrameBar() }
+    }
+
+    /// 上一步／重做（回傳做完後還能不能再上一步、重做）
+    func remoteUndo(redo: Bool, times: Int) -> (done: Int, canUndo: Bool, canRedo: Bool) {
+        endTextSelection()
+        dismissShapeEditor()
+        var n = 0
+        for _ in 0 ..< max(1, min(times, 50)) {
+            if redo {
+                guard history.canRedo else { break }
+                history.redo()
+            } else {
+                guard history.canUndo else { break }
+                history.undo()
+            }
+            n += 1
+        }
+        return (n, history.canUndo, history.canRedo)
     }
 
     private func refillSelectedFrame(_ change: (inout BoardFrame) -> Void) {

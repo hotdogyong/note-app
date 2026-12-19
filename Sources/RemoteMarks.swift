@@ -27,6 +27,9 @@ extension RemoteAPI {
                                 "color": BoardFrame.palette[min(max(f.color, 0), BoardFrame.palette.count - 1)].name]
         if f.isLocked { d["locked"] = true }
         if f.isCollapsed { d["collapsed"] = true }
+        if let rgb = f.fill, let h = hex(rgb) { d["fill"] = h }
+        if f.fillAlpha == 0 { d["fill"] = "none" }
+        if let a = f.fillAlpha, a > 0 { d["fillLevel"] = a }
         return d
     }
 
@@ -46,7 +49,9 @@ extension RemoteAPI {
                 "frames": (data.frames ?? []).map { frameDict($0) },
                 "pinColors": pinColorNames,
                 "pinSymbols": PinStyle.symbols,
-                "frameColors": BoardFrame.palette.map { $0.name }]
+                "frameColors": BoardFrame.palette.map { $0.name },
+                "frameFills": BoardFrame.fillNames,
+                "frameFillLevels": BoardFrame.fillLevels.map { $0.name }]
     }
 
     /// 顏色：名稱（藍、紅橘…）或第幾個（0 開始）
@@ -75,6 +80,9 @@ extension RemoteAPI {
         var frames = data.frames ?? []
         var added: [String: [String]] = ["pins": [], "frames": []]
         var counts: [String: Int] = [:]
+        // 要在畫面上做的（v12.17.63）：連內容一起移動、收合／展開、貼合內容。只有打開中的白板能做
+        var frameMoves: [(UUID, CGPoint)] = []
+        var frameActions: [(UUID, Bool?, Bool)] = []
 
         // 白板的中心（沒給位置時放在畫面中間）
         var center = CGPoint(x: (data.rows.first?.pages.first?.spec.width ?? 842) / 2,
@@ -123,7 +131,15 @@ extension RemoteAPI {
                 if frames[i].isCollapsed, d["x"] != nil || d["y"] != nil || d["w"] != nil || d["h"] != nil {
                     throw RemoteError(400, "區塊「\(frames[i].name)」收合著，不能移動、改大小")
                 }
-                applyFrame(d, to: &frames[i])
+                try applyFrame(d, to: &frames[i])
+                let dx = number(d["dx"]) ?? 0, dy = number(d["dy"]) ?? 0
+                let collapse = d["collapsed"] as? Bool
+                let fit = d["fit"] as? Bool == true
+                if dx != 0 || dy != 0 || collapse != nil || fit {
+                    guard t.view != nil else { throw RemoteError(400, "dx、dy（連裡面一起移動）、collapsed、fit 要白板打開著才能做（先 notes_open）") }
+                    if dx != 0 || dy != 0 { frameMoves.append((frames[i].id, CGPoint(x: dx, y: dy))) }
+                    if collapse != nil || fit { frameActions.append((frames[i].id, collapse, fit)) }
+                }
                 counts["framesUpdated", default: 0] += 1
             }
             for case let d as [String: Any] in (f["add"] as? [Any]) ?? [] {
@@ -133,7 +149,7 @@ extension RemoteAPI {
                 var frame = BoardFrame(name: (d["name"] as? String) ?? "區塊 \(frames.count + 1)",
                                        x: number(d["x"]) ?? center.x - w / 2, y: number(d["y"]) ?? center.y - h / 2,
                                        width: w, height: h)
-                applyFrame(d, to: &frame)
+                try applyFrame(d, to: &frame)
                 frames.append(frame)
                 added["frames"]?.append(frame.id.uuidString)
             }
@@ -141,7 +157,16 @@ extension RemoteAPI {
         let changed = (added["pins"]?.count ?? 0) + (added["frames"]?.count ?? 0) + counts.values.reduce(0, +)
         guard changed > 0 else { throw RemoteError(400, "要有 pins 或 frames 的 add、update、delete") }
         if let view = t.view {
+            view.history.beginUndoGrouping()
             view.setBoardMarks(frames: frames, pins: pins)        // 一步上一步
+            do {
+                for (id, d) in frameMoves { try view.remoteMoveFrame(id, by: d) }
+                for (id, c, fit) in frameActions { try view.remoteFrameAction(id, collapse: c, fit: fit) }
+            } catch {
+                view.history.endUndoGrouping()
+                throw error
+            }
+            view.history.endUndoGrouping()
         } else {
             var stored = Store.loadNotebook(t.meta.id)
             stored.pins = pins
@@ -173,7 +198,33 @@ extension RemoteAPI {
         }
     }
 
-    private static func applyFrame(_ d: [String: Any], to frame: inout BoardFrame) {
+    private static func applyFrame(_ d: [String: Any], to frame: inout BoardFrame) throws {
+        // 裡面的顏色（v12.17.63）：none、default、名稱（frameFills）、#RRGGBB；深淺 fillLevel：淡／中／深／實心 或 0～1
+        if let v = d["fill"] {
+            if v is NSNull || (v as? String) == "default" {
+                frame.fill = nil
+                frame.fillAlpha = nil
+            } else if (v as? String) == "none" {
+                frame.fillAlpha = 0
+            } else if let name = v as? String, let i = BoardFrame.fillNames.firstIndex(of: name) {
+                frame.fill = TextBoxStyle.palette.compactMap { $0 }[i]
+                if frame.fillAlpha == 0 { frame.fillAlpha = nil }
+            } else if let c = color(v) {
+                frame.fill = Array(c.prefix(3))
+                if frame.fillAlpha == 0 { frame.fillAlpha = nil }
+            } else {
+                throw RemoteError(400, "fill 只能是 none、default、\(BoardFrame.fillNames.joined(separator: "、")) 或 #RRGGBB")
+            }
+        }
+        if let v = d["fillLevel"] {
+            if let name = v as? String, let l = BoardFrame.fillLevels.first(where: { $0.name == name }) {
+                frame.fillAlpha = l.alpha
+            } else if let a = number(v), a > 0, a <= 1 {
+                frame.fillAlpha = Double(a)
+            } else {
+                throw RemoteError(400, "fillLevel 只能是 淡、中、深、實心 或 0～1 的數字")
+            }
+        }
         if let n = d["rename"] as? String, !n.isEmpty { frame.name = n }
         if let x = number(d["x"]) { frame.x = x }
         if let y = number(d["y"]) { frame.y = y }

@@ -223,6 +223,8 @@ def main():
     p = sub.add_parser("voice"); p.add_argument("--add", nargs="+"); p.add_argument("--remove", nargs="+")
     p = sub.add_parser("marks"); p.add_argument("notebook"); p.add_argument("--edit", help="JSON：{pins: {add, update, delete}, frames: {...}}")
     p = sub.add_parser("jump"); p.add_argument("notebook"); p.add_argument("--pin"); p.add_argument("--frame")
+    p = sub.add_parser("undo"); p.add_argument("notebook"); p.add_argument("--redo", action="store_true"); p.add_argument("--times", type=int)
+    sub.add_parser("templates")
     p = sub.add_parser("raw"); p.add_argument("method"); p.add_argument("path"); p.add_argument("json", nargs="?")
     a = ap.parse_args()
 
@@ -349,6 +351,11 @@ def main():
     elif a.cmd == "jump":
         body = {"pin": a.pin} if a.pin else {"frame": a.frame}
         out(*call("POST", "/notebooks/%s/marks/jump" % nb(a.notebook), body))
+    elif a.cmd == "undo":
+        body = {"times": a.times} if a.times else {}
+        out(*call("POST", "/notebooks/%s/%s" % (nb(a.notebook), "redo" if a.redo else "undo"), body))
+    elif a.cmd == "templates":
+        out(*call("GET", "/templates"))
     elif a.cmd == "raw":
         body = read_json(a.json) if a.json else None
         out(*call(a.method.upper(), a.path, body))

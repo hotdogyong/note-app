@@ -130,6 +130,7 @@
 
 ## 7. 目前狀態（2026-12-15）
 
+- **v12.17.61 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.61.ipa`**（含 v12.17.60 拿掉筆跡診斷）：使用者 griffiths_claude 白板書下面那個 3520 點寬的 Markdown 方塊（Claude 連線加的，fixedWidth 3520）只剩框、字不顯示（匯出圖也空）→ `MathRenderer` 排版網頁寬 = 寬度×2，拍出來 14080 像素寬，拍照拿到的是空白圖。改成 `renderFactor(width)`＝min(2, 3800／寬度)，拍好 `normalized` 調 scale 讓大小照舊用 `scaleFactor` 換算；快取讀回也照這個 scale；用小倍數排的快取 key 多 `rf…`（舊的空白圖不再用）。場景 `widebox`：舊倍數 2 → 有字像素 0，新做法有字。太寬的方塊放大看會比較糊（3520 點寬約 1.08 倍）。實機要測：那個方塊字出來沒、放大清不清楚。
 - **v12.17.58、v12.17.59（診斷版，安裝檔在 `../安裝檔/`）**：使用者更新 iPadOS 27.3 後說筆跡寫不出來 → 加 `InkDebug.swift`（window 掛只看不搶的手勢、畫布 touchesBegan、開始寫／寫完，`GET /debug/ink`）和場景 inkhit、inkhitboard。讀到的紀錄：App 完全沒收到 Pencil 觸控；最後是 **Pencil 沒連上 iPad**（使用者自己的問題，不是 App）。以後說寫不出來，先請他確認 Pencil 連線、電量。v12.17.60 已拿掉診斷碼（使用者要求；場景 inkhit、inkhitboard 留著）。
 - **v12.17.57 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.57.ipa`**：
   - 預設模板也用在拉出來（`newLinkedBox`，不再照來源的樣子）、圓盤貼上（`pasteNewText`；Markdown 方塊的畫記回預設）、語音一句一個方塊、圖上的字變方塊（`applyDefaultTemplate`）。

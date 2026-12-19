@@ -164,6 +164,16 @@ struct BoardFrame: Codable, Hashable, Identifiable {
     var color = 0                     // BoardFrame.palette 的第幾個
     var locked: Bool? = nil           // 鎖定：不能拖、改大小、刪除（v12.8.3）
     var stash: FrameStash? = nil      // 收合時，裡面的東西收在這裡（v12.8.3）；nil = 展開
+    // 裡面的顏色（v12.17.63，使用者：除了外框顏色還要有裡面顏色，像文字方塊）：nil＝外框色淡淡的（以前的樣子）
+    var fill: [Double]? = nil
+    var fillAlpha: Double? = nil      // 裡面的深淺：nil＝預設（沒自選顏色 0.10、有自選 0.22）；0＝沒有底色
+
+    var fillUIColor: UIColor {
+        let base = fill.map { TextBoxStyle.color($0) } ?? BoardFrame.uiColor(color)
+        return base.withAlphaComponent(CGFloat(fillAlpha ?? (fill == nil ? 0.10 : 0.22)))
+    }
+    static let fillNames = ["黑", "白", "灰", "粉紅", "藍", "橘紅", "黃", "橘", "淡黃", "綠", "淡紫藍", "天藍"]
+    static let fillLevels: [(name: String, alpha: Double)] = [("淡", 0.12), ("中", 0.25), ("深", 0.45), ("實心", 0.9)]
 
     var rect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
     var isLocked: Bool { locked ?? false }
@@ -213,8 +223,10 @@ final class GatedLongPress: UILongPressGestureRecognizer {
 
 /// 區塊的底（在筆跡下面）：淡淡的顏色加邊框
 final class BoardFrameBodyView: UIView {
-    var selected = false { didSet { refresh() } }
+    var selected = false { didSet { if selected != oldValue { refresh() } } }
+    var editing = false { didSet { if editing != oldValue { refresh() } } }   // 「編輯裡面」中（v12.17.63）：橘色虛線
     var colorIndex = 0 { didSet { refresh() } }
+    var fillColor: UIColor? { didSet { refresh() } }
     var collapsed = false { didSet { if collapsed != oldValue { refresh() } } }
     private let dash = CAShapeLayer()                   // 收合時：虛線框（裡面的東西收起來了）
 
@@ -235,8 +247,14 @@ final class BoardFrameBodyView: UIView {
             dash.isHidden = false
             dash.strokeColor = c.withAlphaComponent(selected ? 0.95 : 0.6).cgColor
             dash.lineWidth = selected ? 2.5 : 1.5
+        } else if editing {
+            backgroundColor = fillColor ?? c.withAlphaComponent(0.10)
+            layer.borderWidth = 0
+            dash.isHidden = false
+            dash.strokeColor = UIColor.systemOrange.cgColor
+            dash.lineWidth = 3
         } else {
-            backgroundColor = c.withAlphaComponent(0.10)
+            backgroundColor = fillColor ?? c.withAlphaComponent(0.10)
             layer.borderColor = c.withAlphaComponent(selected ? 0.95 : 0.55).cgColor
             layer.borderWidth = selected ? 2.5 : 1.5
             dash.isHidden = true

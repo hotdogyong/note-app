@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 import noteapp  # noqa: E402
 
 SERVER_NAME = "noteapp"
-SERVER_VERSION = "1.5.0"
+SERVER_VERSION = "1.6.0"
 
 INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體（自己做的 App，用來準備研究所考試：物理、線性代數、工程數學）。
 條件：iPad 上筆記軟體開在前景、設定裡「讓 Claude 連進來」打開、跟這台 Mac 在同一個網路。連不到時照錯誤訊息請使用者檢查，不要一直重試。
@@ -39,6 +39,7 @@ INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體�
 - 要放圖（例如畫好的圖表、示意圖）用 notes_add_image，給 Mac 上圖片檔的路徑。
 - 標題要醒目：一般方塊用 underline（marker 螢光筆最顯眼，或 single／thick／double）＋ underlineColor；Markdown 方塊用 ### 標題（預設黃色螢光筆，可用 underline／underlineColor 改），句子中間要強調用 ==螢光== 或 ++底線++。
 - 工具列做得到的，連線也做得到（v12.17.14）：notes_edit_text／notes_batch 的 update 可以開關 markdown、sticky（便利貼）、folded（便利貼收起）、url（網址捷徑；空字串拿掉）、fixedWidth（數字＝固定寬度、false＝自動寬度）、branchFolded（心智圖收起分支）、fill／fillMode／shape（外框底色）、locked。batch 的 update 給圖片 id 就是改圖（x、y、width 等比例）；group（[[圖片 id…]]）把圖接成一組、ungroup 拆開；updateLinks 改連線的箭頭、路線、顏色、虛線、線上的字（label＝分岔後自己那段、trunkLabel＝同一束共用的主幹，例如「二階 PDE」連出三條線，主幹寫「依據判別式」）；unlink 刪連線。大綱用 notes_edit_outline（改名、換上一層、指到別頁）、notes_delete_outline（底下的一起刪）；紙張、白板底色和格線用 notes_set_paper。
+- v12.17.63 新增：區塊有裡面的顏色（notes_edit_marks 的 fill、fillLevel）、dx／dy 連裡面的東西一起移動、collapsed 收合、fit 貼合內容；連線的 fromSide／toSide 可以寫 top／right／bottom／left（例如要從上面方塊的下緣接到下面方塊的上緣：fromSide bottom、toSide top）；notes_undo 收回自己剛做錯的修改；notes_templates 列使用者的模板，加方塊時給 template 讓樣子跟使用者一致。
 - 圖釘、區塊（v12.17.43）：notes_marks 讀（白板的圖釘、區塊；筆記本的圖釘有 page）；notes_edit_marks 一次加、改、刪（打開中的一步上一步）：圖釘 name、x、y（頁面座標；筆記本要 page）、color（藍、黃、紅橘、粉紅、淡紫、橘、淡黃、綠、黑、灰）、symbol（notes_marks 回的 pinSymbols，數字 1～9 也可以）、group（分組名稱）、hidden；區塊（只有白板）name、x、y、w、h、color（藍、橘、綠、紫、紅、灰）、locked。改名用 rename。notes_jump_mark 讓 iPad 跳到某個圖釘或區塊。例如幫使用者把白板上每一章框成區塊、每個重點插一個圖釘。刪使用者自己的圖釘、區塊之前先問。
 - 語音詞庫（使用者語音輸入用）：notes_voice_words 讀、notes_voice_words_update 加詞（一行一個；「聽錯 → 正確」會自動改字）。物理、數學的譯名要跟使用者筆記一致（例如 哈密頓量、厄米共軛、對易子）。
 - 刪除或修改使用者自己寫的方塊之前，一定要先問使用者。加頁在打開中的筆記本會清掉「上一步」的紀錄，要先跟使用者說。
@@ -61,6 +62,7 @@ BOX_SCHEMA = {
         "align": {"type": "string", "enum": ["left", "center", "right"]},
         "markdown": {"type": "boolean", "description": "用 Markdown 排版（標題、條列、表格）；# ～ ### 標題自動有天藍色底線，==螢光==、++底線++、**粗體**"},
         "sticky": {"type": "boolean", "description": "做成黃色便利貼"},
+        "template": {"type": "string", "description": "套使用者的模板（名稱，notes_templates 列得出來）：框、字級、粗體、字的顏色、對齊、畫記都照模板"},
     },
     "required": ["text"],
 }
@@ -76,6 +78,8 @@ LINK_SCHEMA = {
         "trunkLabel": {"type": "string", "description": "同一個方塊、同一邊出來的幾條直角線共用主幹上的字（一束只寫在其中一條）；空字串拿掉"}, "labelSize": {"type": "number", "description": "線上字的大小（預設 13；0＝回預設）"},
         "color": {"type": "string"},
         "dash": {"type": "boolean"},
+        "fromSide": {"description": "從來源哪一邊出去：top／right／bottom／left（或 上右下左、0～3）；不給自動選"},
+        "toSide": {"description": "接到目標哪一邊：top／right／bottom／left（或 上右下左、0～3）"},
     },
     "required": ["from", "to"],
 }
@@ -133,6 +137,7 @@ TOOLS = [
          "fillMode": {"description": "filled（填滿）／band（外框＋上面一條）／outline（只有外框），或 0／1／2"},
          "shape": {"description": "square／rounded／pill，或 0／1／2"},
          "locked": {"type": "boolean", "description": "固定（不能拖、拉寬度）"},
+         "template": {"type": "string", "description": "先套模板（名稱），這裡給的其他欄位再蓋過去"},
          "align": {"type": "string", "enum": ["left", "center", "right"]}},
          "required": ["notebook", "box"]}},
     {"name": "notes_delete_text", "description": "刪一個文字方塊（連到它的線一起刪）。只在使用者明確要求時用",
@@ -229,8 +234,15 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {
          "notebook": NOTEBOOK,
          "pins": {"type": "object", "description": "{add: [{name, x, y, page（筆記本才要）, color, symbol, group, hidden}], update: [{id, rename, x, y, page, color, symbol, group, hidden}], delete: [id 或名稱]}"},
-         "frames": {"type": "object", "description": "只有白板：{add: [{name, x, y, w, h, color, locked}], update: [{id, rename, x, y, w, h, color, locked}], delete: [id 或名稱]}"}},
+         "frames": {"type": "object", "description": "只有白板：{add: [{name, x, y, w, h, color, fill, fillLevel, locked}], update: [{id, rename, x, y, w, h（只動框）, dx, dy（框連裡面的東西一起移動）, color（外框）, fill（裡面：none、default、notes_marks 的 frameFills 名稱或 #RRGGBB）, fillLevel（淡／中／深／實心 或 0～1）, collapsed（收合／展開）, fit（true＝大小貼合裡面的東西）, locked}], delete: [id 或名稱]}。dx、dy、collapsed、fit 要白板打開著"}},
          "required": ["notebook"]}},
+    {"name": "notes_undo", "description": "在 iPad 上按上一步（redo:true＝重做）。只有打開中的那本有；用來收回自己剛剛做錯的修改，不要拿來復原使用者的動作（除非他要求）",
+     "inputSchema": {"type": "object", "properties": {
+         "notebook": NOTEBOOK, "redo": {"type": "boolean"},
+         "times": {"type": "integer", "description": "按幾次（預設 1，最多 50）"}},
+         "required": ["notebook"]}},
+    {"name": "notes_templates", "description": "列出使用者的文字方塊模板（名稱、字級、粗體、框的顏色、哪個是新方塊的預設）。加方塊時用 template 套用，樣子才會跟使用者的一致",
+     "inputSchema": {"type": "object", "properties": {}}},
     {"name": "notes_jump_mark", "description": "讓 iPad 跳到某個圖釘或區塊（沒打開會先打開）",
      "inputSchema": {"type": "object", "properties": {
          "notebook": NOTEBOOK, "pin": {"type": "string", "description": "圖釘的 id 或名稱"},
@@ -310,7 +322,7 @@ def run_tool(name, args):
     if name == "notes_edit_text":
         body = pick(args, ["text", "x", "y", "width", "size", "bold", "underline", "underlineColor", "color", "frame",
                            "markdown", "sticky", "folded", "url", "fixedWidth", "branchFolded", "fill", "fillMode",
-                           "shape", "locked", "align"])
+                           "shape", "locked", "align", "template"])
         box = urllib.parse.quote(str(args.get("box", "")), safe="")
         return text_result(api("PATCH", "/notebooks/%s/texts/%s" % (nb(args), box), body))
     if name == "notes_delete_text":
@@ -341,6 +353,11 @@ def run_tool(name, args):
         return text_result(api("GET", "/notebooks/%s/marks" % nb(args)))
     if name == "notes_edit_marks":
         return text_result(api("POST", "/notebooks/%s/marks" % nb(args), pick(args, ["pins", "frames"])))
+    if name == "notes_undo":
+        path = "/notebooks/%s/%s" % (nb(args), "redo" if args.get("redo") else "undo")
+        return text_result(api("POST", path, pick(args, ["times"])))
+    if name == "notes_templates":
+        return text_result(api("GET", "/templates"))
     if name == "notes_jump_mark":
         return text_result(api("POST", "/notebooks/%s/marks/jump" % nb(args), pick(args, ["pin", "frame"])))
     if name == "notes_measure":

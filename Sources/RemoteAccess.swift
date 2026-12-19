@@ -414,6 +414,10 @@ enum RemoteAPI {
                 return .json(try marks(parts[1]))
             case ("POST", 3) where parts[0] == "notebooks" && parts[2] == "marks":
                 return .json(try editMarks(parts[1], body))
+            case ("POST", 3) where parts[0] == "notebooks" && (parts[2] == "undo" || parts[2] == "redo"):
+                return .json(try undo(parts[1], redo: parts[2] == "redo", body))
+            case ("GET", 1) where parts[0] == "templates":
+                return .json(templateList())
             case ("POST", 4) where parts[0] == "notebooks" && parts[2] == "marks" && parts[3] == "jump":
                 return .json(try jumpToMark(parts[1], body))
             case ("PATCH", 4) where parts[0] == "notebooks" && parts[2] == "pages":
@@ -867,6 +871,7 @@ enum RemoteAPI {
         }
         box.x = min(max(x, 0), max(page.spec.width - box.width - 10, 0))
         box.y = min(max(y, 0), max(page.spec.height - 30, 0))
+        try applyTemplate(d["template"], to: &box, page: page)
         return box
     }
 
@@ -890,7 +895,7 @@ enum RemoteAPI {
         return try list.map { d in
             let a = try id(d["from"]), b = try id(d["to"])
             let auto = sides(frames[a] ?? .zero, frames[b] ?? .zero)
-            var link = BoxLink(from: a, fromSide: d["fromSide"] as? Int ?? auto.0, to: b, toSide: d["toSide"] as? Int ?? auto.1)
+            var link = BoxLink(from: a, fromSide: side(d["fromSide"]) ?? auto.0, to: b, toSide: side(d["toSide"]) ?? auto.1)
             if let c = color(d["color"]) { link.rgb = Array(c.prefix(3)) }
             if d["dash"] as? Bool == true { link.dash = true }
             switch d["arrow"] as? String {
@@ -1007,6 +1012,7 @@ enum RemoteAPI {
 
     /// 改一個方塊：text、x、y、width、size、bold、color、frame、align（PATCH 和 batch 共用）
     static func applyChanges(_ box: inout TextBox, _ body: [String: Any], page: NotePage, board: Bool) throws {
+        try applyTemplate(body["template"], to: &box, page: page)       // 先套模板，後面給的欄位再蓋過去
         let k = pageScaleFactor(page.spec)
         if let s = body["text"] as? String {
             box.text = s
@@ -1142,6 +1148,48 @@ enum RemoteAPI {
         if let c = body["caption"] as? String, img.link != nil { img.caption = c }
     }
 
+    /// 連線的邊（v12.17.63）：0～3，或 top／right／bottom／left、上／右／下／左
+    static func side(_ v: Any?) -> Int? {
+        if let n = v as? Int { return min(max(n, 0), 3) }
+        switch (v as? String)?.lowercased() {
+        case "top", "上": return 0
+        case "right", "右": return 1
+        case "bottom", "下": return 2
+        case "left", "左": return 3
+        default: return nil
+        }
+    }
+
+    /// 上一步／重做（v12.17.63）：只有打開中的那本（畫面上的復原紀錄）
+    static func undo(_ key: String, redo: Bool, _ body: [String: Any]) throws -> [String: Any] {
+        let t = try target(key)
+        guard let view = t.view else { throw RemoteError(400, "這本沒有打開，沒有上一步可以按（沒打開時的修改直接寫進檔案）") }
+        let times = Int(number(body["times"]) ?? 1)
+        let r = view.remoteUndo(redo: redo, times: times)
+        RemoteAccess.shared.note("「\(t.meta.title)」\(redo ? "重做" : "上一步") \(r.done) 次")
+        return ["done": r.done, "canUndo": r.canUndo, "canRedo": r.canRedo]
+    }
+
+    /// 文字方塊的模板（v12.17.63）
+    static func templateList() -> [String: Any] {
+        let def = TextTemplates.defaultID
+        return ["templates": TextTemplates.all.map { tp -> [String: Any] in
+            var d: [String: Any] = ["name": tp.name, "size": tp.fontSize, "bold": tp.bold]
+            if let f = tp.fill, let h = hex(f) { d["frame"] = h }
+            if tp.id == def { d["default"] = true }
+            return d
+        }]
+    }
+
+    /// 套模板：template（名稱）。框、字級、粗體、字的顏色、對齊、畫記都照模板
+    static func applyTemplate(_ value: Any?, to box: inout TextBox, page: NotePage) throws {
+        guard let name = value as? String else { return }
+        guard let tp = TextTemplates.all.first(where: { $0.name == name }) else {
+            throw RemoteError(404, "沒有叫「\(name)」的模板（有：\(TextTemplates.all.map { $0.name }.joined(separator: "、"))）")
+        }
+        tp.apply(to: &box, scale: pageScaleFactor(page.spec), autoRGBA: page.isDarkBackground ? [1, 1, 1, 1] : [0, 0, 0, 1])
+    }
+
     /// 改一條連線：arrow（end／none／both）、route（elbow／straight／curve）、color、dash、fromSide、toSide
     static func applyLinkChanges(_ link: inout BoxLink, _ d: [String: Any]) {
         switch d["arrow"] as? String {
@@ -1158,8 +1206,8 @@ enum RemoteAPI {
         }
         if d.keys.contains("color") { link.rgb = color(d["color"]).map { Array($0.prefix(3)) } }
         if let b = d["dash"] as? Bool { link.dash = b ? true : nil }
-        if let s = d["fromSide"] as? Int { link.fromSide = min(max(s, 0), 3) }
-        if let s = d["toSide"] as? Int { link.toSide = min(max(s, 0), 3) }
+        if let s = side(d["fromSide"]) { link.fromSide = s }
+        if let s = side(d["toSide"]) { link.toSide = s }
         applyLabels(&link, d)
     }
 

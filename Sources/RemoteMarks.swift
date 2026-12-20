@@ -156,7 +156,12 @@ extension RemoteAPI {
         }
         let changed = (added["pins"]?.count ?? 0) + (added["frames"]?.count ?? 0) + counts.values.reduce(0, +)
         guard changed > 0 else { throw RemoteError(400, "要有 pins 或 frames 的 add、update、delete") }
+        // 新的分組名稱登記起來（v12.17.65：以前沒登記，圖釘清單裡看不到這些圖釘）
+        let known = (t.view?.model.notebook ?? t.data).pinGroups ?? []
+        var newGroups: [String] = []
+        for p in pins { if let g = p.group, !known.contains(g), !newGroups.contains(g) { newGroups.append(g) } }
         if let view = t.view {
+            for g in newGroups { view.addPinGroup(g) }
             view.history.beginUndoGrouping()
             view.setBoardMarks(frames: frames, pins: pins)        // 一步上一步
             do {
@@ -169,6 +174,7 @@ extension RemoteAPI {
             view.history.endUndoGrouping()
         } else {
             var stored = Store.loadNotebook(t.meta.id)
+            if !newGroups.isEmpty { stored.pinGroups = (stored.pinGroups ?? []) + newGroups }
             stored.pins = pins
             stored.frames = t.isBoard ? frames : stored.frames
             Store.saveNotebook(stored, id: t.meta.id)

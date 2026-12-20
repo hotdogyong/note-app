@@ -8662,7 +8662,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         items.append(UIAction(title: "不分組", state: current == nil ? .on : .off) { [weak self] _ in
             self?.movePin(id, toGroup: nil)
         })
-        for group in model.notebook.pinGroups ?? [] {
+        for group in model.notebook.allPinGroups {
             items.append(UIAction(title: group, state: current == group ? .on : .off) { [weak self] _ in
                 self?.movePin(id, toGroup: group)
             })

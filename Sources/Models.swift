@@ -438,6 +438,14 @@ struct NotebookData: Codable {
     var pinGroups: [String]? = nil        // 圖釘的分組（v12.7）
     var markdown: Bool? = nil             // true：Markdown 筆記本（v12.9.2）：新增的頁都是 Markdown 頁
     var pdfOutlineImported: Bool? = nil   // true：PDF 自帶的目錄已經搬進「我的大綱」（v12.11.1），面板不再另外列一份
+
+    /// 圖釘的所有分組：登記過的＋圖釘上寫了但沒登記的（v12.17.65，使用者：AI 加的圖釘清單裡看不到——
+    /// Claude 連線給的分組名稱沒登記進 pinGroups，清單只列登記過的分組，那些圖釘就不見了）
+    var allPinGroups: [String] {
+        var result = pinGroups ?? []
+        for p in pins ?? [] { if let g = p.group, !result.contains(g) { result.append(g) } }
+        return result
+    }
 }
 
 /// Markdown 頁的方塊（v12.9.2）：整頁寬、固定（不能拖、不能拉寬度），用起來像一般的 Markdown 文件

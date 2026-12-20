@@ -618,7 +618,7 @@ struct PinListView: View {
     let close: () -> Void
 
     private var pins: [BoardPin] { model.notebook.pins ?? [] }
-    private var groups: [String] { model.notebook.pinGroups ?? [] }
+    private var groups: [String] { model.notebook.allPinGroups }
 
     var body: some View {
         VStack(spacing: 0) {

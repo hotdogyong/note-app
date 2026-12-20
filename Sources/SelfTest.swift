@@ -1529,9 +1529,24 @@ enum RemoteSelfTest {
         view.history.undo()
         let back = (view.model.notebook.frames ?? []).first { $0.name == "測試區塊" }
         check(back?.width == 300 && back?.height == 120, "上一步一次：區塊回 \(Int(back?.width ?? 0))×\(Int(back?.height ?? 0))、方塊拿掉")
+        // 5. v12.17.65：有分組的圖釘要出現在圖釘清單（以前分組沒登記，清單裡看不到）
+        _ = await call("POST", "/notebooks/\(id)/marks", ["pins": ["add": [
+            ["name": "第 2 章", "x": fx + 20, "y": fy - 40, "color": "黃", "symbol": "2", "group": "章"],
+            ["name": "2.1 定態", "x": fx + 120, "y": fy - 40, "color": "藍", "group": "第 2 章"]]]] as [String: Any])
+        let groupsNow = view.model.notebook.pinGroups ?? []
+        check(groupsNow.contains("章") && groupsNow.contains("第 2 章"), "Claude 給的分組有登記：\(groupsNow)")
+        // 舊資料（分組沒登記）也要列得出來
+        var old = view.model.notebook
+        old.pinGroups = []
+        check(old.allPinGroups.contains("章"), "舊資料沒登記的分組也列出來：\(old.allPinGroups)")
         lines.insert("\(oks)／\(total) 通過", at: 1)
         overlay(lines.joined(separator: "\n"), image: nil)
         print("remotefit 完成 \(oks)／\(total)")
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        let host = UIHostingController(rootView: PinListView(model: view.model, close: {}))
+        host.modalPresentationStyle = .formSheet
+        host.preferredContentSize = CGSize(width: 340, height: 460)
+        Presenter.present(host)
     }
 
     static func runMarks(_ view: NotebookView) async {

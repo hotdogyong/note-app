@@ -131,6 +131,7 @@
 
 ## 7. 目前狀態（2026-12-15）
 
+- **v12.17.65 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.65.ipa`**（使用者：AI 加的圖釘在清單裡沒顯示）：Claude 連線給的圖釘分組（例如「章」）沒登記進 `pinGroups`，`PinListView` 只列「不分組」和登記過的分組 → 那些圖釘清單裡看不到。`NotebookData.allPinGroups`（登記的＋圖釘上用到的）給清單和「移到分組」選單用；RemoteMarks 加、改圖釘時新分組登記起來。場景 `remotefit` 11／11、最後打開圖釘清單截圖。griffiths_claude 現在讀到 4 個圖釘（第 2、4、5 章＋圖釘 4）、0 個區塊；使用者截圖上的藍色 2.1／2.2… 圖釘不在資料裡（可能已被刪掉），沒查到原因。
 - **v12.17.64 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.64.ipa`**（另一個 Claude 對話用白板後的回饋，使用者轉達）：
   - 座標讀寫一致：寫進去的 x、y 以前當成字的左上角、讀出來是外框 → 有框的方塊差 x−8、y−5。現在寫的 x、y 也是外框（`RemoteAPI.placeOuter`，makeBox 最後、applyChanges 最後才算）；新增 `w`＝外框寬（`setOuterWidth`），`width` 還是字的換行寬度。
   - 量大小不用打開（`measureBoxes`）：畫面量到的優先（by screen），其他數學式／Markdown 方塊請 MathRenderer 排好再用快取算（by layout），一般字用系統字型（by text）；measure 可給 ids、x/y/w/h、visible=1。加方塊自動往下排前先把數學式排好（下一個不會疊上去），回傳的大小也是真的。

@@ -137,3 +137,25 @@ jobs:
             --title "Notee Mac 版（試做）" --notes "試做版，不是正式版。說明在 proto/mac-app 分支的 docs/mac-app.md。"
           gh release upload proto-mac Notee-mac.zip info.txt --clobber
           gh release edit proto-mac --prerelease --latest=false
+
+  # iPad 版有沒有被改壞：用 project.yml 編譯一次，只看過不過，不發布、不碰正式安裝檔
+  ipad-check:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        timeout-minutes: 5
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+      - name: Compile for iPad
+        timeout-minutes: 20
+        run: |
+          set +e
+          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          status=$?
+          grep -E "^/.*error:|^error:" build.log | sed "s#$GITHUB_WORKSPACE/##g" | awk '!seen[$0]++' | head -n 60
+          tail -n 3 build.log
+          exit $status

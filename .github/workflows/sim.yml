@@ -74,7 +74,17 @@ jobs:
             ( xcrun simctl launch --console-pty "$U" com.yuan.noteapp -selftest "$scene" > "shots/$scene.launch.txt" 2>&1 & )
             sleep 20
             case "$scene" in scroll*) sleep 25 ;; imageboard) sleep 60 ;; imagetext) sleep 30 ;;
-              htmldrop) for i in $(seq 1 125); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 5 ;;
+              htmldrop)                                  # 照時鐘算，最多 6 分鐘；中間每 40 秒記一次 App 停在哪一行、記憶體
+                t0=$SECONDS; n=0
+                while [ $((SECONDS - t0)) -lt 360 ]; do
+                  grep -q "場景結果" "shots/$scene.launch.txt" && break
+                  if [ $((SECONDS - t0)) -ge $((n * 40)) ]; then
+                    n=$((n + 1)); stamp "診斷 $n"
+                    lim 15 top -l 1 -o mem -n 14 -stats pid,command,cpu,mem > "shots/diag-$n-top.txt" 2>&1
+                    lim 30 sample NoteApp 2 -file "shots/diag-$n-sample.txt" >/dev/null 2>&1
+                  fi
+                  sleep 2
+                done; sleep 5 ;;
               htmlcard|bigboard|linkdrop|remotefit)      # 機器慢的時候 20 秒跑不完：等 App 印出結果（最多再等 110 秒），再等數學式排好
                 for i in $(seq 1 55); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 12 ;;
             esac      # 716 頁的捲動量測要比較久（v12.17.37）

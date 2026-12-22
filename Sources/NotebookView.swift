@@ -4785,6 +4785,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 case .text(let t):
                     ready.append(.text(self.pastedBox(t, page: page, at: start, markdown: true)))
                 case .html(let source, let raw):
+                    if SelfTest.scene != nil { print("貼整則回覆：開始拍 HTML") }
                     if let id = HTMLCard.save(source), let image = await HTMLCardRenderer.shared.snapshot(source, dark: dark) {
                         ready.append(.card(image, id))
                     } else {                                    // 排不出來：留著原始碼，不要不見
@@ -4793,7 +4794,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 }
             }
             let boxes = ready.compactMap { r -> TextBox? in if case .text(let b) = r { return b } else { return nil } }
+            if SelfTest.scene != nil { print("貼整則回覆：拍完 \(HTMLCardRenderer.shared.steps)，排數學式") }
             await RemoteAPI.renderMath(boxes, wrap: textWrapWidth(page.spec))
+            if SelfTest.scene != nil { print("貼整則回覆：數學式排完，放上去") }
             guard let self = self, self.model.location(of: page.id) != nil else { return }
             self.endTextSelection()
             self.dismissShapeEditor()
@@ -10899,10 +10902,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let left = CGPoint(x: self.bounds.width * 0.25, y: self.bounds.height * 0.3)
             if let p = NSItemProvider(contentsOf: file) { self.receiveDropped([p], at: left) }
             await wait(1)
-            out.append("拖檔案：\(cards()) 張卡片（應該 1）；\(PerfLog.drops.last ?? "")")
+            out.append("拖檔案：\(cards()) 張卡片（應該 1）；\(PerfLog.drops.last ?? "")；步驟 \(HTMLCardRenderer.shared.steps)")
             self.receiveDropped([provider(saved, plain: "bloch_test.html", name: "bloch_test")], at: CGPoint(x: self.bounds.width * 0.7, y: self.bounds.height * 0.3))
             await wait(2)
-            out.append("像 Finder 多附檔名：\(cards()) 張卡片（應該 2）；\(PerfLog.drops.last ?? "")")
+            out.append("像 Finder 多附檔名：\(cards()) 張卡片（應該 2）；\(PerfLog.drops.last ?? "")；步驟 \(HTMLCardRenderer.shared.steps)")
             let all = self.model.images(of: page.id).count
             self.receiveDropped([provider("<p>選取的一段字，<b>重點</b></p>", plain: "選取的一段字，重點", name: nil)], at: left)
             try? await Task.sleep(nanoseconds: 2_000_000_000)

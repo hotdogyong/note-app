@@ -3323,6 +3323,9 @@ final class TextBar: UIView {
             UIAction(title: "每一段切一塊（空行分段）", image: UIImage(systemName: "text.justify.left")) { [weak host = self.host] _ in host?.splitActiveText(.paragraphs) },
             UIAction(title: "每個標題切一塊（# ## ###）", image: UIImage(systemName: "number")) { [weak host = self.host] _ in host?.splitActiveText(.headings) },
             UIMenu(options: .displayInline, children: [
+                UIAction(title: "變成概念卡", image: UIImage(systemName: "rectangle.stack.badge.plus")) { [weak host = self.host] _ in host?.textToNoteCard() }
+            ]),
+            UIMenu(options: .displayInline, children: [
                 // v12.17.18（使用者：按了這個選單就關掉）：開關不關選單，打勾直接更新
                 UIAction(title: "切完依順序自動連線", image: UIImage(systemName: "arrow.down.to.line"),
                          attributes: .keepsMenuPresented, state: link ? .on : .off) { [weak self] _ in

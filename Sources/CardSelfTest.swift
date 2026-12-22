@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PencilKit
 
 // CardSelfTest.swift：概念卡的自動測試場景（雛形）。平常什麼都不會做。
 // 檢查結果印在主控台（ci-cards-shots 的 <場景>.launch.txt），截圖才看得到乾淨的畫面
@@ -137,7 +138,9 @@ enum CardSelfTest {
             case "cardpage", "cardpagedark": await pageScene(dark: scene == "cardpagedark")
             case "cardedit": await editScene()
             case "cardmany": await manyScene()
-            case "cardboard", "cardboardlight", "cardpanel", "cardboardmany":
+            case "cardsketch": await sketchScene()
+            case "cardreview": await reviewScene()
+            case "cardboard", "cardboardlight", "cardpanel", "cardboardmany", "cardconvert":
                 samples()
                 var meta = library.addBoard(in: nil, title: scene == "cardboardlight" ? "淺色白板" : "量子力學 第 2 章", width: 100 * 842, height: 100 * 595)
                 if scene == "cardboardlight" {
@@ -160,7 +163,7 @@ enum CardSelfTest {
         SelfTest.sceneDone = true
         Task { @MainActor in
             await wait(2)
-            if scene == "cardboardmany" { await boardMany(view) } else { await board(view, scene) }
+            if scene == "cardboardmany" { await boardMany(view) } else if scene == "cardconvert" { await convert(view) } else { await board(view, scene) }
         }
         return true
     }
@@ -369,6 +372,103 @@ enum CardSelfTest {
         p.typeForTest("$$\n\\int_0^a \\psi_m^*\\psi_n\\,dx=\\delta_{mn}")
         check("$$ 自動補收尾", body().hasSuffix("$$\n\\int_0^a \\psi_m^*\\psi_n\\,dx=\\delta_{mn}\n$$"), body())
         await settle()
+        finish()
+    }
+
+    // MARK: 第 3～5 步
+
+    /// 文字方塊變成概念卡：連線還在、上一步回得去
+    private static func convert(_ view: NotebookView) async {
+        guard let pv = view.boardPV else { return finish() }
+        let id = pv.page.id, cx = pv.page.spec.width / 2, cy = pv.page.spec.height / 2
+        var a = TextBox(), b = TextBox()
+        a.text = "### 期望值\n$$\\langle Q\\rangle=\\int\\Psi^*\\hat Q\\Psi\\,dx$$\n很多次測量的**平均**，不是最可能的值。"
+        a.markdown = true
+        a.fixedWidth = 360
+        a.x = cx - 420; a.y = cy - 200; a.fontSize = 17
+        b.text = "測量"
+        b.x = cx + 160; b.y = cy - 160; b.fontSize = 24
+        a.rgba = [1, 1, 1, 1]
+        b.rgba = [1, 1, 1, 1]
+        view.model.setTexts([a, b], pageID: id)
+        pv.syncTexts([a, b])
+        let link = BoxLink(from: a.id, fromSide: 1, to: b.id, toSide: 3)
+        view.model.setLinks([link], pageID: id)
+        pv.syncLinks([link])
+        view.selfTestZoom(percent: 1)
+        await settle(20)
+        guard let tv = pv.textViews[a.id] else { check("方塊放好了", false); return finish() }
+        view.activate(tv, edit: false)
+        view.textToNoteCard()
+        await settle(20)
+        let images = view.model.images(of: id)
+        let card = images.first.flatMap { CardPlace($0.url) }.flatMap { CardStore.shared.card($0.card) }
+        check("變成卡片：標題、內文", card?.title == "期望值" && card?.body.contains("平均") == true, "\(card?.title ?? "沒有")")
+        check("方塊換成卡片、編號一樣、連線還在", images.first?.id == a.id && view.model.texts(of: id).count == 1 && view.model.links(of: id) == [link])
+        view.endImageSelection()
+        _ = view.remoteUndo(redo: false, times: 1)
+        await wait(0.6)
+        check("上一步：方塊回來、卡片拿掉", view.model.texts(of: id).count == 2 && view.model.images(of: id).isEmpty, "\(view.model.texts(of: id).count) \(view.model.images(of: id).count)")
+        _ = view.remoteUndo(redo: true, times: 1)
+        await wait(0.8)
+        check("重做", view.model.texts(of: id).count == 1 && view.model.images(of: id).count == 1)
+        if let first = view.model.images(of: id).first { view.selectImage(first, on: pv) }
+        await settle(10)
+        finish()
+    }
+
+    static func scribble(_ y: CGFloat, _ color: UIColor = .black) -> PKDrawing {
+        var strokes: [PKStroke] = []
+        for k in 0 ..< 3 {
+            let points = stride(from: 0.0, through: 200, by: 5).map { x in
+                PKStrokePoint(location: CGPoint(x: 30 + Double(k) * 215 + x * 0.9, y: Double(y) + 30 + sin(x / 14 + Double(k)) * 18), timeOffset: x / 200, size: CGSize(width: 3.4, height: 3.4),
+                              opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
+            }
+            strokes.append(PKStroke(ink: PKInk(.pen, color: color), path: PKStrokePath(controlPoints: points, creationDate: Date())))
+        }
+        return PKDrawing(strokes: strokes)
+    }
+
+    /// 手寫塊：在最下面寫 → 變成一塊、存檔、深淺色、上一步
+    private static func sketchScene() async {
+        dark(true)
+        let c = CardStore.shared.add(title: "手寫推導", body: "先寫下定義，再手寫推一次：", tags: ["量子力學"])
+        CardNav.shared.open = c.id
+        await wait(1.5)
+        guard let p = page else { check("畫面打開了", false); return finish() }
+        p.drawForTest(scribble(10))
+        await wait(1.8)
+        func body() -> String { CardStore.shared.card(c.id)?.body ?? "" }
+        let first = body()
+        check("最下面寫字 → 變成一塊手寫", p.blocks.count == 2 && first.contains("/sketch-"), first)
+        let path = CardText.imageLine(p.blocks.last?.text ?? "")?.path ?? ""
+        check("筆跡和圖都存了", CardSketchFile.load(path)?.drawing.strokes.count == 3 && CardFiles.pixelSize(path) != nil)
+        p.drawForTest(scribble(20, UIColor.systemRed))
+        await wait(1.8)
+        check("再往下寫 → 第二塊", p.blocks.count == 3, "\(p.blocks.count)")
+        p.undo()
+        await wait(1.5)
+        check("上一步拿掉第二塊", p.blocks.count == 2, "\(p.blocks.count)")
+        p.redo()
+        await wait(1.5)
+        check("重做", p.blocks.count == 3, "\(p.blocks.count)")
+        p.writeAtEnd()
+        p.typeForTest("手寫下面還可以接著打字。")
+        await wait(1)
+        check("手寫、打字可以交錯", p.blocks.count == 4 && body().hasSuffix("接著打字。"), body())
+        await settle(10)
+        finish()
+    }
+
+    private static func reviewScene() async {
+        dark(false)
+        let deck = CardReview.deck(samples())
+        CardReview.record(deck[0], .good)
+        check("記得＋1、寫進檔頭", CardStore.shared.card(deck[0])?.level == 1)
+        let next = CardReview.deck(CardStore.shared.list())
+        check("看過的排到後面", next.last == deck[0] && next.count == 7, "\(next.count)")
+        CardNav.shared.review = next
+        await settle(15)
         finish()
     }
 

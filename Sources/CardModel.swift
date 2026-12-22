@@ -358,6 +358,19 @@ enum CardText {
         }
     }
 
+    /// 一段文字變成卡片：第一行是標題（# 開頭、或自己一行的短句），其他是內文。只有一段長的：標題留空
+    static func titleAndBody(_ text: String) -> (title: String, body: String) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var lines = t.components(separatedBy: "\n")
+        guard var first = lines.first else { return ("", "") }
+        let level = headingLevel(first)
+        if let n = level { first = String(first.dropFirst(n + 1)) }
+        else if listMarker(first) != nil || first.count > 40 || first.hasPrefix("$$") || first.hasPrefix("|") || first.hasPrefix(">") || first.hasPrefix("```") { return ("", t) }
+        lines.removeFirst()
+        let title = runs(first).map { $0.text }.joined().trimmingCharacters(in: .whitespaces)
+        return (title, lines.joined(separator: "\n").trimmingCharacters(in: .newlines))
+    }
+
     // MARK: 行內格式
 
     struct Style: OptionSet, Hashable, Sendable {

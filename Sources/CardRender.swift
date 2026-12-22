@@ -483,7 +483,10 @@ final class CardFaces {
                 if images[i] == nil { MathRenderer.shared.forget(k) }           // 快取檔被清掉了：下次重排
             case .picture(let path):
                 let need = Int(max(e.item.size.width, e.item.size.height) * px)
-                images[i] = await Self.gate.run { ImageDisplay.decode(CardFiles.url(path), maxPixel: max(need, 32)) }
+                let sketch = (path as NSString).lastPathComponent.hasPrefix("sketch-"), dark = want.dark
+                images[i] = await Self.gate.run {
+                    sketch ? CardSketchFile.picture(path, dark: dark, maxPixel: max(need, 32)) : ImageDisplay.decode(CardFiles.url(path), maxPixel: max(need, 32))
+                }
             default: break
             }
         }

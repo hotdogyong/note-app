@@ -83,6 +83,9 @@ check("檔名", NoteCard.fileStem(" a/b:c ") == "a／b：c" && NoteCard.fileStem
 check("打到一半的式子不會切", CardText.blocks("$$\na\n\nb").count == 1)
 check("水平線不是條列", CardText.kind("---") == .rule && CardText.kind("- a") == .list && CardText.kind("**粗** a") == .paragraph)
 print(CardText.plain(body))
+let tb = CardText.titleAndBody("### ==歸一化==\n\n$\\int|\\psi|^2=1$")
+check("文字方塊變卡片：標題", tb.title == "歸一化" && tb.body == "$\\int|\\psi|^2=1$", "\(tb)")
+check("一長段：標題留空", CardText.titleAndBody(String(repeating: "很長", count: 30)).title == "" && CardText.titleAndBody("- a\n- b").body == "- a\n- b")
 func R(_ a: Int, _ b: Int) -> NSRange { NSRange(location: a, length: b) }
 var w = CardEdit.wrap("甲乙丙", R(1, 1), "**")
 check("加粗", w.text == "甲**乙**丙" && w.range == R(3, 1))

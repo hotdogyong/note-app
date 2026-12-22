@@ -8,3 +8,6 @@ cardboard
 cardboardlight
 cardpanel
 cardboardmany
+cardconvert
+cardsketch
+cardreview

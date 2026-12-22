@@ -71,6 +71,7 @@ enum CardFiles {
 
     /// 排隊中的都寫完（進背景、備份、換資料夾之前）
     static func flush() {
+        CardSketchFile.flush()
         queue.sync {
             lock.lock()
             let ids = Array(pending.keys)
@@ -331,8 +332,11 @@ final class CardStore: ObservableObject {
 @MainActor
 final class CardNav: ObservableObject {
     static let shared = CardNav()
+    weak var library: LibraryModel?
     static let showLibrary = Notification.Name("CardShowLibrary")      // 首頁切到卡片庫（自動測試用）
     @Published var open: UUID?
+    /// 正在複習的一疊（nil＝沒在複習）
+    @Published var review: [UUID]?
     /// 從卡片跳到白板：白板打開後把畫面移到這張卡片（用掉就清掉）
     var focus: UUID?
 }

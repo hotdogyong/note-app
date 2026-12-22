@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import PhotosUI
+import PencilKit
 
 // CardPage.swift：打開一張概念卡，讀和寫（雛形；設計寫在 docs/概念卡設計.md）
 // 一塊一塊的 md：只有看得到的塊有 view；點哪一塊就原地變成原文可以打字（整頁共用一個輸入框）。
@@ -156,6 +157,11 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
     private var boards: [NotebookMeta]?
     private var picker: CardPhotoPicker?
     private var hint = UILabel()
+    // 手寫塊（CardSketch.swift）
+    private var inks: [String: CardInk] = [:]               // 路徑 → 筆跡（讀過的）
+    private var sketches: [UUID: CardSketchView] = [:]      // 看得到的手寫塊
+    private var tail: CardSketchView?                       // 最下面的空白：Pencil 一寫就變成新的手寫塊
+    private var inkWork: [String: DispatchWorkItem] = [:]
 
     private var card: NoteCard { CardStore.shared.card(cardID) ?? NoteCard(id: cardID) }
     private var theme: CardTheme { CardTheme(dark: traitCollection.userInterfaceStyle == .dark) }
@@ -188,6 +194,8 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         scroll.alwaysBounceVertical = true
         scroll.keyboardDismissMode = .interactive
         scroll.contentInsetAdjustmentBehavior = .never
+        scroll.delaysContentTouches = false                  // Pencil 一碰就寫
+        scroll.panGestureRecognizer.allowedTouchTypes = [UITouch.TouchType.direct, .indirect, .indirectPointer].map { NSNumber(value: $0.rawValue) }
 
         for v in [titleView, editor] {
             v.delegate = self
@@ -214,7 +222,7 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         content.addSubview(preview)
         editor.isHidden = true
         preview.isHidden = true
-        hint.text = "點這裡開始寫"
+        hint.text = "點這裡打字，或直接用 Pencil 寫"
         hint.font = .systemFont(ofSize: 17)
         content.addSubview(hint)
 
@@ -294,6 +302,7 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         endEditing(true)
         commitEditing()
         choose(nil)
+        trimSketches()
         saveNow()
         CardStore.shared.settleName(cardID)
     }
@@ -440,6 +449,12 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
                 last = kind
             } else {
                 if blocks[i].item == nil { blocks[i].item = CardLayout.item(blocks[i].text, s, web: web[blocks[i].text]) }
+                if case .sketch(let path)? = blocks[i].item?.kind, let ink = inks[path] {        // 正在寫的：高度照畫布
+                    let h = ink.height * s.width / CardSketchFile.width
+                    blocks[i].item?.height = h
+                    blocks[i].item?.size = CGSize(width: s.width, height: h)
+                    blocks[i].item?.body = .picture(path)
+                }
                 let item = blocks[i].item!
                 y += CardLayout.gap(last, item.kind, font: s.font)
                 blocks[i].y = y
@@ -454,7 +469,8 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         hint.frame = CGRect(x: left, y: bodyTop, width: s.width, height: 24)
 
         // 下面空一塊可以點（接著寫），再下面是出現在哪幾張白板
-        let blank: CGFloat = max(120, scroll.bounds.height * 0.25)
+        let blank: CGFloat = max(180, scroll.bounds.height * 0.3)
+        placeTail(CGRect(x: left, y: y + 14, width: s.width, height: blank - 14))
         let fh = layoutFooter(width: s.width)
         let fy = max(y + blank, scroll.bounds.height - fh - 40)
         footer.frame = CGRect(x: left, y: fy, width: s.width, height: fh)
@@ -504,8 +520,14 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         let s = style
         let top = scroll.contentOffset.y - 500, bottom = scroll.contentOffset.y + scroll.bounds.height + 500
         var keep = Set<UUID>()
+        var shownSketches = Set<UUID>()
         for b in blocks where b.id != editing && b.y < bottom && b.y + b.height > top {
             guard let item = b.item else { continue }
+            if case .sketch(let path) = item.kind, let ink = ink(path) {
+                shownSketches.insert(b.id)
+                showSketch(b, path, ink, s)
+                continue
+            }
             keep.insert(b.id)
             let v: CardBlockView
             if let old = views[b.id] { v = old } else {
@@ -525,7 +547,129 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
             v.removeFromSuperview()
             if pool.count < 12 { pool.append(v) }
         }
+        for (id, v) in sketches where !shownSketches.contains(id) {
+            sketches[id] = nil
+            v.removeFromSuperview()
+        }
     }
+
+    // MARK: 手寫塊
+
+    private func ink(_ path: String) -> CardInk? {
+        if let i = inks[path] { return i }
+        guard let i = CardSketchFile.load(path) else { return nil }
+        inks[path] = i
+        return i
+    }
+
+    private func makeSketch(_ path: String, _ ink: CardInk) -> CardSketchView {
+        let v = CardSketchView(path: path, ink: ink)
+        v.canvas.overrideUserInterfaceStyle = theme.dark ? .dark : .light        // 黑筆在深色底上自動變白
+        v.onBegin = { [weak self] v in self?.sketchBegan(v) }
+        v.onChange = { [weak self] v, ink in self?.sketchChanged(v, ink) }
+        content.insertSubview(v, at: 0)
+        return v
+    }
+
+    private func showSketch(_ b: Block, _ path: String, _ ink: CardInk, _ s: CardStyle) {
+        let v: CardSketchView
+        if let old = sketches[b.id], old.path == path { v = old } else {
+            sketches[b.id]?.removeFromSuperview()
+            v = makeSketch(path, ink)
+            sketches[b.id] = v
+        }
+        if v.ink != ink { v.put(ink) }
+        v.canvas.overrideUserInterfaceStyle = s.theme.dark ? .dark : .light
+        v.frame = CGRect(x: left, y: b.y, width: s.width, height: b.height)
+        v.backgroundColor = s.theme.faint.withAlphaComponent(s.theme.dark ? 0.045 : 0.028)
+        v.chosen = b.id == chosen
+    }
+
+    private func placeTail(_ f: CGRect) {
+        let k = f.width / CardSketchFile.width
+        let v = tail ?? makeSketch(CardSketchFile.newPath(cardID), CardInk(drawing: PKDrawing(), height: f.height / max(k, 0.01)))
+        tail = v
+        v.canvas.overrideUserInterfaceStyle = theme.dark ? .dark : .light
+        v.frame = f
+    }
+
+    private func sketchBegan(_ v: CardSketchView) {
+        guard let id = sketches.first(where: { $0.value === v })?.key else { return }
+        if chosen != id, editing == nil { chosen = id; tools.show(.sketch); layoutTools() }
+    }
+
+    private func sketchChanged(_ v: CardSketchView, _ drawn: CardInk) {
+        var ink = drawn
+        remember()
+        if v === tail {
+            // 最下面的空白寫了第一筆：變成一塊手寫，下面再放一張新的空白
+            guard !ink.drawing.strokes.isEmpty else { return }
+            ink.height = max(CardSketchFile.minHeight, ink.drawing.bounds.maxY + 60)
+            let b = Block(text: CardSketchFile.block(v.path, rev: 1))
+            blocks.append(b)
+            sketches[b.id] = v
+            tail = nil
+            if editing != nil { endEditing(true); commitEditing() }
+            chosen = b.id
+            tools.show(.sketch)
+        } else if ink.drawing.bounds.maxY > ink.height - 50 {
+            ink.height = ink.drawing.bounds.maxY + 130                 // 快寫到底了：變高
+        }
+        inks[v.path] = ink
+        v.put(ink)
+        relayout()
+        saveSketch(v.path)
+    }
+
+    /// 筆跡停一下再存；存好才把版次加一（白板上的卡片看到版次變了會重畫）
+    private func saveSketch(_ path: String, after: Double = 0.7) {
+        inkWork[path]?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, let ink = self.inks[path] else { return }
+            self.inkWork[path] = nil
+            CardSketchFile.save(ink, path: path) { [weak self] in self?.bump(path) }
+        }
+        inkWork[path] = work
+        if after <= 0 { work.perform() } else { DispatchQueue.main.asyncAfter(deadline: .now() + after, execute: work) }
+    }
+
+    private func bump(_ path: String) {
+        guard let i = blocks.firstIndex(where: { $0.text.contains("](" + path + ")") }), let old = CardText.imageLine(blocks[i].text) else { return }
+        blocks[i].text = CardSketchFile.block(path, rev: CardSketchFile.rev(old.alt) + 1)
+        dirty = true
+        saveNow()
+    }
+
+    /// 關掉時：手寫塊下面多的空白收掉、還沒存的存起來、擦到一筆都不剩的拿掉
+    private func trimSketches() {
+        var changed: [String] = []
+        for (path, ink) in inks {
+            guard let i = blocks.firstIndex(where: { $0.text.contains("](" + path + ")") }) else { continue }
+            if ink.drawing.strokes.isEmpty { blocks.remove(at: i); dirty = true; continue }
+            let h = max(60, ceil(ink.drawing.bounds.maxY + 20))
+            guard abs(h - ink.height) > 1 || inkWork[path] != nil else { continue }
+            inkWork[path]?.cancel()
+            inkWork[path] = nil
+            inks[path]?.height = h
+            CardSketchFile.save(CardInk(drawing: ink.drawing, height: h), path: path)
+            changed.append(path)
+        }
+        guard !changed.isEmpty else { return }
+        CardSketchFile.flush()
+        for path in changed { bump(path) }
+    }
+
+    /// 段落之間插一塊空的手寫
+    private func insertSketch() {
+        let path = CardSketchFile.newPath(cardID)
+        let ink = CardInk(drawing: PKDrawing(), height: 220)
+        inks[path] = ink
+        CardSketchFile.save(ink, path: path)
+        insertObject(CardSketchFile.block(path, rev: 1))
+    }
+
+    /// 自動測試用：假裝 Pencil 在最下面寫了幾筆
+    func drawForTest(_ d: PKDrawing) { tail?.canvas.drawing = d }
 
     /// 現在有幾個塊的 view（自動測試看）
     var liveViews: Int { views.count }
@@ -632,6 +776,10 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let v = touch.view else { return true }
+        if touch.type == .pencil {                              // Pencil 在手寫塊上是寫字，不是點
+            var up: UIView? = v
+            while let u = up { if u is CardSketchView { return false }; up = u.superview }
+        }
         return !(v is UIControl) && !v.isDescendant(of: editor) && !v.isDescendant(of: titleView)
     }
 
@@ -699,7 +847,9 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         if id != nil { endEditing(true); _ = commitEditing() }
         guard chosen != id else { return }
         chosen = id
-        tools.show(id == nil ? .text : .object)
+        var mode = CardToolbar.Mode.object
+        if let b = blocks.first(where: { $0.id == id }), case .sketch = CardText.kind(b.text) { mode = .sketch }
+        tools.show(id == nil ? .text : mode)
         updateVisible()
         layoutTools()
     }
@@ -996,6 +1146,14 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         case .paste: if editing != nil { _ = pasteSmart() }
         case .delete, .up, .down: changeBlock(t)
         case .rule: insertObject("---")
+        case .sketch: insertSketch()
+        case .pen(let p):
+            CardPen.current = p
+            for v in sketches.values { v.canvas.tool = p.tool }
+            tail?.canvas.tool = p.tool
+            tools.refreshPen()
+        case .source: pickSource()
+        case .url: askURL()
         case .insert(let text, let caret):
             guard editing != nil else { return }
             if editor.text.isEmpty { apply((text, NSRange(location: caret, length: 0))) } else {
@@ -1062,6 +1220,44 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         Presenter.present(p.controller)
     }
 
+    // MARK: 出處、網址
+
+    private var placeHere: Int? {
+        guard let id = editing ?? chosen, let i = blocks.firstIndex(where: { $0.id == id }) else { return nil }
+        return blocks[i].text.isEmpty ? i : i + 1
+    }
+
+    /// 選筆記本、選頁 → 一條可以點的出處
+    private func pickSource() {
+        guard let library = CardNav.shared.library else { return }
+        let at = placeHere
+        let vc = UIHostingController(rootView: CardSourceSheet(library: library) { [weak self] source, label in
+            self?.insertObject("[\(label)](\(source.url))", at: at)
+        })
+        vc.modalPresentationStyle = .formSheet
+        Presenter.present(vc)
+    }
+
+    private func askURL() {
+        let at = placeHere
+        let a = UIAlertController(title: "放一個網址", message: nil, preferredStyle: .alert)
+        a.addTextField { $0.placeholder = "https://…"; $0.keyboardType = .URL; $0.autocapitalizationType = .none
+            if UIPasteboard.general.hasURLs { $0.text = UIPasteboard.general.url?.absoluteString } }
+        a.addTextField { $0.placeholder = "顯示的名稱（可以空著）" }
+        a.addAction(UIAlertAction(title: "取消", style: .cancel))
+        a.addAction(UIAlertAction(title: "放上去", style: .default) { [weak self, weak a] _ in
+            var url = (a?.textFields?[0].text ?? "").trimmingCharacters(in: .whitespaces)
+            guard !url.isEmpty else { return }
+            if !url.contains(":") { url = "https://" + url }
+            url = url.replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29").replacingOccurrences(of: " ", with: "%20")
+            let name = (a?.textFields?[1].text ?? "").trimmingCharacters(in: .whitespaces)
+            self?.insertObject("[\(Self.linkText(name.isEmpty ? URL(string: url)?.host() ?? url : name))](\(url))", at: at)
+        })
+        Presenter.present(a)
+    }
+
+    static func linkText(_ s: String) -> String { s.replacingOccurrences(of: "[", with: "［").replacingOccurrences(of: "]", with: "］") }
+
     func insertImages(_ images: [UIImage], at: Int? = nil) {
         for (k, image) in images.enumerated() {
             guard let path = CardFiles.saveImage(image, card: cardID) else { return }    // 寫不進去：Store 已經跳警告
@@ -1071,13 +1267,13 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
 
     // MARK: 上一步
 
-    private struct Snap: Equatable { var title: String; var texts: [String] }
+    private struct Snap: Equatable { var title: String; var texts: [String]; var inks: [String: CardInk] }
     private var undoStack: [Snap] = []
     private var redoStack: [Snap] = []
     private var lastTyping = Date.distantPast
     private var typed: Snap?                              // 這一陣打字之前的樣子
 
-    private var now: Snap { Snap(title: titleView.text ?? "", texts: blocks.map { $0.text }.filter { !$0.isEmpty }) }
+    private var now: Snap { Snap(title: titleView.text ?? "", texts: blocks.map { $0.text }.filter { !$0.isEmpty }, inks: inks) }
 
     /// 改之前記一份（跟上一份一樣就不記）
     private func remember() {
@@ -1126,6 +1322,10 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
             return Block(text: t)
         }
         typed = s
+        for (path, ink) in s.inks where inks[path] != ink {      // 筆跡也回去（之後才讀進來的不動）
+            inks[path] = ink
+            saveSketch(path)
+        }
         changedSomething()
         relayout()
     }
@@ -1155,10 +1355,10 @@ extension String {
 
 final class CardToolbar: UIView {
     enum Tool {
-        case done, photo, paste, delete, up, down, rule
+        case done, photo, paste, delete, up, down, rule, source, url, sketch, pen(CardPen)
         case wrap(String), heading(Int), list(CardEdit.ListStyle), insert(String, caret: Int)
     }
-    enum Mode { case text, object }
+    enum Mode { case text, object, sketch }
     var act: ((Tool) -> Void)?
     private let back = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
     private let scroll = UIScrollView()
@@ -1220,15 +1420,37 @@ final class CardToolbar: UIView {
             add("photo", "圖片", .photo)
             add("plus", "插入", menu: UIMenu(children: [
                 item("表格", "tablecells", .insert("| 欄位一 | 欄位二 |\n|---|---|\n|  |  |", caret: 2)),
+                item("手寫", "scribble.variable", .sketch),
+                item("課本的某一頁…", "book", .source),
+                item("網址…", "link", .url),
                 item("程式碼", "curlybraces", .insert("```\n\n```", caret: 4)),
                 item("分隔線", "minus", .rule)]))
             add("doc.on.clipboard", "貼上", .paste)
+        }
+        pens = []
+        if m == .sketch {
+            for p in CardPen.allCases {
+                add(p.symbol, p.name, .pen(p))
+                if let b = stack.arrangedSubviews.last as? UIButton { pens.append((p, b)) }
+            }
+            refreshPen()
         }
         add("arrow.up", "上移", .up)
         add("arrow.down", "下移", .down)
         add("trash", "刪掉這一塊", .delete)
         idealWidth = CGFloat(stack.arrangedSubviews.count) * 42 + 16 + 64
         setNeedsLayout()
+    }
+
+    private var pens: [(CardPen, UIButton)] = []
+
+    func refreshPen() {
+        for (p, b) in pens {
+            let on = p == CardPen.current
+            b.tintColor = p == .black ? .label : p.color
+            b.backgroundColor = on ? UIColor.label.withAlphaComponent(0.13) : .clear
+            b.layer.cornerRadius = 12
+        }
     }
 
     override func layoutSubviews() {

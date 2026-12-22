@@ -1440,7 +1440,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 筆記本關掉：放在最上層的影片視窗也一起關（v12.17.22）
         if window == nil, let panel = videoPanel, panel.superview !== self { panel.close() }
         if window == nil { htmlPanel?.close() }
-        if isBoard { cardKeeper.windowChanged(window != nil) }
+        cardKeeper.windowChanged(window != nil)                // 概念卡：關掉面板、寫預覽圖
     }
 
     func refocus() {
@@ -2250,7 +2250,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         activate(tv, edit: false)
     }
 
-    private func activate(_ tv: TextBoxView, edit: Bool) {
+    func activate(_ tv: TextBoxView, edit: Bool) {
         deselectLink()
         if activeText !== tv {
             if activeText != nil { endTextSelection() }

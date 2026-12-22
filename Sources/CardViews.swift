@@ -53,6 +53,13 @@ struct CardLibraryView: View {
                     } label: {
                         Label("新卡片", systemImage: "plus")
                     }
+                    Button {
+                        let deck = CardReview.deck(cards)
+                        if !deck.isEmpty { withAnimation(.easeInOut(duration: 0.22)) { CardNav.shared.review = deck } }
+                    } label: {
+                        Label("複習", systemImage: "rectangle.portrait.on.rectangle.portrait.angled")
+                    }
+                    .disabled(cards.isEmpty)
                     Menu {
                         Button { showTrash = true } label: { Label("刪掉的卡片", systemImage: "trash") }
                     } label: {
@@ -229,12 +236,13 @@ struct NoteCardCover: View {
 
 struct CardPageHost: UIViewRepresentable {
     let cardID: UUID
+    var compact = false
     var close: () -> Void
     var openBoard: (NotebookMeta) -> Void
     var openSource: (CardSource) -> Void
 
     func makeUIView(context: Context) -> CardPageView {
-        let v = CardPageView(card: cardID, compact: false)
+        let v = CardPageView(card: cardID, compact: compact)
         v.onClose = close
         v.onOpenBoard = openBoard
         v.onOpenSource = openSource

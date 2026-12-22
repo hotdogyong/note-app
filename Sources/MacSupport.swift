@@ -261,20 +261,18 @@ enum MacApp {
         saveEverything()
         let wait = UIAlertController(title: "正在複製…", message: "「\(url.lastPathComponent)」\n原本的檔案不會被改到。", preferredStyle: .alert)
         if SelfTest.scene == nil { Presenter.present(wait) }
-        Task.detached(priority: .userInitiated) {
-            let result = MacLibrary.makeCopy(of: url)
-            await MainActor.run {
-                let finish = {
-                    switch result {
-                    case .success(let name):
-                        use(copy: name)
-                        done?(nil)
-                    case .failure(let error):
-                        if done == nil { say("打不開這份備份", error.message) }
-                        done?(error.message)
-                    }
-                }
-                if wait.presentingViewController != nil { wait.dismiss(animated: true, completion: finish) } else { finish() }
+        Task { @MainActor in
+            let result = await Task.detached(priority: .userInitiated) { MacLibrary.makeCopy(of: url) }.value
+            if wait.presentingViewController != nil {
+                await withCheckedContinuation { c in wait.dismiss(animated: true) { c.resume() } }
+            }
+            switch result {
+            case .success(let name):
+                use(copy: name)
+                done?(nil)
+            case .failure(let error):
+                if done == nil { say("打不開這份備份", error.message) }
+                done?(error.message)
             }
         }
     }

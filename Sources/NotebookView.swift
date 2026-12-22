@@ -4795,7 +4795,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
             let boxes = ready.compactMap { r -> TextBox? in if case .text(let b) = r { return b } else { return nil } }
             if SelfTest.scene != nil { print("貼整則回覆：拍完 \(HTMLCardRenderer.shared.steps)，排數學式") }
-            await RemoteAPI.renderMath(boxes, wrap: textWrapWidth(page.spec))
+            // 沒排好就只能估高度，下面的卡片會疊到框上（第一次用要先下載排版程式，8 秒不夠）
+            await RemoteAPI.renderMath(boxes, wrap: textWrapWidth(page.spec), timeout: 25)
             if SelfTest.scene != nil { print("貼整則回覆：數學式排完，放上去") }
             guard let self = self, self.model.location(of: page.id) != nil else { return }
             self.endTextSelection()
@@ -10871,7 +10872,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         <svg viewBox="0 0 680 200" width="100%"><circle cx="340" cy="100" r="80" fill="none" stroke="#878787"/><line x1="340" y1="100" x2="396" y2="43" stroke="#7F77DD" stroke-width="3"/></svg>
         <input type="range" min="0" max="180" value="60"><div id="eq"></div>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
-        <script>katex.render('|\\psi\\rangle=\\cos\\frac{\\theta}{2}|+\\rangle+e^{i\\phi}\\sin\\frac{\\theta}{2}|-\\rangle',document.getElementById('eq'))</script></div></body></html>
+        <script>katex.render('|\\\\psi\\\\rangle=\\\\cos\\\\frac{\\\\theta}{2}|+\\\\rangle+e^{i\\\\phi}\\\\sin\\\\frac{\\\\theta}{2}|-\\\\rangle',document.getElementById('eq'))</script></div></body></html>
         """
         guard let page = model.notebook.rows.first?.pages.first else { done("沒有頁面"); return }
         var out: [String] = [] { didSet { if let l = out.last { print("htmldrop：" + l) } } }
@@ -10901,13 +10902,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
             let left = CGPoint(x: self.bounds.width * 0.25, y: self.bounds.height * 0.3)
             let onlyPaste = SelfTest.scene == "pastemix"           // 只測貼整則回覆，不拖東西
-            if !onlyPaste {
+            if SelfTest.scene == "htmldrop" {
             if let p = NSItemProvider(contentsOf: file) { self.receiveDropped([p], at: left) }
             await wait(1)
             out.append("拖檔案：\(cards()) 張卡片（應該 1）；\(PerfLog.drops.last ?? "")；步驟 \(HTMLCardRenderer.shared.steps)")
             self.receiveDropped([provider(saved, plain: "bloch_test.html", name: "bloch_test")], at: CGPoint(x: self.bounds.width * 0.7, y: self.bounds.height * 0.3))
             await wait(2)
             out.append("像 Finder 多附檔名：\(cards()) 張卡片（應該 2）；\(PerfLog.drops.last ?? "")；步驟 \(HTMLCardRenderer.shared.steps)")
+            }
+            if !onlyPaste {
             let all = self.model.images(of: page.id).count
             self.receiveDropped([provider("<p>選取的一段字，<b>重點</b></p>", plain: "選取的一段字，重點", name: nil)], at: left)
             try? await Task.sleep(nanoseconds: 2_000_000_000)

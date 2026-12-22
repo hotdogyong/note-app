@@ -14,6 +14,29 @@ enum SelfTest {
 
     static weak var library: LibraryModel?
     static var sceneDone = false
+
+    /// 自動測試用的心跳：每 4 秒從背景問一次主執行緒，分得出是閃退（心跳也沒了）還是主執行緒卡住（一直印沒回應）
+    static func startHeartbeat() {
+        let beat = Heartbeat()
+        Thread.detachNewThread {
+            for i in 1 ... 60 {
+                Thread.sleep(forTimeInterval: 4)
+                let asked = beat.asked
+                let quiet = asked - beat.answered
+                print("心跳 \(i)：\(quiet > 1 ? "主執行緒 \((quiet - 1) * 4) 秒沒回應" : "正常")")
+                beat.asked = asked + 1
+                let n = asked + 1
+                DispatchQueue.main.async { beat.answered = n }
+            }
+        }
+    }
+
+    private final class Heartbeat: @unchecked Sendable {
+        private let lock = NSLock()
+        private var a = 0, b = 0
+        var asked: Int { get { lock.withLock { a } } set { lock.withLock { a = newValue } } }
+        var answered: Int { get { lock.withLock { b } } set { lock.withLock { b = newValue } } }
+    }
     static var windowMode: BoardWindowMode?
     static var otherNotebook: NotebookMeta?            // draftend：寫完隨手記之後換過去的那一本          // winsplit、winfull：新開的浮動視窗一開就是這個樣子
 
@@ -403,7 +426,7 @@ enum SelfTest {
                 library.openNotebook = library.addBoard(in: nil, title: "圖片吸附測試", width: 20 * 842, height: 20 * 595)
             case "textsplit":
                 library.openNotebook = library.addNotebook(in: nil, title: "切割測試")
-            case "htmldrop", "pastemix":
+            case "htmldrop", "pastemix", "textpaste":
                 library.openNotebook = library.addBoard(in: nil, title: "拖 HTML 測試", width: 20 * 842, height: 20 * 595)
             case "htmlcard":
                 library.openNotebook = library.addBoard(in: nil, title: "HTML 卡片測試", width: 20 * 842, height: 20 * 595)
@@ -919,8 +942,9 @@ enum SelfTest {
             }
             return
         }
-        if scene == "htmldrop" || scene == "pastemix", view.model.isBoard, !view.model.embedded, !sceneDone {
+        if ["htmldrop", "pastemix", "textpaste"].contains(scene), view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
+            startHeartbeat()
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 view?.selfTestHTMLDrop { show($0) }
             }

@@ -403,7 +403,7 @@ enum SelfTest {
                 library.openNotebook = library.addBoard(in: nil, title: "圖片吸附測試", width: 20 * 842, height: 20 * 595)
             case "textsplit":
                 library.openNotebook = library.addNotebook(in: nil, title: "切割測試")
-            case "htmldrop":
+            case "htmldrop", "pastemix":
                 library.openNotebook = library.addBoard(in: nil, title: "拖 HTML 測試", width: 20 * 842, height: 20 * 595)
             case "htmlcard":
                 library.openNotebook = library.addBoard(in: nil, title: "HTML 卡片測試", width: 20 * 842, height: 20 * 595)
@@ -919,7 +919,7 @@ enum SelfTest {
             }
             return
         }
-        if scene == "htmldrop", view.model.isBoard, !view.model.embedded, !sceneDone {
+        if scene == "htmldrop" || scene == "pastemix", view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 view?.selfTestHTMLDrop { show($0) }

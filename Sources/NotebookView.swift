@@ -10900,6 +10900,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 while cards() < n, CACurrentMediaTime() - t0 < 70 { try? await Task.sleep(nanoseconds: 200_000_000) }
             }
             let left = CGPoint(x: self.bounds.width * 0.25, y: self.bounds.height * 0.3)
+            let onlyPaste = SelfTest.scene == "pastemix"           // 只測貼整則回覆，不拖東西
+            if !onlyPaste {
             if let p = NSItemProvider(contentsOf: file) { self.receiveDropped([p], at: left) }
             await wait(1)
             out.append("拖檔案：\(cards()) 張卡片（應該 1）；\(PerfLog.drops.last ?? "")；步驟 \(HTMLCardRenderer.shared.steps)")
@@ -10910,16 +10912,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.receiveDropped([provider("<p>選取的一段字，<b>重點</b></p>", plain: "選取的一段字，重點", name: nil)], at: left)
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             out.append("拖一段選取的字：HTML 卡片還是 \(cards()) 張（應該 2），多了 \(self.model.images(of: page.id).count - all) 張筆記本卡片（應該 1）")
+            }
+            let had = cards()
             let reply = "### 布洛赫球\n\n任意自旋態可以寫成\n$$|\\psi\\rangle=\\cos\\frac{\\theta}{2}|+\\rangle+e^{i\\phi}\\sin\\frac{\\theta}{2}|-\\rangle$$\n\n下面拖拖看：\n\n```html\n" + saved
                 + "\n```\n\n- $\\theta$ 決定機率\n- $\\phi$ 是相對相位\n\n```python\nprint(1 < 2)\n```"
             let texts = self.model.texts(of: page.id).count
             let started = self.selfTestPasteMixed(reply, at: CGPoint(x: self.bounds.width * 0.15, y: self.bounds.height * 0.5))
-            await wait(3)
+            await wait(had + 1)
             try? await Task.sleep(nanoseconds: 500_000_000)
-            out.append("貼整則回覆：\(started ? "有拆" : "沒拆（不對）")；多 \(self.model.texts(of: page.id).count - texts) 個方塊（應該 2）、共 \(cards()) 張卡片（應該 3）")
+            out.append("貼整則回覆：\(started ? "有拆" : "沒拆（不對）")；多 \(self.model.texts(of: page.id).count - texts) 個方塊（應該 2）、共 \(cards()) 張卡片（應該 \(had + 1)）")
             self.history.undo()
             try? await Task.sleep(nanoseconds: 300_000_000)
-            out.append("上一步一次：多 \(self.model.texts(of: page.id).count - texts) 個方塊（應該 0）、共 \(cards()) 張卡片（應該 2）")
+            out.append("上一步一次：多 \(self.model.texts(of: page.id).count - texts) 個方塊（應該 0）、共 \(cards()) 張卡片（應該 \(had)）")
             self.history.redo()
             try? await Task.sleep(nanoseconds: 300_000_000)
             let plainCode = HTMLCard.split("說明\n```swift\nlet a = 1\n```\n結束") == nil

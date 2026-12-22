@@ -64,6 +64,13 @@ jobs:
             return 124
           }
           stamp() { echo "$(date -u +%T) $*" | tee -a shots/progress.txt; }
+          # 2026-12-22：機器整台停住時最後一步傳不出來 → 每 45 秒先把目前的紀錄傳到分支 ci-live
+          ( while sleep 45; do
+              rm -rf /tmp/live; mkdir -p /tmp/live; cp shots/*.txt shots/*.jpg /tmp/live/ 2>/dev/null
+              ( cd /tmp/live && echo "commit=$GITHUB_SHA time=$(date -u +%FT%TZ)" > status.txt && vm_stat > vm.txt && git init -q -b ci-live && git add -A \
+                && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm live \
+                && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-live ) >/dev/null 2>&1
+            done ) & LIVE=$!
           stamp boot; lim 240 xcrun simctl boot "$U"
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
           stamp install; lim 180 xcrun simctl install "$U" "$APP"
@@ -74,7 +81,7 @@ jobs:
             ( xcrun simctl launch --console-pty "$U" com.yuan.noteapp -selftest "$scene" > "shots/$scene.launch.txt" 2>&1 & )
             sleep 20
             case "$scene" in scroll*) sleep 25 ;; imageboard) sleep 60 ;; imagetext) sleep 30 ;;
-              htmldrop)                                  # 照時鐘算，最多 6 分鐘；中間每 40 秒記一次 App 停在哪一行、記憶體
+              htmldrop|pastemix)                                  # 照時鐘算，最多 6 分鐘；中間每 40 秒記一次 App 停在哪一行、記憶體
                 t0=$SECONDS; n=0
                 while [ $((SECONDS - t0)) -lt 360 ]; do
                   grep -q "場景結果" "shots/$scene.launch.txt" && break
@@ -100,6 +107,7 @@ jobs:
           find ~/Library/Logs/DiagnosticReports -name '*.ips' -mmin -60 2>/dev/null | while read -r f; do
             head -c 80000 "$f" > "shots/crash-$(basename "$f" .ips).txt"
           done
+          kill $LIVE 2>/dev/null
           ls -la shots
 
       - name: Publish screenshots (branch ci-shots)

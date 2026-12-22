@@ -1,0 +1,12 @@
+11:24:56 boot
+11:25:04 bootstatus
+11:28:29 install
+11:28:56 scene cardlib
+11:29:56 逾時 30 秒：xcrun simctl terminate
+11:30:55 截圖 cardlib
+11:31:02 scene cardlibdark
+11:31:50 截圖 cardlibdark
+11:31:56 scene cardpage
+11:32:34 截圖 cardpage
+11:32:44 scene cardpagedark
+11:33:20 截圖 cardpagedark

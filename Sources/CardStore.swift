@@ -171,21 +171,28 @@ final class CardStore: ObservableObject {
     @Published private(set) var cards: [UUID: NoteCard] = [:]
     @Published private(set) var loaded = false
     private var loading = false
+    private var again = false                               // 掃到一半又有人叫：掃完再掃一次（中間丟進來的檔才不會漏）
     private var loadedFolder: URL?
 
     private init() {}
 
     /// 打開 App、回到前景時叫。放在背景掃；還沒寫進檔案的以記憶體為準
     func load() {
-        guard !loading else { return }
+        guard !loading else { again = true; return }
         loading = true
+        again = false
         let dir = CardFiles.folder
+        let before = cards
         Task {
-            let found = await Task.detached(priority: .userInitiated) { CardFiles.scan() }.value
+            let found = await Task.detached(priority: .userInitiated) {
+                CardFiles.flush()                                          // 還沒寫的先寫完，掃到的才是最新的
+                return CardFiles.scan()
+            }.value
             self.loading = false
             guard dir == CardFiles.folder else { self.load(); return }     // 掃到一半換了資料夾
-            self.merge(found, fresh: self.loadedFolder != dir)
+            self.merge(found, before: before, fresh: self.loadedFolder != dir)
             self.loadedFolder = dir
+            if self.again { self.load() }
         }
     }
 
@@ -194,11 +201,14 @@ final class CardStore: ObservableObject {
         while !loaded { try? await Task.sleep(nanoseconds: 50_000_000) }
     }
 
-    private func merge(_ found: [(card: NoteCard, hadID: Bool)], fresh: Bool) {
+    /// before：開始掃的時候記憶體裡的樣子。掃的途中動過的卡片（改字、改名、刪除）掃到的是舊的，一律以記憶體為準
+    private func merge(_ found: [(card: NoteCard, hadID: Bool)], before: [UUID: NoteCard], fresh: Bool) {
         var next: [UUID: NoteCard] = [:]
         var toSave: [NoteCard] = []
+        let touched = Set(before.keys).union(cards.keys).filter { before[$0] != cards[$0] }
         for item in found {
             var card = item.card
+            if touched.contains(card.id) { continue }
             if next[card.id] != nil { card.id = UUID(); toSave.append(card) }      // 在「檔案」裡複製了一份：給新的編號
             else if !item.hadID {
                 // 沒有檔頭的：同一個檔名以前給過編號就沿用
@@ -207,7 +217,11 @@ final class CardStore: ObservableObject {
             }
             next[card.id] = card
         }
-        for (id, card) in cards where CardFiles.isPending(id) { next[id] = card }
+        for (id, card) in cards where next[id] == nil || CardFiles.isPending(id) {
+            // 沒掃到的：剛動過的、檔案還在只是這次讀不到的，都留著（換了資料夾的話，沒動過的是舊資料夾的卡片，不留）
+            let keep = touched.contains(id) || CardFiles.isPending(id) || (loadedFolder == CardFiles.folder && Store.exists(CardFiles.location(card)))
+            if keep { next[id] = card }
+        }
         for card in toSave { CardFiles.save(card) }
         let limit = Date().addingTimeInterval(-Double(LibraryModel.trashDays) * 86400)
         for card in next.values {

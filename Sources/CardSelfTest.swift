@@ -319,9 +319,17 @@ enum CardSelfTest {
         check("永久刪除", disk[twin.id] == nil && disk == s.cards)
         check("搜尋", s.list(search: "厄米").count == 1 && s.list(search: "正交", tag: "工程數學").count == 1, "\(s.list(search: "厄米").count)")
         try? Data("外面放進來的內文，**沒有檔頭**。".utf8).write(to: CardFiles.folder.appendingPathComponent("外面來的.md"))
+        // 正在掃的時候改字、改名、新增：不可以被掃到的舊檔蓋掉、也不可以不見
+        s.load()
+        let racing = s.add(title: "掃描中新增")
+        s.update(c.id) { $0.title = "怎麼讀書"; $0.body += "\n\n掃描中補的一句。" }
+        s.settleName(c.id)
         s.load()
         Task {
-            await wait(2)
+            await wait(3)
+            check("掃描途中改字、改名、新增都還在", s.card(c.id)?.body.hasSuffix("掃描中補的一句。") == true && s.card(c.id)?.title == "怎麼讀書" && s.card(racing.id) != nil,
+                  "\(s.card(c.id)?.title ?? "不見了")")
+            s.moveToTrash(racing.id)
             let out = s.list(search: "外面來的").first
             CardFiles.flush()
             let text = (try? String(contentsOf: CardFiles.folder.appendingPathComponent("外面來的.md"), encoding: .utf8)) ?? ""

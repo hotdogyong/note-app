@@ -1,0 +1,4 @@
+2026-12-22 12:00:19.245 Notee[8068:26570] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/com.yuan.noteapp.mac.savedState
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+[場景結果]
+還開著

@@ -1934,6 +1934,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 手指點一下（自動測試也直接呼叫這裡）
     func singleTap(at p: CGPoint) {
+#if targetEnvironment(macCatalyst)
+        macKeepStill()
+#endif
         // 告訴其他開著的畫面（白板 ↔ 浮動視窗）：點了這裡，它們選取中的東西要結束（v12.15.2：視窗裡的空文字方塊點白板不會消失）
         NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
         hidePasteButton()
@@ -2168,6 +2171,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     @objc private func handleDoubleTap(_ g: UITapGestureRecognizer) {
+#if targetEnvironment(macCatalyst)
+        macKeepStill()
+#endif
         if readOnly { return }                                 // 最近刪除裡打開的：只能看
         if cropMode { return }                                 // 剪刀開著（v12.15.2）：點兩下不新增文字方塊
         if textSelectMode { return }                           // 選取文字中（v12.15.11）
@@ -14448,6 +14454,19 @@ extension NotebookView: UIContextMenuInteractionDelegate {
         if activeText != nil { finishTextStep(); return }
         dismissShapeEditor()
         deselectLink()
+    }
+
+    /// 點進文字方塊開始打字時，系統會自己把畫面捲一段（白板上會往旁邊跳）：Mac 沒有螢幕鍵盤要躲，停在原地
+    func macKeepStill() {
+        guard MacKeys.typing == nil else { return }
+        let views = [outer as UIScrollView] + rowViews.values.map { $0 as UIScrollView }
+        let before = views.map { $0.contentOffset }
+        for delay in [0.0, 0.08, 0.25] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self = self, self.activeText?.textView.isFirstResponder == true else { return }
+                for (v, p) in zip(views, before) where v.contentOffset != p { v.setContentOffset(p, animated: false) }
+            }
+        }
     }
 
     // MARK: 自動測試用

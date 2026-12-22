@@ -131,15 +131,15 @@ move(blank); mouse(.rightMouseDown, blank, .right); nap(0.06); mouse(.rightMouse
 shot("3右鍵空白"); key(53); nap(0.6)
 
 let c1 = Int(field(state(), "方塊")) ?? 0
-doubleClick(blank); nap(1); type("hello mac"); now = state()
-check("點兩下空白處打字", field(now, "打字") == "是" && now.contains("hello mac"), now); shot("4打字")
+before = state(); doubleClick(blank); nap(1); type("hello mac"); nap(1); now = state()
+check("點兩下空白處打字", field(now, "打字") == "是" && now.lowercased().contains("hello mac"), now); shot("4打字")
+check("開始打字時畫面不跳", field(before, "左上") == field(now, "左上"), "\(field(before, "左上")) → \(field(now, "左上"))")
 key(51); now = state()
-check("打字中按刪除鍵只刪一個字", now.contains("hello ma") && !now.contains("hello mac"), now)
+check("打字中按刪除鍵只刪一個字", now.lowercased().contains("hello ma") && !now.lowercased().contains("hello mac"), now)
 key(53); now = state()
 check("Esc 離開打字", field(now, "打字") == "否", now)
 note("　方塊 \(c1) → \(field(now, "方塊"))")
 
-click(blank); now = state(); note("　再點一下剛剛的方塊：" + now)
 let c2 = Int(field(now, "方塊")) ?? 0
 key(51); now = state()
 check("選取後按刪除鍵", Int(field(now, "方塊")) == c2 - 1, now); shot("5刪除")

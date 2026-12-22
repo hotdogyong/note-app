@@ -11,7 +11,7 @@ func nap(_ s: Double) { usleep(UInt32(s * 1_000_000)) }
 func numbers(_ line: String) -> [Double] {
     line.split(whereSeparator: { !"-0123456789.".contains($0) }).compactMap { Double($0) }
 }
-func state() -> String { nap(1.6); return log().last { $0.contains("[狀態]") } ?? "（沒有狀態）" }
+func state() -> String { nap(2.8); return log().last { $0.contains("[狀態]") } ?? "（沒有狀態）" }
 func field(_ s: String, _ key: String) -> String {
     guard let r = s.range(of: key + "=") else { return "" }
     return String(s[r.upperBound...].prefix { $0 != " " })

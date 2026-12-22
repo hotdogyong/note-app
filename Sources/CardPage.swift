@@ -83,7 +83,7 @@ final class CardTextView: UITextView {
     override var keyCommands: [UIKeyCommand]? {
         var out: [UIKeyCommand] = []
         func add(_ input: String, _ flags: UIKeyModifierFlags = [], _ name: String) {
-            let c = UIKeyCommand(input: input, modifierFlags: flags, action: #selector(key(_:)), propertyList: name)
+            let c = UIKeyCommand(action: #selector(key(_:)), input: input, modifierFlags: flags, propertyList: name)
             c.wantsPriorityOverSystemBehavior = true
             out.append(c)
         }

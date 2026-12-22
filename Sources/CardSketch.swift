@@ -6,8 +6,15 @@ import PencilKit
 // 座標一律以 680 點寬為準，窄的地方整塊等比例縮小；換行、改字都不會讓筆跡跑掉（它自己是一塊）
 
 struct CardInk: Equatable {
-    var drawing: PKDrawing
+    var drawing: PKDrawing { didSet { rev = UUID() } }
     var height: CGFloat                     // 680 點寬時多高
+    private(set) var rev = UUID()           // 筆跡換過就換一個：比這個就好，不用整張筆跡比
+
+    init(drawing: PKDrawing, height: CGFloat) {
+        self.drawing = drawing
+        self.height = height
+    }
+    static func == (a: CardInk, b: CardInk) -> Bool { a.rev == b.rev && a.height == b.height }
 }
 
 enum CardSketchFile {
@@ -100,7 +107,8 @@ final class CardSketchView: UIView, PKCanvasViewDelegate {
     let canvas = PKCanvasView()
     private(set) var path: String
     private(set) var ink: CardInk
-    private var quiet = false                       // 程式放進去的，不算使用者寫的
+    private var shown: UUID?                        // 畫布上現在是哪一版
+    private var touched = false                     // 放進去之後有沒有真的用筆碰過。PencilKit 會晚一拍才通知「變了」，程式放進去的不能當成使用者寫的
     var onBegin: ((CardSketchView) -> Void)?
     var onChange: ((CardSketchView, CardInk) -> Void)?
     var chosen = false { didSet { layer.borderWidth = chosen ? 1.5 : 0 } }
@@ -125,18 +133,21 @@ final class CardSketchView: UIView, PKCanvasViewDelegate {
 
     func put(_ new: CardInk) {
         ink = new
-        guard canvas.drawing != new.drawing else { setNeedsLayout(); return }
-        quiet = true
-        canvas.drawing = new.drawing
-        quiet = false
         setNeedsLayout()
+        guard shown != new.rev else { return }
+        shown = new.rev
+        touched = false
+        canvas.drawing = new.drawing
     }
+
+    func writeForTest(_ d: PKDrawing) { touched = true; canvas.drawing = d }
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        guard bounds.width > 1 else { return }
         let k = bounds.width / CardSketchFile.width
-        let size = CGSize(width: CardSketchFile.width, height: bounds.height / max(k, 0.01))
-        if canvas.bounds.size != size || canvas.transform.a != k {
+        let size = CGSize(width: CardSketchFile.width, height: bounds.height / k)
+        if abs(canvas.bounds.width - size.width) + abs(canvas.bounds.height - size.height) > 0.5 || abs(canvas.transform.a - k) > 0.0001 {
             canvas.transform = .identity
             canvas.bounds = CGRect(origin: .zero, size: size)
             canvas.contentSize = size
@@ -145,11 +156,12 @@ final class CardSketchView: UIView, PKCanvasViewDelegate {
         }
     }
 
-    func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) { onBegin?(self) }
+    func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) { touched = true; onBegin?(self) }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-        guard !quiet, canvas.drawing != ink.drawing else { return }
+        guard touched else { return }
         ink.drawing = canvas.drawing
+        shown = ink.rev
         onChange?(self, ink)
     }
 }

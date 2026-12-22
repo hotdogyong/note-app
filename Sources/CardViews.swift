@@ -158,6 +158,7 @@ struct CardCell: View {
     @Environment(\.colorScheme) private var scheme
     @State private var image: UIImage?
     @State private var waiting = false
+    @State private var ready = -1                          // 上次重畫時排好幾段式子
     @State private var tick = 0
 
     private static let size = CGSize(width: 300, height: 250)
@@ -200,8 +201,16 @@ struct CardCell: View {
             guard let made = await CardFaces.shared.render(card, want), !Task.isCancelled else { return }
             image = made.image
             waiting = made.waiting
+            again()
         }
-        .onReceive(NotificationCenter.default.publisher(for: CardFaces.webReady)) { _ in if waiting { tick += 1 } }
+        .onReceive(NotificationCenter.default.publisher(for: CardFaces.webReady)) { _ in again() }
+    }
+
+    /// 等的式子都排好了：重畫一次
+    private func again() {
+        guard waiting, let n = CardFaces.shared.readyCount(card, width: Self.size.width, titleOnly: false), n != ready else { return }
+        ready = n
+        tick += 1
     }
 }
 

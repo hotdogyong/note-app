@@ -419,15 +419,49 @@ final class CardFaces {
         MathRenderer.shared.render(r) { [weak self] image in
             guard let self = self else { return }
             self.asked.remove(key)
-            if image == nil { self.failed[key] = Date(); return }
-            guard !self.announcing else { return }
-            self.announcing = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                self.announcing = false
-                NotificationCenter.default.post(name: Self.webReady, object: nil)
-            }
+            if image == nil { self.failed[key] = Date() }          // 排不出來的也要通知：同一張卡的其他塊不用再等它
+            self.announce()
         }
     }
+
+    private func announce(after: Double = 0.12) {
+        guard !announcing else { return }
+        announcing = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+            self.announcing = false
+            NotificationCenter.default.post(name: Self.webReady, object: nil)
+        }
+    }
+
+    /// 還在等數學式的卡片要不要重畫：自己的都排完了（或排不出來）才畫一次，不要每排好一段就整張重畫。
+    /// 還在排回 nil，不然回排好幾段
+    func readyCount(_ card: NoteCard, width: CGFloat, titleOnly: Bool) -> Int? {
+        let s = CardFaceLayout.style(width: width, theme: CardTheme(dark: true)), light = CardFaceLayout.style(width: width, theme: CardTheme(dark: false))
+        var n = 0
+        for b in blocks(card, titleOnly: titleOnly) where CardText.needsWeb(b, CardText.kind(b)) {
+            for style in [s, light] {
+                let k = MathRenderer.key(CardLayout.request(b, style))
+                if asked.contains(k) { return nil }
+                if MathRenderer.shared.pixelSize(k) != nil { n += 1 }
+            }
+        }
+        return n
+    }
+
+    /// 讀一段排好的圖。讀不到（檔案正在寫、被清掉）再試兩次；真的沒有就當成沒排過、重排
+    func webImage(_ key: String, needed: CGFloat) async -> UIImage? {
+        for wait in [0, 0.2, 0.6] {
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            guard let full = MathRenderer.shared.pixelSize(key) else { break }
+            let level = MathRenderer.level(needed: needed, full: full.width)
+            if let image: UIImage = await withCheckedContinuation({ c in MathRenderer.shared.load(key, level: level) { c.resume(returning: $0) } }) { return image }
+        }
+        MathRenderer.shared.forget(key)
+        lost[key, default: 0] += 1
+        if lost[key]! <= 3 { announce(after: 0.5) }
+        return nil
+    }
+    private var lost: [String: Int] = [:]
 
     /// 還有幾段在排（自動測試等它歸零）
     var waitingCount: Int { asked.count }
@@ -479,15 +513,14 @@ final class CardFaces {
         }.value
         // 看得到的那幾塊需要的圖
         var images: [Int: UIImage] = [:]
+        var missing = false
         let all = [(item: layout.title, y: CardFaceLayout.padY)] + layout.items
         for (i, e) in all.enumerated() where e.y < want.height {
             switch e.item.body {
             case .web(let r):
                 let k = MathRenderer.key(r)
-                guard let full = MathRenderer.shared.pixelSize(k) else { continue }
-                let lv = MathRenderer.level(needed: e.item.size.width * px, full: full.width)
-                images[i] = await withCheckedContinuation { c in MathRenderer.shared.load(k, level: lv) { c.resume(returning: $0) } }
-                if images[i] == nil { MathRenderer.shared.forget(k) }           // 快取檔被清掉了：下次重排
+                images[i] = await webImage(k, needed: e.item.size.width * px)
+                if images[i] == nil { missing = true }
             case .picture(let path):
                 let need = Int(max(e.item.size.width, e.item.size.height) * px)
                 let sketch = (path as NSString).lastPathComponent.hasPrefix("sketch-"), dark = want.dark
@@ -509,7 +542,8 @@ final class CardFaces {
             }
         }
         drawn += 1
-        if !layout.waiting { cache[want.key] = image }
-        return (image, layout.waiting)
+        let waiting = layout.waiting || missing                     // 少一段式子的不能當成畫好的存起來
+        if !waiting { cache[want.key] = image }
+        return (image, waiting)
     }
 }

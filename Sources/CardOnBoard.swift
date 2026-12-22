@@ -143,6 +143,7 @@ final class CardFaceView: UIImageView {
             guard let made = made else { return }
             self.put(made.image, want)
             self.waitingWeb = made.waiting
+            if made.waiting { self.webReady() } else { self.lastReady = -1 }     // 畫的途中剛好排好：通知已經過去了，自己再看一次
         }
     }
 
@@ -159,7 +160,13 @@ final class CardFaceView: UIImageView {
     }
 
     /// 數學式排好了：還在等的重畫
-    func webReady() { if waitingWeb { refresh() } }
+    func webReady() {
+        guard waitingWeb, let b = box, let p = place, let card = CardStore.shared.card(p.card) else { return }
+        guard let n = CardFaces.shared.readyCount(card, width: b.width, titleOnly: p.titleOnly), n != lastReady else { return }
+        lastReady = n
+        refresh()
+    }
+    private var lastReady = -1
 
     /// 自動測試看
     var isDrawn: Bool { bodyView.image != nil && !waitingWeb && asked == nil }
@@ -277,6 +284,7 @@ final class CardBoardKeeper: NSObject {
             touched = true
         }
         guard touched else { return }
+        host.adoptCardHeights(images, pageID: pv.page.id)
         host.model.setImages(images, pageID: pv.page.id)
         UIView.animate(withDuration: host.window == nil || SelfTest.scene != nil ? 0 : 0.18) { pv.syncImages(images) }
         if let e = host.imageEditor, let b = images.first(where: { $0.id == e.box.id }) { e.update(b) }
@@ -421,6 +429,7 @@ final class CardBoardKeeper: NSObject {
             p.close(animated: false)
         }
         let p = CardPanel(card: id)
+        p.overrideUserInterfaceStyle = pv?.page.isDarkBackground == true ? .dark : .unspecified       // 深色白板旁邊不要一片白
         p.page.onOpenSource = { [weak host] s in host?.followJump(PageJump(notebook: s.notebook, page: s.page)) }
         p.page.onOpenBoard = { [weak self] meta in self?.goTo(meta, card: id) }
         p.show(in: window)

@@ -46,10 +46,11 @@ final class CardBlockView: UIView {
         guard !key.isEmpty else { return }
         switch item.body {
         case .web:
-            let full = MathRenderer.shared.pixelSize(key)?.width ?? 0
-            MathRenderer.shared.load(key, level: MathRenderer.level(needed: item.size.width * scale, full: full)) { [weak self] image in
+            let need = item.size.width * scale
+            Task { [weak self] in
+                let image = await CardFaces.shared.webImage(key, needed: need)
                 guard let self = self, self.wanted == key else { return }
-                if image == nil { MathRenderer.shared.forget(key) }
+                if image == nil { self.wanted = "" }                     // 排好了會再叫一次 show
                 self.picture = image
                 self.setNeedsDisplay()
             }
@@ -360,7 +361,12 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
 
     @objc private func webReady() {
         var some = false
-        for i in blocks.indices where blocks[i].item?.waiting == true { blocks[i].item = nil; some = true }
+        for i in blocks.indices {
+            guard let item = blocks[i].item else { continue }
+            var redo = item.waiting
+            if case .web(let r) = item.body, MathRenderer.shared.pixelSize(MathRenderer.key(r)) == nil { redo = true }     // 快取的圖不見了：重排
+            if redo { blocks[i].item = nil; some = true }
+        }
         if editing != nil, previewItem?.waiting == true || previewItem == nil { refreshPreview() }
         if some { relayout() }
     }
@@ -609,7 +615,7 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         if v === tail {
             // 最下面的空白寫了第一筆：變成一塊手寫，下面再放一張新的空白
             guard !ink.drawing.strokes.isEmpty else { return }
-            ink.height = max(CardSketchFile.minHeight, ink.drawing.bounds.maxY + 60)
+            ink.height = max(CardSketchFile.minHeight, ink.drawing.bounds.maxY + 220)       // 留寬一點：接著往下寫還是同一塊，離開時會收掉
             let b = Block(text: CardSketchFile.block(v.path, rev: 1))
             blocks.append(b)
             sketches[b.id] = v
@@ -617,8 +623,8 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
             if editing != nil { endEditing(true); commitEditing() }
             chosen = b.id
             tools.show(.sketch)
-        } else if ink.drawing.bounds.maxY > ink.height - 50 {
-            ink.height = ink.drawing.bounds.maxY + 130                 // 快寫到底了：變高
+        } else if ink.drawing.bounds.maxY > ink.height - 120 {
+            ink.height = ink.drawing.bounds.maxY + 220                 // 快寫到底了：變高
         }
         inks[v.path] = ink
         v.put(ink)
@@ -674,7 +680,7 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
     }
 
     /// 自動測試用：假裝 Pencil 在最下面寫了幾筆
-    func drawForTest(_ d: PKDrawing) { tail?.canvas.drawing = d }
+    func drawForTest(_ d: PKDrawing) { tail?.writeForTest(d) }
 
     /// 現在有幾個塊的 view（自動測試看）
     var liveViews: Int { views.count }

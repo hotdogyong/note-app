@@ -7400,6 +7400,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 概念卡的高度照內容自動調整：不算使用者改的，不要變成多一步「上一步」（選取前的樣子一起換）
+    func adoptCardHeights(_ images: [ImageBox], pageID: UUID) {
+        guard var snap = imageSnapshot, snap.pageID == pageID else { return }
+        let old = model.images(of: pageID)
+        for i in snap.images.indices {
+            guard let before = old.first(where: { $0.id == snap.images[i].id }), before == snap.images[i],
+                  let after = images.first(where: { $0.id == before.id }) else { continue }
+            snap.images[i] = after
+        }
+        imageSnapshot = snap
+    }
+
     func restoreImages(pageID: UUID, to images: [ImageBox]) {
         if let editor = imageEditor {
             editor.removeFromSuperview()

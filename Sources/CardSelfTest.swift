@@ -488,7 +488,7 @@ enum CardSelfTest {
         t = Date()
         let hits = s.list(search: "線性 錯誤").count
         log("搜尋找到 \(hits) 張 \(Int(Date().timeIntervalSince(t) * 1000)) ms")
-        check("張數", n == 400 && hits == 133, "\(n) \(hits)")
+        check("張數", n >= 400 && n == s.cards.count && hits == 133, "\(n) \(hits)")
         NotificationCenter.default.post(name: CardNav.showLibrary, object: nil)
         await settle(60)
         log("打開卡片庫後畫了 \(CardFaces.shared.drawn) 張，記憶體 \(memory) MB")

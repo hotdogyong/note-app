@@ -167,6 +167,15 @@ enum HTMLCard {
         """
     }
 
+    /// 不連外面的函式庫（v12.17.68：網路卡住時的最後一招）：外面的檔案直接擋掉，網頁才不會一直等
+    static func offlinePage(_ source: String, dark: Bool) -> String {
+        let mark = "<meta http-equiv=\"Content-Security-Policy\""
+        let html = page(source, dark: dark)
+        guard let r = html.range(of: mark) else { return html }
+        let block = mark + " content=\"default-src 'unsafe-inline' 'unsafe-eval' data: blob:\">"
+        return html.replacingCharacters(in: r, with: block + mark)
+    }
+
     static func page(_ source: String, dark: Bool) -> String {
         let hasViewport = source.range(of: "name=[\"']?viewport", options: [.regularExpression, .caseInsensitive]) != nil
         let viewport = hasViewport ? "" : "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
@@ -399,12 +408,25 @@ final class HTMLCardRenderer {
     private(set) var steps: [String] = []               // 每一步花多久（自動測試看）
     private(set) var lastBlocked: [String] = []         // 自動測試看：網頁想跳去哪裡被擋下來
 
+    var pretendTimeouts = 0                             // 自動測試：假裝前幾次逾時
+
+    /// 排版拍照。v12.17.68：第一次常常只是網頁還沒啟動好（或網路卡住），以前就直接放棄、整段變成原始碼。
+    /// 現在逾時、拍不到就換一個新的網頁再試；第三次不等外面的函式庫，至少版面和圖會出來
     func snapshot(_ source: String, dark: Bool) async -> UIImage? {
         if busy { await withCheckedContinuation { queue.append($0) } }
         busy = true
         defer {
             if queue.isEmpty { busy = false } else { queue.removeFirst().resume() }
         }
+        steps = []
+        for (i, limit) in [10.0, 12.0, 8.0].enumerated() {
+            if i > 0 { steps.append(i == 1 ? "再試一次" : "不等函式庫再試") }
+            if let image = await attempt(source, dark: dark, limit: limit, first: i == 0, offline: i == 2) { return image }
+        }
+        return nil
+    }
+
+    private func attempt(_ source: String, dark: Bool, limit seconds: Double, first: Bool, offline: Bool) async -> UIImage? {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
               let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first else { return nil }
         let document = HTMLCard.isDocument(source)
@@ -422,14 +444,15 @@ final class HTMLCardRenderer {
             web.removeFromSuperview()
         }
         let t0 = CACurrentMediaTime()
-        steps = []
         func step(_ name: String) { steps.append(String(format: "%@ %.1f 秒", name, CACurrentMediaTime() - t0)) }
-        web.loadHTMLString(HTMLCard.page(source, dark: dark), baseURL: HTMLCard.baseURL)
-        let limit = Date().addingTimeInterval(12)        // 函式庫載入太慢（沒網路）：最多等 12 秒，照現在的樣子拍
+        web.loadHTMLString(offline ? HTMLCard.offlinePage(source, dark: dark) : HTMLCard.page(source, dark: dark), baseURL: HTMLCard.baseURL)
+        let limit = Date().addingTimeInterval(seconds)   // 函式庫載入太慢：第一次逾時就重來，之後照現在的樣子拍
         while !gate.finished, !gate.failed, Date() < limit { try? await Task.sleep(nanoseconds: 80_000_000) }
         step(gate.failed ? "載入失敗" : (gate.finished ? "載入好" : "載入逾時"))
         if gate.failed { return nil }
-        guard var size = await measure(web, settle: 1200) else { return nil }
+        if pretendTimeouts > 0 { pretendTimeouts -= 1; step("假裝逾時"); return nil }
+        if first, !gate.finished { return nil }
+        guard var size = await measure(web, settle: 1200) else { step("量不到"); return nil }
         if size.width > width + 4 {                      // 內容比較寬：放寬再排一次
             width = min(size.width, 1400)
             web.frame.size.width = width
@@ -441,7 +464,7 @@ final class HTMLCardRenderer {
         web.frame.size.height = height
         _ = await measure(web, settle: 250)
         if gate.failed { return nil }
-        guard let image = await Self.shoot(web) else { return nil }
+        guard let image = await Self.shoot(web) else { step("拍不到"); return nil }
         step("拍好")
         return HTMLCard.rounded(image, dark: dark)
     }

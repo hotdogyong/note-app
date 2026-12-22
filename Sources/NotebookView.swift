@@ -10902,6 +10902,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
             let left = CGPoint(x: self.bounds.width * 0.25, y: self.bounds.height * 0.3)
             let onlyPaste = SelfTest.scene == "pastemix"           // 只測貼整則回覆，不拖東西
+            HTMLCardRenderer.shared.pretendTimeouts = onlyPaste ? 2 : 1       // 第一次（貼上的那個場景前兩次）假裝逾時，看重試
             if SelfTest.scene == "htmldrop" {
             if let p = NSItemProvider(contentsOf: file) { self.receiveDropped([p], at: left) }
             await wait(1)

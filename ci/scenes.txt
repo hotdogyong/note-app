@@ -1,3 +1,7 @@
 textpaste
 htmldrop
 pastemix
+htmlcard
+dropfile
+pastehtml
+home

@@ -20,6 +20,10 @@ concurrency:
 jobs:
   sim:
     if: ${{ !contains(github.event.head_commit.message, '[nosim]') }}
+    strategy:                       # 一台跑太多場景記憶體會用完、整台卡死（12/22）→ 三台分開跑，scenes-cards.txt 一行給一台
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -70,14 +74,14 @@ jobs:
           # 2026-12-22：機器整台停住時最後一步傳不出來 → 每 45 秒先把目前的紀錄傳到分支 ci-cards-live
           ( while sleep 45; do
               rm -rf /tmp/live; mkdir -p /tmp/live; cp shots/*.txt shots/*.jpg /tmp/live/ 2>/dev/null
-              ( cd /tmp/live && echo "commit=$GITHUB_SHA time=$(date -u +%FT%TZ)" > status.txt && vm_stat > vm.txt && git init -q -b ci-cards-live && git add -A \
+              ( cd /tmp/live && echo "commit=$GITHUB_SHA time=$(date -u +%FT%TZ)" > status.txt && vm_stat > vm.txt && git init -q -b ci-cards-live-${{ matrix.part }} && git add -A \
                 && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm live \
-                && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-cards-live ) >/dev/null 2>&1
+                && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-cards-live-${{ matrix.part }} ) >/dev/null 2>&1
             done ) & LIVE=$!
           stamp boot; lim 240 xcrun simctl boot "$U"
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
           stamp install; lim 180 xcrun simctl install "$U" "$APP"
-          for scene in $(cat ci/scenes-cards.txt); do
+          for scene in $(sed -n "${{ matrix.part }}p" ci/scenes-cards.txt); do
             stamp "scene $scene"
             lim 30 xcrun simctl terminate "$U" com.yuan.noteapp.cards >/dev/null 2>&1
             # --console-pty：App 印出來的字、Swift 的錯誤訊息都存進 launch.txt（閃退時看得到原因）
@@ -122,7 +126,7 @@ jobs:
           tail -n 60 simbuild.log > /tmp/shots/simbuild-tail.txt 2>/dev/null || true
           echo "commit=$GITHUB_SHA run=$GITHUB_RUN_ID time=$(date -u +%FT%TZ)" > /tmp/shots/status.txt
           cd /tmp/shots
-          git init -q -b ci-cards-shots
+          git init -q -b ci-cards-shots-${{ matrix.part }}
           git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screenshots for $GITHUB_SHA"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-cards-shots
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-cards-shots-${{ matrix.part }}

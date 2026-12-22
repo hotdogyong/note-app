@@ -134,9 +134,16 @@ enum CardLayout {
                 var mark = m.marker
                 var done = false
                 if mark.contains("[ ]") { mark = "☐" } else if mark.contains("[") { mark = "☑\u{FE0E}"; done = true }
-                else if mark.count == 1 { mark = ["•", "◦", "▪︎"][min(stack.count - 1, 2)] }
+                let dot = mark.count == 1 && !done && mark != "☐"
+                if dot { mark = ["●", "○", "■"][min(stack.count - 1, 2)] }
+                if dot { p.firstLineHeadIndent += s.font * 0.62 } else if mark.count == 2 { p.firstLineHeadIndent += s.font * 0.5 }     // 跟網頁排的條列（有數學式的）對齊
                 if out.length > 0 { out.append(NSAttributedString(string: "\n", attributes: [.font: UIFont.systemFont(ofSize: s.font), .paragraphStyle: p])) }
-                out.append(NSAttributedString(string: mark + "\t", attributes: attributes([], font: s.font, bold: false, color: t.secondary, theme: t, paragraph: p)))
+                var look = attributes([], font: s.font, bold: false, color: dot ? t.text : t.secondary, theme: t, paragraph: p)
+                if dot { look[.font] = UIFont.systemFont(ofSize: s.font * 0.4); look[.baselineOffset] = s.font * 0.2 }
+                out.append(NSAttributedString(string: mark, attributes: look))
+                look[.baselineOffset] = nil
+                look[.font] = UIFont.systemFont(ofSize: s.font)
+                out.append(NSAttributedString(string: "\t", attributes: look))
                 inline(String(line.dropFirst(m.content)), font: s.font, color: done ? t.secondary : t.text, theme: t, paragraph: p, into: out)
             }
         case .quote:
@@ -274,7 +281,7 @@ enum CardLayout {
         let rect = CGRect(x: origin.x + item.inset.x, y: origin.y + item.inset.y, width: item.size.width, height: item.size.height)
         switch item.body {
         case .text(let text):
-            text.draw(with: CGRect(x: rect.minX, y: rect.minY, width: s.width - item.inset.x, height: rect.height + 4), options: drawing, context: nil)
+            text.draw(with: CGRect(x: rect.minX, y: rect.minY, width: s.width - item.inset.x * (item.kind == .code ? 2 : 1), height: rect.height + 4), options: drawing, context: nil)
         case .web:
             image?.draw(in: rect)
         case .picture:

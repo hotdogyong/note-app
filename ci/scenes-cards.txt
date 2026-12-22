@@ -1,13 +1,3 @@
-cardlib
-cardlibdark
-cardpage
-cardpagedark
-cardedit
-cardmany
-cardboard
-cardboardlight
-cardpanel
-cardboardmany
-cardconvert
-cardsketch
-cardreview
+cardlib cardlibdark cardboard cardpanel cardconvert
+cardpagedark cardboardlight cardedit cardsketch
+cardpage cardreview cardmany cardboardmany

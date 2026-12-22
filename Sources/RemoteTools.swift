@@ -39,7 +39,7 @@ extension RemoteAPI {
         if !math.isEmpty { await renderMath(math, wrap: wrap, timeout: min(timeout, 3 + Double(math.count) * 0.8)) }
         for b in rest {
             if !b.text.isEmpty && MathRenderer.needsRender(b) {
-                guard MathRenderer.shared.cached(MathRenderer.request(for: b, pageWidth: wrap)) != nil else { continue }
+                guard MathRenderer.shared.available(MathRenderer.request(for: b, pageWidth: wrap)) else { continue }
                 by[b.id] = "layout"
             } else {
                 by[b.id] = "text"
@@ -291,6 +291,60 @@ extension RemoteAPI {
         commit(&t, row: loc.row, index: loc.index, texts: page.texts ?? [], links: page.links ?? [], images: images,
                focus: CGRect(x: box.x, y: box.y, width: box.width, height: box.height), message: "放了 1 張圖")
         return ["page": loc.row + 1, "id": box.id.uuidString,
+                "x": round1(box.x), "y": round1(box.y), "w": round1(box.width), "h": round1(box.height)]
+    }
+
+    /// POST /notebooks/{id}/html（v12.17.66）：{page, html, x, y, width, dark, replace（卡片 id：換掉那張的內容，位置、寬度不變）}
+    static func addHTML(_ key: String, _ body: [String: Any]) async throws -> [String: Any] {
+        guard let raw = body["html"] as? String, raw.contains("<") else { throw RemoteError(400, "要有 html（原始碼）") }
+        guard raw.utf8.count < 4_000_000 else { throw RemoteError(400, "HTML 太大（最多 4 MB）") }
+        let source = HTMLCard.source(from: raw) ?? raw
+        let first = try target(key)
+        let firstLoc = try page(body["page"], in: first)
+        let firstPage = first.data.rows[firstLoc.row].pages[firstLoc.index]
+        let old = try (body["replace"] as? String).map { s -> ImageBox in
+            guard let id = UUID(uuidString: s), let b = firstPage.images?.first(where: { $0.id == id }), HTMLCard.parse(b.url) != nil else {
+                throw RemoteError(404, "這一頁沒有這張 HTML 卡片：\(s)")
+            }
+            return b
+        }
+        let dark = body["dark"] as? Bool ?? HTMLCard.parse(old?.url)?.dark ?? firstPage.isDarkBackground
+        guard let id = HTMLCard.save(source) else { throw RemoteError(500, "存不進去（空間不夠？）") }
+        guard let image = await HTMLCardRenderer.shared.snapshot(source, dark: dark) else {
+            throw RemoteError(500, "這段 HTML 排不出來（程式卡住，或 App 不在前景）")
+        }
+        // 排版等了幾秒：這段時間使用者可能改過東西，重新拿一次再放
+        var t = try target(key)
+        let loc = try page(firstPage.id.uuidString, in: t)
+        let page = t.data.rows[loc.row].pages[loc.index]
+        guard let file = Store.saveImage(image, pageID: page.id) else { throw RemoteError(500, "圖存不進去（空間不夠？）") }
+        let aspect = image.size.height / max(image.size.width, 1)
+        var images = page.images ?? []
+        var box = ImageBox(file: file)
+        if let old = old {
+            guard let i = images.firstIndex(where: { $0.id == old.id }) else { throw RemoteError(404, "那張卡片剛剛被刪掉了") }
+            box = images[i]
+            box.file = file
+            if let w = number(body["width"]) { box.width = max(w, 40) }
+            if let x = number(body["x"]) { box.x = x }
+            if let y = number(body["y"]) { box.y = y }
+            box.height = box.width * aspect
+            box.url = HTMLCard.link(id, dark: dark)
+            images[i] = box
+        } else {
+            let start = autoStart(page, view: t.view, board: t.isBoard)
+            let size = HTMLCard.cardSize(image, page: page.spec, seen: nil)
+            box.width = max(number(body["width"]) ?? size.width, 40)
+            box.height = box.width * aspect
+            box.x = number(body["x"]) ?? min(start.x, max(page.spec.width - box.width - 10, 0))
+            box.y = number(body["y"]) ?? start.y
+            box.url = HTMLCard.link(id, dark: dark)
+            images.append(box)
+        }
+        commit(&t, row: loc.row, index: loc.index, texts: page.texts ?? [], links: page.links ?? [], images: images,
+               focus: CGRect(x: box.x, y: box.y, width: box.width, height: box.height),
+               message: old == nil ? "放了 1 張 HTML 卡片" : "換了 1 張 HTML 卡片")
+        return ["page": loc.row + 1, "id": box.id.uuidString, "html": id, "title": HTMLCard.title(source),
                 "x": round1(box.x), "y": round1(box.y), "w": round1(box.width), "h": round1(box.height)]
     }
 

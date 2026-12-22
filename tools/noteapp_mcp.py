@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 import noteapp  # noqa: E402
 
 SERVER_NAME = "noteapp"
-SERVER_VERSION = "1.7.0"
+SERVER_VERSION = "1.8.0"
 
 INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體（自己做的 App，用來準備研究所考試：物理、線性代數、工程數學）。
 條件：iPad 上筆記軟體開在前景、設定裡「讓 Claude 連進來」打開、跟這台 Mac 在同一個網路。連不到時照錯誤訊息請使用者檢查，不要一直重試。
@@ -38,6 +38,7 @@ INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體�
 - 使用者說「找我寫過的 XX」用 notes_search；要讓使用者看到某個地方用 notes_open（會跳過去，跳之前自動插旗子，使用者可以跳回來）。
 - 手寫內容用 notes_ocr 讀成文字（數學式常認錯，要配合 notes_image 看）。
 - 要放圖（例如畫好的圖表、示意圖）用 notes_add_image，給 Mac 上圖片檔的路徑。
+- 互動圖解、示意圖用 notes_add_html（v12.17.66）：給 HTML／SVG 原始碼，頁面上是排好的卡片，使用者點一下就能操作；要改內容用 replace，讀原始碼用 notes_read_html。函式庫只能從 cdnjs、jsdelivr、unpkg 等載入，iPad 沒網路時就載不到，能不用就不用。一般的文字、公式還是用文字方塊（可以編輯、搜尋）。
 - 標題要醒目：一般方塊用 underline（marker 螢光筆最顯眼，或 single／thick／double）＋ underlineColor；Markdown 方塊用 ### 標題（預設黃色螢光筆，可用 underline／underlineColor 改），句子中間要強調用 ==螢光== 或 ++底線++。
 - 工具列做得到的，連線也做得到（v12.17.14）：notes_edit_text／notes_batch 的 update 可以開關 markdown、sticky（便利貼）、folded（便利貼收起）、url（網址捷徑；空字串拿掉）、fixedWidth（數字＝固定寬度、false＝自動寬度）、branchFolded（心智圖收起分支）、fill／fillMode／shape（外框底色）、locked。batch 的 update 給圖片 id 就是改圖（x、y、width 等比例）；group（[[圖片 id…]]）把圖接成一組、ungroup 拆開；updateLinks 改連線的箭頭、路線、顏色、虛線、線上的字（label＝分岔後自己那段、trunkLabel＝同一束共用的主幹，例如「二階 PDE」連出三條線，主幹寫「依據判別式」）；unlink 刪連線。大綱用 notes_edit_outline（改名、換上一層、指到別頁）、notes_delete_outline（底下的一起刪）；紙張、白板底色和格線用 notes_set_paper。
 - v12.17.63 新增：區塊有裡面的顏色（notes_edit_marks 的 fill、fillLevel）、dx／dy 連裡面的東西一起移動、collapsed 收合、fit 貼合內容；連線的 fromSide／toSide 可以寫 top／right／bottom／left（例如要從上面方塊的下緣接到下面方塊的上緣：fromSide bottom、toSide top）；notes_undo 收回自己剛做錯的修改；notes_templates 列使用者的模板，加方塊時給 template 讓樣子跟使用者一致。
@@ -233,6 +234,17 @@ TOOLS = [
          "x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"},
          "above": {"type": "boolean", "description": "true＝蓋在筆跡上面"}},
          "required": ["notebook", "path"]}},
+    {"name": "notes_add_html", "description": "把一段 HTML／SVG 放成卡片：頁面上是排好的樣子，使用者點一下就能打開來操作（按鈕、滑桿都能用）。適合互動圖解、示意圖、表格",
+     "inputSchema": {"type": "object", "properties": {
+         "notebook": NOTEBOOK, "page": PAGE,
+         "html": {"type": "string", "description": "原始碼：一小段（<div>…、<svg viewBox=\"0 0 680 H\">，照 712 寬排，有跟 Claude 小工具一樣的 CSS 變數、c-blue 等顏色類別、#arrow 箭頭）或完整網頁（900 寬）"},
+         "path": {"type": "string", "description": "或給 Mac 上 .html／.svg 檔的完整路徑"},
+         "x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number", "description": "卡片寬（頁面座標）；高度照比例"},
+         "dark": {"type": "boolean", "description": "深色版；不給＝照紙的顏色"},
+         "replace": {"type": "string", "description": "換掉這張 HTML 卡片的內容（圖片 id），位置和寬度不變"}},
+         "required": ["notebook"]}},
+    {"name": "notes_read_html", "description": "讀一張 HTML 卡片的原始碼（notes_read 的圖片 url 是 htmlcard:<編號>）",
+     "inputSchema": {"type": "object", "properties": {"id": {"type": "string", "description": "編號，或整個 htmlcard:… 字串"}}, "required": ["id"]}},
     {"name": "notes_search", "description": "在所有筆記本的文字方塊、大綱、名稱裡找字（手寫和課本 PDF 的字找不到）",
      "inputSchema": {"type": "object", "properties": {"q": {"type": "string"}, "limit": {"type": "integer"}}, "required": ["q"]}},
     {"name": "notes_open", "description": "讓 iPad 打開某一本筆記，跳到某一頁、把某一塊捲進畫面（跳之前自動插旗子）",
@@ -395,6 +407,18 @@ def run_tool(name, args):
         body = pick(args, ["page", "x", "y", "width", "height", "above"])
         body["data"] = base64.b64encode(data).decode("ascii")
         return text_result(api("POST", "/notebooks/%s/images" % nb(args), body))
+    if name == "notes_add_html":
+        body = pick(args, ["page", "html", "x", "y", "width", "dark", "replace"])
+        if not body.get("html") and args.get("path"):
+            try:
+                with open(os.path.expanduser(str(args["path"])), encoding="utf-8") as f:
+                    body["html"] = f.read()
+            except (OSError, UnicodeDecodeError) as e:
+                raise ToolError("讀不到 HTML 檔：%s" % e)
+        return text_result(api("POST", "/notebooks/%s/html" % nb(args), body))
+    if name == "notes_read_html":
+        card = str(args.get("id", "")).replace("htmlcard:", "").split("#")[0]
+        return text_result(api("GET", "/html/%s" % urllib.parse.quote(card, safe="")))
     if name == "notes_search":
         q = pick(args, ["q", "limit"])
         return text_result(api("GET", "/search?%s" % urllib.parse.urlencode(q)))

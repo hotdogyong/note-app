@@ -765,6 +765,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 let view = TextBoxView(box: t, pageID: page.id, pageWidth: page.spec.width,
                                        pageHeight: page.spec.height)
                 view.wrapWidth = textWrapWidth(page.spec)            // 白板：換行的寬度不照整張白板算
+                view.distant = isFarText(CGRect(x: t.x, y: t.y, width: max(t.fixedWidth ?? t.width, 40), height: 400))
                 view.onRelayout = { [weak self] in self?.layoutLinks() }
                 view.inkTool = canvas.tool                            // 便利貼的手寫跟頁面用同一支筆（v12.15.12）
                 view.inkEnabled = canvas.drawingGestureRecognizer.isEnabled
@@ -781,6 +782,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 if s > 0 { view.apply(scale: s) }
             }
         }
+        if isFlat, s > 0 { refreshStaleTexts(scale: s) }       // 搬到畫面附近的（例如 Claude 改位置）排好；搬遠的放掉圖
         linkLayoutPaused = false
         markLinked()
         applyFolds()                                           // 心智圖收起來的分支（v12.16.0）
@@ -1274,16 +1276,64 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     static var cullTexts = true
 
     /// 畫面移到附近了：先前只縮放、沒重排的方塊現在排好（v12.17.43）
+    /// v12.17.66：順便管排好的圖——離開附近的放掉、進到附近的載入（以前 800 多個方塊的圖全部留著，iEM 白板 4.4 GB）
     func refreshStaleTexts(scale s: CGFloat) {
-        guard isFlat, let w = canvasWindow else { return }
-        let near = w.insetBy(dx: -w.width * 0.25, dy: -w.height * 0.25)
-        let stale = textViews.values.filter { $0.staleScale && near.intersects($0.approxPageRect) }
+        guard isFlat, Self.cullTexts, let near = nearTextRect else { return }
+        var stale: [TextBoxView] = []
+        for view in textViews.values {
+            let far = !near.intersects(view.approxPageRect)
+            view.distant = far
+            if far {
+                if !view.isActive { view.releaseMathImage() }
+            } else if view.staleScale || view.laidDistant {
+                stale.append(view)
+            } else if view.mathImageMissing {
+                view.loadMathImage()
+            }
+        }
         guard !stale.isEmpty else { return }
         let paused = linkLayoutPaused
         linkLayoutPaused = true
         PerfLog.measure("文字方塊重排（進到附近）", detail: "\(stale.count) 個") { for view in stale { view.apply(scale: s) } }
         linkLayoutPaused = paused
         if !paused { layoutLinks() }
+    }
+
+    /// 白板上「畫面附近」的範圍（頁面座標）；還不知道畫面在哪就 nil
+    private var nearTextRect: CGRect? {
+        canvasWindow.map { $0.insetBy(dx: -$0.width * 0.25, dy: -$0.height * 0.25) }
+    }
+
+    /// 這一塊離畫面很遠（一般頁一律不算遠）。剛打開、還不知道畫面在哪：全部先當作遠的，
+    /// 等筆記本畫面告訴我位置再排附近的（以前 800 多個方塊全部完整排一次，卡好幾秒）
+    private func isFarText(_ r: CGRect) -> Bool {
+        guard isFlat, Self.cullTexts else { return false }
+        guard let near = nearTextRect else { return true }
+        return !near.intersects(r)
+    }
+
+    /// 白板縮放中（v12.17.66）：從畫面外進來的方塊補上內容。visible：現在看得到的範圍（頁面座標）、
+    /// f：跟排版時比放大幾倍。每次只做幾個，手指才不會頓；看不清楚的字畫灰條就好
+    func fillTextsWhilePinching(visible: CGRect, zoom f: CGFloat) {
+        guard isFlat, Self.cullTexts else { return }
+        let s = bounds.width / max(page.spec.width, 1)
+        guard s > 0 else { return }
+        var bars = 0, full = 0
+        let paused = linkLayoutPaused
+        linkLayoutPaused = true
+        for view in textViews.values where !view.isHidden && (view.laidDistant || view.mathImageMissing) {
+            guard visible.intersects(view.approxPageRect) else { continue }
+            if view.box.fontSize * s * f < TextBoxView.greekBelow {
+                if bars < 40 { view.showBarsWhilePinching(); bars += 1 }
+            } else if full < 5 {
+                view.liveZoom = f
+                view.distant = false
+                view.apply(scale: s)
+                view.liveZoom = 1
+                full += 1
+            }
+        }
+        linkLayoutPaused = paused
     }
 
     func apply(scale s: CGFloat) {
@@ -1299,10 +1349,11 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         if !isFlat { layer.shadowPath = UIBezierPath(rect: bounds).cgPath }
         linkLayoutPaused = true
         // v12.17.43（使用者：白板東西多了變卡）：白板上離畫面很遠的方塊不重排，等畫面移過去（layoutCanvasWindow）再排
-        let near = (isFlat && Self.cullTexts) ? canvasWindow.map { $0.insetBy(dx: -$0.width * 0.25, dy: -$0.height * 0.25) } : nil
         for view in textViews.values {
-            if let w = near, !w.intersects(view.approxPageRect) {
+            view.distant = isFarText(view.approxPageRect)
+            if view.distant {
                 view.applyQuick(scale: s)
+                if !view.isActive { view.releaseMathImage() }
             } else {
                 view.apply(scale: s)
             }
@@ -2324,9 +2375,9 @@ enum PageRenderer {
         var w = t.width
         var h: CGFloat
         if !t.text.isEmpty, MathRenderer.needsRender(t),
-           let image = MathRenderer.shared.cached(MathRenderer.request(for: t, pageWidth: textWrapWidth(page.spec))) {
-            h = image.size.height / MathRenderer.scaleFactor
-            if t.fixedWidth == nil { w = max(16, image.size.width / MathRenderer.scaleFactor) }
+           let size = MathRenderer.shared.size(MathRenderer.request(for: t, pageWidth: textWrapWidth(page.spec))) {
+            h = size.height / MathRenderer.scaleFactor
+            if t.fixedWidth == nil { w = max(16, size.width / MathRenderer.scaleFactor) }
         } else {
             let font = TextBoxView.font(for: t, scale: 1)
             let text = t.text.isEmpty ? "輸入文字" : t.text
@@ -2553,11 +2604,16 @@ actor DecodeGate {
 enum MemoryTrim {
     static func enteredBackground() {
         Store.finishPendingSaves()
+        warned()
+        NotificationCenter.default.post(name: trimmed, object: nil)
+    }
+
+    /// 記憶體不夠的警告：只放掉可以重讀的快取
+    static func warned() {
         ImageDisplay.purge()
         Store.imageCache.removeAll()
         MathRenderer.shared.purgeMemory()
         PDFBackgroundRenderer.shared.purge()
-        NotificationCenter.default.post(name: trimmed, object: nil)
     }
     static let trimmed = Notification.Name("MemoryTrimmed")
 }

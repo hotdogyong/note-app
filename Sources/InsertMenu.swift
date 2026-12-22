@@ -285,7 +285,7 @@ struct InsertPickers: ViewModifier {
 
     /// 白板上「文件」也收 PDF、Markdown（變成白板上的筆記本卡片）；筆記本裡只收圖片
     private var fileTypes: [UTType] {
-        model.isBoard ? [UTType.image] + importableDocumentTypes : [UTType.image]
+        [UTType.image, UTType.svg, UTType.html] + (model.isBoard ? importableDocumentTypes : [])      // HTML 卡片（v12.17.66）
     }
 
     /// 白板：選到的文件各變成一本「家在這張白板裡」的筆記本，白板上放它的卡片（v12.14.0）
@@ -363,7 +363,10 @@ struct InsertPickers: ViewModifier {
         }
     }
 
-    private func loadFiles(_ all: [URL]) {
+    private func loadFiles(_ chosen: [URL]) {
+        let all = chosen.filter { !HTMLCard.isFile($0) }
+        for url in chosen where HTMLCard.isFile(url) { model.documentView?.placeHTMLFile(url, at: model.documentView?.insertLocation) }
+        if all.isEmpty { return }
         var urls = all
         if model.isBoard {                                      // 白板：文件另外處理（變成卡片）
             let documents = all.filter { LibraryModel.isDocument($0) }
@@ -395,6 +398,10 @@ struct InsertPickers: ViewModifier {
 
     /// 「檔案」App 選到的圖片檔
     private func loadFile(_ url: URL) {
+        if HTMLCard.isFile(url) {                               // HTML、SVG → 卡片（v12.17.66）
+            model.documentView?.placeHTMLFile(url, at: model.documentView?.insertLocation)
+            return
+        }
         if model.isBoard, LibraryModel.isDocument(url) {        // 白板：PDF、Markdown 變成卡片（v12.14.0）
             importDocuments([url])
             return

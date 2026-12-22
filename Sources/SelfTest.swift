@@ -232,13 +232,18 @@ enum SelfTest {
                     Store.saveNotebook(data, id: meta.id)
                     // 排好的數學式：先放假的圖進快取（模擬器排 600 多段要好幾分鐘），大小跟真的差不多（排版寬的 2 倍像素）
                     let wrap = TextBoxView.maxTextWidth(pageWidth: page.spec.width)
+                    var made: [Bool: (UIImage, Data?)] = [:]        // 同一種只畫一次（v12.17.66：像素跟真的一樣多，每張都壓一次太久）
                     for b in texts where MathRenderer.needsRender(b) || MathRenderer.containsMath(b.text) {
                         let r = MathRenderer.request(for: b, pageWidth: wrap)
+                        if let m = made[b.isMarkdown] {
+                            MathRenderer.shared.seedForTest(r, image: m.0, png: m.1)
+                            continue
+                        }
                         let lines: CGFloat = b.isMarkdown ? 6 : 3
                         let size = CGSize(width: (b.fixedWidth ?? 400) * MathRenderer.scaleFactor,
                                           height: lines * b.fontSize * 1.7 * MathRenderer.scaleFactor)
                         let format = UIGraphicsImageRendererFormat()
-                        format.scale = 1
+                        format.scale = UIScreen.main.scale
                         format.opaque = false
                         let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
                             UIColor.white.withAlphaComponent(0.85).setFill()
@@ -247,7 +252,8 @@ enum SelfTest {
                                                 height: size.height / lines * 0.5))
                             }
                         }
-                        MathRenderer.shared.seedForTest(r, image: image)
+                        made[b.isMarkdown] = (image, image.pngData())
+                        MathRenderer.shared.seedForTest(r, image: image, png: made[b.isMarkdown]?.1)
                     }
                 }
                 library.openNotebook = library.notebook(meta.id) ?? meta
@@ -397,6 +403,8 @@ enum SelfTest {
                 library.openNotebook = library.addBoard(in: nil, title: "圖片吸附測試", width: 20 * 842, height: 20 * 595)
             case "textsplit":
                 library.openNotebook = library.addNotebook(in: nil, title: "切割測試")
+            case "htmlcard":
+                library.openNotebook = library.addBoard(in: nil, title: "HTML 卡片測試", width: 20 * 842, height: 20 * 595)
             case "video":
                 library.openNotebook = library.addNotebook(in: nil, title: "影片測試")
             case "underline":
@@ -906,6 +914,13 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 view?.selfTestVoiceMath { show($0) }
+            }
+            return
+        }
+        if scene == "htmlcard", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                view?.selfTestHTMLCard { show($0) }
             }
             return
         }

@@ -485,6 +485,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // MARK: YouTube 影片卡片、浮動播放（v12.17.11；Video.swift）
 
     private(set) weak var videoPanel: VideoPlayerPanel?
+    /// 打開中的 HTML 卡片（v12.17.66；HTMLCard.swift）
+    weak var htmlPanel: HTMLCardPanel?
 
     /// 貼上 YouTube 連結：先查標題、縮圖（最多幾秒），畫成卡片貼在 p
     func placeVideoCard(_ url: URL, at p: CGPoint) {
@@ -1437,6 +1439,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if window != nil { refocus() }
         // 筆記本關掉：放在最上層的影片視窗也一起關（v12.17.22）
         if window == nil, let panel = videoPanel, panel.superview !== self { panel.close() }
+        if window == nil { htmlPanel?.close() }
     }
 
     func refocus() {
@@ -2011,6 +2014,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 showImageViewer(hit.1, on: hit.0)
                 return
             }
+            // HTML 卡片（v12.17.66）：點一下打開來操作
+            if imageEditor?.box.id != hit.1.id, HTMLCard.parse(hit.1.url) != nil {
+                endTextSelection()
+                endImageSelection()
+                openHTMLCard(hit.1, pageID: hit.0.page.id)
+                return
+            }
             // 影片卡片（v12.17.11）：點一下播放；要移動、拉大小用長按選取
             if imageEditor?.box.id != hit.1.id, let link = hit.1.url, let url = URL(string: link),
                let vid = YouTube.videoID(url) {
@@ -2111,8 +2121,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             with: CGSize(width: max(box.width, 20), height: CGFloat.greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             attributes: [.font: TextBoxView.font(for: box, scale: 1)], context: nil).height
-        if let image = MathRenderer.shared.cached(MathRenderer.request(for: box, pageWidth: spec.width)) {
-            textHeight = image.size.height / MathRenderer.scaleFactor          // 排好的圖比較準
+        if let size = MathRenderer.shared.size(MathRenderer.request(for: box, pageWidth: spec.width)) {
+            textHeight = size.height / MathRenderer.scaleFactor          // 排好的圖比較準
         }
         let unit = 421 * k
         var needed = box.y + textHeight + TextBoxView.insetY * 2 + 48 * k
@@ -2918,7 +2928,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let pv = pageViews[pageID] else { return [:] }
         layoutIfNeeded()
         var result: [UUID: CGRect] = [:]
-        for (id, tv) in pv.textViews where !tv.isHidden && !tv.mathNotShown {
+        for (id, tv) in pv.textViews where !tv.isHidden && !tv.mathNotShown && !tv.laidDistant {
             let r = tv.linkRect
             if r.width > 0 && r.height > 0 { result[id] = r }
         }
@@ -4605,7 +4615,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     private weak var radialMenu: RadialMenuView?
     private var radialPalm = false                          // 這次的圓盤被手掌碰過：放開不執行（v12.17.7）
-    private var insertLocation: CGPoint?                    // 長按的位置：選到的圖片、貼上的東西放在這裡
+    private(set) var insertLocation: CGPoint?                    // 長按的位置：選到的圖片、貼上的東西放在這裡
 
     private func showRadialMenu(at p: CGPoint) {
         radialPalm = false
@@ -4690,6 +4700,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 } else {
                     placeLink(link, label: Self.linkLabel(link), at: p)
                 }
+                return
+            }
+            // v12.17.66（使用者：白板可以貼上 Claude 回覆的 HTML）：整段都是 HTML／SVG 原始碼 → 排版好的卡片
+            if let source = board.string.flatMap({ HTMLCard.source(from: $0) }) {
+                placeHTMLCard(source, at: p)
                 return
             }
             // 條列的編號補回來、標題轉成 Markdown、多餘的空行拿掉（v12.17.14）
@@ -5725,6 +5740,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         if Self.clipboard.isEmpty, Self.textClipboard == nil, let image = Self.imageClipboard {
             pasteImage(image, at: viewPoint)
+            return
+        }
+        if Self.clipboard.isEmpty, Self.textClipboard == nil, Self.clipImages.isEmpty, Self.clipTexts.isEmpty,
+           board.changeCount != Self.ownPasteboardChange, board.hasStrings,
+           let source = board.string.flatMap({ HTMLCard.source(from: $0) }) {      // HTML 卡片（v12.17.66）
+            placeHTMLCard(source, at: viewPoint)
             return
         }
         if Self.clipboard.isEmpty, let text = Self.textClipboard {
@@ -7401,7 +7422,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func copyImage(cut: Bool) {
         guard let editor = imageEditor, let pv = editor.pageView,
               let image = Store.loadImage(editor.box.file, pageID: pv.page.id) else { return }
-        if editor.box.link != nil {
+        if editor.box.link != nil || editor.box.url != nil {
+            // v12.17.66：影片、HTML 卡片也整張拷貝（以前只剩一張圖，點了打不開）；圖另外放系統剪貼簿，可以貼到別的 App
+            if editor.box.link == nil { UIPasteboard.general.image = image }
             // 白板上的書（卡片，v12.17.38）：剪貼簿放整張卡片，長按白板 →「貼上」還是同一張卡片
             Self.clipboard = []
             Self.textClipboard = nil
@@ -7411,7 +7434,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             Self.clipboardScale = pageScaleFactor(pv.page.spec)
             Self.ownPasteboardChange = UIPasteboard.general.changeCount   // 系統剪貼簿裡舊的東西不要搶先貼
             model.canPaste = true
-            showMessage(cut ? "scissors" : "doc.on.doc", (cut ? "已剪下卡片" : "已拷貝卡片") + "。到白板上長按 →「貼上」")
+            showMessage(cut ? "scissors" : "doc.on.doc", (cut ? "已剪下卡片" : "已拷貝卡片") + (editor.box.link != nil ? "。到白板上長按 →「貼上」" : "。長按空白處 →「貼上」"))
             if cut { deleteImage(withInk: false, quiet: true) } else { endImageSelection() }
             return
         }
@@ -10408,6 +10431,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func selfTestBigBoard(_ done: @escaping (String) -> Void) {
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { done("沒有頁面"); return }
         var out: [String] = ["方塊 \(pv.textViews.count) 個"]
+        // v12.17.66：打開花多久、記憶體多少；以前每張排好的圖都整張留著要多少
+        let report = PerfLog.report(clear: false)
+        let works = (report["works"] as? [[String: Any]] ?? []).prefix(3).map { "\($0["name"] ?? "") \($0["maxMs"] ?? 0) ms" }
+        let full = pv.textViews.values.reduce(0) { $0 + $1.fullMathBytes } / 1_048_576
+        out.append("剛打開：記憶體 \(report["memoryMB"] ?? 0) MB；最久：\(works.joined(separator: "、"))；以前全部的圖都留著要 \(full) MB")
         func zoomTime(_ percent: CGFloat) -> Double {
             let t0 = CACurrentMediaTime()
             selfTestZoom(percent: percent)
@@ -10429,14 +10457,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let a = zoomTime(0.5)
             let b = zoomTime(0.3)
             let c = zoomTime(0.45)
+            if label == "舊的做法" { continue }
             out.append(String(format: "%@：縮放放手 50%% %.0f ms、30%% %.0f ms、45%% %.0f ms", label, a, b, c))
         }
         TextBoxView.fastLayout = true
         NotePageView.cullTexts = true
         let stale = pv.textViews.values.filter { $0.staleScale }.count
+        out.append("真的建了輸入框的方塊 \(pv.textViews.values.filter { $0.hasTextView }.count) 個")
         out.append("畫面外先不重排的方塊 \(stale) 個；畫面上的數學式圖 \(imageMB()) MB")
         selfTestScroll(seconds: 3, speed: 30) { p in
             let slow = p.frames.filter { $0 > 25 }.count
+            let missing = pv.textViews.values.filter { !$0.distant && $0.mathImageMissing }.count
+            out.append("捲完：附近還沒有圖的方塊 \(missing) 個；數學式圖 \(imageMB()) MB；記憶體 \(Int(PerfLog.footprintMB())) MB")
             out.append(String(format: "捲動 3 秒：%d 格，超過 25 ms 的 %d 格，最久 %.0f ms", p.frames.count, slow, p.frames.max() ?? 0))
             // v12.17.45（使用者：圖、排版多的時候按上一步很卡）：畫面上放 3000 筆，寫一筆、上一步、重做
             guard let pv = self.pageViews[page.id] else { return done(out.joined(separator: "\n")) }
@@ -10750,6 +10782,81 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var out = ["詞庫 \(words.count) 行、有哈密頓量：\(words.contains("哈密頓量") ? "是" : "不是")、提示 \(VoiceWords.hints.count) 個"]
         out += zip(samples, lines).map { "\($0) ⇒ \($1.dropFirst(2))" }
         done(out.joined(separator: "\n"))
+    }
+
+    /// 自動測試（htmlcard，v12.17.66）：認 HTML、貼上變卡片、打開操作、擋換頁、相機更新、上一步
+    func selfTestHTMLCard(_ done: @escaping (String) -> Void) {
+        let widget = """
+        <div style="display:flex;align-items:center;gap:12px;margin:0 0 1rem"><label style="font-size:14px;color:var(--text-secondary)">量子數 n</label>
+        <input type="range" id="n" min="1" max="6" value="1" step="1" style="flex:1" oninput="draw(this.value)"><span id="out" style="font-weight:500">1</span>
+        <button onclick="sendPrompt('無限深方井的能階為什麼跟 n 平方成正比？')">問 Claude ↗</button></div>
+        <svg width="100%" viewBox="0 0 680 260" role="img"><title>無限深方井</title>
+        <g class="c-blue"><rect x="40" y="20" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="130" y="40" text-anchor="middle" dominant-baseline="central">無限深方井</text><text class="ts" x="130" y="58" text-anchor="middle" dominant-baseline="central">寬度 a</text></g>
+        <g class="c-amber"><rect x="460" y="20" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="550" y="40" text-anchor="middle" dominant-baseline="central">能量</text><text class="ts" x="550" y="58" text-anchor="middle" dominant-baseline="central">跟 n² 成正比</text></g>
+        <line x1="222" y1="48" x2="456" y2="48" class="arr" marker-end="url(#arrow)"/>
+        <line x1="40" y1="170" x2="640" y2="170" class="leader"/><path id="wave" fill="none" stroke="#185FA5" stroke-width="2"/></svg>
+        <script>function draw(n){document.getElementById('out').textContent=n;var d='M40 170';for(var i=0;i<=120;i++){d+=' L'+(40+i*5)+' '+(170-70*Math.sin(n*Math.PI*i/120)).toFixed(1);}document.getElementById('wave').setAttribute('d',d);}draw(1);</script>
+        """
+        let document = """
+        <!DOCTYPE html><html><head><title>複利試算</title><style>body{font-family:sans-serif;margin:24px;background:#fdf6e3}h1{color:#b58900}</style></head>
+        <body><h1>複利試算</h1><p>本金 1000，年利率 5%</p><table border="1" cellpadding="8"><tr><th>年</th><th>金額</th></tr><tr><td>10</td><td>1629</td></tr></table>
+        <p id="net">還沒試</p><script>fetch('https://example.com/').then(function(){document.getElementById('net').textContent='連得出去（不對）';}).catch(function(){document.getElementById('net').textContent='連別的網站：擋住了（對）';});
+        setTimeout(function(){location.href='https://example.com/';},300);</script></body></html>
+        """
+        var out: [String] = []
+        let yes = [widget, document, "```html\n" + widget + "\n```", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"5\" height=\"5\"/></svg>"]
+        let no = ["若 a < b 且 b > c，則 a 和 c 的大小不能確定，要另外判斷才行", "<b>重點</b>", "可以用 <div> 標籤包起來，最後記得寫 </div>，不然版面會亂掉",
+                  "```swift\nlet a = 1\nlet b: Array<Int> = [1, 2, 3]\nprint(a, b)\n```", "$x<y$ 而且 $y>z$ 的時候，這個不等式才會成立，記得檢查邊界條件"]
+        out.append("認得出 HTML \(yes.filter { HTMLCard.source(from: $0) != nil }.count)／4；一般文字不會誤認 \(no.filter { HTMLCard.source(from: $0) == nil }.count)／5")
+        guard let page = model.notebook.rows.first?.pages.first else { done("沒有頁面"); return }
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            func waitCards(_ n: Int) async -> Double {
+                let t0 = CACurrentMediaTime()
+                while self.model.images(of: page.id).count < n, CACurrentMediaTime() - t0 < 25 { await pause(0.1) }
+                return CACurrentMediaTime() - t0
+            }
+            UIPasteboard.general.string = widget
+            self.pasteFromMenu(at: CGPoint(x: self.bounds.width * 0.27, y: self.bounds.height * 0.62))
+            let t1 = await waitCards(1)
+            UIPasteboard.general.string = document
+            self.pasteFromMenu(at: CGPoint(x: self.bounds.width * 0.76, y: self.bounds.height * 0.62))
+            let t2 = await waitCards(2)
+            let cards = self.model.images(of: page.id)
+            out.append(String(format: "貼上：%d 張卡片（應該 2），%.1f 秒、%.1f 秒；大小 %@", cards.count, t1, t2,
+                              cards.map { "\(Int($0.width))×\(Int($0.height))" }.joined(separator: "、")))
+            let blocked = HTMLCardRenderer.shared.lastBlocked
+            out.append("網頁想自己跳走：\(blocked.contains { $0.hasPrefix("https://example.com") } ? "擋住了（對）" : "沒擋到（不對）\(blocked)")")
+            guard let first = cards.first else { done(out.joined(separator: "\n")); return }
+            let before = first.file
+            await pause(0.5)
+            self.openHTMLCard(first, pageID: page.id)
+            await pause(2.5)
+            guard let panel = self.htmlPanel else { done((out + ["浮動視窗沒打開"]).joined(separator: "\n")); return }
+            let r = await panel.selfTestRun("var e=document.getElementById('n'); e.value=4; e.dispatchEvent(new Event('input')); return document.getElementById('out').textContent;")
+            out.append("打開操作：滑桿拉到 4 → 網頁顯示 \(r ?? "沒反應")")
+            panel.selfTestShoot()
+            await pause(1.5)
+            let after = self.model.images(of: page.id).first { $0.id == first.id }
+            out.append("相機更新卡片：\(after?.file != before ? "換了（對）" : "沒換（不對）")")
+            self.history.undo()
+            await pause(0.3)
+            out.append("上一步：\(self.model.images(of: page.id).first { $0.id == first.id }?.file == before ? "變回原本（對）" : "沒變回（不對）")")
+            self.history.redo()
+            await pause(0.3)
+            // 拷貝整張卡片再貼上
+            if let pv = self.pageViews[page.id], let box = self.model.images(of: page.id).first(where: { $0.id == first.id }) {
+                self.selectImage(box, on: pv)
+                self.copyImage(cut: false)
+                self.pasteFromMenu(at: CGPoint(x: self.bounds.width * 0.5, y: self.bounds.height * 0.3))
+                await pause(0.5)
+                let all = self.model.images(of: page.id)
+                out.append("拷貝貼上：\(all.count) 張（應該 3），還是 HTML 卡片：\(HTMLCard.parse(all.last?.url) != nil ? "是" : "否")")
+                self.history.undo()
+            }
+            done(out.joined(separator: "\n"))
+        }
     }
 
     /// 場景 pastehtml（v12.17.14）：模擬 Claude 網頁回覆的 HTML（h2、h3、粗體、空段落、KaTeX）→ Markdown 方塊；純文字的空白行
@@ -11169,6 +11276,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pinchStartPoint = p
         pinchLastPoint = p
         pinchLastZoom = zoom
+        pinchStartVisible = boardVisibleRect()
         boardPinching = true
         hideBoardIndicators()
         frameBar.isHidden = true                               // 這兩個工具列不在 outer 裡，縮放中會對不上：先藏起來
@@ -11202,6 +11310,26 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    private var pinchStartVisible: CGRect?            // 縮放開始時看得到的範圍（頁面座標）
+    private var pinchFilledAt: CFTimeInterval = 0
+
+    /// 縮放中看得到的範圍變大、移動了：從畫面外進來的方塊補上內容（v12.17.66；最多每 0.05 秒一次）
+    private func fillTextsWhilePinching(f: CGFloat, tx: CGFloat, ty: CGFloat) {
+        guard isBoard, let start = pinchStartVisible, bounds.width > 0, f > 0,
+              CACurrentMediaTime() - pinchFilledAt > 0.05,
+              let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return }
+        let s = pv.bounds.width / max(page.spec.width, 1)
+        guard s > 0 else { return }
+        // 螢幕的四邊換回「縮放前」這個畫面的座標，再換成頁面座標
+        let c = outer.center
+        let x0 = (bounds.minX - tx - c.x) / f + c.x
+        let y0 = (bounds.minY - ty - c.y) / f + c.y
+        let visible = CGRect(x: start.minX + (x0 - bounds.minX) / s, y: start.minY + (y0 - bounds.minY) / s,
+                             width: bounds.width / f / s, height: bounds.height / f / s)
+        PerfLog.measure("縮放中補方塊") { pv.fillTextsWhilePinching(visible: visible, zoom: f) }
+        pinchFilledAt = CACurrentMediaTime()
+    }
+
     private func moveBoardPinch(zoom z: CGFloat, at p: CGPoint) {
         pinchLastZoom = z
         pinchLastPoint = p
@@ -11221,6 +11349,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         outer.layer.sublayerTransform = CATransform3DMakeAffineTransform(CGAffineTransform(a: f, b: 0, c: 0, d: f, tx: tx, ty: ty))
         CATransaction.commit()
         if isBoard, let page = model.notebook.rows.first?.pages.first { pageViews[page.id]?.pinchGridFade(f) }
+        fillTextsWhilePinching(f: f, tx: tx, ty: ty)
         updateBoardHUD()
         updatePageZoomHUD()                                    // 筆記本左下角的 %
     }
@@ -13778,7 +13907,7 @@ extension NotebookView: UIDropInteractionDelegate {
 
     func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
         guard !readOnly, session.localDragSession == nil else { return false }   // App 裡面自己的拖曳不收
-        let ids = ([UTType.image] + Self.dropDocumentTypes).map { $0.identifier }
+        let ids = ([UTType.image, UTType.html] + Self.dropDocumentTypes).map { $0.identifier }
         return session.hasItemsConforming(toTypeIdentifiers: ids)
     }
 
@@ -13798,6 +13927,23 @@ extension NotebookView: UIDropInteractionDelegate {
             // 好幾樣一起拖進來：白板上一張一張往右排（跟匯入文件的卡片一樣，一列 4 張），筆記本裡稍微錯開
             let step = isBoard ? PaperRenderer.gridUnit * 8 * scale : 40
             let p = CGPoint(x: point.x + CGFloat(i % 4) * step, y: point.y + CGFloat(i / 4) * step * (isBoard ? 1.6 : 1))
+            // .html、.svg 檔（v12.17.66）→ HTML 卡片。從網頁拖一段選取的字也帶 HTML，但同時有純文字：那種照舊當文字
+            let ids = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
+            if let web = ids.first(where: { $0.conforms(to: .svg) })
+                ?? (ids.contains(where: { $0.conforms(to: .plainText) }) ? nil : ids.first(where: { $0.conforms(to: .html) })) {
+                provider.loadFileRepresentation(forTypeIdentifier: web.identifier) { [weak self] url, _ in
+                    let copy = url.flatMap { Self.keepDroppedFile($0, name: nil) }
+                    DispatchQueue.main.async {
+                        MainActor.assumeIsolated {
+                            guard let self = self else { return }
+                            guard let copy = copy else { return self.showMessage("exclamationmark.triangle", "這個檔案讀不進來") }
+                            self.placeHTMLFile(copy, at: p)
+                            try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
+                        }
+                    }
+                }
+                continue
+            }
             let docType = provider.registeredTypeIdentifiers.first { id in
                 guard let t = UTType(id) else { return false }
                 return docTypes.contains { t.conforms(to: $0) } && !t.conforms(to: .image)

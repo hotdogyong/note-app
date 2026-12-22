@@ -1383,19 +1383,50 @@ final class TextBoxView: UIView, UITextViewDelegate {
     var wrapWidth: CGFloat?                          // 自動換行以多寬的頁面為準（白板用；沒設定就是頁寬）
     private var wrapPage: CGFloat { wrapWidth ?? pageWidth }
     private let pageHeight: CGFloat
-    let textView = PasteTextView()                   // 貼上時會把條列的「1.」「•」補回來（v12.1）
+    /// 輸入框（貼上時會把條列的「1.」「•」補回來，v12.1）。v12.17.66：用到才建——白板上 800 多個方塊，
+    /// 大部分顯示的是排好的圖或根本在畫面外，以前每個都建一個 UITextView，打開白板要卡好幾秒
+    private var madeTextView: PasteTextView?
+    var textView: PasteTextView {
+        if let v = madeTextView { return v }
+        let v = PasteTextView()
+        v.backgroundColor = .clear
+        v.isScrollEnabled = false
+        v.textContainer.lineFragmentPadding = 0
+        v.text = box.text
+        v.overrideUserInterfaceStyle = .light
+        v.delegate = self
+        madeTextView = v
+        insertSubview(v, belowSubview: placeholder)
+        pencilOnlyTextGestures()
+        return v
+    }
+    /// 正在輸入（不會為了問這件事就把輸入框建出來）
+    var isTyping: Bool { madeTextView?.isFirstResponder ?? false }
+    /// 現在的字（輸入框還沒建就是資料裡的）
+    private var currentText: String { madeTextView?.text ?? box.text }
     private let placeholder = UILabel()
     private let mathView = UIImageView()             // 數學式排好的樣子（不在編輯時）
     private var mathPending: String?                 // 正在等排版的那一份
     /// 有數學式但畫面上還是原文（還沒排好或排版失敗）：大小不準（v12.17.1，Claude 量實際大小用）
     var mathNotShown: Bool { MathRenderer.needsRender(box) && mathView.isHidden }
+    /// 在畫面外、只粗估大小（v12.17.66；Claude 量實際大小時不能用這個）
+    private(set) var laidDistant = false
+    /// 離畫面很遠（NotePageView 設）：不建輸入框、不載入排好的圖
+    var distant = false
     /// 排好的圖在方塊裡的位置（沒有用排好的圖就 nil；割刀用來對準高度，v12.17.13）
     /// 自動測試：畫面上這張數學式圖佔多少位元組
+    var hasTextView: Bool { madeTextView != nil }
+    /// 整張解開要多少記憶體（以前每個方塊都這樣留著）
+    var fullMathBytes: Int {
+        guard MathRenderer.needsRender(box),
+              let px = MathRenderer.shared.pixelSize(MathRenderer.key(MathRenderer.request(for: box, pageWidth: wrapPage))) else { return 0 }
+        return Int(px.width * px.height) * 4
+    }
     var shownMathBytes: Int {
         guard !mathView.isHidden, let cg = mathView.image?.cgImage else { return 0 }
         return cg.bytesPerRow * cg.height
     }
-    var renderedFrame: CGRect? { mathView.isHidden || mathView.image == nil ? nil : mathView.frame }
+    var renderedFrame: CGRect? { mathView.isHidden ? nil : mathView.frame }
     private var scale: CGFloat = 1
     var onChange: (() -> Void)?
     var onEditingChanged: (() -> Void)?
@@ -1425,7 +1456,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     private func refreshPlaceholder() {
         let wanted = (isActive || box.fill != nil || linked) && box.ink == nil   // 便利貼只有手寫：不顯示「輸入文字」
-        placeholder.isHidden = !wanted || !textView.text.isEmpty
+        placeholder.isHidden = !wanted || !currentText.isEmpty
     }
 
     static let insetX: CGFloat = 4      // 留白（頁面座標）
@@ -1508,16 +1539,9 @@ final class TextBoxView: UIView, UITextViewDelegate {
         self.pageWidth = pageWidth
         self.pageHeight = pageHeight
         super.init(frame: .zero)
-        textView.backgroundColor = .clear
-        textView.isScrollEnabled = false
-        textView.textContainer.lineFragmentPadding = 0
-        textView.text = box.text
-        textView.delegate = self
-        textView.overrideUserInterfaceStyle = .light
         placeholder.text = "輸入文字"
         placeholder.textColor = UIColor.systemGray
         placeholder.isUserInteractionEnabled = false
-        addSubview(textView)
         addSubview(placeholder)
         mathView.isUserInteractionEnabled = false
         mathView.contentMode = .scaleToFill
@@ -1536,7 +1560,10 @@ final class TextBoxView: UIView, UITextViewDelegate {
         borderLayer.strokeColor = UIColor.systemBlue.cgColor
         borderLayer.lineWidth = 1.5
         layer.addSublayer(borderLayer)
-        setActive(false)
+        // v12.17.66：這裡不排版（以前會先用錯的寬度排一次：白板的換行寬度這時候還沒設，數學式也多排一份用不到的）。
+        // 加到頁面上之後 apply(scale:) 才排
+        isUserInteractionEnabled = box.sticky == true && !box.isFolded
+        refreshPlaceholder()
     }
 
     private let zoneLayer = CAShapeLayer()       // 輸入中：整頁淡淡上色
@@ -1641,7 +1668,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         if super.point(inside: point, with: event) { return true }
         if isActive, frameRect.contains(point) { return true }      // 有外框的：框比視圖大一圈
-        if textView.isFirstResponder, typedTextRect().contains(point) { return true }   // v12.17.52：輸入中，字跑到框外也點得到
+        if isTyping, typedTextRect().contains(point) { return true }   // v12.17.52：輸入中，字跑到框外也點得到
         if dots.contains(where: { !$0.isHidden && $0.frame.contains(point) }) { return true }
         return handles.contains { !$0.isHidden && $0.frame.insetBy(dx: -8, dy: -8).contains(point) }
     }
@@ -1667,7 +1694,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     /// 手指只用來拖曳、點選，不在文字裡放游標（沒有鍵盤，游標用不到；也才能點書寫區退出）
     private func pencilOnlyTextGestures() {
-        for g in textView.gestureRecognizers ?? [] {
+        for g in madeTextView?.gestureRecognizers ?? [] {
             g.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
         }
     }
@@ -1676,7 +1703,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     func update(_ newBox: TextBox) {
         box = newBox
-        if textView.text != newBox.text { textView.text = newBox.text }
+        if let v = madeTextView, v.text != newBox.text { v.text = newBox.text }
         relayout()
     }
 
@@ -1685,8 +1712,75 @@ final class TextBoxView: UIView, UITextViewDelegate {
         relayout()
     }
 
-    /// mathView 現在這張圖是哪一段排出來的（v12.17.43）
-    private var shownMathKey: String?
+    // MARK: 排好的圖（v12.17.66，使用者：iEM 白板一打開就 4.4 GB、閃退）
+    // 以前每個方塊都自己拿著一張 4 倍解析度的圖，系統會把畫面樹上的圖全部解開（畫面外的也算）：
+    // 800 多個方塊就是 4～5 GB。現在大小另外記（MathRenderer.size），圖只有畫面附近的方塊才載入，
+    // 在背景照「螢幕上需要的像素」解碼（1、1/2、1/4…），離開畫面就放掉
+
+    private var shownMathKey: String?                // mathView 現在這張圖是哪一段排出來的
+    private var shownMathLevel = 0                   // 這張圖是原圖的 1/2^level
+    private var mathKey: String?                     // 這個方塊該顯示哪一段（nil：不用排好的圖）
+    private var mathLoading: (key: String, level: Int)?
+    /// 縮放中：實際畫在螢幕上的倍率（跟排版時的 scale 比）
+    var liveZoom: CGFloat = 1
+    var mathImageMissing: Bool { mathKey != nil && !mathView.isHidden && mathView.image == nil }
+
+    func releaseMathImage() {
+        mathLoading = nil
+        guard mathView.image != nil else { return }
+        mathView.image = nil
+        shownMathKey = nil
+    }
+
+    /// 載入這個方塊的圖（已經有夠清楚的就不動）
+    func loadMathImage() {
+        guard let k = mathKey, !mathView.isHidden, mathView.bounds.width > 0,
+              let px = MathRenderer.shared.pixelSize(k) else { return }
+        let shown = mathView.bounds.width * max(liveZoom, 0.0001) * UIScreen.main.scale
+        let level = MathRenderer.level(needed: shown, full: px.width)
+        if shownMathKey == k, mathView.image != nil, shownMathLevel == level { return }
+        if let l = mathLoading, l.key == k, l.level == level { return }
+        if let fresh = MathRenderer.shared.freshImage(k), shownMathKey != k {   // 剛排好的：先直接用，不要閃一下
+            showMath(fresh, key: k, level: 0)
+            if level == 0 { return }
+        }
+        mathLoading = (k, level)
+        MathRenderer.shared.load(k, level: level) { [weak self] image in
+            guard let self = self, let l = self.mathLoading, l.key == k, l.level == level else { return }
+            self.mathLoading = nil
+            guard self.mathKey == k else { return }
+            if let image = image {
+                self.showMath(image, key: k, level: level)
+            } else {
+                MathRenderer.shared.forget(k)            // 快取檔不見了：重排一次
+                self.relayout()
+            }
+        }
+    }
+
+    private func showMath(_ image: UIImage, key: String, level: Int) {
+        mathView.image = image
+        shownMathKey = key
+        shownMathLevel = level
+        if greekLayer.path != nil, !laidGreek {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            greekLayer.path = nil
+            CATransaction.commit()
+        }
+    }
+    private var laidGreek = false
+
+    /// 縮放中從畫面外進來、字又小到看不清楚的：先畫灰條（不建輸入框、不讀圖）
+    func showBarsWhilePinching() {
+        guard greekLayer.path == nil, mathView.image == nil else { return }
+        let s = max(laidScale, 0.0001)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        greekLayer.path = Self.greekBars(in: contentRect, inset: CGPoint(x: Self.insetX * s, y: Self.insetY * s), box: box, scale: s)
+        greekLayer.fillColor = box.color.withAlphaComponent(0.38).cgColor
+        CATransaction.commit()
+    }
 
     /// 上次真的排版時的縮放（v12.17.43）
     private var laidScale: CGFloat = 1
@@ -1703,7 +1797,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
     /// v12.17.43（使用者：iEM 白板 800 多個方塊，縮放變卡）：離畫面很遠的方塊不重排，整個視圖照比例縮放、移到新位置；
     /// 選取中、輸入中、還沒排過的照常排
     func applyQuick(scale s: CGFloat) {
-        guard laidOnce, !textView.isFirstResponder, !isActive, laidScale > 0 else {
+        guard laidOnce, !isTyping, !isActive, laidScale > 0 else {
             apply(scale: s)
             return
         }
@@ -1731,8 +1825,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
         staleScale = false
         laidOnce = true
         // 便利貼收起來（v12.15.11）：只畫一個小小的便利貼圖示，點一下展開
-        let foldedNow = box.isFolded && !textView.isFirstResponder
-        textView.isHidden = foldedNow
+        let foldedNow = box.isFolded && !isTyping
+        madeTextView?.isHidden = foldedNow
         foldIcon.isHidden = !foldedNow
         inkCanvas?.isHidden = foldedNow
         if foldedNow {
@@ -1741,21 +1835,24 @@ final class TextBoxView: UIView, UITextViewDelegate {
         }
         let font = Self.font(for: box, scale: s)
         // 實際文字的大小
-        let editing = textView.isFirstResponder
+        let editing = isTyping
+        // 畫面外（v12.17.66）：大小用排好的圖的大小、上次量的或粗估的，不建輸入框、不載入圖；進到附近再真的排
+        let far = distant && !editing && !isActive && box.sticky != true
+        laidDistant = far
         // 字小到看不清楚（縮得很小的白板）：畫灰條，不排版、不排數學式（v12.17.8）
         let greek = !editing && !isActive && box.sticky != true && box.fontSize * s < Self.greekBelow
+        laidGreek = greek
         // 數學式：不在編輯時，有排好的圖片就用圖片的大小
-        var mathImage: UIImage?
+        var mathSize: CGSize?
+        var newMathKey: String?
         // Markdown 方塊也用排好的圖（v12.9）；螢光筆也是（v12.17.6）
-        if !greek && !editing && (MathRenderer.needsRender(box) || MathRenderer.containsMath(textView.text)) {
+        if !greek && !editing && (MathRenderer.needsRender(box) || MathRenderer.containsMath(currentText)) {
             let request = MathRenderer.request(for: box, pageWidth: wrapPage)
             let k = MathRenderer.key(request)
-            if k == shownMathKey, let image = mathView.image {
-                mathImage = image                              // v12.17.43：自己拿著的圖內容沒變：不用再查快取、讀磁碟
-            } else if let image = MathRenderer.shared.cached(request) {
-                mathImage = image
-                shownMathKey = k
-            } else {
+            if let size = MathRenderer.shared.size(request, key: k) {
+                mathSize = size
+                newMathKey = k
+            } else if !far {
                 if mathPending != k {
                     mathPending = k
                     MathRenderer.shared.render(request) { [weak self] image in
@@ -1766,10 +1863,16 @@ final class TextBoxView: UIView, UITextViewDelegate {
                 }
             }
         }
+        mathKey = newMathKey
+        // 灰條時：有排好的圖就照它的大小（不然原始的 LaTeX 比排好的長很多，框會變太高）
+        var barSize: CGSize?
+        if greek, MathRenderer.needsRender(box) {
+            barSize = MathRenderer.shared.size(MathRenderer.request(for: box, pageWidth: wrapPage))
+        }
         // v12.17.43（使用者：iEM 白板東西多了變卡）：畫面上是排好的圖、沒選取也沒在輸入 → 底下的 UITextView 看不到，
         // 不換字型、不量字（以前 800 多個方塊每次縮放都把 18 萬字重排一次）；選取或輸入時再照常排
-        let skipText = Self.fastLayout && mathImage != nil && !editing && !isActive && box.sticky != true
-        textView.isHidden = skipText
+        let skipText = far || greek || (Self.fastLayout && mathSize != nil && !editing && !isActive && box.sticky != true)
+        if skipText { madeTextView?.isHidden = true } else { textView.isHidden = false }
         if !skipText {
             textView.font = font
             textView.textColor = box.color
@@ -1782,7 +1885,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         var measuredCache: CGRect?
         func measured() -> CGRect {
             if let m = measuredCache { return m }
-            let m = ((textView.text.isEmpty ? (placeholder.text ?? "") : textView.text) as NSString)
+            let m = ((currentText.isEmpty ? (placeholder.text ?? "") : currentText) as NSString)
                 .boundingRect(with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
                               options: [.usesLineFragmentOrigin, .usesFontLeading],
                               attributes: [.font: Self.font(for: box, scale: 1)], context: nil)
@@ -1794,8 +1897,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
             // 拖出來的寬度只受真正的頁寬限制（最多 4000 點）
             let fixedMax = max(maxWidth, min(Self.maxTextWidth(pageWidth: pageWidth), Self.fixedWidthLimit))
             box.width = max(16, min(fixed, fixedMax))
-        } else if let image = mathImage {
-            box.width = max(16, image.size.width / MathRenderer.scaleFactor)
+        } else if let size = mathSize ?? barSize {
+            box.width = max(16, size.width / MathRenderer.scaleFactor)
         } else {
             box.width = min(maxWidth, ceil(measured().width) + 2)
         }
@@ -1805,8 +1908,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
         var displayW = box.width * s
         // v12.17.8（使用者：本來排好的字縮小之後跑到第二行）：寬度是照 100% 量的，字變小時系統的字寬不完全照比例，
         // 一行剛好放得下的字就被擠到下一行。自動寬度、本來就是一行裝得下的方塊：照畫面上的字再量一次
-        if !greek, mathImage == nil, box.fixedWidth == nil, abs(s - 1) > 0.01, measured().width < maxWidth - 2 {
-            let shown = ((textView.text.isEmpty ? (placeholder.text ?? "") : textView.text) as NSString)
+        if !greek, !far, mathSize == nil, box.fixedWidth == nil, abs(s - 1) > 0.01, measured().width < maxWidth - 2 {
+            let shown = ((currentText.isEmpty ? (placeholder.text ?? "") : currentText) as NSString)
                 .boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
                               options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
             displayW = max(displayW, ceil(shown.width) + 2)
@@ -1814,9 +1917,13 @@ final class TextBoxView: UIView, UITextViewDelegate {
         var contentW = displayW + ix * 2
         var contentH: CGFloat
         let heightKey = "\(box.text.hashValue)|\(box.width)|\(box.fontSize)|\(box.isMarkdown)"
-        if greek {
-            // 灰條：高度用上一次真的排版的；沒有就用字粗估（不經過 UITextView，快很多）
-            if let last = lastHeight, last.key == heightKey {
+        if mathSize != nil {
+            contentH = 0                                       // 下面照圖的高度
+        } else if greek || far {
+            // 灰條、畫面外：高度用上一次真的排版的；沒有就用字粗估（不經過 UITextView，快很多）
+            if let size = barSize {
+                contentH = size.height / MathRenderer.scaleFactor * s + iy * 2
+            } else if let last = lastHeight, last.key == heightKey {
                 contentH = last.h * s
             } else {
                 let est = (box.text as NSString).boundingRect(with: CGSize(width: max(box.width, 1), height: .greatestFiniteMagnitude),
@@ -1824,8 +1931,6 @@ final class TextBoxView: UIView, UITextViewDelegate {
                                                               attributes: [.font: Self.font(for: box, scale: 1)], context: nil)
                 contentH = max(est.height, box.fontSize * 1.2) * s + iy * 2
             }
-        } else if mathImage != nil {
-            contentH = 0                                       // 下面照圖的高度
         } else {
             let fit = textView.sizeThatFits(CGSize(width: contentW, height: .greatestFiniteMagnitude)).height
             contentH = max(fit, font.lineHeight + iy * 2)
@@ -1834,14 +1939,12 @@ final class TextBoxView: UIView, UITextViewDelegate {
             loadInkIfNeeded()
             contentH = max(contentH, (inkBottom + 10) * s, Self.stickyMinHeight * s)   // 手寫的地方
         }
-        if let image = mathImage {
-            contentH = image.size.height / MathRenderer.scaleFactor * s + iy * 2
+        if let size = mathSize {
+            contentH = size.height / MathRenderer.scaleFactor * s + iy * 2
         }
-        if !greek && !editing { lastHeight = (heightKey, contentH / s) }
-        if !skipText { textView.textColor = mathImage == nil ? box.color : .clear }
-        mathView.isHidden = mathImage == nil
-        if mathView.image !== mathImage { mathView.image = mathImage }
-        if greek { textView.isHidden = true }
+        if !greek && !editing && (!far || mathSize != nil) { lastHeight = (heightKey, contentH / s) }
+        if !skipText { textView.textColor = mathSize == nil ? box.color : .clear }
+        mathView.isHidden = mathSize == nil
         if editing {
             // 輸入中：整張頁面都是書寫區，文字用留白推到方塊的位置（寫到頁面右邊才換行）。
             // 白板（v12.5）：整張白板太大，書寫區只到方塊附近（左、上多留一點，右邊到換行的寬度，往下約 900 點）
@@ -1902,16 +2005,23 @@ final class TextBoxView: UIView, UITextViewDelegate {
             if !skipText { textView.frame = bounds }
         }
         placeholder.frame = contentRect.inset(by: UIEdgeInsets(top: iy, left: ix, bottom: iy, right: ix))
-        if let image = mathImage {
-            let w = image.size.width / MathRenderer.scaleFactor * s
-            let h = image.size.height / MathRenderer.scaleFactor * s
+        if let size = mathSize {
+            let w = size.width / MathRenderer.scaleFactor * s
+            let h = size.height / MathRenderer.scaleFactor * s
             mathView.frame = CGRect(x: contentRect.minX + ix, y: contentRect.minY + iy, width: w, height: h)
+        }
+        if far || greek || mathSize == nil {
+            releaseMathImage()
+        } else {
+            loadMathImage()
         }
         refreshPlaceholder()
         layoutInk(s)
         // 外框樣式（v12.13.0）
         let styleShape = box.shape ?? 1
-        let greekPath: CGPath? = greek ? Self.greekBars(in: contentRect, inset: CGPoint(x: ix, y: iy), box: box, scale: s) : nil
+        // 排好的圖還在背景讀：先用灰條墊著（通常不到 0.1 秒）
+        let bars = greek || (!far && mathSize != nil && mathView.image == nil)
+        let greekPath: CGPath? = bars ? Self.greekBars(in: contentRect, inset: CGPoint(x: ix, y: iy), box: box, scale: s) : nil
         frameRect = box.fill == nil ? contentRect : TextBoxStyle.frame(content: contentRect, shape: styleShape, scale: s)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -1950,8 +2060,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
         zoneLayer.path = editing && (TextDefaults.handwriting || box.isMarkdownPage) ? UIBezierPath(rect: bounds).cgPath : nil
         CATransaction.commit()
         // 選取（沒在輸入）時才顯示四個角
-        makeHandles()
         let showHandles = isActive && !editing && !box.isLocked
+        if showHandles { makeHandles() }                       // v12.17.66：選取時才建（以前每個方塊都先建 8 個控制點、8 個手勢）
         let corners = [CGPoint(x: frameRect.minX, y: frameRect.minY), CGPoint(x: frameRect.maxX, y: frameRect.minY),
                        CGPoint(x: frameRect.maxX, y: frameRect.maxY), CGPoint(x: frameRect.minX, y: frameRect.maxY)]
         for (i, h) in handles.enumerated() {
@@ -1960,8 +2070,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
             bringSubviewToFront(h)
         }
         // 四邊的點（v12.13.0）：選取（沒在輸入）時才有；Markdown 頁那一整頁的方塊沒有
-        makeDots()
         let showDots = showHandles && !box.isMarkdownPage
+        if showDots { makeDots() }
         let out: CGFloat = 20
         let middles = [CGPoint(x: frameRect.midX, y: frameRect.minY - out), CGPoint(x: frameRect.maxX + out, y: frameRect.midY),
                        CGPoint(x: frameRect.midX, y: frameRect.maxY + out), CGPoint(x: frameRect.minX - out, y: frameRect.midY)]
@@ -2034,6 +2144,9 @@ final class TextBoxView: UIView, UITextViewDelegate {
         frameRect = contentRect
         placeholder.isHidden = true
         mathView.isHidden = true
+        mathKey = nil
+        laidDistant = false
+        releaseMathImage()
         if foldIcon.superview == nil {
             foldIcon.contentMode = .scaleAspectFit
             foldIcon.image = UIImage(systemName: "note.text")
@@ -2062,7 +2175,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     /// 在某個位置放游標（沒在輸入的話先進入輸入）
     func placeCursor(at p: CGPoint, from view: UIView) {
-        if !textView.isFirstResponder { textView.becomeFirstResponder() }   // 進入輸入後版面會變，所以之後再換算位置
+        if !isTyping { textView.becomeFirstResponder() }   // 進入輸入後版面會變，所以之後再換算位置
         let local = textView.convert(p, from: view)
         if let pos = textView.closestPosition(to: local) {
             textView.selectedTextRange = textView.textRange(from: pos, to: pos)
@@ -2269,17 +2382,137 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
 
     /// 已經排好的圖片（記憶體或磁碟）；沒有就 nil，不會開始排
     /// 自動測試（bigboard）：放一張假的排好的圖
-    func seedForTest(_ r: Request, image: UIImage) {
+    func seedForTest(_ r: Request, image: UIImage, png: Data? = nil) {
         let k = Self.key(r)
-        memory[k] = image
-        if let data = image.pngData() {                    // 跟真的一樣也存一份在磁碟（記憶體快取滿了會丟）
+        loadSizes()
+        if let cg = image.cgImage { setSize(k, CGSize(width: cg.width, height: cg.height)) }
+        if let data = png ?? image.pngData() {             // 跟真的一樣也存一份在磁碟（記憶體快取滿了會丟）
             Store.ensureDir(cacheDir)
             try? data.write(to: cacheDir.appendingPathComponent(k + ".png"), options: .atomic)
         }
     }
 
+    // MARK: 大小另外記、圖照需要的清楚度在背景讀（v12.17.66）
+
+    /// 每張排好的圖有多少像素（存在快取資料夾的 大小.json）：排版只要知道大小，不用把圖讀進來
+    private var pixelSizes: [String: CGSize] = [:]
+    private var sizesLoaded = false
+    private var sizesDirty = false
+    /// 剛排好、檔案還在背景寫的圖
+    private var fresh: [String: UIImage] = [:]
+    private static let loadGate = DecodeGate(limit: 3)
+    private var sizesURL: URL { cacheDir.appendingPathComponent("大小.json") }
+
+    private func loadSizes() {
+        guard !sizesLoaded else { return }
+        sizesLoaded = true
+        guard let data = try? Data(contentsOf: sizesURL),
+              let raw = try? JSONDecoder().decode([String: [Double]].self, from: data), raw.count < 40_000 else { return }
+        for (k, v) in raw where v.count == 2 { pixelSizes[k] = CGSize(width: v[0], height: v[1]) }
+    }
+
+    private func setSize(_ k: String, _ size: CGSize) {
+        pixelSizes[k] = size
+        guard !sizesDirty else { return }
+        sizesDirty = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self = self else { return }
+            self.sizesDirty = false
+            let all = self.pixelSizes.mapValues { [Double($0.width), Double($0.height)] }
+            let url = self.sizesURL
+            DispatchQueue.global(qos: .utility).async {
+                // 只是快取：寫不進去下次再從圖檔讀大小
+                if let data = try? JSONEncoder().encode(all) { try? data.write(to: url, options: .atomic) }
+            }
+        }
+    }
+
+    func pixelSize(_ k: String) -> CGSize? { pixelSizes[k] }
+    func freshImage(_ k: String) -> UIImage? { fresh[k] }
+
+    func forget(_ k: String) {
+        pixelSizes[k] = nil
+        memory[k] = nil
+    }
+
+    /// 排好的圖有多大（跟 cached(r)?.size 一樣）；還沒排過就 nil。只看索引或圖檔的檔頭，不解碼
+    func size(_ r: Request, key given: String? = nil) -> CGSize? {
+        loadSizes()
+        let k = given ?? Self.key(r)
+        let scale = UIScreen.main.scale * Self.renderFactor(r.width) / Self.scaleFactor
+        if let px = pixelSizes[k] {
+            touchLater(k)
+            return CGSize(width: px.width / scale, height: px.height / scale)
+        }
+        let url = cacheDir.appendingPathComponent(k + ".png")
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? CGFloat, let h = props[kCGImagePropertyPixelHeight] as? CGFloat,
+              w > 0, h > 0 else { return nil }
+        setSize(k, CGSize(width: w, height: h))
+        return CGSize(width: w / scale, height: h / scale)
+    }
+
+    /// 用到的圖記一下「最近用過」（清理只刪 30 天沒用到的）：攢起來在背景一次寫，7 天內記過的不用再記
+    private var touched = Set<String>()
+    private var touchedNow = Set<String>()
+    private func touchLater(_ k: String) {
+        guard touched.insert(k).inserted else { return }
+        if touchedNow.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                guard let self = self else { return }
+                let keys = self.touchedNow
+                self.touchedNow = []
+                let dir = self.cacheDir
+                DispatchQueue.global(qos: .utility).async {
+                    for key in keys {
+                        let url = dir.appendingPathComponent(key + ".png")
+                        guard let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                              Date().timeIntervalSince(date) > 7 * 24 * 3600 else { continue }
+                        try? FileManager.default.setAttributes([FileAttributeKey.modificationDate: Date()], ofItemAtPath: url.path)
+                    }
+                }
+            }
+        }
+        touchedNow.insert(k)
+    }
+
+    /// 真的有排好的圖（檔案還在）
+    func available(_ r: Request) -> Bool {
+        let k = Self.key(r)
+        return fresh[k] != nil || memory[k] != nil
+            || FileManager.default.fileExists(atPath: cacheDir.appendingPathComponent(k + ".png").path)
+    }
+
+    /// 螢幕上要 needed 像素寬、原圖 full 像素寬：讀原圖的 1/2^level 就夠清楚
+    static func level(needed: CGFloat, full: CGFloat) -> Int {
+        guard needed > 0, full > needed else { return 0 }
+        return min(max(Int(floor(log2(full / needed) + 0.001)), 0), 5)
+    }
+
+    /// 在背景把圖讀成原圖的 1/2^level（同時最多 3 張）
+    func load(_ k: String, level: Int, done: @escaping @MainActor (UIImage?) -> Void) {
+        guard let px = pixelSizes[k] else { done(nil); return }
+        let maxPixel = max(Int((max(px.width, px.height) / CGFloat(1 << level)).rounded(.up)), 8)
+        let url = cacheDir.appendingPathComponent(k + ".png")
+        if let image = fresh[k] {                                  // 檔案還沒寫好：從記憶體縮小
+            let size = CGSize(width: max(px.width / CGFloat(1 << level), 1), height: max(px.height / CGFloat(1 << level), 1))
+            image.prepareThumbnail(of: size) { small in
+                Task { @MainActor in done(small ?? image) }
+            }
+            return
+        }
+        Task { @MainActor in
+            let image: UIImage? = await Self.loadGate.run {
+                ImageDisplay.decode(url, maxPixel: maxPixel)
+            }
+            done(image)
+        }
+    }
+
     func cached(_ r: Request) -> UIImage? {
         let k = Self.key(r)
+        if let image = fresh[k] { return image }
         if let image = memory[k] { return image }
         let url = cacheDir.appendingPathComponent(k + ".png")
         if let data = try? Data(contentsOf: url),
@@ -2298,7 +2531,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// 封面（v12.17.48）：記憶體裡沒有的話，回傳快取檔的位置讓背景去讀
     func uncachedFile(_ r: Request) -> (String, URL)? {
         let k = Self.key(r)
-        if memory[k] != nil { return nil }
+        if fresh[k] != nil || memory[k] != nil { return nil }
         return (k, cacheDir.appendingPathComponent(k + ".png"))
     }
     func remember(_ key: String, _ image: UIImage) { memory[key] = image }
@@ -2306,13 +2539,26 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// 清理數學式快取（v12.6）：刪掉 30 天沒用到的圖片。同一段數學式換了字級、寬度就會多存一張，不清理會越來越多。
     /// 刪掉的下次用到時會重新排版，不會影響內容
     func cleanCache() {
-        let fm = FileManager.default
-        let keys: [URLResourceKey] = [URLResourceKey.contentModificationDateKey]
-        guard let files = try? fm.contentsOfDirectory(at: cacheDir, includingPropertiesForKeys: keys) else { return }
-        let limit = Date().addingTimeInterval(-30 * 24 * 3600)
-        for file in files {
-            let date = (try? file.resourceValues(forKeys: Set(keys)))?.contentModificationDate ?? Date()
-            if date < limit { try? fm.removeItem(at: file) }
+        // v12.17.66：改在背景掃（幾千個檔案，以前打開 App 時在主執行緒掃）
+        let dir = cacheDir
+        DispatchQueue.global(qos: .utility).async {
+            let fm = FileManager.default
+            let keys: [URLResourceKey] = [URLResourceKey.contentModificationDateKey]
+            guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys) else { return }
+            let limit = Date().addingTimeInterval(-30 * 24 * 3600)
+            var gone: [String] = []
+            for file in files where file.pathExtension == "png" {
+                let date = (try? file.resourceValues(forKeys: Set(keys)))?.contentModificationDate ?? Date()
+                if date < limit, (try? fm.removeItem(at: file)) != nil { gone.append(file.deletingPathExtension().lastPathComponent) }
+            }
+            let names = gone
+            guard !names.isEmpty else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    MathRenderer.shared.loadSizes()
+                    for k in names { MathRenderer.shared.forget(k) }
+                }
+            }
         }
     }
 
@@ -2338,10 +2584,16 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
 
     private func finish(_ k: String, _ image: UIImage?) {
         if let image = image {
-            memory[k] = image
-            if let data = image.pngData() {
-                Store.ensureDir(cacheDir)
-                try? data.write(to: cacheDir.appendingPathComponent(k + ".png"), options: .atomic)
+            // v12.17.66：壓成 PNG、寫檔改到背景（以前在主執行緒，一次排很多段時會一直頓）
+            loadSizes()
+            if let cg = image.cgImage { setSize(k, CGSize(width: cg.width, height: cg.height)) }
+            fresh[k] = image
+            Store.ensureDir(cacheDir)
+            let url = cacheDir.appendingPathComponent(k + ".png")
+            let box = ImageBoxSendable(image: image)
+            DispatchQueue.global(qos: .utility).async {
+                if let data = box.image.pngData() { try? data.write(to: url, options: .atomic) }
+                DispatchQueue.main.async { MainActor.assumeIsolated { MathRenderer.shared.written(k) } }
             }
         } else {
             failedAt[k] = Date()
@@ -2349,6 +2601,8 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let callbacks = waiting.removeValue(forKey: k) ?? []
         for c in callbacks { c(image) }
     }
+
+    private func written(_ k: String) { fresh[k] = nil }
 
     /// 全部排隊的都放棄（KaTeX 下載不了）
     private func failAll() {

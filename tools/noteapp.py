@@ -18,6 +18,7 @@ iPad：首頁 → 設定 →「讓 Claude 連進來」打開，看配對碼。iP
   python3 tools/noteapp.py batch <筆記本> <JSON 檔或 ->          一次加、改、移、刪很多個（一步上一步）
   python3 tools/noteapp.py measure <筆記本> [--page 3]           畫面上量到的實際大小（要開著）
   python3 tools/noteapp.py addimage <筆記本> <圖片檔> [--page 3 --x --y --width]
+  python3 tools/noteapp.py addhtml <筆記本> <HTML／SVG 檔> [--page 3 --x --y --width --dark --replace 卡片id]   HTML 卡片
   python3 tools/noteapp.py search <字>                          所有筆記本找字
   python3 tools/noteapp.py open <筆記本> [--page 3] [--rect x,y,w,h]   iPad 打開、跳過去
   python3 tools/noteapp.py ocr <筆記本> [--page 3] [--x --y --w --h]   手寫變文字
@@ -219,6 +220,9 @@ def main():
     p = sub.add_parser("addimage"); p.add_argument("notebook"); p.add_argument("file"); p.add_argument("--page")
     for k in ("x", "y", "width", "height"):
         p.add_argument("--" + k, type=float)
+    p = sub.add_parser("addhtml"); p.add_argument("notebook"); p.add_argument("file"); p.add_argument("--page")
+    for k in ("x", "y", "width"): p.add_argument("--" + k, type=float)
+    p.add_argument("--dark", action="store_true", default=None); p.add_argument("--replace")
     p = sub.add_parser("search"); p.add_argument("q"); p.add_argument("--limit", type=int)
     p = sub.add_parser("open"); p.add_argument("notebook"); p.add_argument("--page"); p.add_argument("--rect")
     p = sub.add_parser("ocr"); p.add_argument("notebook"); p.add_argument("--page")
@@ -323,6 +327,14 @@ def main():
             v = getattr(a, k)
             if v is not None: body[k] = v
         out(*call("POST", "/notebooks/%s/images" % nb(a.notebook), body))
+    elif a.cmd == "addhtml":
+        with open(a.file, encoding="utf-8") as f:
+            body = {"html": f.read()}
+        if a.page: body["page"] = int(a.page) if a.page.isdigit() else a.page
+        for k in ("x", "y", "width", "dark", "replace"):
+            v = getattr(a, k)
+            if v is not None: body[k] = v
+        out(*call("POST", "/notebooks/%s/html" % nb(a.notebook), body))
     elif a.cmd == "voice":
         body = {}
         if a.add: body["add"] = a.add

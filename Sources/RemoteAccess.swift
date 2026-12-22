@@ -377,6 +377,11 @@ enum RemoteAPI {
                 return .json(try await batch(parts[1], body))
             case ("POST", 3) where parts[0] == "notebooks" && parts[2] == "images":
                 return .json(try addImage(parts[1], body))
+            case ("POST", 3) where parts[0] == "notebooks" && parts[2] == "html":      // HTML 卡片（v12.17.66）
+                return .json(try await addHTML(parts[1], body))
+            case ("GET", 2) where parts[0] == "html":
+                guard let source = HTMLCard.source(parts[1]) else { throw RemoteError(404, "找不到這張 HTML 卡片的原始碼") }
+                return .json(["id": parts[1], "html": source])
             case ("GET", 3) where parts[0] == "notebooks" && parts[2] == "ocr":
                 return .json(try await ocr(parts[1], query: r.query))
             case ("GET", 3) where parts[0] == "notebooks" && parts[2] == "measure":
@@ -734,7 +739,7 @@ enum RemoteAPI {
     static func renderMath(_ boxes: [TextBox], wrap width: CGFloat, timeout: Double = 8) async {
         let requests = boxes.filter { !$0.text.isEmpty && MathRenderer.needsRender($0) }
             .map { MathRenderer.request(for: $0, pageWidth: width) }
-            .filter { MathRenderer.shared.cached($0) == nil }
+            .filter { !MathRenderer.shared.available($0) }
         guard !requests.isEmpty else { return }
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             let wait = MathWait(count: requests.count, cont: cont)

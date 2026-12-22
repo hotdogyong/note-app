@@ -1,7 +1,4 @@
-textpaste
-htmldrop
 pastemix
-htmlcard
-dropfile
 pastehtml
+dropfile
 home

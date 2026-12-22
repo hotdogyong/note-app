@@ -93,6 +93,44 @@ enum HTMLCard {
         return s
     }
 
+    /// 一則回覆拆開的一段：文字，或 HTML（raw＝連 ``` 的原文）
+    enum Part { case text(String), html(String, raw: String) }
+
+    /// 整則回覆裡夾著 ```html／svg 程式碼 → 照順序拆成文字和 HTML；沒有夾就 nil
+    static func split(_ text: String) -> [Part]? {
+        guard text.contains("```") else { return nil }
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        var parts: [Part] = []
+        var words: [String] = []
+        var found = false
+        func flush() {
+            let t = HTMLListText.tidyBlankLines(words.joined(separator: "\n")).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { parts.append(.text(t)) }
+            words = []
+        }
+        var i = 0
+        while i < lines.count {
+            let head = lines[i].trimmingCharacters(in: .whitespaces)
+            if head.hasPrefix("```"),
+               let end = lines[(i + 1)...].firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "```" }) {
+                let raw = ([head] + lines[(i + 1) ..< end] + ["```"]).joined(separator: "\n")
+                if let source = source(from: raw) {
+                    flush()
+                    parts.append(.html(source, raw: raw))
+                    found = true
+                } else {
+                    words += lines[i ... end]                        // 別的程式碼：留在文字裡
+                }
+                i = end + 1
+                continue
+            }
+            words.append(lines[i])
+            i += 1
+        }
+        flush()
+        return found ? parts : nil
+    }
+
     /// 完整的網頁（有自己的 <html>／<body>）；不是的話是一小段，要套外殼
     static func isDocument(_ source: String) -> Bool {
         source.range(of: "<!doctype html|<html[\\s>]|<body[\\s>]", options: [.regularExpression, .caseInsensitive]) != nil

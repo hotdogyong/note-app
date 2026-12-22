@@ -31,12 +31,15 @@ enum PerfLog {
 
     static func start() {
         guard link == nil else { return }
+        since = Date()
         let target = Tick()
         let l = CADisplayLink(target: target, selector: #selector(Tick.tick(_:)))
         l.add(to: .main, forMode: .common)
         link = l
         ticker = target
     }
+    /// 最近拖進來的 HTML（型別、讀到多少、錯誤）：拖不進來時 Mac 上的 Claude 用 /perf 看原因（v12.17.67）
+    static var drops: [String] = []
     private static var ticker: Tick?
 
     private final class Tick: NSObject {
@@ -108,6 +111,7 @@ enum PerfLog {
                 ["name": name, "count": t.count, "totalMs": Int(t.ms), "maxMs": Int(t.max)]
             }
         ]
+        if !drops.isEmpty { out["drops"] = drops }
         out["note"] = "hitches：主執行緒停超過 50 ms 的那幾格；works：那一格裡量到的工作。沒有 works 的卡頓＝沒量到的地方（PencilKit、系統排版、圖片上傳顯示卡…）"
         if clear {
             works = []

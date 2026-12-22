@@ -1,7 +1,5 @@
 board
+htmldrop
 htmlcard
-linkdrop
-remotefit
-texttidy
-cards
-home
+dropfile
+pastehtml

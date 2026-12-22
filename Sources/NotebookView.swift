@@ -4707,6 +4707,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 placeHTMLCard(source, at: p)
                 return
             }
+            if let whole = board.string, pasteMixed(whole, at: p) { return }      // 整則回覆裡夾著 HTML（v12.17.67）
             // 條列的編號補回來、標題轉成 Markdown、多餘的空行拿掉（v12.17.14）
             let text = ClipboardText.listAwareString() ?? HTMLListText.tidyBlankLines(board.string ?? "")
             let trimmed = text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
@@ -4725,30 +4726,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         dismissShapeEditor()
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         let local = pv.convert(p, from: self)
-        var box = TextBox()
-        box.text = string
-        box.fontSize = TextDefaults.size(model.meta.id) * pageScaleFactor(pv.page.spec)
-        box.bold = TextDefaults.bold(model.meta.id)
-        box.x = min(max(local.x / s, 0), max(pv.page.spec.width - 40, 0))
-        box.y = min(max(local.y / s, 0), max(pv.page.spec.height - 30, 0))
-        box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !pv.page.isDarkBackground)
-        // v12.17.40（使用者：圓盤貼上的文字也要照預設格式，例如框）：跟點兩下新增的一樣套「新文字方塊的框」
-        let style = TextStyleDefault.load(dark: pv.page.isDarkBackground)
-        if style.fill != nil {
-            box.fill = style.fill
-            box.fillMode = style.fillMode
-            box.shape = style.shape
-            box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
-        }
-        applyDefaultTemplate(&box, page: pv.page)
-        // v12.17.10（使用者：貼 AI 回覆的表格貼不了）：有表格 → Markdown 方塊（排成表格），寬度固定、不超出頁面
-        if HTMLListText.wantsMarkdown(string) {
-            let k = pageScaleFactor(pv.page.spec)
-            box.markdown = true
-            box.fixedWidth = max(min(pv.page.spec.width - box.x - 20 * k, 640 * k), 120 * k)
-            box.width = box.fixedWidth ?? box.width
-            if box.underline == false { box.underline = nil }   // Markdown 的標題照它的預設畫記
-        }
+        let box = pastedBox(string, page: pv.page, at: CGPoint(x: local.x / s, y: local.y / s), markdown: HTMLListText.wantsMarkdown(string))
         let before = model.texts(of: pv.page.id)
         model.setTexts(before + [box], pageID: pv.page.id)
         pv.syncTexts(model.texts(of: pv.page.id))
@@ -4756,6 +4734,97 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         textSnapshot = (pv.page.id, before)
         activate(tv, edit: false)
     }
+
+    /// 貼上的一段文字變成的方塊（還沒放進頁面；at：頁面座標）
+    private func pastedBox(_ string: String, page: NotePage, at: CGPoint, markdown: Bool) -> TextBox {
+        var box = TextBox()
+        box.text = string
+        box.fontSize = TextDefaults.size(model.meta.id) * pageScaleFactor(page.spec)
+        box.bold = TextDefaults.bold(model.meta.id)
+        box.x = min(max(at.x, 0), max(page.spec.width - 40, 0))
+        box.y = min(max(at.y, 0), max(page.spec.height - 30, 0))
+        box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !page.isDarkBackground)
+        // v12.17.40（使用者：圓盤貼上的文字也要照預設格式，例如框）：跟點兩下新增的一樣套「新文字方塊的框」
+        let style = TextStyleDefault.load(dark: page.isDarkBackground)
+        if style.fill != nil {
+            box.fill = style.fill
+            box.fillMode = style.fillMode
+            box.shape = style.shape
+            box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
+        }
+        applyDefaultTemplate(&box, page: page)
+        // v12.17.10（使用者：貼 AI 回覆的表格貼不了）：有表格 → Markdown 方塊（排成表格），寬度固定、不超出頁面
+        if markdown {
+            let k = pageScaleFactor(page.spec)
+            box.markdown = true
+            box.fixedWidth = max(min(page.spec.width - box.x - 20 * k, 640 * k), 120 * k)
+            box.width = box.fixedWidth ?? box.width
+            if box.underline == false { box.underline = nil }   // Markdown 的標題照它的預設畫記
+        }
+        return box
+    }
+
+    /// 貼上的整則回覆裡夾著 HTML／SVG 程式碼（v12.17.67，使用者：希望複製對話就能貼進來）：
+    /// 文字變 Markdown 方塊、HTML 變卡片，照順序往下排；整個算一步復原。白板才拆（A4 頁放不下）
+    private func pasteMixed(_ string: String, at p: CGPoint) -> Bool {
+        guard isBoard, !readOnly, let parts = HTMLCard.split(string), let pv = boardPV else { return false }
+        let page = pv.page
+        let s = max(pv.bounds.width / max(page.spec.width, 1), 0.0001)
+        let local = pv.convert(p, from: self)
+        let start = CGPoint(x: min(max(local.x / s, 0), page.spec.width - 40), y: min(max(local.y / s, 0), page.spec.height - 30))
+        let k = pageScaleFactor(page.spec)
+        let dark = page.isDarkBackground
+        showMessage("chevron.left.forwardslash.chevron.right", "正在排版文字和 HTML…")
+        Task { @MainActor [weak self] in
+            // 先把每張卡片拍好、每段字量好，最後一次放上去
+            enum Ready { case text(TextBox), card(UIImage, String) }
+            var ready: [Ready] = []
+            for part in parts {
+                guard let self = self else { return }
+                switch part {
+                case .text(let t):
+                    ready.append(.text(self.pastedBox(t, page: page, at: start, markdown: true)))
+                case .html(let source, let raw):
+                    if let id = HTMLCard.save(source), let image = await HTMLCardRenderer.shared.snapshot(source, dark: dark) {
+                        ready.append(.card(image, id))
+                    } else {                                    // 排不出來：留著原始碼，不要不見
+                        ready.append(.text(self.pastedBox(raw, page: page, at: start, markdown: true)))
+                    }
+                }
+            }
+            let boxes = ready.compactMap { r -> TextBox? in if case .text(let b) = r { return b } else { return nil } }
+            await RemoteAPI.renderMath(boxes, wrap: textWrapWidth(page.spec))
+            guard let self = self, self.model.location(of: page.id) != nil else { return }
+            self.endTextSelection()
+            self.dismissShapeEditor()
+            var y = start.y
+            var texts = self.model.texts(of: page.id)
+            for r in ready {
+                switch r {
+                case .text(var box):
+                    let f = PageRenderer.textFrameRect(box, page: page)
+                    box.y += y - f.minY
+                    texts.append(box)
+                    y += f.height + 14 * k
+                case .card(let image, let id):
+                    var size = HTMLCard.cardSize(image, page: page.spec, seen: nil)
+                    if size.width > 720 * k { size = CGSize(width: 720 * k, height: size.height * 720 * k / size.width) }
+                    let x = min(start.x, max(page.spec.width - size.width, 0))
+                    if self.addHTMLCard(image, id: id, dark: dark, pageID: page.id,
+                                        frame: CGRect(origin: CGPoint(x: x, y: y), size: size)) == nil {
+                        self.showMessage("exclamationmark.triangle", "有一張卡片存不進去（iPad 空間不夠？）")
+                        continue
+                    }
+                    y += size.height + 14 * k
+                }
+            }
+            self.setTextsRecorded(texts, pageID: page.id)
+            self.showMessage("chevron.left.forwardslash.chevron.right", "放好了：HTML 的部分是卡片，點一下打開來操作")
+        }
+        return true
+    }
+
+    func selfTestPasteMixed(_ string: String, at p: CGPoint) -> Bool { pasteMixed(string, at: p) }
 
     /// 一圈按鈕裡的照片、相機、檔案：請外面的 SwiftUI 畫面打開選取畫面（InsertPickers）
     /// 白板右上角的 ＋（v12.8）：插入的東西放在畫面中間
@@ -5748,6 +5817,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             placeHTMLCard(source, at: viewPoint)
             return
         }
+        if Self.clipboard.isEmpty, Self.textClipboard == nil, Self.clipImages.isEmpty, Self.clipTexts.isEmpty,
+           board.changeCount != Self.ownPasteboardChange, board.hasStrings, let whole = board.string,
+           pasteMixed(whole, at: viewPoint ?? CGPoint(x: bounds.midX, y: bounds.midY)) { return }
         if Self.clipboard.isEmpty, let text = Self.textClipboard {
             pasteText(text, at: viewPoint)
             return
@@ -10785,6 +10857,74 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         done(out.joined(separator: "\n"))
     }
 
+    /// 自動測試（htmldrop，v12.17.67）：拖 .html（只有檔案、像 Finder 多附檔名）、拖一段選取的字、貼夾著 HTML 的整則回覆
+    func selfTestHTMLDrop(_ done: @escaping (String) -> Void) {
+        let saved = """
+        <!doctype html>
+        <html data-saved="" lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.42.0/dist/tabler-icons.min.css" media="print" onload="this.media='all'">
+        <style>:root{--p:light-dark(#111,#eee)}body{margin:0;padding:16px;font-family:sans-serif;color:var(--p)}</style></head><body><div id="vis-container">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+        <svg viewBox="0 0 680 200" width="100%"><circle cx="340" cy="100" r="80" fill="none" stroke="#878787"/><line x1="340" y1="100" x2="396" y2="43" stroke="#7F77DD" stroke-width="3"/></svg>
+        <input type="range" min="0" max="180" value="60"><div id="eq"></div>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+        <script>katex.render('|\\psi\\rangle=\\cos\\frac{\\theta}{2}|+\\rangle+e^{i\\phi}\\sin\\frac{\\theta}{2}|-\\rangle',document.getElementById('eq'))</script></div></body></html>
+        """
+        guard let page = model.notebook.rows.first?.pages.first else { done("沒有頁面"); return }
+        var out: [String] = [] { didSet { if let l = out.last { print("htmldrop：" + l) } } }
+        func provider(_ html: String, plain: String?, name: String?) -> NSItemProvider {
+            let p = NSItemProvider()
+            p.registerDataRepresentation(forTypeIdentifier: UTType.html.identifier, visibility: .all) { finish in
+                finish(Data(html.utf8), nil)
+                return nil
+            }
+            if let plain = plain {
+                p.registerDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier, visibility: .all) { finish in
+                    finish(Data(plain.utf8), nil)
+                    return nil
+                }
+            }
+            p.suggestedName = name
+            return p
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("bloch_test.html")
+        try? Data(saved.utf8).write(to: file)
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            @MainActor func cards() -> Int { self.model.images(of: page.id).filter { HTMLCard.parse($0.url) != nil }.count }
+            @MainActor func wait(_ n: Int) async {
+                let t0 = CACurrentMediaTime()
+                while cards() < n, CACurrentMediaTime() - t0 < 25 { try? await Task.sleep(nanoseconds: 200_000_000) }
+            }
+            let left = CGPoint(x: self.bounds.width * 0.25, y: self.bounds.height * 0.3)
+            if let p = NSItemProvider(contentsOf: file) { self.receiveDropped([p], at: left) }
+            await wait(1)
+            out.append("拖檔案：\(cards()) 張卡片（應該 1）；\(PerfLog.drops.last ?? "")")
+            self.receiveDropped([provider(saved, plain: "bloch_test.html", name: "bloch_test")], at: CGPoint(x: self.bounds.width * 0.7, y: self.bounds.height * 0.3))
+            await wait(2)
+            out.append("像 Finder 多附檔名：\(cards()) 張卡片（應該 2）；\(PerfLog.drops.last ?? "")")
+            let all = self.model.images(of: page.id).count
+            self.receiveDropped([provider("<p>選取的一段字，<b>重點</b></p>", plain: "選取的一段字，重點", name: nil)], at: left)
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            out.append("拖一段選取的字：HTML 卡片還是 \(cards()) 張（應該 2），多了 \(self.model.images(of: page.id).count - all) 張筆記本卡片（應該 1）")
+            let reply = "### 布洛赫球\n\n任意自旋態可以寫成\n$$|\\psi\\rangle=\\cos\\frac{\\theta}{2}|+\\rangle+e^{i\\phi}\\sin\\frac{\\theta}{2}|-\\rangle$$\n\n下面拖拖看：\n\n```html\n" + saved
+                + "\n```\n\n- $\\theta$ 決定機率\n- $\\phi$ 是相對相位\n\n```python\nprint(1 < 2)\n```"
+            let texts = self.model.texts(of: page.id).count
+            let started = self.selfTestPasteMixed(reply, at: CGPoint(x: self.bounds.width * 0.15, y: self.bounds.height * 0.5))
+            await wait(3)
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            out.append("貼整則回覆：\(started ? "有拆" : "沒拆（不對）")；多 \(self.model.texts(of: page.id).count - texts) 個方塊（應該 2）、共 \(cards()) 張卡片（應該 3）")
+            self.history.undo()
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            out.append("上一步一次：多 \(self.model.texts(of: page.id).count - texts) 個方塊（應該 0）、共 \(cards()) 張卡片（應該 2）")
+            self.history.redo()
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            let plainCode = HTMLCard.split("說明\n```swift\nlet a = 1\n```\n結束") == nil
+            out.append("沒有 HTML 的回覆不拆：\(plainCode ? "對" : "不對")")
+            done(out.joined(separator: "\n"))
+        }
+    }
+
     /// 自動測試（htmlcard，v12.17.66）：認 HTML、貼上變卡片、打開操作、擋換頁、相機更新、上一步
     func selfTestHTMLCard(_ done: @escaping (String) -> Void) {
         let widget = """
@@ -13905,6 +14045,33 @@ final class FrameDragScroller: EdgeDragging {
 // 白板：PDF、Markdown、純文字 → 一本「家在這張白板裡」的筆記本，卡片放在放手的地方（跟「檔案」選的一樣）；圖片 → 貼在放手的地方
 // 筆記本：圖片 → 貼在放手的地方；PDF → 問一下，插在目前這頁後面（每一頁 PDF 一張課本頁；這一步不能復原）
 
+/// 拖進來的 HTML：幾種讀法的結果收在一起，都回來（或等太久）就交出去一次
+@MainActor
+final class DroppedWeb {
+    private(set) var datas: [Data] = []
+    private(set) var plain: String?
+    private(set) var errors: [String] = []
+    private var left: Int
+    private var done: ((DroppedWeb) -> Void)?
+    init(count: Int, done: @escaping (DroppedWeb) -> Void) {
+        left = count
+        self.done = done
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { self.finish() }
+    }
+    func add(data: Data? = nil, plain text: String? = nil, why: String? = nil) {
+        if let data = data, !data.isEmpty { datas.append(data) }
+        if let text = text { plain = text }
+        if let why = why { errors.append(why) }
+        left -= 1
+        if left <= 0 { finish() }
+    }
+    private func finish() {
+        let call = done
+        done = nil
+        call?(self)
+    }
+}
+
 extension NotebookView: UIDropInteractionDelegate {
     private static var dropDocumentTypes: [UTType] { importableDocumentTypes }
 
@@ -13930,21 +14097,10 @@ extension NotebookView: UIDropInteractionDelegate {
             // 好幾樣一起拖進來：白板上一張一張往右排（跟匯入文件的卡片一樣，一列 4 張），筆記本裡稍微錯開
             let step = isBoard ? PaperRenderer.gridUnit * 8 * scale : 40
             let p = CGPoint(x: point.x + CGFloat(i % 4) * step, y: point.y + CGFloat(i / 4) * step * (isBoard ? 1.6 : 1))
-            // .html、.svg 檔（v12.17.66）→ HTML 卡片。從網頁拖一段選取的字也帶 HTML，但同時有純文字：那種照舊當文字
-            let ids = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
-            if let web = ids.first(where: { $0.conforms(to: .svg) })
-                ?? (ids.contains(where: { $0.conforms(to: .plainText) }) ? nil : ids.first(where: { $0.conforms(to: .html) })) {
-                provider.loadFileRepresentation(forTypeIdentifier: web.identifier) { [weak self] url, _ in
-                    let copy = url.flatMap { Self.keepDroppedFile($0, name: nil) }
-                    DispatchQueue.main.async {
-                        MainActor.assumeIsolated {
-                            guard let self = self else { return }
-                            guard let copy = copy else { return self.showMessage("exclamationmark.triangle", "這個檔案讀不進來") }
-                            self.placeHTMLFile(copy, at: p)
-                            try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
-                        }
-                    }
-                }
+            // .html、.svg 檔 → HTML 卡片。v12.17.67（使用者：把 html 拖進白板說讀不進來）：Mac 的 Finder 拖檔案會多附一份「檔名」的純文字，
+            // 以前看到 HTML＋純文字就當成網頁上選取的一段字 → 走文件匯入 → 失敗。現在每種都讀，讀到再判斷
+            if let web = Self.droppedWebType(provider) {
+                receiveDroppedWeb(provider, type: web, at: p)
                 continue
             }
             let docType = provider.registeredTypeIdentifiers.first { id in
@@ -13982,6 +14138,72 @@ extension NotebookView: UIDropInteractionDelegate {
                 }
             }
         }
+    }
+
+    /// 拖進來的是不是 HTML／SVG：回傳要讀哪一種型別
+    private static func droppedWebType(_ provider: NSItemProvider) -> String? {
+        let ids = provider.registeredTypeIdentifiers
+        func first(_ type: UTType) -> String? { ids.first { UTType($0)?.conforms(to: type) == true } }
+        if let id = first(.svg) ?? first(.html) { return id }
+        // 只給了檔名、型別看不出來的（例如 public.data）
+        guard let name = provider.suggestedName, HTMLCard.isFile(URL(fileURLWithPath: name)) else { return nil }
+        return first(.text) ?? first(.data)
+    }
+
+    /// 內容、檔案、附帶的純文字一起讀，都回來了再決定（最多等 15 秒）
+    private func receiveDroppedWeb(_ provider: NSItemProvider, type id: String, at p: CGPoint) {
+        let ids = provider.registeredTypeIdentifiers
+        let name = provider.suggestedName
+        let plainID = ids.first { $0 != id && UTType($0)?.conforms(to: .plainText) == true }
+        let got = DroppedWeb(count: plainID == nil ? 2 : 3) { [weak self] got in
+            self?.placeDroppedWeb(got, name: name, types: ids, at: p)
+        }
+        provider.loadDataRepresentation(forTypeIdentifier: id) { data, error in
+            let why = error?.localizedDescription
+            DispatchQueue.main.async { MainActor.assumeIsolated { got.add(data: data, why: why) } }
+        }
+        provider.loadFileRepresentation(forTypeIdentifier: id) { url, error in
+            let data = url.flatMap { try? Data(contentsOf: $0) }      // 這個檔案回呼結束就會被系統刪掉，要在這裡讀完
+            let why = error?.localizedDescription
+            DispatchQueue.main.async { MainActor.assumeIsolated { got.add(data: data, why: why) } }
+        }
+        if let plainID = plainID {
+            provider.loadDataRepresentation(forTypeIdentifier: plainID) { data, _ in
+                let text = data.flatMap { String(data: $0, encoding: .utf8) ?? String(data: $0, encoding: .utf16) }
+                DispatchQueue.main.async { MainActor.assumeIsolated { got.add(plain: text) } }
+            }
+        }
+    }
+
+    private func placeDroppedWeb(_ got: DroppedWeb, name: String?, types: [String], at p: CGPoint) {
+        let texts = got.datas.filter { $0.count < 4_000_000 }
+            .compactMap { String(data: $0, encoding: .utf8) ?? String(data: $0, encoding: .utf16) }
+        let source = texts.first { $0.contains("<") && $0.contains(">") }
+        let plain = got.plain?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        PerfLog.drops.append("\(name ?? "沒有檔名")｜\(types.joined(separator: ", "))｜內容 \(got.datas.map { $0.count })｜文字 \(plain.count) 字｜\(got.errors.joined(separator: "；"))")
+        if PerfLog.drops.count > 10 { PerfLog.drops.removeFirst() }
+        // 附帶的純文字是檔名（或沒有）＝拖的是檔案；是一段內文＝從網頁、別的 App 拖一段選取的字
+        let isFile = plain.isEmpty || name.map { HTMLCard.isFile(URL(fileURLWithPath: $0)) || $0 == plain } == true
+            || (!plain.contains("\n") && plain.count < 1000 && [".html", ".htm", ".svg"].contains { plain.lowercased().hasSuffix($0) })
+        if let source = source, isFile || source.contains("<script") {
+            placeHTMLCard(HTMLCard.source(from: source) ?? source, at: p)
+            return
+        }
+        if !isFile {                                              // 一段字：跟以前一樣當文字檔匯入
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("拖進來-" + UUID().uuidString, isDirectory: true)
+            let title = name.flatMap { $0.isEmpty ? nil : $0.replacingOccurrences(of: "/", with: "-") } ?? "拖進來的文字"
+            let file = folder.appendingPathComponent(title + ".txt")
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Data(plain.utf8).write(to: file)
+                placeDroppedDocument(file, at: p)
+            } catch {
+                showMessage("exclamationmark.triangle", "這段文字存不進去（iPad 空間不夠？）")
+            }
+            return
+        }
+        let big = got.datas.contains { $0.count >= 4_000_000 }
+        showMessage("exclamationmark.triangle", "「\(name ?? "這個檔案")」讀不進來：" + (big ? "太大了（最多 4 MB）" : (got.errors.first ?? "系統沒有把內容交過來")))
     }
 
     /// 系統給的暫存檔複製一份到自己的暫存資料夾（保留原本的檔名，筆記本才會用它當名稱）

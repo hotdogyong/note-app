@@ -312,7 +312,11 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         if newWindow == nil { finish() }
     }
 
-    @objc private func leaving() { saveNow(); CardStore.shared.settleName(cardID) }
+    @objc private func leaving() {
+        for path in Array(inkWork.keys) { saveSketch(path, after: 0) }        // 剛寫的筆跡不等，馬上存
+        saveNow()
+        CardStore.shared.settleName(cardID)
+    }
 
     // MARK: 內容 ↔ 卡片
 
@@ -348,6 +352,7 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         if card.body != bodyText || card.title != titleView.text?.trimmingCharacters(in: .whitespaces) {   // 別的地方改了這張
             guard editing == nil, !titleView.isFirstResponder else { return }
             loadBlocks()
+            inks = inks.filter { inkWork[$0.key] != nil }                     // 筆跡也可能改了：重新讀
             laidWidth = 0
         }
         setNeedsLayout()

@@ -13,11 +13,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: sim-cards
+  # commit 訊息有 [nosim]：只編譯，不跑截圖，也不取消正在跑的
+  group: sim-cards${{ contains(github.event.head_commit.message, '[nosim]') && github.run_id || '' }}
   cancel-in-progress: true
 
 jobs:
   sim:
+    if: ${{ !contains(github.event.head_commit.message, '[nosim]') }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:

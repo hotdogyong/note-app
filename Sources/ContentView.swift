@@ -133,7 +133,7 @@ struct ContentView: View {
             }
             // 概念卡：從卡片庫打開的那一張，蓋在首頁上面
             if let id = cardNav.open {
-                CardCover(cardID: id)
+                NoteCardCover(cardID: id)
                     .id(id)
                     .transition(.move(edge: .trailing))
                     .zIndex(2)

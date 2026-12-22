@@ -199,7 +199,7 @@ struct CardCell: View {
 }
 
 /// 從卡片庫打開的那一張（蓋住整個首頁）
-struct CardCover: View {
+struct NoteCardCover: View {
     @EnvironmentObject private var library: LibraryModel
     let cardID: UUID
 

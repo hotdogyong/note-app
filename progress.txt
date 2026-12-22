@@ -1,0 +1,7 @@
+15:45:02 boot
+15:45:09 bootstatus
+15:48:35 install
+15:50:01 scene cardlibdark
+15:50:44 截圖 cardlibdark
+15:50:58 scene cardboardlight
+15:52:01 截圖 cardboardlight

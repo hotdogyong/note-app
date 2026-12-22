@@ -1,0 +1,60 @@
+    builtin-SwiftPerFileCompile SpokenMath.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/StorageCheck.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile StorageCheck.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/Store.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile Store.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/StrokeTools.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile StrokeTools.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/TextAndImage.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile TextAndImage.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/TextLinks.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile TextLinks.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/TextSplit.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile TextSplit.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/TextTemplates.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile TextTemplates.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/Video.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile Video.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/VoiceInput.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile VoiceInput.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/Sources/VoicePolish.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile VoicePolish.swift
+
+SwiftCompile normal x86_64 /Users/runner/work/note-app/note-app/build/Build/Intermediates.noindex/NoteApp.build/Debug-maccatalyst/NoteApp.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile GeneratedAssetSymbols.swift
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/build/SDKExplicitPrecompiledModules
+
+** BUILD FAILED **
+
+
+The following build commands failed:
+	SwiftEmitModule normal x86_64 Emitting\ module\ for\ NoteApp (in target 'NoteApp' from project 'NoteApp')
+	SwiftCompile normal x86_64 (in target 'NoteApp' from project 'NoteApp')
+	Building project NoteApp with scheme NoteApp and configuration Debug
+(3 failures)

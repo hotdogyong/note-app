@@ -1,0 +1,27 @@
+NoteApp.xcodeproj: NoteApp: ld: warning: search path '/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.1.266.1.A09QVo/Metal.xctoolchain/usr/lib/swift/maccatalyst' not found
+Sources/VoiceInput.swift:30:27: error: 'SpeechAnalyzer' is only available in iOS 26 or newer
+    |                           `- error: 'SpeechAnalyzer' is only available in iOS 26 or newer
+Sources/VoiceInput.swift:239:30: error: 'AnalyzerInput' is only available in iOS 26 or newer
+    |                              `- error: 'AnalyzerInput' is only available in iOS 26 or newer
+Sources/VoiceInput.swift:244:84: error: 'AnalyzerInput' is only available in iOS 26 or newer
+    |     |                                                                              `- error: 'AnalyzerInput' is only available in iOS 26 or newer
+Sources/VoicePolish.swift:8:2: error: 'Generable(description:)' is only available in iOS 26.0 or newer
+    |  `- error: 'Generable(description:)' is only available in iOS 26.0 or newer
+Sources/VoicePolish.swift:10:6: error: 'Guide(description:)' is only available in iOS 26.0 or newer
+    |      `- error: 'Guide(description:)' is only available in iOS 26.0 or newer
+macro expansion @Generable:1:59: error: 'GenerationSchema' is only available in iOS 26.0 or newer
+    |   |                        |                                  `- error: 'GenerationSchema' is only available in iOS 26.0 or newer
+macro expansion @Generable:10:35: error: 'GeneratedContent' is only available in iOS 26.0 or newer
+    |   |                 |                 `- error: 'GeneratedContent' is only available in iOS 26.0 or newer
+macro expansion @Generable:31:13: error: 'GenerationID' is only available in iOS 26.0 or newer
+    |   |             `- error: 'GenerationID' is only available in iOS 26.0 or newer
+macro expansion @Generable:32:22: error: 'PartiallyGenerated' is only available in iOS 26.0 or newer
+    |   |                      `- error: 'PartiallyGenerated' is only available in iOS 26.0 or newer
+macro expansion @Generable:33:50: error: 'GeneratedContent' is only available in iOS 26.0 or newer
+    |   |                 |                                `- error: 'GeneratedContent' is only available in iOS 26.0 or newer
+macro expansion @Generable:30:20: warning: protocol 'Identifiable' requires 'GenerationID' to be available in Mac Catalyst 17.4 and newer; this will be an error in a future Swift language mode
+    |   |                    `- warning: protocol 'Identifiable' requires 'GenerationID' to be available in Mac Catalyst 17.4 and newer; this will be an error in a future Swift language mode
+macro expansion @Generable:2:50: error: 'GeneratedContent' is only available in iOS 26.0 or newer
+    |  |                 |                                `- error: 'GeneratedContent' is only available in iOS 26.0 or newer
+Sources/HTMLCard.swift:307:24: error: 'topEdgeEffect' is only available in Mac Catalyst 26.0 or newer
+    |                        |- error: 'topEdgeEffect' is only available in Mac Catalyst 26.0 or newer

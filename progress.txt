@@ -1,0 +1,6 @@
+15:56:13 boot
+15:56:21 bootstatus
+16:00:49 install
+16:02:02 scene cardmany
+16:02:51 截圖 cardmany
+16:03:08 scene cardconvert

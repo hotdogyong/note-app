@@ -1654,7 +1654,7 @@ struct RemoteAccessSection: View {
         } header: {
             Text("Claude")
         } footer: {
-            Text("打開後，同一個 Wi-Fi 上的 Mac 可以用配對碼連進來，讀筆記、加文字方塊和頁面。筆記軟體要開在前景才連得到；學校、咖啡廳的 Wi-Fi 常常擋裝置互連，可以用 Mac 的熱點。不用時關掉就好。")
+            Text("打開後，同一個 Wi-Fi 上的 Mac 可以用配對碼連進來，讀筆記、加文字方塊和頁面。Notee 要開在前景才連得到；學校、咖啡廳的 Wi-Fi 常常擋裝置互連，可以用 Mac 的熱點。不用時關掉就好。")
         }
         .confirmationDialog("取消所有配對？", isPresented: $confirmUnpair, titleVisibility: .visible) {
             Button("取消配對", role: .destructive) { access.unpairAll() }

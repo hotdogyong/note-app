@@ -444,7 +444,7 @@ struct GoogleDriveSection: View {
         } header: {
             Text("Google 雲端硬碟（直接上傳）")
         } footer: {
-            Text("App 直接把整個筆記軟體的資料壓成 zip 傳到你的 Google 雲端硬碟「\(GoogleDrive.folderName)」資料夾，只留最近 \(BackupManager.keep) 份。權限只有「這個 App 自己建的檔案」，看不到你雲端硬碟裡別的東西。第一次要先貼上 Google Cloud 的用戶端 ID 再登入；登入時出現「Google 尚未驗證這個應用程式」按「繼續」。")
+            Text("App 直接把整個 Notee 的資料壓成 zip 傳到你的 Google 雲端硬碟「\(GoogleDrive.folderName)」資料夾，只留最近 \(BackupManager.keep) 份。權限只有「這個 App 自己建的檔案」，看不到你雲端硬碟裡別的東西。第一次要先貼上 Google Cloud 的用戶端 ID 再登入；登入時出現「Google 尚未驗證這個應用程式」按「繼續」。")
         }
     }
 }

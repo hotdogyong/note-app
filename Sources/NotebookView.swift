@@ -13542,7 +13542,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 現在畫布能不能用筆寫（套索模式不行；文字方塊選取中，框外照樣可以畫）
+#if targetEnvironment(macCatalyst)
+    // Mac 上「只收 Pencil」擋不住滑鼠（實測會畫出筆跡）：沒開「用滑鼠畫」就整個關掉
+    private var canvasDrawingAllowed: Bool { MacPointer.drawing && !lassoMode && !cropMode && !tapeMode && !frameMode && !textSelectMode && !cutterMode }
+#else
     private var canvasDrawingAllowed: Bool { !lassoMode && !cropMode && !tapeMode && !frameMode && !textSelectMode && !cutterMode }
+#endif
 
     private func applyCanvasDrawingAllowed() {
         let allowed = canvasDrawingAllowed && !readOnly
@@ -14480,6 +14485,7 @@ extension NotebookView: UIContextMenuInteractionDelegate {
             }
         }
         walk(self)
+        applyCanvasDrawingAllowed()
         for g in [dismissTap, textTap, selectPress] as [UIGestureRecognizer] { g.isEnabled = !on }
         outer.panGestureRecognizer.allowedTouchTypes = on ? [] : Self.fingerOnly
         for rv in rowViews.values { rv.panGestureRecognizer.allowedTouchTypes = on ? [] : Self.fingerOnly }

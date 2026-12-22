@@ -149,6 +149,23 @@ struct MacCommands: Commands {
     }
 }
 
+/// 首頁下面：正在看副本的時候說清楚，也可以從這裡換回來
+struct MacCopyNote: View {
+    @ObservedObject private var state = MacState.shared
+    var body: some View {
+        if state.current != MacLibrary.mineName {
+            VStack(spacing: 8) {
+                Text("正在看備份的副本「\(state.current)」").font(.callout.weight(.semibold))
+                Text("在這裡改的東西不會回到 iPad，也不會動到原本的備份檔。").font(.footnote).foregroundStyle(.secondary)
+                Button("換回這台 Mac 的筆記") { MacApp.use(copy: nil) }.font(.callout)
+            }
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.orange.opacity(0.14)))
+            .padding(.vertical, 12)
+        }
+    }
+}
+
 // MARK: - 選單要做的事
 
 @MainActor
@@ -167,6 +184,7 @@ enum MacApp {
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             scene.sizeRestrictions?.minimumSize = CGSize(width: 900, height: 620)
             scene.title = MacLibrary.windowTitle
+            scene.titlebar?.titleVisibility = .hidden              // 深色的筆記本畫面上標題是黑字、看不清楚；「視窗」選單裡還看得到
         }
         // ⌘Q：正在寫的先存完再關
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
@@ -226,8 +244,8 @@ enum MacApp {
         front?.performRedo()
     }
 
-    static func find() {
-        let host = UIHostingController(rootView: MacFindView())
+    static func find(_ text: String = "") {
+        let host = UIHostingController(rootView: MacFindView(start: text))
         host.modalPresentationStyle = .formSheet
         host.preferredContentSize = CGSize(width: 620, height: 560)
         Presenter.present(host)
@@ -452,6 +470,7 @@ enum MacLibrary {
 // MARK: - 尋找（⌘F）：所有筆記本的名稱、文字方塊、大綱
 
 private struct MacFindView: View {
+    var start = ""
     struct Hit: Identifiable {
         let id = UUID()
         let notebook: String, notebookID: String, kind: String, text: String
@@ -497,7 +516,10 @@ private struct MacFindView: View {
                 .listStyle(.plain)
             }
         }
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            if !start.isEmpty { query = start; run() }
+        }
     }
 
     private func run() {
@@ -552,8 +574,8 @@ enum MacSelfTest {
         guard let view = MacApp.front else { SelfTest.show("✗ 白板沒打開"); return }
         guard let page = view.model.notebook.rows.first?.pages.first, let visible = view.remoteVisibleRect()?.rect else { return }
         _ = try? await RemoteAPI.addTexts(meta.id.uuidString, ["boxes": [
-            ["text": "### 薛丁格方程式\n\n$$i\\hbar\\frac{\\partial\\Psi}{\\partial t}=\\hat H\\Psi$$", "x": visible.midX - 260, "y": visible.midY - 120, "markdown": true, "frame": "blue"],
-            ["text": "滑鼠點我", "x": visible.midX + 60, "y": visible.midY - 100, "frame": "blue", "size": 24]
+            ["text": "### 薛丁格方程式\n\n$$i\\hbar\\frac{\\partial\\Psi}{\\partial t}=\\hat H\\Psi$$", "x": Double(visible.midX - 260), "y": Double(visible.midY - 120), "markdown": true, "frame": "blue"],
+            ["text": "滑鼠點我", "x": Double(visible.midX + 60), "y": Double(visible.midY - 100), "frame": "blue", "size": 24]
         ]])
         await pause(3)
         if mouse {
@@ -642,7 +664,7 @@ enum MacSelfTest {
         await pause(2.5)
         _ = try? await RemoteAPI.addTexts(meta.id.uuidString, ["boxes": [["text": "零空間（null space）的維度叫 nullity"]]])
         await pause(1)
-        MacApp.find()
+        MacApp.find("nullity")
         await pause(1.5)
         let hits = (try? RemoteAPI.search(["q": "nullity"]))?["hits"] as? [Any]
         SelfTest.show(mark(hits?.count == 1) + "尋找 nullity：\(hits?.count ?? -1) 筆")
@@ -663,7 +685,7 @@ enum MacMouseLog {
                 guard let view = view else { return }
                 let v = view.remoteVisibleRect()?.rect ?? .zero
                 let t = view.model.texts(of: page.id)
-                print(String(format: "[狀態] 左上=(%.0f,%.0f) 寬=%.0f 方塊=%d 筆跡=%d 選取=%@ 打字=%@ 字=%@", v.minX, v.minY, v.width, t.count,
+                print(String(format: "[狀態] 左上=(%.0f,%.0f) 寬=%.0f 方塊=%d 位置=%.0f,%.0f 筆跡=%d 選取=%@ 打字=%@ 字=%@", v.minX, v.minY, v.width, t.count, t.last?.x ?? 0, t.last?.y ?? 0,
                              view.macStrokeCount(page.id), view.macSelectionName, MacKeys.typing == nil ? "否" : "是", t.last?.text ?? ""))
             }
         }

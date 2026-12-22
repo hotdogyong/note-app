@@ -356,6 +356,12 @@ struct ContentView: View {
         if sidebarHover == id {
             RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.25))
         }
+#if targetEnvironment(macCatalyst)
+        // Mac 上選到的那一列字會變白，但自己給了底色後系統就不畫選取的底：這裡補上，不然看不到字
+        if sidebarHover != id, selection == id {
+            RoundedRectangle(cornerRadius: 10).fill(Color.accentColor)
+        }
+#endif
     }
 
     /// 放到資料夾：搬進去；放到「所有文件」：搬到最外層；放到「最近刪除」：刪除

@@ -85,6 +85,9 @@ struct LibraryView: View {
                     endDropZone
                 }
 
+#if targetEnvironment(macCatalyst)
+                MacCopyNote()                                    // 現在看的是哪一份副本
+#endif
                 Text("App 版本 \(appVersion)　筆畫重建：\(pointRebuildLabel)")
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -104,6 +104,13 @@ check("⌘C、⌘V", Int(field(now, "方塊")) == count0 + 1, now); shot("2貼�
 key(6, .maskCommand); now = state()
 check("⌘Z", Int(field(now, "方塊")) == count0, now)
 
+click(box); before = state()
+drag(box, CGPoint(x: box.x + 60, y: box.y + 60)); now = state()
+check("拖方塊移動", field(before, "位置") != field(now, "位置"), "\(field(before, "位置")) → \(field(now, "位置"))"); shot("2拖方塊")
+key(6, .maskCommand); now = state()
+check("⌘Z 回到原本的位置", field(before, "位置") == field(now, "位置"), field(now, "位置"))
+key(53); nap(0.4)
+
 before = state()
 wheel(blank, -40); now = state()
 check("滾輪往下捲", field(before, "左上") != field(now, "左上") && field(before, "寬") == field(now, "寬"), "\(field(before, "左上")) → \(field(now, "左上"))")
@@ -118,6 +125,8 @@ note("　縮回來：寬 " + field(now, "寬"))
 key(24, .maskCommand); now = state(); note("　⌘＋：寬 " + field(now, "寬"))
 key(27, .maskCommand); now = state(); note("　⌘－：寬 " + field(now, "寬"))
 
+move(box); mouse(.rightMouseDown, box, .right); nap(0.06); mouse(.rightMouseUp, box, .right); nap(1.2)
+shot("3右鍵方塊"); key(53); nap(0.6); key(53); nap(0.4)
 move(blank); mouse(.rightMouseDown, blank, .right); nap(0.06); mouse(.rightMouseUp, blank, .right); nap(1.2)
 shot("3右鍵空白"); key(53); nap(0.6)
 

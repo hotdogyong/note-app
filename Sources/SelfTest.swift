@@ -1409,6 +1409,7 @@ enum SelfTest {
     }
 
     static func show(_ text: String) {
+        print("[場景結果]")                                  // sim.yml 等到這一行才截圖（v12.17.66）
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
               let window = scene.keyWindow else { return }
         let label = UILabel()

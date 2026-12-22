@@ -724,6 +724,7 @@ extension NotebookView {
         showMessage("chevron.left.forwardslash.chevron.right", "正在排版 HTML…")
         Task { @MainActor [weak self] in
             let image = await HTMLCardRenderer.shared.snapshot(source, dark: dark)
+            if SelfTest.scene != nil { print("放 HTML 卡片：\(image.map { "拍到 \($0.size)" } ?? "沒拍到") \(HTMLCardRenderer.shared.steps)") }
             guard let self = self else { return }
             guard let image = image else {
                 self.showMessage("exclamationmark.triangle", "這段 HTML 排不出來，沒有放上去（剪貼簿裡還在）")

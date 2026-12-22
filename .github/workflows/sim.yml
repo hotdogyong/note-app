@@ -18,7 +18,7 @@ concurrency:
 jobs:
   sim:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 38
     steps:
       - uses: actions/checkout@v4
 
@@ -47,7 +47,7 @@ jobs:
           tail -n 5 simbuild.log
 
       - name: Run scenes and take screenshots
-        timeout-minutes: 20             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
+        timeout-minutes: 24             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
         run: |
           set +e
           U="${{ steps.pick.outputs.udid }}"
@@ -73,6 +73,11 @@ jobs:
             done ) & LIVE=$!
           stamp boot; lim 240 xcrun simctl boot "$U"
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
+          # 剛開機的模擬器會有幾百個程式一起跑（負載 600 多），這時測什麼都不準、還會整台停住 → 等負載降下來，最多 6 分鐘
+          for i in $(seq 1 36); do
+            L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 25 ] && break; sleep 10
+          done
+          stamp "負載 $L"
           stamp install; lim 180 xcrun simctl install "$U" "$APP"
           for scene in $(cat ci/scenes.txt); do
             stamp "scene $scene"
@@ -88,7 +93,6 @@ jobs:
                   if [ $((SECONDS - t0)) -ge $((n * 40)) ]; then
                     n=$((n + 1)); stamp "診斷 $n"
                     lim 15 top -l 1 -o mem -n 14 -stats pid,command,cpu,mem > "shots/diag-$n-top.txt" 2>&1
-                    lim 30 sample NoteApp 2 -file "shots/diag-$n-sample.txt" >/dev/null 2>&1
                   fi
                   sleep 2
                 done; sleep 5 ;;

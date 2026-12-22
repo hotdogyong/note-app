@@ -1,0 +1,21 @@
+# Notee 的 Mac 版（Mac Catalyst）：跟 iPad 版共用 Sources，只在這裡蓋掉 Mac 不一樣的設定。
+# 用法（雲端 Mac 上）：xcodegen generate --spec project-mac.yml
+# project.yml（iPad 版）完全不用改。
+include:
+  - project.yml
+targets:
+  NoteApp:
+    info:
+      path: Support/Info-mac.plist
+      properties:
+        LSApplicationCategoryType: public.app-category.productivity
+        CFBundleName: Notee
+    settings:
+      base:
+        SUPPORTS_MACCATALYST: "YES"
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: "NO"
+        PRODUCT_BUNDLE_IDENTIFIER: com.yuan.noteapp.mac
+        PRODUCT_NAME: Notee
+        PRODUCT_MODULE_NAME: NoteApp
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: "NO"

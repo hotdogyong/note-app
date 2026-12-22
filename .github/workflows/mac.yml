@@ -1,0 +1,90 @@
+name: mac
+
+# Notee 的 Mac 版（Mac Catalyst）。只在 proto/mac-app 推送時跑，不影響 main 的 build、sim。
+# 結果：分支 ci-mac-results（編譯錯誤）、ci-mac-shots（畫面）；App 放在 release「proto-mac」（prerelease）。
+
+on:
+  push:
+    branches: [proto/mac-app]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-app
+  cancel-in-progress: true
+
+env:
+  DEST: generic/platform=macOS,variant=Mac Catalyst
+
+jobs:
+  # 試探：最低系統降到 macOS 14（iOS 17.4）、Intel，會有哪些編譯錯誤
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate
+        timeout-minutes: 5
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate --spec project-mac.yml
+      - name: Compile for macOS 14 / Intel
+        timeout-minutes: 15
+        run: |
+          set +e
+          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Debug -destination "$DEST" \
+            -derivedDataPath build ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO IPHONEOS_DEPLOYMENT_TARGET=17.4 \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          mkdir -p /tmp/ci
+          echo "commit=$GITHUB_SHA status=$?" > /tmp/ci/status.txt
+          grep -E "(error|warning: .*deployment|warning: .*arch)" build.log | sed "s#$GITHUB_WORKSPACE/##g" | awk '!seen[$0]++' > /tmp/ci/errors.txt
+          tail -n 60 build.log > /tmp/ci/tail.txt
+          cat /tmp/ci/status.txt; head -n 150 /tmp/ci/errors.txt
+          cd /tmp/ci && git init -q -b ci-mac-probe && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "probe $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-mac-probe
+
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        timeout-minutes: 5
+        run: |
+          sw_vers; uname -m; xcodebuild -version
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate --spec project-mac.yml
+
+      - name: Build
+        id: build
+        timeout-minutes: 20
+        run: |
+          set +e
+          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Debug -destination "$DEST" \
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          status=$?
+          grep -E "error:" build.log | sed "s#$GITHUB_WORKSPACE/##g" | awk '!seen[$0]++' > errors.txt
+          tail -n 80 build.log > tail.txt
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          head -n 200 errors.txt
+          exit 0
+
+      - name: Publish result (branch ci-mac-results)
+        if: always()
+        timeout-minutes: 3
+        run: |
+          mkdir -p /tmp/ci
+          cp errors.txt tail.txt /tmp/ci/ 2>/dev/null || true
+          (sw_vers; uname -m; xcodebuild -version) > /tmp/ci/machine.txt
+          echo "commit=$GITHUB_SHA status=${{ steps.build.outputs.status }} run=$GITHUB_RUN_ID time=$(date -u +%FT%TZ)" > /tmp/ci/status.txt
+          cd /tmp/ci && git init -q -b ci-mac-results && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "result for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-mac-results
+
+      - name: Fail if build failed
+        if: steps.build.outputs.status != '0'
+        run: exit 1

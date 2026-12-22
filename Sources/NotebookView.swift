@@ -10451,13 +10451,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         _ = zoomTime(0.5)                                     // 暖機
         _ = zoomTime(0.45)
-        for (label, fast) in [("舊的做法", false), ("新的做法", true), ("新的做法", true)] {
+        // 舊的做法（v12.17.66 拿掉，量過：放手 4.3～7 秒）會把 800 多張圖整張載入，後面的捲動就量不準
+        for (label, fast) in [("新的做法", true), ("新的做法", true)] {
             TextBoxView.fastLayout = fast
             NotePageView.cullTexts = fast
             let a = zoomTime(0.5)
             let b = zoomTime(0.3)
             let c = zoomTime(0.45)
-            if label == "舊的做法" { continue }
             out.append(String(format: "%@：縮放放手 50%% %.0f ms、30%% %.0f ms、45%% %.0f ms", label, a, b, c))
         }
         TextBoxView.fastLayout = true
@@ -10465,6 +10465,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let stale = pv.textViews.values.filter { $0.staleScale }.count
         out.append("真的建了輸入框的方塊 \(pv.textViews.values.filter { $0.hasTextView }.count) 個")
         out.append("畫面外先不重排的方塊 \(stale) 個；畫面上的數學式圖 \(imageMB()) MB")
+        _ = zoomTime(0.7)                                     // 字看得清楚的大小（不是灰條）才會真的載入圖
         selfTestScroll(seconds: 3, speed: 30) { p in
             let slow = p.frames.filter { $0 > 25 }.count
             let missing = pv.textViews.values.filter { !$0.distant && $0.mathImageMissing }.count
@@ -10803,7 +10804,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         <p id="net">還沒試</p><script>fetch('https://example.com/').then(function(){document.getElementById('net').textContent='連得出去（不對）';}).catch(function(){document.getElementById('net').textContent='連別的網站：擋住了（對）';});
         setTimeout(function(){location.href='https://example.com/';},300);</script></body></html>
         """
-        var out: [String] = []
+        var out: [String] = [] { didSet { if let l = out.last { print("htmlcard：" + l) } } }
         let yes = [widget, document, "```html\n" + widget + "\n```", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"5\" height=\"5\"/></svg>"]
         let no = ["若 a < b 且 b > c，則 a 和 c 的大小不能確定，要另外判斷才行", "<b>重點</b>", "可以用 <div> 標籤包起來，最後記得寫 </div>，不然版面會亂掉",
                   "```swift\nlet a = 1\nlet b: Array<Int> = [1, 2, 3]\nprint(a, b)\n```", "$x<y$ 而且 $y>z$ 的時候，這個不等式才會成立，記得檢查邊界條件"]
@@ -10820,9 +10821,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             UIPasteboard.general.string = widget
             self.pasteFromMenu(at: CGPoint(x: self.bounds.width * 0.27, y: self.bounds.height * 0.62))
             let t1 = await waitCards(1)
+            out.append("第一張：" + HTMLCardRenderer.shared.steps.joined(separator: "、"))
             UIPasteboard.general.string = document
             self.pasteFromMenu(at: CGPoint(x: self.bounds.width * 0.76, y: self.bounds.height * 0.62))
             let t2 = await waitCards(2)
+            out.append("第二張：" + HTMLCardRenderer.shared.steps.joined(separator: "、"))
             let cards = self.model.images(of: page.id)
             out.append(String(format: "貼上：%d 張卡片（應該 2），%.1f 秒、%.1f 秒；大小 %@", cards.count, t1, t2,
                               cards.map { "\(Int($0.width))×\(Int($0.height))" }.joined(separator: "、")))

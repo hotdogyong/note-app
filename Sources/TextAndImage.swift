@@ -1407,6 +1407,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private let placeholder = UILabel()
     private let mathView = UIImageView()             // 數學式排好的樣子（不在編輯時）
     private var mathPending: String?                 // 正在等排版的那一份
+    private var mathTries = 0                        // 排版失敗後自己重試了幾次
     /// 有數學式但畫面上還是原文（還沒排好或排版失敗）：大小不準（v12.17.1，Claude 量實際大小用）
     var mathNotShown: Bool { MathRenderer.needsRender(box) && mathView.isHidden }
     /// 在畫面外、只粗估大小（v12.17.66；Claude 量實際大小時不能用這個）
@@ -1858,7 +1859,18 @@ final class TextBoxView: UIView, UITextViewDelegate {
                     MathRenderer.shared.render(request) { [weak self] image in
                         guard let self = self, self.mathPending == k else { return }
                         self.mathPending = nil
-                        if image != nil { self.relayout() }
+                        if image != nil {
+                            self.mathTries = 0
+                            self.relayout()
+                        } else if self.mathTries < 3 {
+                            // v12.17.66：排版失敗（網頁卡住、逾時）以前要等下次動到這個方塊才會再排，畫面一直是原始的 $…$ →
+                            // 過 31 秒（render 失敗 30 秒內不重試）自己再試，最多 3 次
+                            self.mathTries += 1
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 31) { [weak self] in
+                                guard let self = self, self.mathNotShown, !self.distant, !self.isTyping else { return }
+                                self.relayout()
+                            }
+                        }
                     }
                 }
             }
@@ -2994,6 +3006,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         // 逾時（v12.16.3）：12 秒還沒排好（網頁卡住、被系統關掉），這一段先放棄、換一個新的網頁，排隊的繼續排
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
             guard let self = self, self.busy, self.renderToken == token else { return }
+            print("數學式排版逾時（12 秒），換一個網頁再試")
             self.renderToken = UUID()
             self.resetWebView()
             self.finish(k, nil)

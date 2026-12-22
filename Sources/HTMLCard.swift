@@ -358,6 +358,7 @@ final class HTMLCardRenderer {
     static let shared = HTMLCardRenderer()
     private var busy = false
     private var queue: [CheckedContinuation<Void, Never>] = []
+    private(set) var steps: [String] = []               // 每一步花多久（自動測試看）
     private(set) var lastBlocked: [String] = []         // 自動測試看：網頁想跳去哪裡被擋下來
 
     func snapshot(_ source: String, dark: Bool) async -> UIImage? {
@@ -382,9 +383,13 @@ final class HTMLCardRenderer {
             web.navigationDelegate = nil
             web.removeFromSuperview()
         }
+        let t0 = CACurrentMediaTime()
+        steps = []
+        func step(_ name: String) { steps.append(String(format: "%@ %.1f 秒", name, CACurrentMediaTime() - t0)) }
         web.loadHTMLString(HTMLCard.page(source, dark: dark), baseURL: HTMLCard.baseURL)
         let limit = Date().addingTimeInterval(12)        // 函式庫載入太慢（沒網路）：最多等 12 秒，照現在的樣子拍
         while !gate.finished, !gate.failed, Date() < limit { try? await Task.sleep(nanoseconds: 80_000_000) }
+        step(gate.failed ? "載入失敗" : (gate.finished ? "載入好" : "載入逾時"))
         if gate.failed { return nil }
         guard var size = await measure(web, settle: 1200) else { return nil }
         if size.width > width + 4 {                      // 內容比較寬：放寬再排一次
@@ -393,11 +398,13 @@ final class HTMLCardRenderer {
             guard let again = await measure(web, settle: 300) else { return nil }
             size = again
         }
+        step("量好 \(Int(size.width))×\(Int(size.height))")
         let height = min(max(size.height, 40), 4000)
         web.frame.size.height = height
         _ = await measure(web, settle: 250)
         if gate.failed { return nil }
         guard let image = await Self.shoot(web) else { return nil }
+        step("拍好")
         return HTMLCard.rounded(image, dark: dark)
     }
 

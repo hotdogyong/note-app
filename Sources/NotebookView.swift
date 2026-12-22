@@ -23,7 +23,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private let bottomPull = PullIndicator(text: "拉動以增加頁面", width: 160)
     private let holdTracker = PencilHoldTracker()
     private var rowViews: [UUID: PageRowView] = [:]
-    private var pageViews: [UUID: NotePageView] = [:]
+    private(set) var pageViews: [UUID: NotePageView] = [:]
     private(set) var shapeEditor: SelectionEditorView?
     let history = UndoManager()                         // 這本筆記本的復原紀錄（雙指、三指點、工具列都用它）
     static var clipboard: [PKStroke] = []               // 剪貼簿：所有筆記本共用
@@ -10811,8 +10811,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let page = model.notebook.rows.first?.pages.first else { done("沒有頁面"); return }
         Task { @MainActor [weak self] in
             guard let self = self else { return }
-            func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
-            func waitCards(_ n: Int) async -> Double {
+            @MainActor func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            @MainActor func waitCards(_ n: Int) async -> Double {
                 let t0 = CACurrentMediaTime()
                 while self.model.images(of: page.id).count < n, CACurrentMediaTime() - t0 < 25 { await pause(0.1) }
                 return CACurrentMediaTime() - t0

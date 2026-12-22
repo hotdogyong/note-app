@@ -1866,3 +1866,17 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
                            texts: newTexts)
     }
 }
+
+#if targetEnvironment(macCatalyst)
+extension SelectionEditorView {
+    /// Mac 版的快捷鍵、右鍵選單
+    func macPerform(_ action: NotebookView.MacAction) {
+        switch action {
+        case .copy: copyTapped()
+        case .cut: cutTapped()
+        case .delete: deleteTapped()
+        case .duplicate: duplicate()
+        }
+    }
+}
+#endif

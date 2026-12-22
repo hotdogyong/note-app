@@ -304,8 +304,10 @@ enum HTMLCard {
         web.overrideUserInterfaceStyle = dark ? .dark : .light
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.insetsLayoutMarginsFromSafeArea = false
+#if !targetEnvironment(macCatalyst)
         web.scrollView.topEdgeEffect.isHidden = true
         web.scrollView.bottomEdgeEffect.isHidden = true
+#endif
         web.allowsLinkPreview = false
         return web
     }

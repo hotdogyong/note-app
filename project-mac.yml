@@ -3,6 +3,9 @@
 # project.yml（iPad 版）完全不用改。
 include:
   - project.yml
+options:
+  deploymentTarget:
+    iOS: "17.0"                    # Mac Catalyst 17.0＝macOS 14（Sonoma）；iPad 版照 project.yml 的 26.0
 targets:
   NoteApp:
     info:
@@ -10,6 +13,7 @@ targets:
       properties:
         LSApplicationCategoryType: public.app-category.productivity
         CFBundleName: Notee
+        UIApplicationSupportsIndirectInputEvents: true      # 滑鼠、觸控板的事件照 Mac 的方式送進來
     settings:
       base:
         SUPPORTS_MACCATALYST: "YES"

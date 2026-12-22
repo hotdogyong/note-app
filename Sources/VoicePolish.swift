@@ -1,15 +1,19 @@
 import Foundation
+#if !targetEnvironment(macCatalyst)
 import FoundationModels
+#endif
 import UIKit
 
 /// AI 整理語音（v12.17.16；使用者選 Apple 智慧，像 Typeless）：每一句定稿後交給 iPad 內建的模型
 /// 拿掉贅字、處理改口、照詞庫修正術語、口述數學式轉 $…$。不能用（沒開 Apple 智慧、不支援、模型還沒下載）
 /// 或超過 3 秒就退回規則轉換（VoiceWords.clean＋SpokenMath）。全部在 iPad 上跑，不上傳。
+#if !targetEnvironment(macCatalyst)
 @Generable
 struct PolishedSentence {
     @Guide(description: "整理好的這一句（繁體中文台灣用語；數學式用 $…$ 包起來）")
     var text: String
 }
+#endif
 
 @MainActor
 enum VoicePolish {
@@ -22,6 +26,9 @@ enum VoicePolish {
 
     /// nil＝可以用；不然是不能用的原因
     static func unavailableReason() -> String? {
+#if targetEnvironment(macCatalyst)
+        return "Mac 版還沒有 AI 整理"
+#else
         let model = SystemLanguageModel.default
         switch model.availability {
         case .available:
@@ -37,6 +44,7 @@ enum VoicePolish {
             @unknown default: return "Apple 智慧現在不能用"
             }
         }
+#endif
     }
 
     static func instructions() -> String {
@@ -58,6 +66,9 @@ enum VoicePolish {
     /// 整理一句；不能用、失敗、超過 3 秒就回 nil（呼叫的人照規則轉換的結果）
     static func polish(_ sentence: String) async -> String? {
         guard enabled, unavailableReason() == nil else { return nil }
+#if targetEnvironment(macCatalyst)
+        return nil
+#else
         let rules = instructions()
         let result: String? = await withTaskGroup(of: String?.self) { group in
             group.addTask {
@@ -83,6 +94,7 @@ enum VoicePolish {
         if t.count > sentence.count * 2 + 24 { return nil }
         while let last = t.last, "。．".contains(last) { t.removeLast() }
         return t
+#endif
     }
 
     /// 沒有 AI 時的小規則（v12.17.18：使用者實測「偏尾分方程呃，不對是呃長尾分方程」）：

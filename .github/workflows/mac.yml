@@ -1,7 +1,7 @@
 name: mac
 
 # Notee 的 Mac 版（Mac Catalyst）。只在 proto/mac-app 推送時跑，不影響 main 的 build、sim。
-# 結果：分支 ci-mac-results（編譯錯誤）、ci-mac-shots（畫面）；App 放在 release「proto-mac」（prerelease）。
+# 結果：分支 ci-mac-results（編譯錯誤）、ci-mac-shots（畫面、滑鼠測試）；App 放在 release「proto-mac」（prerelease）。
 
 on:
   push:
@@ -18,61 +18,31 @@ env:
   DEST: generic/platform=macOS,variant=Mac Catalyst
 
 jobs:
-  # 試探：最低系統降到 macOS 14（iOS 17.4）、Intel，會有哪些編譯錯誤
-  probe:
-    runs-on: xcode-27
-    timeout-minutes: 25
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: Generate
-        timeout-minutes: 5
-        run: |
-          command -v xcodegen >/dev/null || brew install xcodegen
-          xcodegen generate --spec project-mac.yml
-      - name: Compile for macOS 14 / Intel
-        timeout-minutes: 15
-        run: |
-          set +e
-          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Debug -destination "$DEST" \
-            -derivedDataPath build ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO IPHONEOS_DEPLOYMENT_TARGET=17.4 \
-            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
-          mkdir -p /tmp/ci
-          echo "commit=$GITHUB_SHA status=$?" > /tmp/ci/status.txt
-          grep -E "(error|warning: .*deployment|warning: .*arch)" build.log | sed "s#$GITHUB_WORKSPACE/##g" | awk '!seen[$0]++' > /tmp/ci/errors.txt
-          tail -n 60 build.log > /tmp/ci/tail.txt
-          cat /tmp/ci/status.txt; head -n 150 /tmp/ci/errors.txt
-          cd /tmp/ci && git init -q -b ci-mac-probe && git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "probe $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-mac-probe
-
-  mac:
+  # 快速編譯（只編這台雲端 Mac 的晶片）→ 真的打開、跑場景、截圖
+  try:
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-
       - name: Generate Xcode project
         timeout-minutes: 5
         run: |
           sw_vers; uname -m; xcodebuild -version
           command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate --spec project-mac.yml
-
       - name: Build
         id: build
         timeout-minutes: 20
         run: |
           set +e
           xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Debug -destination "$DEST" \
-            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+            -derivedDataPath build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
           status=$?
-          grep -E "error:" build.log | sed "s#$GITHUB_WORKSPACE/##g" | awk '!seen[$0]++' > errors.txt
-          tail -n 80 build.log > tail.txt
+          grep -E "^/.*error:|^error:" build.log | sed "s#$GITHUB_WORKSPACE/##g" | awk '!seen[$0]++' > errors.txt
+          tail -n 60 build.log > tail.txt
           echo "status=$status" >> "$GITHUB_OUTPUT"
-          head -n 200 errors.txt
+          head -n 100 errors.txt
           exit 0
-
       - name: Publish result (branch ci-mac-results)
         if: always()
         timeout-minutes: 3
@@ -84,7 +54,86 @@ jobs:
           cd /tmp/ci && git init -q -b ci-mac-results && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "result for $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-mac-results
-
       - name: Fail if build failed
         if: steps.build.outputs.status != '0'
         run: exit 1
+      - name: Open the app, run scenes, take screenshots
+        timeout-minutes: 14
+        run: |
+          set +e
+          APP=$(ls -d build/Build/Products/*maccatalyst/Notee.app | head -1)
+          codesign --force --deep -s - "$APP"
+          mkdir -p shots
+          swiftc -O ci/mac-mouse.swift -o /tmp/macmouse 2> shots/mouse-compile.txt
+          while read -r scene; do
+            [ -n "$scene" ] || continue
+            log="$PWD/shots/$scene.log.txt"; : > "$log"
+            open -n "$APP" --stdout "$log" --stderr "$log" --args -selftest "$scene" -ApplePersistenceIgnoreState YES
+            if [ "$scene" = macmouse ]; then
+              /tmp/macmouse "$log" "$PWD/shots" > shots/mouse-run.txt 2>&1 &
+              pid=$!; for i in $(seq 1 150); do kill -0 $pid 2>/dev/null || break; sleep 1; done; kill -9 $pid 2>/dev/null
+            else
+              limit=12; case "$scene" in mac*) limit=45;; esac
+              for i in $(seq 1 $limit); do grep -q "場景結果" "$log" && break; sleep 1; done
+              sleep 2
+            fi
+            pgrep -x Notee > /dev/null && echo "還開著" >> "$log" || echo "App 不在了（閃退？）" >> "$log"
+            screencapture -x -t jpg "shots/$scene.jpg" 2>> "$log"
+            pkill -x Notee; sleep 2; pkill -9 -x Notee
+          done < ci/scenes-mac.txt
+          find ~/Library/Logs/DiagnosticReports -name "Notee*" -exec cp {} shots/ \; 2>/dev/null
+          for f in shots/*.jpg; do sips -Z 1700 "$f" > /dev/null 2>&1; done
+          ls -la shots
+          exit 0
+      - name: Publish shots (branch ci-mac-shots)
+        if: always()
+        timeout-minutes: 3
+        run: |
+          mkdir -p shots && cd shots
+          echo "commit=$GITHUB_SHA run=$GITHUB_RUN_ID time=$(date -u +%FT%TZ)" > status.txt
+          git init -q -b ci-mac-shots && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "shots for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-mac-shots
+
+  # 給使用者的那一份：Intel 和 Apple 晶片都能跑，本機簽章（ad-hoc），放到 release「proto-mac」
+  package:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        timeout-minutes: 5
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate --spec project-mac.yml
+      - name: Build universal app
+        timeout-minutes: 35
+        run: |
+          set +e
+          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Release -destination "$DEST" \
+            -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          status=$?
+          grep -E "^/.*error:|^error:" build.log | sed "s#$GITHUB_WORKSPACE/##g" | awk '!seen[$0]++' | head -n 100
+          exit $status
+      - name: Sign, zip, publish
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APP=$(ls -d build/Build/Products/*maccatalyst/Notee.app | head -1)
+          codesign --force --deep -s - "$APP"
+          codesign --verify --deep --strict "$APP"
+          {
+            echo "commit $GITHUB_SHA"
+            lipo -archs "$APP/Contents/MacOS/Notee"
+            /usr/libexec/PlistBuddy -c "Print LSMinimumSystemVersion" "$APP/Contents/Info.plist"
+            vtool -show-build "$APP/Contents/MacOS/Notee"
+            codesign -dv "$APP" 2>&1
+            du -sh "$APP"
+          } | tee info.txt
+          ditto -c -k --keepParent "$APP" Notee-mac.zip
+          ls -la Notee-mac.zip
+          gh release view proto-mac > /dev/null 2>&1 || gh release create proto-mac --prerelease --target "$GITHUB_SHA" \
+            --title "Notee Mac 版（試做）" --notes "試做版，不是正式版。說明在 proto/mac-app 分支的 docs/mac-app.md。"
+          gh release upload proto-mac Notee-mac.zip info.txt --clobber
+          gh release edit proto-mac --prerelease --latest=false

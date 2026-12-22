@@ -1199,7 +1199,9 @@ struct SettingsSheet: View {
                     Text("筆記本裡右上角「⋯ → 檢視」也可以切換。")
                 }
                 StorageCheckSection()                            // 儲存空間（檢查用，v12.9.6）
+#if !targetEnvironment(macCatalyst)
                 RemoteAccessSection()                            // 讓 Mac 上的 Claude 連進來（v12.17.0）
+#endif
                 BackupSection()                                  // 備份到 Google 雲端硬碟（選的資料夾）（v12.17.10）
                 Section {
                     NavigationLink {
@@ -1225,6 +1227,11 @@ struct SettingsSheet: View {
                     Text("筆記本的習慣")
                 }
                 Section {
+#if targetEnvironment(macCatalyst)
+                    // Mac 版不能直接指到別的資料夾（可能是唯一的一份）：用選單「檔案 → 打開備份」複製一份來用
+                    LabeledContent("資料位置", value: MacLibrary.currentName)
+                    Button("在 Finder 顯示") { MacLibrary.reveal() }
+#else
                     Button {
                         showDataLocation = true
                     } label: {
@@ -1235,6 +1242,7 @@ struct SettingsSheet: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+#endif
                 } header: {
                     Text("資料")
                 }

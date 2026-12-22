@@ -1603,7 +1603,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
             h.layer.borderWidth = 2.5
             h.isHidden = true
             let pan = UIPanGestureRecognizer(target: self, action: #selector(dragHandle(_:)))
-            pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+            pan.allowedTouchTypes = PointerTypes.fingers
             pan.delegate = handleYield
             h.addGestureRecognizer(pan)
             h.accessibilityIdentifier = "\(i)"
@@ -1627,7 +1627,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
             d.layer.addSublayer(dot)
             d.isHidden = true
             let pan = UIPanGestureRecognizer(target: self, action: #selector(dragDot(_:)))
-            pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+            pan.allowedTouchTypes = PointerTypes.fingers
             pan.delegate = handleYield
             d.addGestureRecognizer(pan)
             d.accessibilityIdentifier = "\(i)"
@@ -1695,9 +1695,13 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     /// 手指只用來拖曳、點選，不在文字裡放游標（沒有鍵盤，游標用不到；也才能點書寫區退出）
     private func pencilOnlyTextGestures() {
+#if targetEnvironment(macCatalyst)
+        return                                      // Mac：滑鼠要能點進字裡放游標、拖曳選字
+#else
         for g in madeTextView?.gestureRecognizers ?? [] {
             g.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
         }
+#endif
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -2912,8 +2916,10 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             w.scrollView.isScrollEnabled = false
             w.scrollView.contentInsetAdjustmentBehavior = .never   // 不要因為狀態列往下推（v11.28 排好的式子被切掉下半）
             w.insetsLayoutMarginsFromSafeArea = false
+#if !targetEnvironment(macCatalyst)
             w.scrollView.topEdgeEffect.isHidden = true          // iPadOS 26 的頂端邊緣效果（見 renderNow）
             w.scrollView.bottomEdgeEffect.isHidden = true
+#endif
             w.isUserInteractionEnabled = false
             w.navigationDelegate = self
             return w

@@ -9,6 +9,17 @@ import SwiftUI
 // 這台 iPad 或語言不支援的話，退回舊的 SFSpeechRecognizer（加了物理術語提示）。
 // 聲音只在記憶體裡轉成文字，不存檔。
 
+#if targetEnvironment(macCatalyst)
+// Mac 版要能在 macOS 14 上跑：新的 SpeechAnalyzer 要 macOS 26，這裡一律用舊的 SFSpeechRecognizer。
+// 下面兩個是同名的空殼，讓共用的程式不用到處加判斷
+private final class SpeechAnalyzer {
+    func finalizeAndFinishThroughEndOfInput() async throws {}
+}
+private struct AnalyzerInput: @unchecked Sendable {
+    init(buffer: AVAudioPCMBuffer) {}
+}
+#endif
+
 @MainActor
 final class VoiceInput {
     static let shared = VoiceInput()
@@ -106,6 +117,9 @@ final class VoiceInput {
     // MARK: 新的：SpeechAnalyzer（iPadOS 26）
 
     private func startAnalyzer() async -> Bool {
+#if targetEnvironment(macCatalyst)
+        return false
+#else
         guard SpeechTranscriber.isAvailable,
               let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "zh-TW")) else { return false }
         let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [],
@@ -158,6 +172,7 @@ final class VoiceInput {
         engineName = "裝置上的新模型"
         onStatus?("聽寫中（\(engineName)）")
         return true
+#endif
     }
 
     // MARK: 舊的：SFSpeechRecognizer

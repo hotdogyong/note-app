@@ -136,6 +136,9 @@ struct ContentView: View {
             RemoteAccess.shared.boot(library: library)  // 讓 Mac 上的 Claude 連進來（v12.17.0；打開過才會開服務）
             PerfLog.start()                            // 卡頓紀錄（v12.17.48；Claude 用 GET /perf 讀）
             SelfTest.run(library)                      // 自動測試的場景（v12.9.9）；平常不會做任何事
+#if targetEnvironment(macCatalyst)
+            MacApp.start(library)
+#endif
             checkSpace()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
@@ -150,7 +153,7 @@ struct ContentView: View {
             MemoryTrim.enteredBackground()             // v12.17.46：存檔寫完、快取放掉
             if SelfTest.scene == nil { VoiceLearn.scanIfDue() }   // v12.17.16：從筆記學語音的術語（一天一次）
         }
-        .alert("iPad 的空間快滿了", isPresented: Binding(get: { lowSpace != nil }, set: { if !$0 { lowSpace = nil } })) {
+        .alert(MacText.device + " 的空間快滿了", isPresented: Binding(get: { lowSpace != nil }, set: { if !$0 { lowSpace = nil } })) {
             Button("知道了", role: .cancel) { }
         } message: {
             Text(lowSpace ?? "")
@@ -172,11 +175,14 @@ struct ContentView: View {
     /// 真的能寫的空間太少就提醒（v12.15.9）。使用者的 iPad 設定裡寫還有 16 GB，其實已經寫不進去：
     /// 筆跡存不了、截圖也存不了。用系統說「重要資料還能用多少」來判斷，比設定裡的數字準
     private func checkSpace() {
+#if targetEnvironment(macCatalyst)
+        if SelfTest.scene != nil { return }
+#endif
         guard let free = Store.freeSpace() else { return }
         let gb = Double(free) / 1_000_000_000
-        guard gb < 3 else { return }
+        guard gb < (MacText.isMac ? 1 : 3) else { return }
         lowSpace = String(format: "現在大約只剩 %.1f GB 能用。", gb)
-            + "空間用完時筆跡會存不進去（重新打開就不見）。請到「設定 → 一般 → iPad 儲存空間」清一些照片、影片或用不到的 App，清完重新開機一次。"
+            + (MacText.isMac ? "空間用完時會存不進去。請清一些用不到的檔案。" : "空間用完時筆跡會存不進去（重新打開就不見）。請到「設定 → 一般 → iPad 儲存空間」清一些照片、影片或用不到的 App，清完重新開機一次。")
     }
 
     private func notebookCover(_ meta: NotebookMeta) -> some View {

@@ -3690,6 +3690,29 @@ extension View {
 
 
 /// 大綱一項的長按拖曳（v12.17.2）：系統的長按手勢，手指先移動就失敗、讓列表捲動
+#if targetEnvironment(macCatalyst)
+/// Mac 版（macOS 14 沒有 UIGestureRecognizerRepresentable）：按住 0.35 秒再拖。滑鼠捲動是滾輪，不會跟拖曳搶
+struct OutlineLongPress: Gesture {
+    var onChange: (UIGestureRecognizer.State, CGPoint) -> Void
+    @MainActor private static var active = false
+
+    var body: some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { value in
+                guard case .second(true, let drag?) = value else { return }
+                let first = !Self.active
+                Self.active = true
+                onChange(first ? .began : .changed, drag.location)
+            }
+            .onEnded { value in
+                guard Self.active else { return }
+                Self.active = false
+                if case .second(_, let drag) = value { onChange(.ended, drag?.location ?? .zero) }
+            }
+    }
+}
+#else
 struct OutlineLongPress: UIGestureRecognizerRepresentable {
     var onChange: (UIGestureRecognizer.State, CGPoint) -> Void
 
@@ -3704,3 +3727,4 @@ struct OutlineLongPress: UIGestureRecognizerRepresentable {
         onChange(recognizer.state, context.converter.location(in: .global))
     }
 }
+#endif

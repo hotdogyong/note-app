@@ -1,3 +1,7 @@
 home
 board
 notebook
+macboard
+macbackup
+macfind
+macmouse

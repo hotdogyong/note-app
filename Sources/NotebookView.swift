@@ -879,12 +879,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         v.layer.zPosition = 20                                  // 在頁面、筆跡上面
         // v12.17.38：點一下跳過去、按住拖移動（以前只是看的）。只收手指，Pencil 照常寫字
         let tap = UITapGestureRecognizer(target: self, action: #selector(placeFlagTapped(_:)))
-        tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        tap.allowedTouchTypes = PointerTypes.fingers
         v.addGestureRecognizer(tap)
         let drag = UILongPressGestureRecognizer(target: self, action: #selector(placeFlagDragged(_:)))
         drag.minimumPressDuration = 0.2
         drag.allowableMovement = .greatestFiniteMagnitude
-        drag.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        drag.allowedTouchTypes = PointerTypes.fingers
         v.addGestureRecognizer(drag)
         let icon = UIImageView(image: UIImage(systemName: "flag.fill",
                                               withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)))
@@ -1038,7 +1038,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if NotePageView.adaptiveImages, !boardPinching, !isPinching { PerfLog.measure("圖片換清楚度") { pv.refreshImageResolution() } }
     }
 
-    private static let fingerOnly = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+    private static let fingerOnly = PointerTypes.fingers
 
     /// 工具列：白色、黑色、紅色、藍色鋼筆、白色鉛筆、黃色螢光筆、橡皮擦、套索、尺
     static func makeToolPicker() -> PKToolPicker {
@@ -1183,6 +1183,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardFrameChanged(_:)),
                                                name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         rebuild()
+#if targetEnvironment(macCatalyst)
+        macSetUp()                                             // 右鍵選單、⌘＋滾輪縮放、滑鼠位置（檔案最後面）
+#endif
     }
 
     // MARK: 鍵盤（v12.9.8：正式安裝後鍵盤叫得出來了）
@@ -1223,7 +1226,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     // 讓工具列跟著這個畫面出現；並關掉系統的三指編輯手勢
     // 不再需要 Apple 工具列，筆記本也不接收「全選、插入空間」這類選單指令
+#if targetEnvironment(macCatalyst)
+    override var canBecomeFirstResponder: Bool { true }      // Mac：沒在打字時也要收得到刪除鍵、Esc
+#else
     override var canBecomeFirstResponder: Bool { false }
+#endif
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { false }
     override var undoManager: UndoManager? { history }
 
@@ -1500,7 +1507,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private weak var pressTouch: UITouch?              // 長按的那一隻手指（跳出來那一刻再看一次是不是手掌）
 
     private func isPalm(_ touch: UITouch, for g: UIGestureRecognizer) -> Bool {
-        guard g === selectPress, touch.type == .direct else { return false }
+        guard g === selectPress, touch.type != .pencil else { return false }
         pressTouch = touch
         // v12.17.7（使用者：長按圓盤很難出來）：手指用力按 majorRadius 常常超過 32 → 改 40；放開 Pencil 後 0.8 → 0.45 秒
         // v12.17.10（使用者：圓盤很難壓出來）：一碰到就看面積太嚴，手指用力按也會超過 → 碰到時只看 Pencil，面積到跳出來那一刻再看
@@ -4622,6 +4629,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         radialMenu?.removeFromSuperview()
         hidePasteButton()
         insertLocation = p
+        let menu = RadialMenuView(frame: bounds, at: p, items: radialItems(at: p))
+        addSubview(menu)
+        radialMenu = menu
+        setScrolling(false)                                    // 手指滑去選按鈕時，頁面不要跟著捲
+    }
+
+    /// 一圈按鈕有哪些（Mac 版的右鍵選單也用這一份）
+    private func radialItems(at p: CGPoint) -> [RadialMenuView.Item?] {
         // 八格，順時針：貼上、圖釘、文件、相冊（外圈：相機）、錄音、新筆記本、子白板、新卡片（照使用者在 GUGA 習慣的順序）。
         // 筆記本裡「新筆記本」「子白板」那兩格空著。錄音還沒做，選到會提示
         let later: (String) -> (() -> Void) = { [weak self] name in
@@ -4681,10 +4696,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             items.append(RadialMenuView.Item(symbol: "character.textbox", title: "新卡片", tint: UIColor.systemOrange,
                                              action: { [weak self] in self?.createText(at: p) }))
         }
-        let menu = RadialMenuView(frame: bounds, at: p, items: items)
-        addSubview(menu)
-        radialMenu = menu
-        setScrolling(false)                                    // 手指滑去選按鈕時，頁面不要跟著捲
+        return items
     }
 
     /// 一圈按鈕裡的「貼上」：別的 App 拷貝來的文字（例如 AI 的回覆）變成一個文字方塊；其他照原本的貼上
@@ -8996,7 +9008,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         frameBodyPress.addTarget(self, action: #selector(handleFrameBodyPress(_:)))
         frameBodyPress.minimumPressDuration = 0.25
         frameBodyPress.allowableMovement = 12
-        frameBodyPress.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        frameBodyPress.allowedTouchTypes = PointerTypes.fingers
         frameBodyPress.gate = { [weak self] p in self?.frameBodyCanStart(at: p) ?? false }
         addGestureRecognizer(frameBodyPress)
     }
@@ -10448,7 +10460,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         case .changed:
             // 放手時兩根手指通常不會同時離開：先離開一根時，位置會突然跳到剩下那根手指上，
             // 放開後畫面就跟著位移（v12.8.2）。少於兩根手指就不再更新，維持最後兩指時的位置和大小
-            guard g.numberOfTouches >= 2 else { return }
+#if !targetEnvironment(macCatalyst)
+            guard g.numberOfTouches >= 2 else { return }           // 觸控板的縮放沒有「幾根手指」，Mac 版不檢查
+#endif
             let z = clampZoom(pinchStartZoom * g.scale)
             // 縮放中只把畫面整個放大縮小（GPU 做），放開才重排一次（白板 v12.8.7；筆記本 v12.9 起也一樣）
             moveBoardPinch(zoom: z, at: g.location(in: self))
@@ -14304,3 +14318,229 @@ final class PlaceFlagView: UIView {
         bounds.insetBy(dx: -8, dy: -8).contains(point)
     }
 }
+
+#if targetEnvironment(macCatalyst)
+// MARK: - Mac 版：右鍵選單、滑鼠、快捷鍵要做的事（放在這個檔案才碰得到 private 的東西；選單列在 MacSupport.swift）
+
+extension NotebookView: UIContextMenuInteractionDelegate {
+    func macSetUp() {
+        addInteraction(UIContextMenuInteraction(delegate: self))
+        let hover = UIHoverGestureRecognizer(target: self, action: #selector(macHover(_:)))
+        hover.cancelsTouchesInView = false
+        addGestureRecognizer(hover)
+        // ⌘＋滾輪（或觸控板兩指上下）縮放：給沒有觸控板的滑鼠用
+        let wheel = UIPanGestureRecognizer(target: self, action: #selector(macWheelZoom(_:)))
+        wheel.allowedScrollTypesMask = .all
+        wheel.allowedTouchTypes = []
+        wheel.delegate = MacWheelGate.shared
+        outer.addGestureRecognizer(wheel)
+        if MacPointer.drawing { macApplyDrawing() }
+    }
+
+    @objc private func macHover(_ g: UIHoverGestureRecognizer) {
+        guard g.state == .began || g.state == .changed else { return }
+        MacPointer.location = g.location(in: nil)
+        if MacKeys.firstResponder == nil { becomeFirstResponder() }     // 沒人收鍵盤時由筆記本收（刪除鍵、Esc）
+    }
+
+    /// 滑鼠現在在這個畫面的哪裡；不在裡面就用畫面中間
+    var macPoint: CGPoint {
+        if let p = MacPointer.location {
+            let local = convert(p, from: nil)
+            if bounds.contains(local) { return local }
+        }
+        return CGPoint(x: bounds.midX, y: bounds.midY)
+    }
+
+    @objc private func macWheelZoom(_ g: UIPanGestureRecognizer) {
+        switch g.state {
+        case .began:
+            finishZoomAnimation()
+            isPinching = true
+            pinchStartZoom = zoom
+            let p = g.location(in: self)
+            captureZoomAnchors(at: p)
+            setScrolling(false)
+            if isBoard { startBoardPinch(at: p) } else { startPagePinch(at: p) }
+        case .changed:
+            let z = clampZoom(pinchStartZoom * exp(g.translation(in: self).y * 0.006))
+            moveBoardPinch(zoom: z, at: g.location(in: self))
+        case .ended, .cancelled, .failed:
+            setScrolling(true)
+            endPinchTogether()
+        default:
+            break
+        }
+    }
+
+    // 刪除鍵、Esc。正在打字的時候（注音選字也算）完全不碰，交給系統
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let codes = presses.compactMap { $0.key?.keyCode }
+        if MacKeys.typing == nil {
+            if codes.contains(.keyboardDeleteOrBackspace) || codes.contains(.keyboardDeleteForward) {
+                if macPerform(.delete) { return }
+            } else if codes.contains(.keyboardEscape) {
+                macEscape()
+                return
+            }
+        }
+        super.pressesBegan(presses, with: event)
+    }
+
+    func macZoom(by factor: CGFloat) { animateZoom(to: clampZoom(zoom * factor)) }
+
+    // MARK: 拷貝、剪下、貼上、刪除（回傳有沒有東西可以做）
+
+    enum MacAction { case copy, cut, delete, duplicate }
+
+    @discardableResult
+    func macPerform(_ action: MacAction) -> Bool {
+        if readOnly && action != .copy { return false }
+        if let editor = shapeEditor {
+            editor.macPerform(action)
+            return true
+        }
+        if imageEditor != nil {
+            let group = proxyGroup != nil
+            switch action {
+            case .copy: group ? copyWholeGroup(cut: false) : copyImage(cut: false)
+            case .cut: group ? copyWholeGroup(cut: true) : copyImage(cut: true)
+            case .delete: group ? deleteWholeGroup() : deleteImage()
+            case .duplicate: group ? duplicateWholeGroup() : duplicateImage()
+            }
+            return true
+        }
+        if activeText != nil {
+            switch action {
+            case .copy: copyText()
+            case .cut: cutText()
+            case .delete: deleteText()
+            case .duplicate: duplicateText()
+            }
+            return true
+        }
+        if action == .delete, selectedLink != nil {
+            deleteSelectedLink()
+            return true
+        }
+        return false
+    }
+
+    func macPaste() {
+        guard !readOnly else { return }
+        let p = macPoint
+        insertLocation = p
+        pasteFromMenu(at: p)
+    }
+
+    /// Esc：一層一層退（輸入 → 選取 → 沒有選取）
+    func macEscape() {
+        if activeText != nil { finishTextStep(); return }
+        dismissShapeEditor()
+        deselectLink()
+    }
+
+    // MARK: 自動測試用
+
+    /// 文字方塊的中間在這個畫面的哪裡
+    func macScreenPoint(of box: TextBox, page: UUID) -> CGPoint? {
+        guard let tv = pageViews[page]?.textViews[box.id] else { return nil }
+        return convert(CGPoint(x: tv.contentRect.midX, y: tv.contentRect.midY), from: tv)
+    }
+
+    func macStrokeCount(_ page: UUID) -> Int { pageViews[page]?.canvas.drawing.strokes.count ?? 0 }
+
+    var macSelectionName: String {
+        if shapeEditor != nil { return "筆跡" }
+        if imageEditor != nil { return "圖片" }
+        if activeText != nil { return "文字" }
+        return "沒有"
+    }
+
+    // MARK: 用滑鼠畫
+
+    /// 開：滑鼠當 Pencil（筆、套索、橡皮擦、紙膠帶、剪刀…都能用），點選、拖曳捲動先停；關：滑鼠當手指
+    func macApplyDrawing() {
+        let on = MacPointer.drawing
+        let pencil = NSNumber(value: UITouch.TouchType.pencil.rawValue)
+        func walk(_ v: UIView) {
+            if let c = v as? PKCanvasView {
+                c.drawingPolicy = on ? .anyInput : .pencilOnly
+            } else {
+                for g in v.gestureRecognizers ?? [] where g.allowedTouchTypes.contains(pencil) {
+                    if on, g.allowedTouchTypes == [pencil] {
+                        g.allowedTouchTypes = [pencil] + PointerTypes.fingers
+                        MacPointer.widened.add(g)
+                    } else if !on, MacPointer.widened.contains(g) {
+                        g.allowedTouchTypes = [pencil]
+                        MacPointer.widened.remove(g)
+                    }
+                }
+                v.subviews.forEach(walk)
+            }
+        }
+        walk(self)
+        for g in [dismissTap, textTap, selectPress] as [UIGestureRecognizer] { g.isEnabled = !on }
+        outer.panGestureRecognizer.allowedTouchTypes = on ? [] : Self.fingerOnly
+        for rv in rowViews.values { rv.panGestureRecognizer.allowedTouchTypes = on ? [] : Self.fingerOnly }
+        showMessage(on ? "pencil.tip" : "cursorarrow", on ? "滑鼠現在是筆（再按一次 ⌥⌘P 換回來）" : "滑鼠現在用來選取、移動")
+    }
+
+    // MARK: 右鍵選單
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+                                configurationForMenuAtLocation p: CGPoint) -> UIContextMenuConfiguration? {
+        guard !readOnly, !MacPointer.drawing, let menu = macMenu(at: p) else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
+    }
+
+    /// 右鍵點到什麼就先選取它，選單列出能做的事；空白處＝iPad 上長按的那一圈
+    func macMenu(at p: CGPoint) -> UIMenu? {
+        func act(_ title: String, _ symbol: String, destructive: Bool = false, _ run: @escaping @MainActor () -> Void) -> UIAction {
+            UIAction(title: title, image: UIImage(systemName: symbol), attributes: destructive ? .destructive : []) { _ in run() }
+        }
+        var edit: [UIMenuElement] = [
+            act("拷貝", "doc.on.doc") { [weak self] in self?.macPerform(.copy) },
+            act("剪下", "scissors") { [weak self] in self?.macPerform(.cut) },
+            act("複製一份", "plus.square.on.square") { [weak self] in self?.macPerform(.duplicate) }
+        ]
+        let remove = UIMenu(options: .displayInline, children: [act("刪除", "trash", destructive: true) { [weak self] in self?.macPerform(.delete) }])
+        if let editor = shapeEditor, editor.point(inside: convert(p, to: editor), with: nil) {
+            return UIMenu(children: edit + [remove])
+        }
+        if let tv = textBox(at: p) {
+            if tv === activeText, tv.textView.isFirstResponder { return nil }     // 輸入中：系統自己的選單
+            dismissShapeEditor()
+            activate(tv, edit: false)
+            edit.insert(act("編輯文字", "character.cursor.ibeam") { [weak self, weak tv] in
+                guard let self = self, let tv = tv else { return }
+                self.activate(tv, edit: true)
+            }, at: 0)
+            return UIMenu(children: edit + [remove])
+        }
+        if let hit = imageHit(at: p) {
+            endTextSelection()
+            if let gid = hit.1.groupID { selectImageGroup(gid, on: hit.0) } else { selectImage(hit.1, on: hit.0) }
+            return UIMenu(children: edit + [remove])
+        }
+        if let hit = stroke(at: p) {
+            showSelection(on: hit.0, indices: [hit.1], allowLine: true)
+            return UIMenu(children: edit + [remove])
+        }
+        guard pageViews.values.contains(where: { $0.bounds.contains($0.convert(p, from: self)) }) else { return nil }
+        endTextSelection()
+        dismissShapeEditor()
+        insertLocation = p
+        var first: [UIMenuElement] = [act("新增文字方塊", "character.textbox") { [weak self] in self?.createText(at: p) }]
+        var rest: [UIMenuElement] = []
+        for item in radialItems(at: p).compactMap({ $0 }) where item.title != "新卡片" {
+            let main = act(item.title, item.symbol) { item.action() }
+            if item.title == "貼上" { first.append(main) } else { rest.append(main) }
+            if let title = item.outerTitle, let symbol = item.outerSymbol, let run = item.outerAction, title != "相機" {
+                rest.append(act(title == "匯入現有的" ? "匯入現有的\(item.title.replacingOccurrences(of: "新", with: ""))" : title, symbol) { run() })
+            }
+        }
+        return UIMenu(children: [UIMenu(options: .displayInline, children: first), UIMenu(options: .displayInline, children: rest)])
+    }
+}
+#endif

@@ -10,5 +10,9 @@ struct MyApp: App {
         WindowGroup {
             ContentView()
         }
+#if targetEnvironment(macCatalyst)
+        .defaultSize(width: 1280, height: 860)
+        .commands { MacCommands() }
+#endif
     }
 }

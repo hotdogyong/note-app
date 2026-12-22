@@ -47,7 +47,11 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         decelerationRate = .fast
         delaysContentTouches = false
         clipsToBounds = false
-        panGestureRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+#if targetEnvironment(macCatalyst)
+        panGestureRecognizer.allowedTouchTypes = MacPointer.drawing ? [] : PointerTypes.fingers
+#else
+        panGestureRecognizer.allowedTouchTypes = PointerTypes.fingers
+#endif
         addSubview(leftPull)
         addSubview(rightPull)
     }
@@ -219,22 +223,22 @@ final class NoteCanvas: PKCanvasView {
     // 畫布只需要 Pencil：手指的觸碰不交給 PencilKit（它的選單是手指點出來的）
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         stripSystemMenus()
-        let pencil = touches.filter { $0.type == .pencil }
+        let pencil = touches.filter { PointerTypes.isPen($0) }
         if !pencil.isEmpty { super.touchesBegan(pencil, with: event) }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let pencil = touches.filter { $0.type == .pencil }
+        let pencil = touches.filter { PointerTypes.isPen($0) }
         if !pencil.isEmpty { super.touchesMoved(pencil, with: event) }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let pencil = touches.filter { $0.type == .pencil }
+        let pencil = touches.filter { PointerTypes.isPen($0) }
         if !pencil.isEmpty { super.touchesEnded(pencil, with: event) }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let pencil = touches.filter { $0.type == .pencil }
+        let pencil = touches.filter { PointerTypes.isPen($0) }
         if !pencil.isEmpty { super.touchesCancelled(pencil, with: event) }
     }
 
@@ -1636,7 +1640,11 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     private func configureCanvas(_ c: NoteCanvas) {
         c.backgroundColor = .clear
         c.isOpaque = false
+#if targetEnvironment(macCatalyst)
+        c.drawingPolicy = MacPointer.drawing ? .anyInput : .pencilOnly   // 選單「用滑鼠畫」開著才能畫
+#else
         c.drawingPolicy = .pencilOnly          // 只有 Pencil 能寫
+#endif
         c.overrideUserInterfaceStyle = .light  // 顏色照實顯示
         c.isScrollEnabled = false
         c.scrollsToTop = false

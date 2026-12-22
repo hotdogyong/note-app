@@ -20,7 +20,11 @@ import WebKit
 ///                          /pdf-….pdf
 enum Store {
     /// App 自己的資料夾
+    #if targetEnvironment(macCatalyst)
+    static let appDir = MacLibrary.mine                    // Mac 版：App 自己的位置，不放「文件」（可能會被 iCloud 同步）
+    #else
     static let appDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    #endif
     /// 使用者在「檔案」App 選的資料夾（有選的話，所有資料都存在那裡）
     nonisolated(unsafe) static var customDir: URL?
     static var dir: URL { customDir ?? appDir }
@@ -796,6 +800,10 @@ enum Store {
 
     /// 開 App 時：找回上次選的資料夾
     static func restoreDataFolder() {
+#if targetEnvironment(macCatalyst)
+        customDir = MacLibrary.rememberedCopy()                 // Mac 版：上次開著的是哪一份副本（nil：Mac 自己的筆記）
+        return
+#else
         guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil,
@@ -805,6 +813,7 @@ enum Store {
         if stale, let fresh = try? url.bookmarkData() {
             UserDefaults.standard.set(fresh, forKey: bookmarkKey)
         }
+#endif
     }
 
     /// 這個資料夾裡有沒有筆記資料

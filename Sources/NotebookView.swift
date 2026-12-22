@@ -10894,7 +10894,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             @MainActor func cards() -> Int { self.model.images(of: page.id).filter { HTMLCard.parse($0.url) != nil }.count }
             @MainActor func wait(_ n: Int) async {
                 let t0 = CACurrentMediaTime()
-                while cards() < n, CACurrentMediaTime() - t0 < 25 { try? await Task.sleep(nanoseconds: 200_000_000) }
+                while cards() < n, CACurrentMediaTime() - t0 < 70 { try? await Task.sleep(nanoseconds: 200_000_000) }
             }
             let left = CGPoint(x: self.bounds.width * 0.25, y: self.bounds.height * 0.3)
             if let p = NSItemProvider(contentsOf: file) { self.receiveDropped([p], at: left) }

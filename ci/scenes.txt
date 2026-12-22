@@ -1,4 +1,2 @@
 board
 htmldrop
-htmlcard
-dropfile

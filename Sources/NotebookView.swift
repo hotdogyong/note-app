@@ -2253,7 +2253,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         textSnapshot = (pv.page.id, before)
         // v12.12.3（使用者要求，照 GUGA）：點兩下只建一個空白的框（裡面有「輸入文字」的提示），先是選取的狀態；
         // 再點一下框裡面才開始輸入。點旁邊：空的框自動消失
+#if targetEnvironment(macCatalyst)
+        activate(tv, edit: true)                               // Mac：有鍵盤，點兩下就直接能打字
+        textEditingChanged(tv)
+#else
         activate(tv, edit: false)
+#endif
     }
 
     private func activate(_ tv: TextBoxView, edit: Bool) {
@@ -14454,6 +14459,12 @@ extension NotebookView: UIContextMenuInteractionDelegate {
     }
 
     func macStrokeCount(_ page: UUID) -> Int { pageViews[page]?.canvas.drawing.strokes.count ?? 0 }
+
+    /// 選取中的文字方塊的位置（沒有就是最後一個）
+    func macTextOrigin(_ page: UUID) -> CGPoint {
+        let b = activeText?.box ?? model.texts(of: page).last
+        return CGPoint(x: b?.x ?? 0, y: b?.y ?? 0)
+    }
 
     var macSelectionName: String {
         if shapeEditor != nil { return "筆跡" }

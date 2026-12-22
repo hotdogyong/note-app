@@ -551,6 +551,19 @@ enum MacSelfTest {
         guard let scene = SelfTest.scene else { return }
         // 測試時印出來的字馬上寫進檔案（外面的腳本等著看）
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in fflush(nil) }
+        // -macshot 檔案：App 自己把視窗畫成圖（在別人的 Mac 上測試時，不用截整個螢幕）
+        if let path = UserDefaults.standard.string(forKey: "macshot") {
+            let wait = max(UserDefaults.standard.double(forKey: "macshotAfter"), 5)
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                MainActor.assumeIsolated {
+                    guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow else { return }
+                    let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                        _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                    }
+                    try? image.pngData()?.write(to: URL(fileURLWithPath: path))
+                }
+            }
+        }
         guard scene.hasPrefix("mac") else { return }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
@@ -574,7 +587,7 @@ enum MacSelfTest {
         guard let view = MacApp.front else { SelfTest.show("✗ 白板沒打開"); return }
         guard let page = view.model.notebook.rows.first?.pages.first, let visible = view.remoteVisibleRect()?.rect else { return }
         _ = try? await RemoteAPI.addTexts(meta.id.uuidString, ["boxes": [
-            ["text": "### 薛丁格方程式\n\n$$i\\hbar\\frac{\\partial\\Psi}{\\partial t}=\\hat H\\Psi$$", "x": Double(visible.midX - 260), "y": Double(visible.midY - 120), "markdown": true, "frame": "blue"],
+            ["text": "### 薛丁格方程式\n\n$$i\\hbar\\frac{\\partial\\Psi}{\\partial t}=\\hat H\\Psi$$", "x": Double(visible.midX - 260), "y": Double(visible.midY - 120), "w": 290.0, "markdown": true, "frame": "blue"],
             ["text": "滑鼠點我", "x": Double(visible.midX + 60), "y": Double(visible.midY - 100), "frame": "blue", "size": 24]
         ]])
         await pause(3)
@@ -685,7 +698,7 @@ enum MacMouseLog {
                 guard let view = view else { return }
                 let v = view.remoteVisibleRect()?.rect ?? .zero
                 let t = view.model.texts(of: page.id)
-                print(String(format: "[狀態] 左上=(%.0f,%.0f) 寬=%.0f 方塊=%d 位置=%.0f,%.0f 筆跡=%d 選取=%@ 打字=%@ 字=%@", v.minX, v.minY, v.width, t.count, t.last?.x ?? 0, t.last?.y ?? 0,
+                print(String(format: "[狀態] 左上=(%.0f,%.0f) 寬=%.0f 方塊=%d 位置=%.0f,%.0f 筆跡=%d 選取=%@ 打字=%@ 字=%@", v.minX, v.minY, v.width, t.count, view.macTextOrigin(page.id).x, view.macTextOrigin(page.id).y,
                              view.macStrokeCount(page.id), view.macSelectionName, MacKeys.typing == nil ? "否" : "是", t.last?.text ?? ""))
             }
         }

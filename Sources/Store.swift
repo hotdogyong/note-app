@@ -143,6 +143,7 @@ enum Store {
             if let n = m.dirName { used.insert(n) }
         }
         used.insert(systemFolderName)
+        used.insert(CardFiles.folderName)              // 概念卡的資料夾（雛形）
         let base = sanitize(title)
         var name = base
         var k = 2
@@ -350,6 +351,7 @@ enum Store {
 
     /// 等背景的存檔都做完（離開筆記本、App 進背景、要複製筆跡檔之前）
     static func finishPendingSaves() {
+        CardFiles.flush()                              // 概念卡（雛形）
         saveQueue.sync {
             saveLock.lock()
             let ids = Array(pendingNotebooks.keys)

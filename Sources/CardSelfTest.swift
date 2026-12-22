@@ -1,0 +1,262 @@
+import SwiftUI
+import UIKit
+
+// CardSelfTest.swift：概念卡的自動測試場景（雛形）。平常什麼都不會做。
+// 檢查結果印在主控台（ci-cards-shots 的 <場景>.launch.txt），截圖才看得到乾淨的畫面
+
+@MainActor
+enum CardSelfTest {
+    static var active: Bool { SelfTest.scene?.hasPrefix("card") == true && SelfTest.scene != "cardtitle" && SelfTest.scene != "cards" }
+    static weak var page: CardPageView?
+    static var failed = 0
+
+    static func log(_ s: String) { print("[卡片] " + s) }
+    static func check(_ name: String, _ ok: Bool, _ info: @autoclosure () -> String = "") {
+        if !ok { failed += 1 }
+        log((ok ? "✓ " : "✗ ") + name + (ok ? "" : "　" + info()))
+    }
+    static func finish() {
+        log(failed == 0 ? "全部通過" : "有 \(failed) 項沒過")
+        print("[場景結果]")
+    }
+    static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+
+    static func dark(_ on: Bool) {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
+            .forEach { $0.overrideUserInterfaceStyle = on ? .dark : .light }
+    }
+
+    /// 等數學式排完（最多幾秒）
+    static func settle(_ seconds: Double = 40) async {
+        await wait(0.5)
+        let t = Date()
+        while CardFaces.shared.waitingCount > 0, Date().timeIntervalSince(t) < seconds { await wait(0.3) }
+        await wait(0.8)
+        log("數學式排完：等了 \(Int(Date().timeIntervalSince(t) * 1000)) ms，還剩 \(CardFaces.shared.waitingCount) 段")
+    }
+
+    static var memory: Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let ok = withUnsafeMutablePointer(to: &info) { p in
+            p.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return ok == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : 0
+    }
+
+    // MARK: 範例卡片
+
+    static func plot() -> UIImage {
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 2
+        return UIGraphicsImageRenderer(size: CGSize(width: 520, height: 220), format: f).image { _ in
+            UIColor(white: 0.98, alpha: 1).setFill()
+            UIRectFill(CGRect(x: 0, y: 0, width: 520, height: 220))
+            UIColor(white: 0.7, alpha: 1).setStroke()
+            let axis = UIBezierPath()
+            axis.move(to: CGPoint(x: 20, y: 200)); axis.addLine(to: CGPoint(x: 500, y: 200))
+            axis.stroke()
+            for (n, c) in [(1, UIColor.systemBlue), (2, UIColor.systemOrange), (3, UIColor.systemGreen)] {
+                let p = UIBezierPath()
+                for x in stride(from: 0.0, through: 480, by: 2) {
+                    let y = sin(Double(n) * .pi * x / 480) * 28
+                    let point = CGPoint(x: 20 + x, y: 200 - Double(n) * 55 + 20 - y)
+                    if x == 0 { p.move(to: point) } else { p.addLine(to: point) }
+                }
+                p.lineWidth = 3
+                c.setStroke()
+                p.stroke()
+            }
+        }
+    }
+
+    static let wellBody = """
+    粒子關在寬度 $a$ 的盒子裡，盒子外面 $V=\\infty$，所以波函數在牆上一定是零。**邊界條件決定能量是一格一格的。**
+
+    ## 解出來的樣子
+
+    $$
+    \\psi_n(x)=\\sqrt{\\frac{2}{a}}\\,\\sin\\!\\left(\\frac{n\\pi x}{a}\\right),\\qquad E_n=\\frac{n^2\\pi^2\\hbar^2}{2ma^2}
+    $$
+
+    PLOT
+
+    ## 要記得的四件事
+
+    - ==節點數是 $n-1$==，能量越高節點越多
+    - 對中心一偶一奇交錯
+    - 不同的 $n$ 互相正交
+        - 算期望值時交叉項的時間因子會留下來
+    - 是完備的：任何波函數都能展開
+
+    | 狀態 | 能量 | 節點 |
+    |---|---|---|
+    | $n=1$ | $E_1$ | 0 |
+    | $n=2$ | $4E_1$ | 1 |
+    | $n=3$ | $9E_1$ | 2 |
+
+    > 考題常把盒子突然拉寬：波函數來不及變，用舊的 $\\psi$ 對新的本徵態展開。
+
+    ### 做題順序
+
+    1. 先歸一化
+    2. 算展開係數 $c_n=\\int\\psi_n^*\\,\\Psi(x,0)\\,dx$
+    3. 每一項乘上 $e^{-iE_nt/\\hbar}$
+
+    - [x] 2017 年考古題
+    - [ ] 2019 年考古題
+
+    [量子力學課本 第 38 頁](notee://page/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222)
+    """
+
+    @discardableResult
+    static func samples() -> [NoteCard] {
+        let s = CardStore.shared
+        let well = s.add(title: "無限位能井", body: "", tags: ["量子力學"])
+        let path = CardFiles.saveImage(plot(), card: well.id) ?? ""
+        s.update(well.id) { $0.body = wellBody.replacingOccurrences(of: "PLOT", with: "![前三個本徵態](\(path))") }
+        s.add(title: "分離變數法", body: "把 $\\Psi(x,t)=\\psi(x)\\varphi(t)$ 代進去，兩邊各自只跟 $x$、$t$ 有關，所以**都等於同一個常數** $E$。\n\n$$\\varphi(t)=e^{-iEt/\\hbar}$$\n\n分離出來的解是定態：機率密度不隨時間變。", tags: ["量子力學", "工程數學"])
+        s.add(title: "厄米算符", body: "滿足 $\\langle f|\\hat Q g\\rangle=\\langle \\hat Q f|g\\rangle$ 的算符。\n\n- 本徵值是實數\n- 不同本徵值的本徵函數正交\n- 可觀測量都用它表示", tags: ["量子力學", "線性代數"])
+        s.add(title: "可對角化的條件", body: "$n\\times n$ 矩陣有 ==$n$ 個線性獨立的本徵向量==。\n\n$$A=PDP^{-1}$$\n\n有 $n$ 個相異的本徵值一定可以；有重根要檢查幾何重數等於代數重數。", tags: ["線性代數"])
+        s.add(title: "史特姆－劉維爾問題", body: "$$\\frac{d}{dx}\\left[p(x)\\frac{dy}{dx}\\right]+\\left[q(x)+\\lambda w(x)\\right]y=0$$\n\n加上齊次的邊界條件，解對權重 $w(x)$ 正交。傅立葉、貝索、勒讓德都是它的特例。", tags: ["工程數學"])
+        s.add(title: "拉氏轉換的位移性質", body: "| 時間域 | $s$ 域 |\n|---|---|\n| $e^{at}f(t)$ | $F(s-a)$ |\n| $u(t-a)f(t-a)$ | $e^{-as}F(s)$ |\n\n乘指數是==在 $s$ 域平移==，時間延遲是乘指數。", tags: ["工程數學"])
+        s.add(title: "讀書方法", body: "一張卡只寫一個概念，用自己的話。\n\n寫完問自己：**不看課本能不能從頭推一次？**\n\n```\n看課本 → 蓋起來推 → 對答案 → 寫卡片\n```", tags: [])
+        return s.list()
+    }
+
+    // MARK: 場景
+
+    /// 回傳 true：這個場景由這裡處理
+    static func run(_ scene: String, _ library: LibraryModel) -> Bool {
+        guard active else { return false }
+        failed = 0
+        Task { @MainActor in
+            await CardStore.shared.waitUntilLoaded()
+            switch scene {
+            case "cardlib", "cardlibdark": await libraryScene(dark: scene == "cardlibdark")
+            case "cardpage", "cardpagedark": await pageScene(dark: scene == "cardpagedark")
+            case "cardedit": await editScene()
+            case "cardmany": await manyScene()
+            default: log("沒有這個場景：\(scene)"); finish()
+            }
+        }
+        return true
+    }
+
+    private static func libraryScene(dark on: Bool) async {
+        dark(on)
+        samples()
+        NotificationCenter.default.post(name: CardNav.showLibrary, object: nil)
+        if !on { files() }
+        await settle()
+        log("畫了 \(CardFaces.shared.drawn) 張，記憶體 \(memory) MB")
+        finish()
+    }
+
+    /// 存檔的檢查：寫出去、整個重掃、改名、刪除、復原、外面來的檔
+    private static func files() {
+        let s = CardStore.shared
+        let fm = FileManager.default
+        CardFiles.flush()
+        var disk = Dictionary(uniqueKeysWithValues: CardFiles.scan().map { ($0.card.id, $0.card) })
+        check("寫進檔案、重掃一樣", disk == s.cards, "\(disk.count) 張／\(s.cards.count) 張")
+        guard let c = s.list().first(where: { $0.title == "讀書方法" }) else { return check("找得到卡片", false) }
+        s.update(c.id) { $0.title = "怎麼讀書：三步" }
+        s.settleName(c.id)
+        CardFiles.flush()
+        let new = CardFiles.folder.appendingPathComponent("怎麼讀書：三步.md"), old = CardFiles.folder.appendingPathComponent("讀書方法.md")
+        check("改標題：檔名跟著換、舊檔拿掉", fm.fileExists(atPath: new.path) && !fm.fileExists(atPath: old.path))
+        let twin = s.add(title: "怎麼讀書：三步")
+        check("同名的加編號", twin.file == "怎麼讀書：三步 2.md", twin.file)
+        s.moveToTrash(twin.id)
+        CardFiles.flush()
+        check("刪除：搬進最近刪除", fm.fileExists(atPath: CardFiles.trash.appendingPathComponent("怎麼讀書：三步.md").path) && s.list(trash: true).count == 1, s.cards[twin.id]?.file ?? "")
+        s.restore(twin.id)
+        CardFiles.flush()
+        check("復原", fm.fileExists(atPath: CardFiles.folder.appendingPathComponent("怎麼讀書：三步 2.md").path) && s.list(trash: true).isEmpty)
+        s.moveToTrash(twin.id)
+        s.deleteForever(twin.id)
+        disk = Dictionary(uniqueKeysWithValues: CardFiles.scan().map { ($0.card.id, $0.card) })
+        check("永久刪除", disk[twin.id] == nil && disk == s.cards)
+        check("搜尋", s.list(search: "厄米").count == 1 && s.list(search: "正交", tag: "工程數學").count == 1, "\(s.list(search: "厄米").count)")
+        try? Data("外面放進來的內文，**沒有檔頭**。".utf8).write(to: CardFiles.folder.appendingPathComponent("外面來的.md"))
+        s.load()
+        Task {
+            await wait(2)
+            let out = s.list(search: "外面來的").first
+            CardFiles.flush()
+            let text = (try? String(contentsOf: CardFiles.folder.appendingPathComponent("外面來的.md"), encoding: .utf8)) ?? ""
+            check("外面來的檔：收進來、補上編號", out != nil && text.contains(out?.id.uuidString ?? "？"), text)
+        }
+    }
+
+    private static func pageScene(dark on: Bool) async {
+        dark(on)
+        samples()
+        guard let c = CardStore.shared.list().first(where: { $0.title == "無限位能井" }) else { return finish() }
+        await wait(0.5)
+        CardNav.shared.open = c.id
+        await settle()
+        check("畫面打開了", page != nil)
+        if let p = page { log("共 \(p.blocks.count) 塊，有 view 的 \(p.liveViews) 塊，記憶體 \(memory) MB") }
+        finish()
+    }
+
+    /// 照真的按鍵流程打一張卡片
+    private static func editScene() async {
+        dark(false)
+        let c = CardStore.shared.add()
+        CardNav.shared.open = c.id
+        await wait(1.5)
+        guard let p = page else { check("畫面打開了", false); return finish() }
+        p.writeAtEnd()
+        p.typeForTest("第一段\n## 標題\n- 甲\n乙\n\n最後一段")
+        await wait(0.3)
+        func body() -> String { p.saveNow(); return CardStore.shared.card(c.id)?.body ?? "" }
+        check("打字、Return 換段、條列接續、空項目結束", body() == "第一段\n\n## 標題\n\n- 甲\n- 乙\n\n最後一段", body())
+        p.undo()
+        await wait(0.2)
+        check("上一步", body() != "第一段\n\n## 標題\n\n- 甲\n- 乙\n\n最後一段", body())
+        p.redo()
+        await wait(0.2)
+        check("重做", body() == "第一段\n\n## 標題\n\n- 甲\n- 乙\n\n最後一段", body())
+        p.writeAtEnd()
+        p.insert("貼上的一段\n\n| a | b |\n|---|---|\n| 1 | $x^2$ |\n\n貼上的最後")
+        await wait(0.3)
+        check("貼上好幾段：拆成好幾塊", body().hasSuffix("最後一段\n\n貼上的一段\n\n| a | b |\n|---|---|\n| 1 | $x^2$ |\n\n貼上的最後"), body())
+        p.insertImages([plot()])
+        check("放圖片", body().contains("](附件/\(c.id.uuidString)/img-"), body())
+        p.writeAtEnd()
+        p.typeForTest("**粗體**和==螢光==，注音打字時")
+        CardStore.shared.update(c.id) { $0.tags = ["測試"] }
+        p.writeAtEnd()
+        p.typeForTest("$$\n\\int_0^a \\psi_m^*\\psi_n\\,dx=\\delta_{mn}")
+        check("$$ 自動補收尾", body().hasSuffix("$$\n\\int_0^a \\psi_m^*\\psi_n\\,dx=\\delta_{mn}\n$$"), body())
+        await settle()
+        finish()
+    }
+
+    /// 400 張：掃描、清單、記憶體
+    private static func manyScene() async {
+        let s = CardStore.shared
+        for i in 0 ..< 400 {
+            s.add(title: "第 \(i) 張：算符的性質", body: "這是第 \(i) 張，$x_{\(i % 40)}=\(i % 40)$。\n\n" + String(repeating: "一段比較長的文字，介紹概念、例子和常見的錯誤。", count: 8)
+                  + "\n\n- 第一點\n- 第二點", tags: [["量子力學", "線性代數", "工程數學"][i % 3]])
+        }
+        var t = Date()
+        CardFiles.flush()
+        log("400 張寫進檔案 \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+        t = Date()
+        let n = CardFiles.scan().count
+        log("掃描 \(n) 張 \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+        t = Date()
+        let hits = s.list(search: "線性 錯誤").count
+        log("搜尋找到 \(hits) 張 \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+        check("張數", n == 400 && hits == 133, "\(n) \(hits)")
+        NotificationCenter.default.post(name: CardNav.showLibrary, object: nil)
+        await settle(60)
+        log("打開卡片庫後畫了 \(CardFaces.shared.drawn) 張，記憶體 \(memory) MB")
+        check("只畫看得到的", CardFaces.shared.drawn < 120, "\(CardFaces.shared.drawn)")
+        finish()
+    }
+}

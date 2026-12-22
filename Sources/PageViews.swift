@@ -2614,6 +2614,7 @@ enum MemoryTrim {
         Store.imageCache.removeAll()
         MathRenderer.shared.purgeMemory()
         PDFBackgroundRenderer.shared.purge()
+        CardFaces.shared.purge()                       // 概念卡（雛形）
     }
     static let trimmed = Notification.Name("MemoryTrimmed")
 }

@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 // 版本：v12.7（首頁最下方也會顯示，用來確認跑的是哪一版）
-let appVersion = "v12.17.67"
+let appVersion = "v12.17.67-卡片1"
 //
 // v12.0 起，程式拆成下面這些檔案（同一個 App 專案裡，檔案之間可以直接互相使用，不用另外 import）：
 //   ContentView.swift     最外層：版本號、側邊欄＋首頁的外框（ContentView）、側邊欄的資料夾列與排列順序
@@ -70,6 +70,7 @@ struct FolderNode: Identifiable, Hashable {
 
 struct ContentView: View {
     @StateObject private var library = LibraryModel()
+    @ObservedObject private var cardNav = CardNav.shared     // 單獨打開的概念卡（雛形）
     @State private var selection: UUID? = allDocumentsID
     @State private var sidebarHover: UUID?          // 拖到側邊欄的哪一列上（亮起來）
     @State private var editingSidebar = false        // 側邊欄「編輯資料夾順序」
@@ -130,16 +131,25 @@ struct ContentView: View {
                                 : AnyTransition.move(edge: .trailing))
                     .zIndex(1)
             }
+            // 概念卡：從卡片庫打開的那一張，蓋在首頁上面
+            if let id = cardNav.open {
+                CardCover(cardID: id)
+                    .id(id)
+                    .transition(.move(edge: .trailing))
+                    .zIndex(2)
+            }
         }
         .environmentObject(library)
         .onAppear {
             RemoteAccess.shared.boot(library: library)  // 讓 Mac 上的 Claude 連進來（v12.17.0；打開過才會開服務）
+            CardStore.shared.load()                    // 概念卡（雛形）
             PerfLog.start()                            // 卡頓紀錄（v12.17.48；Claude 用 GET /perf 讀）
             SelfTest.run(library)                      // 自動測試的場景（v12.9.9）；平常不會做任何事
             checkSpace()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             checkSpace()
+            CardStore.shared.load()                    // 在別的軟體改過、新放進去的 .md
             if SelfTest.scene == nil { BackupManager.shared.scheduleAutoBackup() }   // 每天自動備份（v12.17.10）
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
@@ -200,6 +210,7 @@ struct ContentView: View {
                     }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: CardNav.showLibrary)) { _ in selection = cardLibraryID }
         .onChange(of: selection) { _, _ in
             path = []                                  // 換資料夾：回到那個資料夾的最上層
         }
@@ -267,6 +278,9 @@ struct ContentView: View {
                 .onDrop(of: [UTType.text], isTargeted: hoverBinding(allDocumentsID)) { _ in
                     sidebarDrop(to: nil, trash: false)
                 }
+            // 概念卡（雛形）：自己一區，不混進筆記本
+            Label("卡片庫", systemImage: "rectangle.stack")
+                .tag(cardLibraryID)
             let pins = library.pinnedItems
             if !pins.isEmpty {
                 // 釘選的資料夾、筆記本（v12.15.11）：從哪裡都一點就到
@@ -372,6 +386,8 @@ struct ContentView: View {
     private var rootLibrary: some View {
         if selection == trashID {
             TrashView()
+        } else if selection == cardLibraryID {
+            CardLibraryView()
         } else if let id = selection, id != allDocumentsID, let folder = library.folder(id), folder.deletedAt == nil {
             LibraryView(folderID: id, title: folder.name)
                 .id(id)

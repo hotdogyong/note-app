@@ -1,0 +1,126 @@
+name: sim-cards
+
+# 只給分支 proto/cards 用（概念卡雛形），照抄 sim.yml：截圖放 ci-cards-shots、邊跑邊傳 ci-cards-live
+
+# 在 iPad 模擬器裡啟動 App、截圖，放到分支 ci-cards-shots，讓 Claude 自己看畫面。
+# 場景清單在 ci/scenes-cards.txt（App 用 -selftest 場景名稱 啟動，見 Sources/SelfTest.swift）。
+
+on:
+  push:
+    branches: [proto/cards]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sim-cards
+  cancel-in-progress: true
+
+jobs:
+  sim:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: |
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          xcodegen generate
+
+      - name: Pick an iPad simulator
+        id: pick
+        run: |
+          xcrun simctl list devices available > devices.txt
+          head -n 80 devices.txt
+          UDID=$(grep -E "iPad" devices.txt | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}" | head -n 1)
+          echo "picked: $UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build for simulator
+        run: |
+          set +e
+          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Debug -sdk iphonesimulator \
+            -destination "id=${{ steps.pick.outputs.udid }}" -derivedDataPath simbuild \
+            CODE_SIGNING_ALLOWED=NO build > simbuild.log 2>&1
+          echo "xcodebuild exit status: $?"
+          grep -E "error:" simbuild.log | head -n 40
+          tail -n 5 simbuild.log
+
+      - name: Run scenes and take screenshots
+        timeout-minutes: 20             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
+        run: |
+          set +e
+          U="${{ steps.pick.outputs.udid }}"
+          APP=simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app
+          mkdir -p shots
+          # 每個 simctl 最多等這麼多秒（macOS 沒有 timeout 指令，用 perl 的 alarm）
+          # 2026-12-22：simctl 卡死時 alarm 也殺不掉、整個步驟停住 → 放背景跑，時間到就 kill -9、不等它
+          lim() {
+            local s=$1; shift
+            "$@" & local p=$!
+            for ((n = 0; n < s; n++)); do kill -0 $p 2>/dev/null || { wait $p; return $?; }; sleep 1; done
+            kill -9 $p 2>/dev/null; disown $p 2>/dev/null
+            stamp "逾時 $s 秒：$1 $2 $3"
+            return 124
+          }
+          stamp() { echo "$(date -u +%T) $*" | tee -a shots/progress.txt; }
+          # 2026-12-22：機器整台停住時最後一步傳不出來 → 每 45 秒先把目前的紀錄傳到分支 ci-cards-live
+          ( while sleep 45; do
+              rm -rf /tmp/live; mkdir -p /tmp/live; cp shots/*.txt shots/*.jpg /tmp/live/ 2>/dev/null
+              ( cd /tmp/live && echo "commit=$GITHUB_SHA time=$(date -u +%FT%TZ)" > status.txt && vm_stat > vm.txt && git init -q -b ci-cards-live && git add -A \
+                && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm live \
+                && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-cards-live ) >/dev/null 2>&1
+            done ) & LIVE=$!
+          stamp boot; lim 240 xcrun simctl boot "$U"
+          stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
+          stamp install; lim 180 xcrun simctl install "$U" "$APP"
+          for scene in $(cat ci/scenes-cards.txt); do
+            stamp "scene $scene"
+            lim 30 xcrun simctl terminate "$U" com.yuan.noteapp.cards >/dev/null 2>&1
+            # --console-pty：App 印出來的字、Swift 的錯誤訊息都存進 launch.txt（閃退時看得到原因）
+            ( xcrun simctl launch --console-pty "$U" com.yuan.noteapp.cards -selftest "$scene" > "shots/$scene.launch.txt" 2>&1 & )
+            sleep 20
+            case "$scene" in scroll*) sleep 25 ;; imageboard) sleep 60 ;; imagetext) sleep 30 ;;
+              htmldrop|pastemix)                                  # 照時鐘算，最多 6 分鐘；中間每 40 秒記一次 App 停在哪一行、記憶體
+                t0=$SECONDS; n=0
+                while [ $((SECONDS - t0)) -lt 360 ]; do
+                  grep -q "場景結果" "shots/$scene.launch.txt" && break
+                  if [ $((SECONDS - t0)) -ge $((n * 40)) ]; then
+                    n=$((n + 1)); stamp "診斷 $n"
+                    lim 15 top -l 1 -o mem -n 14 -stats pid,command,cpu,mem > "shots/diag-$n-top.txt" 2>&1
+                    lim 30 sample NoteApp 2 -file "shots/diag-$n-sample.txt" >/dev/null 2>&1
+                  fi
+                  sleep 2
+                done; sleep 5 ;;
+              card*|htmlcard|bigboard|linkdrop|remotefit)      # 機器慢的時候 20 秒跑不完：等 App 印出結果（最多再等 110 秒），再等數學式排好
+                for i in $(seq 1 55); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 12 ;;
+            esac      # 716 頁的捲動量測要比較久（v12.17.37）
+            stamp "截圖 $scene"
+            lim 60 xcrun simctl io "$U" screenshot "shots/$scene.png" || lim 60 xcrun simctl io "$U" screenshot "shots/$scene.png"
+            lim 30 sips -s format jpeg -s formatOptions 70 -Z 1600 "shots/$scene.png" --out "shots/$scene.jpg" >/dev/null 2>&1 && rm -f "shots/$scene.png"
+          done
+          # 當掉的報告（App 閃退時看是哪一行）
+          stamp done
+          lim 30 xcrun simctl terminate "$U" com.yuan.noteapp.cards >/dev/null 2>&1
+          sleep 2
+          for f in shots/*.launch.txt; do tail -c 20000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
+          find ~/Library/Logs/DiagnosticReports -name '*.ips' -mmin -60 2>/dev/null | while read -r f; do
+            head -c 80000 "$f" > "shots/crash-$(basename "$f" .ips).txt"
+          done
+          kill $LIVE 2>/dev/null
+          ls -la shots
+
+      - name: Publish screenshots (branch ci-cards-shots)
+        if: always()
+        run: |
+          mkdir -p /tmp/shots
+          cp shots/* /tmp/shots/ 2>/dev/null || true
+          cp devices.txt /tmp/shots/ 2>/dev/null || true
+          tail -n 60 simbuild.log > /tmp/shots/simbuild-tail.txt 2>/dev/null || true
+          echo "commit=$GITHUB_SHA run=$GITHUB_RUN_ID time=$(date -u +%FT%TZ)" > /tmp/shots/status.txt
+          cd /tmp/shots
+          git init -q -b ci-cards-shots
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screenshots for $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-cards-shots

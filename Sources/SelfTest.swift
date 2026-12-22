@@ -37,6 +37,7 @@ enum SelfTest {
                 library.openNotebook = meta
                 return
             }
+            if CardSelfTest.run(scene, library) { return }                 // 概念卡的場景（CardSelfTest.swift）
             switch scene {
             case "board":
                 library.openNotebook = library.addBoard(in: nil, title: "測試白板", width: 100 * 842, height: 100 * 595)

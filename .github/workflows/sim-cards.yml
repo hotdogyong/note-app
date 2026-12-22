@@ -23,7 +23,7 @@ jobs:
     strategy:                       # 一台跑太多場景記憶體會用完、整台卡死（12/22）→ 三台分開跑，scenes-cards.txt 一行給一台
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1]                   # 平常 [1, 2, 3]；只跑一行的時候改成 [1]
     runs-on: xcode-27
     timeout-minutes: 30
     steps:

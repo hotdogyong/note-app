@@ -47,14 +47,22 @@ jobs:
           tail -n 5 simbuild.log
 
       - name: Run scenes and take screenshots
-        timeout-minutes: 14             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
+        timeout-minutes: 20             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
         run: |
           set +e
           U="${{ steps.pick.outputs.udid }}"
           APP=simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app
           mkdir -p shots
           # 每個 simctl 最多等這麼多秒（macOS 沒有 timeout 指令，用 perl 的 alarm）
-          lim() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
+          # 2026-12-22：simctl 卡死時 alarm 也殺不掉、整個步驟停住 → 放背景跑，時間到就 kill -9、不等它
+          lim() {
+            local s=$1; shift
+            "$@" & local p=$!
+            for ((n = 0; n < s; n++)); do kill -0 $p 2>/dev/null || { wait $p; return $?; }; sleep 1; done
+            kill -9 $p 2>/dev/null; disown $p 2>/dev/null
+            stamp "逾時 $s 秒：$1 $2 $3"
+            return 124
+          }
           stamp() { echo "$(date -u +%T) $*" | tee -a shots/progress.txt; }
           stamp boot; lim 240 xcrun simctl boot "$U"
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
@@ -69,8 +77,9 @@ jobs:
               htmldrop|htmlcard|bigboard|linkdrop|remotefit)      # 機器慢的時候 20 秒跑不完：等 App 印出結果（最多再等 110 秒），再等數學式排好
                 for i in $(seq 1 55); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 12 ;;
             esac      # 716 頁的捲動量測要比較久（v12.17.37）
-            lim 60 xcrun simctl io "$U" screenshot "shots/$scene.png"
-            sips -s format jpeg -s formatOptions 70 -Z 1600 "shots/$scene.png" --out "shots/$scene.jpg" >/dev/null 2>&1 && rm -f "shots/$scene.png"
+            stamp "截圖 $scene"
+            lim 60 xcrun simctl io "$U" screenshot "shots/$scene.png" || lim 60 xcrun simctl io "$U" screenshot "shots/$scene.png"
+            lim 30 sips -s format jpeg -s formatOptions 70 -Z 1600 "shots/$scene.png" --out "shots/$scene.jpg" >/dev/null 2>&1 && rm -f "shots/$scene.png"
           done
           # 當掉的報告（App 閃退時看是哪一行）
           stamp done

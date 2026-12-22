@@ -138,7 +138,7 @@
   - 拖 HTML 進白板（v12.17.67 起）：內容、檔案、附帶的純文字都讀回來再判斷（`receiveDroppedWeb`、`placeDroppedWeb`）。使用者 iPad 上「讀不進來」的原因仍是推測（Mac 拖檔案多附檔名的純文字 → 走文件匯入、不收 .html）；再失敗讀 `/perf` 的 `drops`（最近 10 次的型別、大小、錯誤）。
   - 白板貼上整則夾著 ```html／svg 的回覆 → `HTMLCard.split` 拆成 Markdown 方塊＋HTML 卡片往下排（`pasteMixed`，一步復原）。使用者沒有明確要這個，是我先加的。
   - HTML 排版逾時會重試（`HTMLCardRenderer.snapshot` → `attempt`，10／12／8 秒，第三次 `offlinePage` 擋掉外面的函式庫）；以前第一次網頁啟動太慢就放棄，卡片不出現或整段變原始碼。貼整則回覆等數學式排好最多 25 秒（以前 8 秒，卡片會疊到上面的框）。
-  - 場景 textpaste、htmldrop、pastemix（第三次不等函式庫，少了靠函式庫的數學式）、htmlcard、home 通過、截圖看過；pastehtml、dropfile 只拍到啟動的白畫面（機器太慢），改成等 `[場景結果]` 再補跑。
+  - 場景 textpaste、htmldrop、pastemix（第三次不等函式庫，少了靠函式庫的數學式）、htmlcard、home、pastehtml、dropfile 全部通過、截圖看過。實機還沒測：從 Mac 拖 .html、貼整則回覆。
   - 模擬器：機器剛開機負載 500 多、常整台停住（不是 App；`SelfTest.startHeartbeat` 的心跳可以分辨）。sim.yml 會等負載降下來，邊跑邊把紀錄推到 `ci-live` 分支（progress.txt、*.launch.txt、截圖、當機報告），沒跑完也看得到。
 - **雛形分支（沒有合併到 main，使用者要才合）**：`proto/mac-app`（Mac Catalyst，macOS 14 以上、Intel 可，release `proto-mac`，說明 `docs/mac-app.md`、同步的選項 `docs/mac-sync.md`）、`proto/cards`（概念卡，一張卡一篇 md）、`proto/desktop-web`（瀏覽器版，停了）。
 - **v12.17.66 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.66.ipa`**（使用者：白板可以貼上 Claude 對話回覆的 HTML；不影響功能的效能都優化一遍；12/22 13:26 開 iEM 閃退的 .ips）：

@@ -103,6 +103,7 @@
 | `SelfTest.swift` | 模擬器自動測試的場景（`RemoteSelfTest`：App 自己連自己的區網服務） |
 | `RemoteAccess.swift` | 讓 Mac 上的 Claude 透過區網讀寫筆記：服務、配對、API、設定裡的開關（Mac 端 `tools/noteapp.py`） |
 | `RemoteTools.swift` | 進階工具：批次 batch、實際大小 measure、放圖 images、搜尋 search、打開跳頁 open、手寫辨識 ocr |
+| `HTMLCard.swift` | HTML 卡片（貼上 Claude 回覆的 HTML／SVG）：認 HTML、外殼 CSS、排版拍照、浮動視窗 |
 | `Backup.swift` | 備份到選的資料夾（Google 雲端硬碟）：zip、每天自動、匯出一份 |
 
 ## 5.1 直接讀寫使用者 iPad 上的筆記（v12.17.0 起）
@@ -116,6 +117,7 @@
 - v12.17.14 補齊修改（連接器 1.2.0，19 個工具）：PATCH texts／batch update 收 markdown、sticky、folded、url、fixedWidth（數字／false）、branchFolded、fill／fillMode／shape、locked；batch update 的 id 是圖片就改圖（x、y、width 等比例）；batch `group`／`ungroup`（圖片成組）、`updateLinks`（arrow、route、color、dash、側邊）；PATCH／DELETE `/notebooks/{id}/outline/{項}`（改名、parent、page；刪連同底下）；PATCH `/notebooks/{id}/pages/{頁}`（paper、paperColor；白板 pages/1；打開中可復原，`NotebookView.remoteSetPaper`）。GET 的方塊多回 folded、fixedWidth（數字）、url、branchFolded、align、locked；連線多回 arrow、route、color、dash；圖片多回 group、url。
 - 方塊寬度用原始字估：有 LaTeX 的方塊在畫面上框會比排好的式子寬一點，要精準就給 width。
 - v12.17.64 起 x、y、w、h 讀寫都是外框；measure 沒打開也量得到（MathRenderer 排）；read／measure 可只看一塊範圍；連接器 1.7.0。
+- v12.17.66 起可以放 HTML 卡片：`addhtml <本> <檔>`、連接器 1.8.0 的 notes_add_html（html 或 path、page、x、y、width、dark、replace）、notes_read_html；API `POST /notebooks/{id}/html`、`GET /html/{編號}`。
 
 ## 6. 踩過的雷（改之前先看）
 
@@ -127,10 +129,20 @@
 - 白板的狀態列藏起來了（`BoardStatusBar`），白板捲動 `scrollsToTop = false`（以前點最上面會跳走）。
 - 頁面反相是在頁面上蓋一層白色 `differenceBlendMode`，只是顯示。
 - 匯出、縮圖裡的便利貼：展開會擋到課本（看那一塊的像素＋PDF 的字）、筆跡、其他方塊、圖片就畫成小圖示。
+- 排好的圖（數學式、Markdown）不可以每個方塊都整張留著：白板 800 多個方塊會吃 4 GB 閃退（v12.17.66）。只要大小就用 `MathRenderer.size`，要圖用 `load(level:)`，離畫面遠的放掉。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
-## 7. 目前狀態（2026-12-15）
+## 7. 目前狀態（2026-12-22）
 
+- **v12.17.66 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.66.ipa`**（使用者：白板可以貼上 Claude 對話回覆的 HTML；不影響功能的效能都優化一遍；12/22 13:26 開 iEM 閃退的 .ips）：
+  - 閃退原因：每個數學式／Markdown 方塊都整張留著 4 倍大的圖，Image IO 4.4 GB。現在 `MathRenderer` 只記大小（`數學式快取/大小.json`），圖在背景照螢幕需要的清楚度讀（`load(level:)`，一次 3 張），離畫面遠的放掉（`TextBoxView.releaseMathImage`、`NotePageView.refreshStaleTexts`）；PNG 壓縮、寫檔、清快取改背景；記憶體警告時清快取（`MemoryTrim.warned`）。
+  - 打開白板只排附近的方塊（`distant`、`laidDistant`），UITextView、8 個控制點用到才建；縮放中從外面進來的方塊補內容（`fillTextsWhilePinching`）。數學式排版失敗、逾時會自己重試（31 秒後，最多 3 次）。
+  - 模擬器 bigboard（822 個方塊）：打開後 162 MB（全部的圖都留著要 2189 MB）、縮放放手 15～36 ms（v12.17.49 是 114～301）、捲動 3 秒 180 格最久 26 ms（以前 163 格、221 ms）。
+  - **實機基準（v12.17.65，`/perf`）**：iEM 打開卡 6420 ms、4450 MB；微積分 2084 ms、292 MB；griffiths_claude 3183 ms、2931 MB；首頁 37 MB。裝好新版後照樣讀一次比較。
+  - HTML 卡片（`HTMLCard.swift`）：貼上整段 HTML／SVG（含 ``` 包起來的）→ 排版拍成圖的卡片（`ImageBox.url` = `htmlcard:<24 位編號>`，深色加 `#d`；原始碼存 `_App資料/HTML卡片/`，照內容編號、不會清掉）；點一下開浮動視窗操作，相機鈕把現在的樣子換到卡片；拖進來、「檔案」選 .html／.svg 也可以。一小段的（Claude 對話裡的小工具）套一份同樣的外殼 CSS。安全：CSP 只准幾個函式庫網站、擋換頁、不留資料。React／JSX 的 artifact 不支援（貼成文字）。
+  - 場景 `htmlcard`（全部通過）、`remotefit` 11／11、`linkdrop` 7／7、cutmd、editwrap、mathgap、underline、textsplit 正常。sim.yml 的 htmlcard、bigboard、linkdrop、remotefit 改成等 `[場景結果]` 才截圖（12/22 雲端機器很慢，20 秒跑不完）。
+  - 還沒處理：拖有筆跡在上面的圖時整張白板畫布換兩次；選很多筆移動、縮放的第一格；筆跡很多的頁。
+  - 實機要測：iEM、griffiths 打開多久、會不會閃退；放大後數學式清不清楚；快速捲動、縮放時方塊有沒有慢半拍出現；從 Claude App 拷貝 HTML 貼上、打開操作。
 - **v12.17.65 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.65.ipa`**（使用者：AI 加的圖釘在清單裡沒顯示）：Claude 連線給的圖釘分組（例如「章」）沒登記進 `pinGroups`，`PinListView` 只列「不分組」和登記過的分組 → 那些圖釘清單裡看不到。`NotebookData.allPinGroups`（登記的＋圖釘上用到的）給清單和「移到分組」選單用；RemoteMarks 加、改圖釘時新分組登記起來。場景 `remotefit` 11／11、最後打開圖釘清單截圖。griffiths_claude 現在讀到 4 個圖釘（第 2、4、5 章＋圖釘 4）、0 個區塊；使用者截圖上的藍色 2.1／2.2… 圖釘不在資料裡（可能已被刪掉），沒查到原因。
 - **v12.17.64 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.64.ipa`**（另一個 Claude 對話用白板後的回饋，使用者轉達）：
   - 座標讀寫一致：寫進去的 x、y 以前當成字的左上角、讀出來是外框 → 有框的方塊差 x−8、y−5。現在寫的 x、y 也是外框（`RemoteAPI.placeOuter`，makeBox 最後、applyChanges 最後才算）；新增 `w`＝外框寬（`setOuterWidth`），`width` 還是字的換行寬度。

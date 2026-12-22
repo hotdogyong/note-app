@@ -50,7 +50,8 @@ struct CardReviewView: View {
                 ZStack {
                     if open {
                         CardPageHost(cardID: card.id, compact: true, close: { withAnimation(.easeInOut(duration: 0.2)) { open = false } },
-                                     openBoard: { _ in }, openSource: { _ in })
+                                     openBoard: { meta in NoteCardCover.go(meta, card: card.id, library); CardNav.shared.review = nil },
+                                     openSource: { source in if NoteCardCover.go(source, library) { CardNav.shared.review = nil } })
                             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                             .transition(.opacity)
                     } else {

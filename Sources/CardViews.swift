@@ -211,22 +211,29 @@ struct NoteCardCover: View {
     let cardID: UUID
 
     var body: some View {
-        CardPageHost(cardID: cardID, close: Self.close, openBoard: { meta in
-            CardNav.shared.focus = cardID
-            library.openNotebook = meta
-            Self.close()
-        }, openSource: { source in
-            guard let meta = library.notebook(source.notebook), meta.deletedAt == nil else {
-                let a = UIAlertController(title: "找不到那本筆記本", message: "可能已經刪掉了。", preferredStyle: .alert)
-                a.addAction(UIAlertAction(title: "知道了", style: .cancel))
-                Presenter.present(a)
-                return
-            }
-            library.pendingJump = PageJump(notebook: source.notebook, page: source.page)
-            library.openNotebook = meta
-            Self.close()
-        })
+        CardPageHost(cardID: cardID, close: Self.close,
+                     openBoard: { meta in Self.go(meta, card: cardID, library); Self.close() },
+                     openSource: { source in if Self.go(source, library) { Self.close() } })
         .ignoresSafeArea()
+    }
+
+    /// 打開白板，跳到這張卡片
+    static func go(_ meta: NotebookMeta, card: UUID, _ library: LibraryModel) {
+        CardNav.shared.focus = card
+        library.openNotebook = meta
+    }
+
+    /// 打開出處那一頁；那本不見了就跳提示、回 false
+    static func go(_ source: CardSource, _ library: LibraryModel) -> Bool {
+        guard let meta = library.notebook(source.notebook), meta.deletedAt == nil else {
+            let a = UIAlertController(title: "找不到那本筆記本", message: "可能已經刪掉了。", preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "知道了", style: .cancel))
+            Presenter.present(a)
+            return false
+        }
+        library.pendingJump = PageJump(notebook: source.notebook, page: source.page)
+        library.openNotebook = meta
+        return true
     }
 
     static func close() {

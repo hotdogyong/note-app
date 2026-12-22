@@ -104,6 +104,15 @@ check("⌘C、⌘V", Int(field(now, "方塊")) == count0 + 1, now); shot("2貼�
 key(6, .maskCommand); now = state()
 check("⌘Z", Int(field(now, "方塊")) == count0, now)
 
+// 不動滑鼠、只按鍵盤連貼兩次：上一步一次只能退一個
+click(box); nap(0.4); key(8, .maskCommand); nap(0.4); move(blank)
+key(9, .maskCommand); nap(0.3); key(9, .maskCommand); now = state()
+check("連貼兩次", Int(field(now, "方塊")) == count0 + 2, now)
+key(6, .maskCommand); now = state()
+check("上一步只退一次", Int(field(now, "方塊")) == count0 + 1, now)
+key(6, .maskCommand); now = state()
+check("再上一步", Int(field(now, "方塊")) == count0, now)
+
 click(box); before = state()
 drag(box, CGPoint(x: box.x + 60, y: box.y + 60)); now = state()
 check("拖方塊移動", field(before, "位置") != field(now, "位置"), "\(field(before, "位置")) → \(field(now, "位置"))"); shot("2拖方塊")

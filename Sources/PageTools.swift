@@ -208,7 +208,7 @@ struct PageChoicePicker: View {
         }
         .navigationTitle("跳到「\(title)」的哪一頁？")
         .navigationBarTitleDisplayMode(.inline)
-        .presentationSizing(.page)
+        .pageSizedSheet()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("放捷徑") { if rows.indices.contains(chosen) { confirm(chosen) } }

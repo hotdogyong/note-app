@@ -12,7 +12,7 @@ import SwiftUI
 #if targetEnvironment(macCatalyst)
 // Mac 版要能在 macOS 14 上跑：新的 SpeechAnalyzer 要 macOS 26，這裡一律用舊的 SFSpeechRecognizer。
 // 下面兩個是同名的空殼，讓共用的程式不用到處加判斷
-private final class SpeechAnalyzer {
+private final class SpeechAnalyzer: Sendable {
     func finalizeAndFinishThroughEndOfInput() async throws {}
 }
 private struct AnalyzerInput: @unchecked Sendable {

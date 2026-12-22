@@ -19,6 +19,17 @@ enum PointerTypes {
 #endif
 }
 
+extension View {
+    /// 大一點的視窗（整頁大小）。macOS 14 沒有這個設定，用預設大小
+    @ViewBuilder func pageSizedSheet() -> some View {
+#if targetEnvironment(macCatalyst)
+        if #available(iOS 18.0, *) { presentationSizing(.page) } else { self }
+#else
+        presentationSizing(.page)
+#endif
+    }
+}
+
 enum MacText {
 #if targetEnvironment(macCatalyst)
     static let isMac = true

@@ -674,6 +674,7 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if CardSelfTest.opened(view) { return }                             // 概念卡的場景（CardSelfTest.swift）
         if scene == "widebox", view.model.isBoard, !view.model.embedded, !sceneDone {
             // v12.17.61（使用者：白板上 3520 點寬的 Markdown 方塊字不顯示）：用舊的倍數和新的倍數各排一次，看拍不拍得出來
             sceneDone = true

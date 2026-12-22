@@ -586,6 +586,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         let adaptive = Self.adaptiveImages
         for (id, box) in imageBoxes {
             guard let view = imageViews[id] else { continue }
+            if let face = view as? CardFaceView { face.refresh(); continue }
             let have = decodedSize[id] ?? 0
             if view.frame.intersects(seen) {
                 if !adaptive, !box.isMini, box.link == nil, box.url == nil {
@@ -643,7 +644,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                     decodedSize[box.id] = size
                 }
             } else {
-                view = UIImageView()
+                view = CardPlace(box.url) != nil ? CardFaceView() : UIImageView()      // 概念卡自己畫（CardOnBoard.swift）
                 view.isUserInteractionEnabled = false        // 不攔觸控：Pencil 照常可以在圖片上寫
                 view.contentMode = .scaleToFill
                 let size = ImageDisplay.pixelSize(box, factor: screenPixelFactor())
@@ -717,6 +718,12 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             let side = min(16, view.bounds.width * 0.4)
             badge.frame = CGRect(x: view.bounds.width - side - 2, y: view.bounds.height - side - 2, width: side, height: side)
             badge.layer.cornerRadius = side / 2
+            return
+        }
+        if let face = view as? CardFaceView {                 // 概念卡：不旋轉
+            face.bounds = CGRect(x: 0, y: 0, width: box.width * s, height: box.height * s)
+            face.center = CGPoint(x: (box.x + box.width / 2) * s, y: (box.y + box.height / 2) * s)
+            face.configure(box, scale: s, in: self)
             return
         }
         view.viewWithTag(badgeTag)?.removeFromSuperview()
@@ -2639,6 +2646,7 @@ enum ImageDisplay {
 
     @MainActor
     static func show(_ box: ImageBox, pageID: UUID, in view: UIImageView, size: Int) {
+        if view is CardFaceView { return }                       // 概念卡不讀圖檔
         let key = "\(box.file)@\(size)" as NSString
         view.accessibilityIdentifier = key as String              // 記著這個 view 現在要的是哪一張（換圖之後舊的結果不要放上去）
         if let hit = cache.object(forKey: key) {

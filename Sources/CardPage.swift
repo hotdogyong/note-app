@@ -1130,6 +1130,9 @@ final class CardPageView: UIView, UIScrollViewDelegate, UITextViewDelegate, UIGe
         relayout()
     }
 
+    /// 新卡片：直接打標題
+    func focusTitle() { titleView.becomeFirstResponder() }
+
     /// 自動測試用：打字（跟真的鍵盤走一樣的檢查）
     func typeForTest(_ text: String) {
         for c in text {

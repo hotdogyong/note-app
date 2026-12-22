@@ -1440,6 +1440,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 筆記本關掉：放在最上層的影片視窗也一起關（v12.17.22）
         if window == nil, let panel = videoPanel, panel.superview !== self { panel.close() }
         if window == nil { htmlPanel?.close() }
+        if isBoard { cardKeeper.windowChanged(window != nil) }
     }
 
     func refocus() {
@@ -4638,7 +4639,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                                          outerSymbol: "flag.fill", outerTitle: "插旗子", outerTint: UIColor.systemOrange,
                                          outerAction: { [weak self] in self?.addPlaceMark(at: p) }))
         items.append(RadialMenuView.Item(symbol: "folder.fill", title: "文件", tint: filesBlue,
-                                         action: { [weak self] in self?.requestInsert(InsertKind.files) }))
+                                         action: { [weak self] in self?.requestInsert(InsertKind.files) },
+                                         outerSymbol: isBoard ? "rectangle.stack.fill" : nil, outerTitle: isBoard ? "概念卡" : nil,
+                                         outerTint: UIColor.systemIndigo,
+                                         outerAction: isBoard ? { [weak self] in self?.pickNoteCard(at: p) } : nil))
         items.append(RadialMenuView.Item(symbol: "photo.fill", title: "相冊", tint: UIColor.systemPink,
                                          action: { [weak self] in self?.requestInsert(InsertKind.photos) },
                                          outerSymbol: "camera.fill", outerTitle: "相機", outerTint: UIColor.darkGray,
@@ -5975,7 +5979,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     // MARK: 圖片
 
-    private weak var imageEditor: ImageEditorView?
+    private(set) weak var imageEditor: ImageEditorView?
+    private(set) lazy var cardKeeper = CardBoardKeeper(self)      // 概念卡（CardOnBoard.swift）
     private var imageSnapshot: (pageID: UUID, images: [ImageBox])?    // 選取前的樣子（結束時合成一步復原）
 
     /// 點到哪一張圖片（上層的先）
@@ -6230,8 +6235,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let others = candidates.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
         let m = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
         // 拖的是一組（還有別張跟著動）：只對齊，不接（接上會縮放，整組對不起來）
-        let dragsGroup = !groupStart.isEmpty
-        if !dragsGroup, let hit = ImageSnap.attach(m, others: others, threshold: 40 * k, gap: ImageSnap.gap * pageScaleFactor(pv.page.spec)) {
+        let dragsGroup = !groupStart.isEmpty || CardPlace(box.url) != nil          // 概念卡也只對齊
+        let joinable = candidates.filter { CardPlace($0.url) == nil }.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+        if !dragsGroup, let hit = ImageSnap.attach(m, others: joinable, threshold: 40 * k, gap: ImageSnap.gap * pageScaleFactor(pv.page.spec)) {
             pendingSnap = hit.rect
             pendingSnapTarget = candidates.first { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) == hit.target }?.id
             CATransaction.begin()
@@ -7256,6 +7262,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func inkOnImageBegin(_ box: ImageBox) {
         inkOnImageCancel()
         guard let pv = imageEditor?.pageView, !box.isMini, box.link == nil else { return }
+        if CardPlace(box.url) != nil, imageEditor?.isResizing == true { return }      // 概念卡拉大小是重排，筆跡不跟著縮放
         inkFollowBegin(box, on: pv)
     }
 
@@ -7702,6 +7709,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         model.setImages(images, pageID: pv.page.id)
         pv.syncImages(images)
         endImageSelection()
+        if !quiet, CardPlace(b.url) != nil { showMessage("rectangle.stack", "從白板拿掉了，卡片還在卡片庫裡") }
         if wasCard, !quiet {                                   // 卡片（v12.13.0）：只是拿掉卡片，筆記本沒有刪
             showMessage("trash", "卡片拿掉了，筆記本還在。按復原 ↶ 放回來；或長按白板 →「匯入現有的」再放一張")
         }
@@ -8471,7 +8479,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     // MARK: 白板的圖釘、區塊（v12.7）
 
-    private var boardPV: NotePageView? {
+    var boardPV: NotePageView? {
         guard isBoard, let page = model.notebook.rows.first?.pages.first else { return nil }
         return pageViews[page.id]
     }

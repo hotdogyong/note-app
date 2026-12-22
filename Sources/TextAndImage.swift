@@ -86,8 +86,13 @@ final class ImageEditorView: UIView, EdgeDragging {
     /// 整組的代表框（v12.17.23）：點成組的圖第一下選到的是整組，框在最外面；只能移動、等比例縮放
     var isGroupProxy: Bool { box.file == ImageBox.groupProxyFile }
 
+    /// 概念卡（雛形，CardOnBoard.swift）：不旋轉、不裁剪、寬高各自拉、內容可以捲
+    var isNoteCard: Bool { CardPlace(box.url) != nil }
+    var isResizing: Bool { mode == .scale }
+    private let cardScroll = CardScroller()
+
     private var hasToolPill: Bool {
-        !isGroupProxy && box.link == nil && !box.isLocked && !cropping && box.width * scale > 150 && box.height * scale > 80
+        !isGroupProxy && !isNoteCard && box.link == nil && !box.isLocked && !cropping && box.width * scale > 150 && box.height * scale > 80
     }
 
     /// 右下角那一塊的中心（頁面座標）
@@ -170,6 +175,42 @@ final class ImageEditorView: UIView, EdgeDragging {
         addSubview(toolPill)
         setUpBar()
         setUpCropBar()
+        if isNoteCard {
+            addSubview(cardScroll)
+            cardScroll.onTap = { [weak self] _ in self?.openNoteCard() }
+        }
+    }
+
+    private func openNoteCard() { if let p = CardPlace(box.url) { host?.cardKeeper.open(p.card) } }
+
+    /// 概念卡的工具列：打開、只露標題、顏色、剪下、拷貝、複製、疊放、拿掉
+    private func setUpNoteCardBar() {
+        func add(_ symbol: String, _ label: String, _ tint: UIColor = .white, menu: UIMenu? = nil, _ action: (() -> Void)? = nil) {
+            let b = UIButton(type: .system)
+            b.setImage(UIImage(systemName: symbol), for: .normal)
+            b.accessibilityLabel = label
+            b.tintColor = tint
+            if let a = action { b.addAction(UIAction { _ in a() }, for: .touchUpInside) }
+            if let m = menu { b.menu = m; b.showsMenuAsPrimaryAction = true }
+            bar.addSubview(b)
+            barItems.append(b)
+        }
+        add("rectangle.righthalf.inset.filled", "打開", .systemTeal) { [weak self] in self?.openNoteCard() }
+        add("rectangle.compress.vertical", "只露標題") { [weak self] in self?.host?.cardKeeper.toggleTitleOnly() }
+        add("paintpalette", "顏色", menu: UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
+            let dark = self?.pageView?.page.isDarkBackground ?? true
+            let now = CardPlace(self?.box.url)?.color ?? 0
+            done(CardTheme.names.indices.map { i in
+                UIAction(title: CardTheme.names[i], image: UIImage(systemName: "circle.fill")?.withTintColor(CardTheme(dark: dark, color: i).swatch, renderingMode: .alwaysOriginal),
+                         state: i == now ? .on : .off) { [weak self] _ in self?.host?.cardKeeper.setColor(i) }
+            })
+        }]))
+        add("arrow.up.and.down.text.horizontal", "高度跟著內容") { [weak self] in self?.host?.cardKeeper.fitHeight() }
+        add("scissors", "剪下") { [weak self] in self?.host?.copyImage(cut: true) }
+        add("doc.on.doc", "拷貝") { [weak self] in self?.host?.copyImage(cut: false) }
+        add("plus.square.on.square", "複製一份") { [weak self] in self?.host?.duplicateImage() }
+        add("square.3.layers.3d", "疊放") { [weak self] in self?.host?.toggleImageLayer() }
+        add("trash", "從白板拿掉", .systemRed) { [weak self] in self?.host?.deleteImage(withInk: false) }
     }
 
     /// 卡片按鈕的中心（頁面座標）。0、1：左上角由左到右；2、3：封面下緣的左、右
@@ -280,6 +321,12 @@ final class ImageEditorView: UIView, EdgeDragging {
         lockButton.addAction(UIAction { [weak self] _ in self?.host?.toggleImageLock() }, for: .touchUpInside)
         bar.addSubview(lockButton)
         barItems.append(lockButton)
+        if isNoteCard {
+            setUpNoteCardBar()
+            addSubview(bar)
+            refreshLock()
+            return
+        }
         let items: [(String, UIColor, () -> Void)] = [
             ("scissors", .white, { [weak self] in self?.host?.copyImage(cut: true) }),     // v12.17.51：照剪下、拷貝、複製（跟文字一樣）
             ("doc.on.doc", .white, { [weak self] in self?.host?.copyImage(cut: false) }),
@@ -447,7 +494,7 @@ final class ImageEditorView: UIView, EdgeDragging {
         cropBorder.path = cropping ? border.cgPath : nil
         CATransaction.commit()
         // 旋轉鈕
-        rotateIcon.isHidden = !canEdit || isGroupProxy
+        rotateIcon.isHidden = !canEdit || isGroupProxy || isNoteCard
         rotateIcon.bounds = CGRect(x: 0, y: 0, width: 30, height: 30)
         rotateIcon.center = toView(rotateHandle)
         // 工具列放在圖片下面（裁剪中換成「取消、完成」）
@@ -510,6 +557,10 @@ final class ImageEditorView: UIView, EdgeDragging {
             bringSubviewToFront(toolPill)
         }
         _ = s
+        if isNoteCard, let face = pageView?.imageViews[box.id] as? CardFaceView {
+            cardScroll.isHidden = box.isLocked || mode == .scale || face.maxScroll < 2 || CardPlace(box.url)?.titleOnly == true
+            if !cardScroll.isHidden { cardScroll.layout(face, scale: scale, origin: toView(CGPoint(x: box.x, y: box.y))) }
+        }
         bringSubviewToFront(bar)
         bringSubviewToFront(cropBar)
     }
@@ -536,7 +587,7 @@ final class ImageEditorView: UIView, EdgeDragging {
         }
         if box.isLocked { return .idle }                 // 固定：圖片上照常寫字、捲動
         if !isGroupProxy {
-            if hypot((p.x - rotateHandle.x) * s, (p.y - rotateHandle.y) * s) < 22 { return .rotate }
+            if !isNoteCard, hypot((p.x - rotateHandle.x) * s, (p.y - rotateHandle.y) * s) < 22 { return .rotate }
             for (i, d) in sideDots.enumerated() where hypot((p.x - d.x) * s, (p.y - d.y) * s) < 17 { return .link(i) }
         }
         // 卡片的按鈕要比角先判斷（v12.13.0）：「開視窗」那一顆就在左上角旁邊
@@ -607,6 +658,9 @@ final class ImageEditorView: UIView, EdgeDragging {
                 }
                 fixedCorner = cs[(grabbed + 2) % 4]
                 startDiagonal = CGPoint(x: cs[grabbed].x - fixedCorner.x, y: cs[grabbed].y - fixedCorner.y)
+                if let p = CardPlace(box.url), let card = CardStore.shared.card(p.card), CardBoardKeeper.hasWeb(card) {
+                    (pageView?.imageViews[box.id] as? CardFaceView)?.frozen = true       // 有數學式：放手再重排
+                }
             }
         case .changed:
             let c = CGPoint(x: startBox.x + startBox.width / 2, y: startBox.y + startBox.height / 2)
@@ -620,6 +674,8 @@ final class ImageEditorView: UIView, EdgeDragging {
                     let r = CGRect(x: box.x * s, y: box.y * s, width: box.width * s, height: box.height * s)
                     host.selectionDragged(to: g.location(in: host), box: convert(r, to: host))
                 }
+            case .scale where isNoteCard:
+                box = CardBoardKeeper.resized(startBox, fixed: fixedCorner, diagonal: startDiagonal, to: p, scale: s)
             case .scale:
                 // 對角固定，等比例縮放：手指投影到對角線上，算出變成幾倍
                 let minK = 20 / max(min(startBox.width, startBox.height), 1)
@@ -676,6 +732,19 @@ final class ImageEditorView: UIView, EdgeDragging {
             let pressed = mode
             mode = .idle
             if pressed == .move { host?.stopAutoScroll() }
+            if isNoteCard {
+                if pressed == .scale {
+                    (pageView?.imageViews[box.id] as? CardFaceView)?.frozen = false
+                    if box != startBox { box = CardBoardKeeper.settled(box); host?.cardKeeper.needsPreview(box.id) }
+                } else if pressed == .move, g.state == .ended, hypot(p.x - startPoint.x, p.y - startPoint.y) * s < 8 {
+                    // 選取中再點一下：右邊打開
+                    if box != startBox { box = startBox; host?.imageEdited(box, commit: false) }
+                    host?.clearImageSnap()
+                    host?.inkOnImageCancel()
+                    openNoteCard()
+                    return
+                }
+            }
             switch pressed {
             case .link(let side):
                 host?.imageLinkDrag(box, side: side, state: g.state == .ended ? .ended : .cancelled, at: v)

@@ -4,3 +4,7 @@ cardpage
 cardpagedark
 cardedit
 cardmany
+cardboard
+cardboardlight
+cardpanel
+cardboardmany

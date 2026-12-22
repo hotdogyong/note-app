@@ -137,10 +137,146 @@ enum CardSelfTest {
             case "cardpage", "cardpagedark": await pageScene(dark: scene == "cardpagedark")
             case "cardedit": await editScene()
             case "cardmany": await manyScene()
+            case "cardboard", "cardboardlight", "cardpanel", "cardboardmany":
+                samples()
+                var meta = library.addBoard(in: nil, title: scene == "cardboardlight" ? "淺色白板" : "量子力學 第 2 章", width: 100 * 842, height: 100 * 595)
+                if scene == "cardboardlight" {
+                    var data = Store.loadNotebook(meta.id)
+                    if !data.rows.isEmpty { data.rows[0].pages[0].paper = PaperStyle(pattern: 1, color: 1); Store.saveNotebook(data, id: meta.id) }
+                    meta = library.notebook(meta.id) ?? meta
+                }
+                library.openNotebook = meta
             default: log("沒有這個場景：\(scene)"); finish()
             }
         }
         return true
+    }
+
+    // MARK: 白板
+
+    static func opened(_ view: NotebookView) -> Bool {
+        guard active, let scene = SelfTest.scene, view.model.isBoard else { return false }
+        guard !SelfTest.sceneDone else { return true }
+        SelfTest.sceneDone = true
+        Task { @MainActor in
+            await wait(2)
+            if scene == "cardboardmany" { await boardMany(view) } else { await board(view, scene) }
+        }
+        return true
+    }
+
+    /// 照頁面座標放一批（中心在白板正中間）
+    private static func put(_ view: NotebookView, _ list: [(title: String, x: CGFloat, y: CGFloat, w: CGFloat, color: Int)]) -> [ImageBox] {
+        guard let pv = view.boardPV else { return [] }
+        let cx = pv.page.spec.width / 2, cy = pv.page.spec.height / 2
+        var out: [ImageBox] = []
+        for item in list {
+            guard let card = CardStore.shared.list().first(where: { $0.title == item.title }),
+                  var b = view.placeNoteCard(card.id, at: CGPoint(x: view.bounds.midX, y: view.bounds.midY), width: item.w) else { continue }
+            b.x = cx + item.x
+            b.y = cy + item.y
+            if var p = CardPlace(b.url) { p.color = item.color; b.url = p.url }
+            out.append(b)
+        }
+        let ids = Set(out.map { $0.id })
+        view.model.setImages(view.model.images(of: pv.page.id).filter { !ids.contains($0.id) } + out, pageID: pv.page.id)
+        pv.syncImages(view.model.images(of: pv.page.id))
+        return out
+    }
+
+    private static func board(_ view: NotebookView, _ scene: String) async {
+        guard let pv = view.boardPV else { check("白板打開了", false); return finish() }
+        let pageID = pv.page.id
+        let made = put(view, [("無限位能井", -560, -420, 420, 5), ("分離變數法", -80, -420, 380, 0), ("厄米算符", -80, 20, 380, 4),
+                              ("可對角化的條件", 360, -420, 340, 3), ("無限位能井", 360, 20, 340, 0)])
+        check("放了五張（同一張放兩次）", made.count == 5)
+        view.selfTestZoom(percent: 0.62)
+        await settle()
+        func now(_ i: Int) -> ImageBox { view.model.images(of: pageID).first { $0.id == made[i].id } ?? made[i] }
+        func face(_ i: Int) -> CardFaceView? { pv.imageViews[made[i].id] as? CardFaceView }
+        await wait(1)
+        check("每張都畫好了", made.indices.allSatisfy { face($0)?.isDrawn == true }, made.indices.map { "\(face($0)?.isDrawn ?? false)" }.joined(separator: " "))
+        for i in made.indices { log("第 \(i + 1) 張 \(Int(now(i).width))×\(Int(now(i).height))，圖 \((face(i)?.pixels ?? 0) / 1000) 千像素") }
+        // 改內容：兩張一起變、高度跟著變
+        guard let well = CardPlace(made[0].url).flatMap({ CardStore.shared.card($0.card) }) else { return finish() }
+        let h0 = now(0).height, h4 = now(4).height
+        CardStore.shared.update(well.id) { $0.body += "\n\n補一段：基態能量不是零，這是測不準原理的結果。" }
+        await wait(1.2)
+        check("內容改一次，兩張都變高", now(0).height > h0 + 10 && now(4).height > h4 + 10, "\(h0)→\(now(0).height)　\(h4)→\(now(4).height)")
+        // 只露標題、變回來
+        view.selectImage(now(4), on: pv)
+        let full = now(4).height
+        view.cardKeeper.toggleTitleOnly()
+        await wait(0.5)
+        check("只露標題", now(4).height < 70, "\(now(4).height)")
+        view.cardKeeper.toggleTitleOnly()
+        await wait(0.8)
+        check("變回來", abs(now(4).height - full) < 2, "\(now(4).height)／\(full)")
+        // 拉矮：固定高度，裡面可以捲
+        let b = now(4)
+        var small = CardBoardKeeper.resized(b, fixed: CGPoint(x: b.x, y: b.y), diagonal: CGPoint(x: b.width, y: b.height),
+                                            to: CGPoint(x: b.x + 383, y: b.y + 400), scale: 1)
+        check("拉大小：寬高各自算、寬度對齊 10", small.width == 380 && small.height == 400 && CardPlace(small.url)?.fixedHeight == true, "\(small.width)×\(small.height)")
+        small = CardBoardKeeper.settled(small)
+        view.imageEdited(small, commit: true)
+        view.imageEditor?.update(small)
+        await settle(20)
+        check("拉矮之後高度不變、可以捲", now(4).height == 400 && (face(4)?.maxScroll ?? 0) > 100, "\(now(4).height)，可以捲 \(face(4)?.maxScroll ?? 0)")
+        face(4)?.scrollY = 160
+        view.imageEditor?.setNeedsLayout()
+        // 存檔再讀回來
+        view.cardKeeper.makePreviews()
+        await wait(1.5)
+        let saved = Store.peekNotebook(view.model.meta.id)
+        let places = saved.rows.first?.pages.first?.images?.compactMap { CardPlace($0.url) } ?? []
+        check("存檔裡有五張、記得顏色", places.count == 5 && places.filter { $0.color == 5 }.count == 1, "\(places.count)")
+        let file = Store.imagesDir(pageID).appendingPathComponent(made[0].file)
+        let px = UIImage(contentsOfFile: file.path)?.size.width ?? 0
+        check("預覽圖換成真的卡片", px > 300, "\(px)")
+        let boards = await CardStore.shared.boards(of: well.id)
+        check("查得到出現在哪張白板", boards.map { $0.id } == [view.model.meta.id], "\(boards.count)")
+        if scene == "cardpanel" {
+            view.cardKeeper.open(well.id)
+            await settle(20)
+            check("右邊打開了", view.cardKeeper.panel != nil)
+        } else {
+            view.endImageSelection()
+            view.selectImage(now(4), on: pv)
+        }
+        await wait(0.5)
+        log("記憶體 \(memory) MB，畫了 \(CardFaces.shared.drawn) 次")
+        finish()
+    }
+
+    /// 200 張（40 種內容）：打開、縮放、記憶體
+    private static func boardMany(_ view: NotebookView) async {
+        guard let pv = view.boardPV else { return finish() }
+        let names = (0 ..< 40).map { i -> UUID in
+            CardStore.shared.add(title: "第 \(i) 張", body: "內容 \(i)：$E_{\(i)}=\(i * i)E_1$\n\n" + String(repeating: "這是一段說明的文字，介紹概念和例子。", count: 6) + "\n\n- 第一點\n- 第二點").id
+        }
+        let cx = pv.page.spec.width / 2 - 4200, cy = pv.page.spec.height / 2 - 2000
+        var boxes: [ImageBox] = []
+        for i in 0 ..< 200 {
+            guard var b = view.placeNoteCard(names[i % 40], at: CGPoint(x: view.bounds.midX, y: view.bounds.midY)) else { continue }
+            b.x = cx + CGFloat(i % 20) * 420
+            b.y = cy + CGFloat(i / 20) * 400
+            boxes.append(b)
+        }
+        view.model.setImages(boxes, pageID: pv.page.id)
+        pv.syncImages(boxes)
+        await settle()
+        log("200 張放好：記憶體 \(memory) MB，畫了 \(CardFaces.shared.drawn) 次")
+        for z in [0.12, 0.3, 1.0, 0.3] {
+            let t = CACurrentMediaTime()
+            view.selfTestZoom(percent: z)
+            view.layoutIfNeeded()
+            let ms = (CACurrentMediaTime() - t) * 1000
+            await wait(1.5)
+            let on = pv.imageViews.values.compactMap { $0 as? CardFaceView }.filter { $0.isDrawn }.count
+            log(String(format: "縮放到 %.0f%%：主執行緒 %.0f ms，有圖的 %d 張，記憶體 %d MB", z * 100, ms, on, memory))
+        }
+        check("記憶體", memory < 700, "\(memory)")
+        finish()
     }
 
     private static func libraryScene(dark on: Bool) async {

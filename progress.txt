@@ -1,0 +1,6 @@
+16:26:06 boot
+16:26:13 bootstatus
+16:30:09 install
+16:30:31 scene cardlib
+16:31:40 逾時 30 秒：xcrun simctl terminate
+16:32:14 截圖 cardlib

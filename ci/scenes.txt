@@ -1,4 +1,3 @@
-pastemix
+home
 pastehtml
 dropfile
-home

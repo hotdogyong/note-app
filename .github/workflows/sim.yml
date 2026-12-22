@@ -97,7 +97,7 @@ jobs:
                   fi
                   sleep 2
                 done; sleep 5 ;;
-              htmlcard|bigboard|linkdrop|remotefit)      # 機器慢的時候 20 秒跑不完：等 App 印出結果（最多再等 110 秒），再等數學式排好
+              htmlcard|bigboard|linkdrop|remotefit|dropfile|pastehtml)      # 機器慢的時候 20 秒跑不完：等 App 印出結果（最多再等 110 秒），再等數學式排好
                 for i in $(seq 1 55); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 12 ;;
             esac      # 716 頁的捲動量測要比較久（v12.17.37）
             stamp "截圖 $scene"

@@ -1,0 +1,6 @@
+An error was encountered processing the command (domain=FBSOpenApplicationServiceErrorDomain, code=1):
+Simulator device failed to launch com.yuan.noteapp.cards.
+The request was denied by service delegate (SBMainWorkspace) for reason: NotFound ("Application "com.yuan.noteapp.cards" is unknown to FrontBoard").
+Underlying error (domain=FBSOpenApplicationServiceErrorDomain, code=1):
+	The request to open "com.yuan.noteapp.cards" failed.
+	The request was denied by service delegate (SBMainWorkspace) for reason: NotFound ("Application "com.yuan.noteapp.cards" is unknown to FrontBoard").

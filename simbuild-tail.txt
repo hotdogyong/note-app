@@ -1,0 +1,60 @@
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/Logbook.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile Logbook.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/Models.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile Models.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/MyApp.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile MyApp.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/NotebookEditor.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile NotebookEditor.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/NotebookSheets.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile NotebookSheets.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/NotebookView.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile NotebookView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/PageTools.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile PageTools.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/PageViews.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile PageViews.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/PenBox.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile PenBox.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/PerfLog.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile PerfLog.swift
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for NoteApp (in target 'NoteApp' from project 'NoteApp')
+
+SwiftDriver\ Compilation\ Requirements NoteApp normal arm64 com.apple.xcode.tools.swift.compiler (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name NoteApp -Onone @/Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/Objects-normal/arm64/NoteApp.SwiftFileList -DDEBUG -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.1.sdk -target arm64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/note-app/note-app/simbuild/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/note-app/note-app/simbuild/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator -F /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/note-app/note-app/simbuild/SDKStatCaches.noindex/iphonesimulator27.1-24A94232-e829b21a6f8c9b70876ba0858053c0444d9d9db8bd6230e456490c80ea63f8ae.sdkstatcache -output-file-map /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/Objects-normal/arm64/NoteApp-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/note-app/note-app/simbuild/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/Objects-normal/arm64/NoteApp.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/Objects-normal/arm64/NoteApp-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/runner/work/note-app/note-app/simbuild/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/Objects-normal/arm64/NoteApp_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/NoteApp-generated-files.hmap -Xcc -I/Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/NoteApp-own-target-headers.hmap -Xcc -I/Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/NoteApp-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/NoteApp-project-headers.hmap -Xcc -I/Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/Objects-normal/arm64/NoteApp-Swift.h -working-directory /Users/runner/work/note-app/note-app -experimental-emit-module-separately -disable-cmo
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+** BUILD FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal arm64 Compiling\ ActivityLog.swift,\ Backup.swift,\ BoardCards.swift,\ BoardEngineTest.swift,\ BoardMarks.swift,\ BoardSettings.swift,\ BoardTileCheck.swift,\ BoardTileStore.swift,\ BoardTiles.swift,\ CardModel.swift,\ CardPage.swift,\ CardRender.swift,\ CardSelfTest.swift,\ CardStore.swift,\ CardViews.swift,\ Chapters.swift,\ ContentView.swift,\ CoverStore.swift /Users/runner/work/note-app/note-app/Sources/ActivityLog.swift /Users/runner/work/note-app/note-app/Sources/Backup.swift /Users/runner/work/note-app/note-app/Sources/BoardCards.swift /Users/runner/work/note-app/note-app/Sources/BoardEngineTest.swift /Users/runner/work/note-app/note-app/Sources/BoardMarks.swift /Users/runner/work/note-app/note-app/Sources/BoardSettings.swift /Users/runner/work/note-app/note-app/Sources/BoardTileCheck.swift /Users/runner/work/note-app/note-app/Sources/BoardTileStore.swift /Users/runner/work/note-app/note-app/Sources/BoardTiles.swift /Users/runner/work/note-app/note-app/Sources/CardModel.swift /Users/runner/work/note-app/note-app/Sources/CardPage.swift /Users/runner/work/note-app/note-app/Sources/CardRender.swift /Users/runner/work/note-app/note-app/Sources/CardSelfTest.swift /Users/runner/work/note-app/note-app/Sources/CardStore.swift /Users/runner/work/note-app/note-app/Sources/CardViews.swift /Users/runner/work/note-app/note-app/Sources/Chapters.swift /Users/runner/work/note-app/note-app/Sources/ContentView.swift /Users/runner/work/note-app/note-app/Sources/CoverStore.swift (in target 'NoteApp' from project 'NoteApp')
+	SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/CardPage.swift (in target 'NoteApp' from project 'NoteApp')
+	Building project NoteApp with scheme NoteApp and configuration Debug
+(3 failures)

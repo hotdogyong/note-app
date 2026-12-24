@@ -773,48 +773,11 @@ final class LibraryModel: ObservableObject {
         Store.finishPendingSaves()                             // 還在排隊的筆跡先寫進檔案，才複製得到最新的
         let fm = FileManager.default
         let sourceDir = Store.notebookDir(id)
-        var data = Store.loadNotebook(id)
-        var pageMap: [UUID: UUID] = [:]
-        var pdfMap: [String: String] = [:]
-        for r in data.rows.indices {
-            for p in data.rows[r].pages.indices {
-                let old = data.rows[r].pages[p].id
-                let new = UUID()
-                pageMap[old] = new
-                data.rows[r].pages[p].id = new
-                if let pdf = data.rows[r].pages[p].pdf {
-                    let newName = pdfMap[pdf.file] ?? "pdf-\(UUID().uuidString).pdf"
-                    pdfMap[pdf.file] = newName
-                    data.rows[r].pages[p].pdf?.file = newName
-                }
-            }
-        }
-        data.bookmarks = data.bookmarks?.compactMap { pageMap[$0] }
-        var outlineMap: [UUID: UUID] = [:]                      // 大綱的層級（v12.11.0）：上一層也要換成新的編號
-        for item in data.outline ?? [] { outlineMap[item.id] = UUID() }
-        data.outline = data.outline?.compactMap { (item: OutlineItem) -> OutlineItem? in
-            guard let new = pageMap[item.pageID] else { return nil }
-            var copy = item
-            copy.id = outlineMap[item.id] ?? UUID()
-            copy.pageID = new
-            copy.parentID = item.parentID.flatMap { outlineMap[$0] }
-            return copy
-        }
-        data.lastPage = data.lastPage.flatMap { pageMap[$0] }
-        // v12.17.69：圖釘、跳到同一本的捷徑也要換成新的頁面編號（以前副本裡的圖釘跳不過去、捷徑跳回原本那一本）
-        for k in (data.pins ?? []).indices {
-            if let old = data.pins?[k].pageID, let new = pageMap[old] { data.pins?[k].pageID = new }
-        }
-        for r in data.rows.indices {
-            for p in data.rows[r].pages.indices {
-                for t in (data.rows[r].pages[p].texts ?? []).indices {
-                    guard let jump = data.rows[r].pages[p].texts?[t].jump, jump.notebook == nil || jump.notebook == id,
-                          let new = pageMap[jump.page] else { continue }
-                    data.rows[r].pages[p].texts?[t].jump?.notebook = nil
-                    data.rows[r].pages[p].texts?[t].jump?.page = new
-                }
-            }
-        }
+        var numbers = Renumber()                               // v12.17.75：換編號的規則跟「從備份還原」共用（Restore.swift）
+        let original = Store.loadNotebook(id)
+        numbers.add(original)
+        let data = numbers.apply(original, own: id)
+        let pageMap = numbers.pages, pdfMap = numbers.pdfs
 
         let created = addNotebook(in: folder, title: title, data: data)     // 存 notebook.json、登記新的頁面
         if let i = library.notebooks.firstIndex(where: { $0.id == created.id }) {
@@ -853,6 +816,21 @@ final class LibraryModel: ObservableObject {
             return nil
         }
         return created.id
+    }
+
+    /// 從備份放回來的一本（v12.17.75）：檔案已經解在 dir，整個資料夾搬到位才登記；搬不過去就丟錯、什麼都沒留下
+    func adopt(_ wanted: NotebookMeta, from dir: URL, onHome: Bool) throws -> NotebookMeta {
+        var meta = wanted
+        let names = uniqueNames(wanted.title, parent: wanted.folderID, excluding: nil, folder: false)
+        meta.title = names.title
+        meta.dirName = names.dir
+        let parent = Store.folderPath(meta.folderID)
+        Store.ensureDir(parent)
+        try FileManager.default.moveItem(at: dir, to: parent.appendingPathComponent(names.dir, isDirectory: true))
+        library.notebooks.append(meta)
+        if onHome { library.order = [meta.id] + (library.order ?? []) }
+        save()
+        return meta
     }
 
     /// 複製整個資料夾（裡面的筆記本、子資料夾一起，順序不變）

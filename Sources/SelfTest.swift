@@ -75,6 +75,10 @@ enum SelfTest {
                 PetSelfTest.run(scene, library)
                 return
             }
+            if scene.hasPrefix("restore") {                              // 從備份還原（v12.17.75；RestoreSelfTest.swift）
+                RestoreSelfTest.run(scene, library)
+                return
+            }
             switch scene {
             case "board":
                 library.openNotebook = library.addBoard(in: nil, title: "測試白板", width: 100 * 842, height: 100 * 595)

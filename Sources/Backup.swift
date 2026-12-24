@@ -50,7 +50,7 @@ final class BackupManager: ObservableObject {
 
     // MARK: 資料夾
 
-    private func resolveFolder() -> URL? {
+    func resolveFolder() -> URL? {
         guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else {
@@ -376,12 +376,23 @@ final class BackupManager: ObservableObject {
 
 /// 設定裡的「備份」
 struct BackupSection: View {
+    /// 放回來之後「打開看看」：把設定收起來（v12.17.75）
+    var close: () -> Void = {}
     @ObservedObject private var backup = BackupManager.shared
     @ObservedObject private var drive = GoogleDrive.shared
     @State private var picking = false
 
     var body: some View {
         GoogleDriveSection()
+        Section {
+            NavigationLink {
+                RestorePage(close: close)
+            } label: {
+                Label("從備份還原…", systemImage: "clock.arrow.circlepath")
+            }
+        } footer: {
+            Text("只拿回其中一本，或整份換回那一天的樣子。只拿回一本會放成新的一本，現在的不會被蓋掉；整份換回去時，現在的也會整份留著，可以再換回來。")
+        }
         Section {
             Button {
                 picking = true
@@ -426,7 +437,7 @@ struct BackupSection: View {
         } header: {
             Text(drive.connected ? "備案：放進「檔案」裡的資料夾（已連上 Google 時不用）" : "備案：放進「檔案」裡的資料夾")
         } footer: {
-            Text("在「檔案」選 Google 雲端硬碟裡的一個資料夾（要先裝 Google 雲端硬碟 App，並在「檔案」的位置打開它）。每次都是整份：全部的筆記本、白板、手寫、圖片、PDF 和設定壓成一個 zip 放進去，Google 雲端硬碟會自己上傳。最近 \(BackupManager.keep) 次的整份都會留著，再舊的才刪。要還原：把 zip 下載回來解壓，放回「我的 iPad／筆記軟體」。")
+            Text("在「檔案」選 Google 雲端硬碟裡的一個資料夾（要先裝 Google 雲端硬碟 App，並在「檔案」的位置打開它）。每次都是整份：全部的筆記本、白板、手寫、圖片、PDF 和設定壓成一個 zip 放進去，Google 雲端硬碟會自己上傳。最近 \(BackupManager.keep) 次的整份都會留著，再舊的才刪。")
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.folder]) { result in
             if case .success(let url) = result { backup.chooseFolder(url) }

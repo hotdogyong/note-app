@@ -6,9 +6,19 @@ import SwiftUI
 
 @main
 struct MyApp: App {
+    /// v12.17.75：有等著換的備份就先換，一定要在任何人讀筆記之前（Restore.swift）
+    init() {
+        RestoreLaunch.run()
+        RestoreSelfTest.rightAfterSwap()               // 自動測試才會做事
+    }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            if case .stuck(let why) = RestoreLaunch.outcome {
+                RestoreStuckView(why: why)
+            } else {
+                ContentView()
+            }
         }
     }
 }

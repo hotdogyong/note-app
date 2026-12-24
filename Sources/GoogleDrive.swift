@@ -281,6 +281,11 @@ final class GoogleDrive: ObservableObject {
             let (code, json, _) = try await api("GET", "https://www.googleapis.com/drive/v3/files/\(id)?fields=id,trashed")
             if code == 200, json["trashed"] as? Bool != true { return id }
         }
+        // 重裝 App 之後不記得資料夾的編號：先找以前建的那一個，不要又多一個（v12.17.75）
+        if let old = try? await find("mimeType = 'application/vnd.google-apps.folder' and trashed = false").first(where: { $0.name == Self.folderName }) {
+            UserDefaults.standard.set(old.id, forKey: folderKey)
+            return old.id
+        }
         let (code, json, _) = try await api("POST", "https://www.googleapis.com/drive/v3/files?fields=id",
                                             json: ["name": Self.folderName, "mimeType": "application/vnd.google-apps.folder"])
         guard code == 200, let id = json["id"] as? String else {
@@ -312,6 +317,62 @@ final class GoogleDrive: ObservableObject {
             guard let id = f["id"] as? String, (f["name"] as? String)?.hasPrefix(BackupManager.prefix) == true else { return nil }
             return (id, (f["size"] as? String).flatMap(Int64.init) ?? 0)
         }
+    }
+
+    // MARK: 還原（v12.17.75）
+
+    struct CloudFile: Identifiable, Hashable, Sendable {
+        let id: String
+        let name: String
+        let size: Int64
+    }
+
+    /// 這個 App 放上去的檔案（drive.file 只看得到自己建的）
+    private func find(_ query: String) async throws -> [CloudFile] {
+        var comps = URLComponents(string: "https://www.googleapis.com/drive/v3/files")!
+        comps.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "orderBy", value: "createdTime desc"),
+            URLQueryItem(name: "fields", value: "files(id,name,size)"),
+            URLQueryItem(name: "pageSize", value: "200"),
+        ]
+        let (code, json, _) = try await api("GET", comps.url!.absoluteString)
+        guard code == 200, let files = json["files"] as? [[String: Any]] else { throw DriveError("問不到雲端上有哪些備份（HTTP \(code)）") }
+        return files.compactMap { f in
+            guard let id = f["id"] as? String, let name = f["name"] as? String else { return nil }
+            return CloudFile(id: id, name: name, size: (f["size"] as? String).flatMap(Int64.init) ?? 0)
+        }
+    }
+
+    /// 可以還原的備份，新的在前面。不限哪個資料夾：重裝過、自己搬過位置的也找得到
+    func restorable() async throws -> [CloudFile] {
+        try await find("trashed = false and mimeType != 'application/vnd.google-apps.folder'")
+            .filter { $0.name.hasPrefix(BackupManager.prefix) && $0.name.hasSuffix(".zip") }
+            .sorted { $0.name > $1.name }
+    }
+
+    /// 下載一份（一段一段抓，斷線、切到別的 App 會從斷掉的地方接著抓）
+    func download(_ file: CloudFile, to url: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+        try await RangeDownload.run(size: file.size, to: url, ready: {
+            while await UIApplication.shared.applicationState == .background { try await Task.sleep(for: .seconds(1)) }
+        }, progress: progress) { range in
+            try await GoogleDrive.shared.piece(file.id, range)
+        }
+    }
+
+    private func piece(_ id: String, _ range: ClosedRange<Int64>) async throws -> RangeDownload.Reply {
+        guard let url = URL(string: "https://www.googleapis.com/drive/v3/files/\(id)?alt=media") else { throw DownloadProblem(message: "雲端上找不到這一份了") }
+        var r = URLRequest(url: url)
+        let t: String
+        do { t = try await token() } catch let e as DriveError { throw DownloadProblem(message: e.message) }
+        r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization")
+        r.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
+        r.timeoutInterval = 60
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, resp) = try await URLSession.shared.data(for: r)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if code == 401 { accessExpiry = .distantPast }                 // 登入的憑證過期：下一次重抓前換新的
+        return .init(status: code, data: data)
     }
 
     private func delete(_ id: String) async -> Bool {

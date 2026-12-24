@@ -25,21 +25,42 @@ enum SpokenMath {
         case from, to            // 從、到
         case wrt                 // 對
         case diff(Bool)          // 微分／偏微分
+        case partial             // 偏 f 偏 x
+        case mark(String)        // 接在後面的記號：x dot、A transpose（v12.17.70）
+        case caret               // ^
+        case open, close         // ( )
         case space
         case other
+
+        /// 一個英文字母、希臘字母，或已經加過記號的字母
+        var isLetter: Bool {
+            if case .operand(let s, let strong) = self { return strong && (s.count == 1 || s.hasPrefix("\\")) }
+            if case .mark = self { return true }
+            return false
+        }
     }
 
     private struct Piece { var tok: Tok; var start: Int; var end: Int }
+
 
     private static let greek = ["alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta",
                                 "iota", "kappa", "lambda", "mu", "nu", "xi", "pi", "rho", "sigma", "tau", "phi",
                                 "varphi", "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi",
                                 "Sigma", "Phi", "Psi", "Omega"]
     private static let functions = ["sin", "cos", "tan", "cot", "sec", "csc", "exp", "ln", "log", "sinh", "cosh", "tanh"]
+    private static let spelled = ["sine": "sin", "cosine": "cos", "tangent": "tan"]
+    /// 接在字母後面的記號
+    private static let marks = ["dot": "\\dot", "ddot": "\\ddot", "hat": "\\hat", "bar": "\\bar", "tilde": "\\tilde", "prime": "'",
+                                "transpose": "^{T}", "dagger": "^{\\dagger}", "inverse": "^{-1}", "star": "^{*}"]
 
     /// 中文、符號的詞（長的先比）
     private static let words: [(String, Tok)] = {
         var w: [(String, Tok)] = [
+            ("大於等於", .op("\\ge")), ("小於等於", .op("\\le")), ("不等於", .op("\\ne")), ("約等於", .op("\\approx")),
+            ("正比於", .op("\\propto")), ("大於", .op(">")), ("小於", .op("<")), ("≥", .op("\\ge")), ("≤", .op("\\le")),
+            ("≠", .op("\\ne")), ("≈", .op("\\approx")), (">", .op(">")), ("<", .op("<")),
+            ("偏", .partial), ("轉置", .mark("^{T}")), ("一撇", .mark("'")), ("^", .caret), ("(", .open), (")", .close),
+            ("（", .open), ("）", .close), ("叉乘", .op("\\times")), ("叉", .op("\\times")), ("點乘", .op("\\cdot")),
             ("等於", .op("=")), ("加上", .op("+")), ("加", .op("+")), ("減掉", .op("-")), ("減去", .op("-")), ("減", .op("-")),
             ("乘以", .op("\\times")), ("乘上", .op("\\times")), ("乘", .op("\\times")), ("點積", .op("\\cdot")),
             ("內積", .op("\\cdot")), ("叉積", .op("\\times")), ("除以", .div), ("分之", .over),
@@ -49,7 +70,7 @@ enum SpokenMath {
             ("無限大", .operand("\\infty", strong: true)), ("無窮大", .operand("\\infty", strong: true)),
             ("=", .op("=")), ("+", .op("+")), ("-", .op("-")), ("−", .op("-")), ("×", .op("\\times")), ("*", .op("\\times")),
             ("·", .op("\\cdot")), ("/", .div), ("÷", .div), ("²", .pow("2")), ("³", .pow("3")), ("∞", .operand("\\infty", strong: true)),
-            ("ℏ", .operand("\\hbar", strong: true)),
+            ("ℏ", .operand("\\hbar", strong: true)), ("ħ", .operand("\\hbar", strong: true)),
         ]
         let names: [(String, String)] = [
             ("阿爾法", "alpha"), ("阿法", "alpha"), ("貝塔", "beta"), ("伽瑪", "gamma"), ("伽馬", "gamma"), ("嘎瑪", "gamma"),
@@ -108,8 +129,13 @@ enum SpokenMath {
                     }
                 }
                 let tok: Tok
-                if word.lowercased() == "hbar" {
+                let low = word.lowercased()
+                if low == "hbar" {
                     tok = .operand("\\hbar", strong: true)
+                } else if let m = marks[low], let last = out.last(where: { $0.tok != .space }), last.tok.isLetter {
+                    tok = .mark(m)                        // 前面是字母才算（x dot）
+                } else if let f = spelled[low] {
+                    tok = .pre("\\" + f)
                 } else if greek.contains(word) {
                     tok = .operand("\\" + word, strong: true)
                 } else if greek.contains(word.lowercased()) {
@@ -143,9 +169,26 @@ enum SpokenMath {
     /// 開關開著才轉（AI 逾時退回規則時用）
     static func convertIfOn(_ text: String) -> String { enabled ? convert(text) : text }
 
+    /// 說之前先整理：積分的上下限後面會停一下（多一個逗號）；「大寫 E」「小寫 v」
+    private static func prepare(_ text: String) -> String {
+        var t = text.replacingOccurrences(of: "double dot", with: "ddot", options: .caseInsensitive)
+        if let r = try? NSRegularExpression(pattern: "(積分從[^，。]{1,8}到[^，。]{1,6})，") {
+            t = r.stringByReplacingMatches(in: t, range: NSRange(t.startIndex..., in: t), withTemplate: "$1 ")
+        }
+        for (word, upper) in [("大寫", true), ("小寫", false)] where t.contains(word) {
+            guard let r = try? NSRegularExpression(pattern: word + "\\s?的?\\s?([A-Za-z])(?![A-Za-z])") else { continue }
+            while let m = r.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
+                  let whole = Range(m.range, in: t), let one = Range(m.range(at: 1), in: t) {
+                t.replaceSubrange(whole, with: upper ? t[one].uppercased() : t[one].lowercased())
+            }
+        }
+        return t
+    }
+
     /// 一句話：數學的那幾段換成 $…$
-    static func convert(_ text: String) -> String {
-        guard !text.contains("$") else { return text }       // 已經有數學式就不動
+    static func convert(_ raw: String) -> String {
+        guard !raw.contains("$") else { return raw }         // 已經有數學式就不動
+        let text = prepare(raw)
         let chars = Array(text)
         let pieces = lex(chars)
         var result = ""
@@ -168,14 +211,14 @@ enum SpokenMath {
 
     private static func isLeadJunk(_ t: Tok) -> Bool {
         switch t {
-        case .op, .div, .over, .pow, .ofWord, .powWord, .sub, .from, .to, .wrt, .diff, .space: return true
+        case .op, .div, .over, .pow, .ofWord, .powWord, .sub, .from, .to, .wrt, .diff, .space, .mark, .caret, .close: return true
         default: return false
         }
     }
 
     private static func isTailJunk(_ t: Tok) -> Bool {
         switch t {
-        case .op, .div, .over, .ofWord, .sub, .from, .to, .wrt, .pre, .integral, .space: return true
+        case .op, .div, .over, .ofWord, .sub, .from, .to, .wrt, .pre, .integral, .space, .partial, .caret, .open: return true
         default: return false
         }
     }
@@ -189,7 +232,7 @@ enum SpokenMath {
         let strong = toks.contains { t in
             if case .operand(_, let st) = t { return st }
             if case .num(_, let ascii) = t { return ascii }
-            return false
+            return t == .pre("\\sqrt")                     // 「根號二」本身就是數學
         }
         let operation = toks.contains { t in
             switch t {
@@ -212,7 +255,7 @@ enum SpokenMath {
 
         mutating func expr() -> String? {
             guard var s = term() else { return nil }
-            while case .op(let o)? = peek, o == "=" || o == "+" || o == "-" {
+            while case .op(let o)? = peek, o != "\\times", o != "\\cdot" {
                 p += 1
                 guard let t = term() else { return nil }
                 s += " \(o) " + t
@@ -253,6 +296,19 @@ enum SpokenMath {
             return parts.isEmpty ? nil : parts.joined(separator: " ")
         }
 
+        /// e 的…：一直收到 d x、運算符號或結尾
+        mutating func exponent() -> String? {
+            var parts: [String] = []
+            while let t = peek {
+                if case .operand(let v, _) = t, v.hasPrefix("d"), v.count == 2 || (v == "d" && p + 1 < toks.count) { break }
+                if case .op = t { break }
+                if case .div = t { break }
+                guard let f = factor() else { break }
+                parts.append(f)
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: " ")
+        }
+
         static func sup(_ base: String, _ e: String) -> String {
             base.contains("^") ? "{\(base)}^{\(e)}" : "\(base)^{\(e)}"
         }
@@ -263,13 +319,31 @@ enum SpokenMath {
             switch t {
             case .pre(let c):
                 p += 1
+                var head = c
+                if c != "-", c != "\\sqrt", c != "\\vec", case .pow(let e)? = peek {   // sin 平方 θ
+                    p += 1
+                    head += "^{\(e)}"
+                }
                 guard let f = factor() else { return nil }
-                switch c {
+                switch head {
                 case "-": return "-" + f
                 case "\\sqrt": return "\\sqrt{\(f)}"
                 case "\\vec": return "\\vec{\(f)}"
-                default: return "\(c) \(f)"
+                default: return "\(head) \(f)"
                 }
+            case .partial:                                  // 偏 f 偏 x
+                p += 1
+                guard case .operand(let top, _)? = peek else { return nil }
+                p += 1
+                if peek == .div { p += 1 }
+                guard peek == .partial, p + 1 < toks.count, case .operand(let bottom, _) = toks[p + 1] else { return nil }
+                p += 2
+                return "\\frac{\\partial \(top)}{\\partial \(bottom)}"
+            case .open:
+                p += 1
+                guard let e = expr(), peek == .close else { return nil }
+                p += 1
+                base = "(\(e))"
             case .integral:
                 p += 1
                 var s = "\\int"
@@ -299,6 +373,30 @@ enum SpokenMath {
                 case .pow(let e):
                     p += 1
                     base = Self.sup(base, e)
+                case .mark(let m):
+                    p += 1
+                    base = m.hasPrefix("\\") ? "\(m){\(base)}" : base + m
+                case .caret:
+                    p += 1
+                    if peek == .open {
+                        p += 1
+                        guard let e = expr(), peek == .close else { return nil }
+                        p += 1
+                        base = Self.sup(base, e)
+                    } else if case .num(let d, _)? = peek {
+                        p += 1
+                        base = Self.sup(base, d)
+                    } else if case .operand(let v, _)? = peek {
+                        p += 1
+                        base = Self.sup(base, v)
+                    } else { return nil }
+                    if peek == .powWord { p += 1 }              // e^(iπ)次方：多寫的
+                case .open where base.count <= 2 || base.hasPrefix("\\"):   // f(x)
+                    let save = p
+                    p += 1
+                    guard let e = expr(), peek == .close else { p = save; return base }
+                    p += 1
+                    base += "(\(e))"
                 case .sub:
                     p += 1
                     guard let f = factor() else { return nil }
@@ -311,8 +409,14 @@ enum SpokenMath {
                         base = Self.sup(base, e)
                         continue
                     }
+                    let inside = p
                     if let e = expr(), peek == .powWord {       // e 的 i k x 次方
                         p += 1
+                        base = Self.sup(base, e)
+                        continue
+                    }
+                    p = inside
+                    if base == "e", let e = exponent() {        // e 的負 x 平方 d x（沒說「次方」）
                         base = Self.sup(base, e)
                         continue
                     }
@@ -358,5 +462,16 @@ enum SpokenMath {
         "電場的方向向外",
         "x 的值要先求",
         "Lagrangian 等於 T 減 V",
+        "sin平方θ加cos平方θ等於1",
+        "積分從零到無限大，e的負x平方dx",
+        "Δx乘以Δp大於等於二分之h bar",
+        "x dot等於p除以m",
+        "偏f偏x等於零",
+        "f(x)等於x三次方減2x",
+        "根號二分之一",
+        "e^(iπ)次方加一等於零",
+        "大寫 E 等於大寫 V 加小寫 v",
+        "這個偏差不大",
+        "他叉腰站在那邊",
     ]
 }

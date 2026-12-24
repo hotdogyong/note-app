@@ -1,0 +1,46 @@
+# 語音用的內建常用詞（v12.17.70）。App 裡看不到、也不能改；使用者自己的詞庫是 voice_terms.txt。
+# 用途：聽成同音字時改回來、挑「聽起來很像」的詞再聽一次。每一句只會挑用得到的幾個給模型，多放沒關係。
+# 寫法照使用者筆記裡的譯名（哈密頓量、么正、帕松、史托克斯、摺積、座標、位能、能階）。用「、」隔開。
+#
+# ── 力學
+牛頓第二定律、牛頓運動定律、慣性座標系、非慣性座標系、保守力、動能、位能、總能量、角動量守恆、動量守恆、能量守恆、力矩、轉動慣量、質心、約化質量
+中心力、有效位能、離心率、克卜勒定律、單擺、複擺、雙擺、耦合擺、阻尼係數、欠阻尼、過阻尼、臨界阻尼、品質因子、虛功原理、達朗貝爾原理
+最小作用量原理、拘束條件、廣義動量、廣義力、正則動量、正則變換、循環座標、生成函數、帕松括號、相空間、劉維爾定理、尤拉角、尤拉方程、主軸、進動、章動
+小角度近似、平衡點、穩定平衡、簡正座標、簡正頻率、波速、駐波、行進波、色散關係、群速度、相速度、旋轉對稱性、平移對稱性、對稱性、角速度、角加速度、向心力、質點
+# ── 電磁
+庫侖定律、電荷密度、電流密度、電通量、高斯面、點電荷、電荷分布、導體、絕緣體、電容、電容器、電感、自感、互感、電阻、歐姆定律、介電常數、磁導率、極化率、磁化率
+束縛電流、自由電流、磁向量位、純量位、磁通量、渦電流、連續方程、邊界值問題、唯一性定理、單極、四極、輻射場、近場、遠場、拉莫公式、推遲時間、平面波、球面波
+線偏振、圓偏振、橢圓偏振、反射係數、透射係數、消逝波、截止頻率、傳輸線、阻抗匹配、電磁感應、電動勢、電場線、磁場線、磁偶極矩、比歐沙伐定律、馬克士威方程組、積分形式、微分形式
+# ── 量子
+機率、機率流、機率振幅、佔據機率、能階、能階分裂、能量本徵態、束縛態、散射態、穿隧機率、穿隧效應、簡併、簡併度、簡併微擾、非簡併微擾、簡併子空間、微擾、一階微擾、二階微擾、微擾項、能量修正
+費米黃金律、絕熱近似、幾何相位、變分原理、自旋軌道耦合、精細結構、超精細結構、塞曼效應、史塔克效應、角動量耦合、總角動量、角動量算符、包立矩陣、數算符、相干態
+主量子數、角量子數、磁量子數、徑向方程、徑向波函數、徑向、疊加態、疊加原理、量子態、純態、混合態、糾纏、貝爾不等式、宇稱、宇稱算符、選擇規則、躍遷、波恩近似、部分波、散射振幅
+雙位能井、有限深方位能井、無限深位能井、方位能井、克羅尼克潘尼模型、布洛赫定理、動量空間、位置空間、動量算符、位置算符、哈密頓算符、厄米算符、投影算符、單位算符、完備集、基態能量、古典力學、量子力學、波包、不確定性、共同本徵態、對易關係、么正變換
+# ── 熱力、統計
+熱力學第一定律、熱力學第二定律、理想氣體、等溫過程、絕熱過程、等溫膨脹、絕熱膨脹、卡諾循環、熱機效率、內能、比熱、潛熱、相變、馬克士威關係、微觀態、巨觀態、微正則系綜、正則系綜、巨正則系綜、系綜
+能量均分定理、狀態密度、費米能階、費米面、費米海、玻色愛因斯坦凝聚、玻色愛因斯坦統計、費米狄拉克統計、德拜模型、愛因斯坦模型、絕對零度、熱平衡、能量密度、低溫極限、高溫極限
+# ── 固態
+布拉維晶格、倒晶格、倒晶格向量、布里淵區、有效質量、導帶、價帶、半導體、本徵半導體、摻雜、電洞、能帶理論、能帶結構、緊束縛近似、近自由電子、聲學支、光學支、晶格常數、布拉格定律、結構因子
+體心立方、六方最密堆積、電子氣、德魯德模型、霍爾效應、超導、邁斯納效應、單位晶胞、週期性位能、原子軌域
+# ── 光學、近代、相對論
+干涉、繞射、雙狹縫、光柵、薄膜干涉、相干長度、費馬原理、司乃耳定律、臨界角、時間膨脹、長度收縮、同時性、靜止質量、質能等價、勞侖茲因子、四動量、協變、反變、光子、物質波
+# ── 向量分析、線性代數
+向量場、純量場、散度定理、旋度定理、史托克斯定理、格林函數、保守場、參數化、曲面積分、曲線座標、圓柱座標、單位向量、法向量、切向量、外積、張量、反對稱、線性算子、線性組合、行向量、列向量、增廣矩陣
+列運算、列梯形式、主元、核空間、像空間、秩零化度定理、基底變換、轉移矩陣、特徵方程、特徵空間、代數重數、幾何重數、可對角化、正交矩陣、正交投影、正規矩陣、譜定理、半正定、伴隨矩陣、餘因子、分塊矩陣、冪零矩陣、最小多項式、上三角矩陣、單位矩陣、共軛轉置
+# ── 微分方程、複變、傅立葉
+一階微分方程、二階微分方程、線性微分方程、變數分離、分離變數、可分離變數、伯努利方程、初值問題、初始條件、指標方程、遞迴關係、收斂半徑、正交函數、權函數、史特姆劉維爾、特徵函數展開、熱傳導方程、擴散方程、亥姆霍茲方程
+傅立葉係數、傅立葉餘弦級數、傅立葉正弦級數、帕塞瓦定理、摺積、複函數、複變、複數平面、奇點、可去奇點、本質奇點、孤立奇點、分支點、分支切割、黎曼曲面、輪廓積分、圍線積分、柯西積分公式、柯西積分定理、若爾當引理、主值積分、實數積分、調和函數
+泰勒級數、不連續點、平均值、乘積法則、積分常數、常係數、齊次方程、齊次線性微分方程、非齊次方程
+#
+# ── 英文術語
+eigenfunction、eigenbasis、normal mode、Fermi level、Fermi energy、Fermi surface、band gap、band structure、conduction band、valence band、density matrix、density of states、free energy、Gibbs free energy、residue theorem
+Fourier transform、Fourier series、Laplace transform、phase factor、wave packet、group velocity、phase velocity、Stokes theorem、divergence theorem、Gauss law、Ampere law、Faraday law、Green function、dipole moment、magnetic moment、quadrupole
+degenerate、degeneracy、degenerate perturbation、perturbation theory、time-dependent、time-independent、chain rule、product rule、Hermitian、unitary、Clebsch-Gordan、Sturm-Liouville、separation of variables、orthogonal、orthonormal
+ground state、excited state、bound state、scattering state、tunneling、reflection、transmission、reflection coefficient、transmission coefficient、Bloch theorem、Brillouin zone、reciprocal lattice、phonon、photon、fermion、boson
+Lagrange multiplier、Jacobian、determinant、transpose、inverse、null space、column space、row space、Gram-Schmidt、Taylor expansion、convolution、delta function、step function、boundary value problem、initial condition、steady state
+Poynting vector、displacement current、vector potential、scalar potential、Coulomb gauge、Lorenz gauge、retarded potential、polarization、magnetization、susceptibility、permittivity、permeability、skin depth、waveguide、dispersion、interference、diffraction
+canonical momentum、Poisson bracket、phase space、effective potential、moment of inertia、inertia tensor、Euler-Lagrange equation、Hamilton-Jacobi、damping、resonance、canonical ensemble、microcanonical ensemble、grand canonical ensemble
+Maxwell-Boltzmann、Fermi-Dirac、Bose-Einstein、chemical potential、blackbody radiation、spherical harmonics、total angular momentum、orbital angular momentum、spin-orbit coupling、fine structure、Zeeman effect、Stark effect、WKB approximation、variational principle
+Born approximation、scattering amplitude、cross section、Cauchy-Riemann、Laurent series、contour integral、branch cut、singularity、homogeneous、particular solution、integrating factor、Wronskian、Frobenius、Legendre polynomial、Bessel function、Hermite polynomial
+linear combination、linearly independent、diagonalize、diagonalization、similarity transformation、positive definite、quadratic form、Cayley-Hamilton、Jordan form、characteristic equation、singlet、triplet、superposition、expectation value、uncertainty principle
+approximation、coefficient、conservation、symmetry、equilibrium、oscillation、differential equation、Schrodinger equation、Maxwell equations、Lagrangian mechanics、Hamiltonian mechanics、quantum mechanics、statistical mechanics、classical mechanics、electrodynamics

@@ -171,6 +171,7 @@ final class VoiceModels: ObservableObject {
                 chosen = id                                               // 剛下載的就是要用的
                 VoiceGuard.reset()
                 Self.tell("語音模型下載好了，按麥克風就會用新的")
+                warmUp(s)
             } catch {
                 try? FileManager.default.removeItem(at: part)
                 phase[id] = Phase.none
@@ -178,6 +179,20 @@ final class VoiceModels: ObservableObject {
                 problem[id] = why
                 Self.tell("語音模型：" + why)
             }
+        }
+    }
+
+    /// 下載完先載入一次：第一次要現場編譯顯示卡的程式（十幾秒，之後系統會記住），先做掉，第一次按麥克風才不用等
+    private func warmUp(_ s: VoiceModelSpec) {
+        guard let mode = VoiceGuard.mode, UIApplication.shared.applicationState == .active, !VoiceInput.shared.running else { return }
+        Task {
+            VoiceEngine.shared.resume()
+            VoiceGuard.begin(mode)
+            let t0 = Date()
+            let backend = try? await VoiceEngine.shared.load(Self.location(s).path, cpu: mode == .cpu)
+            VoiceGuard.ended()
+            VoiceLog.note("下載完先載入一次：\(backend ?? "失敗")，\(String(format: "%.1f", Date().timeIntervalSince(t0))) 秒")
+            if !VoiceInput.shared.running { VoiceEngine.shared.release(after: 120) }
         }
     }
 

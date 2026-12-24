@@ -230,10 +230,7 @@ final class VoiceInput {
             }
         })
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                VoiceGuard.ended()                                  // 在背景被系統關掉很平常，不算模型的錯
-                if VoiceInput.shared.running { VoiceInput.shared.onInterrupted?() }
-            }
+            MainActor.assumeIsolated { if VoiceInput.shared.running { VoiceInput.shared.onInterrupted?() } }
         })
         // 退到背景就不能用顯示卡：先停，回來再從那一句重新聽
         observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in

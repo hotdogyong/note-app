@@ -2773,6 +2773,7 @@ actor DecodeGate {
 @MainActor
 enum MemoryTrim {
     static func enteredBackground() {
+        VoiceGuard.ended()                             // 在背景被系統關掉很平常，不算語音模型的錯（v12.17.70）
         Store.finishSavesInBackground()                // v12.17.69：不讓主執行緒等（筆跡多的白板要好幾秒），跟系統要時間在背景寫完
         warned()
         NotificationCenter.default.post(name: trimmed, object: nil)

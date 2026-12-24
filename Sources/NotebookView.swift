@@ -1468,7 +1468,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         // 筆記本關掉：放在最上層的影片視窗也一起關（v12.17.22）
         if window == nil, let panel = videoPanel, panel.superview !== self { panel.close() }
-        if window == nil { htmlPanel?.close() }
+        if window == nil { htmlPanel?.close(); closeVoice() }
     }
 
     func refocus() {
@@ -2576,6 +2576,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
     private var voiceMode: VoiceMode?
     private var voiceLastBox: UUID?                    // 一句一個方塊：上一句的方塊
+    private var voiceStopping = false                  // 按了完成，還在聽最後一句
     private var voiceTyped: (box: UUID, end: Int)?     // 打進方塊：剛剛那一句打到哪裡（下一句前面補逗號）
     private lazy var voiceBar = VoiceBar(onDone: { [weak self] in self?.stopVoice() },
                                          onWords: { VoiceWordsSheet.present() })
@@ -2617,6 +2618,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         voice.onError = { [weak self] text in
             guard let self = self else { return }
             self.voiceMode = nil
+            self.voiceStopping = false
             self.voiceBar.removeFromSuperview()
             self.textBar.setVoice(false)
             self.showMessage("mic.slash", text)
@@ -2659,10 +2661,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     func stopVoice() {
         guard voiceMode != nil else { return }
-        voiceBar.show(status: "整理最後一句…")
+        if voiceStopping { VoiceInput.shared.hurry(); return }        // 又按了一次：不等模型了
+        voiceStopping = true
+        voiceBar.show(status: "整理最後一句…（再按一次「完成」就不等）")
         Task { [weak self] in
             await VoiceInput.shared.stop()
             guard let self = self else { return }
+            self.voiceStopping = false
             // 打進方塊的：已經不在選取中、又沒講到字的空方塊，收掉（跟平常一樣）
             if case .box(let id, let pageID) = self.voiceMode, self.activeText?.box.id != id {
                 var texts = self.model.texts(of: pageID)
@@ -2678,6 +2683,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.voiceBar.removeFromSuperview()
             self.textBar.setVoice(false)
         }
+    }
+
+    /// 筆記本關掉、換分頁：麥克風馬上關（v12.17.70；以前會一直聽下去）
+    func closeVoice() {
+        guard voiceMode != nil else { return }
+        VoiceInput.shared.abandon()
+        voiceMode = nil
+        voiceStopping = false
+        voiceBar.removeFromSuperview()
+        textBar.setVoice(false)
     }
 
     private func layoutVoiceBar() {

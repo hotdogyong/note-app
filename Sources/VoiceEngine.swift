@@ -168,8 +168,14 @@ final class VoiceEngine: @unchecked Sendable {
         let m = try Model(path: path, options: ModelOptions(backend: cpu ? .cpuAccel : .auto))
         let s = try m.session()
         s.setCancellationToken(token)
-        _ = try s.run([Float](repeating: 0, count: 16000))
-        model = m; session = s; loaded = key
+        model = m; session = s
+        do {
+            _ = try run([Float](repeating: 0, count: 16000), [])
+        } catch {
+            close()
+            throw error
+        }
+        loaded = key
         let name = m.backend
         state.withLock { $0.backend = name; $0.last = Date() }
         return name

@@ -144,6 +144,7 @@ struct ContentView: View {
         .onAppear {
             RemoteAccess.shared.boot(library: library)  // 讓 Mac 上的 Claude 連進來（v12.17.0；打開過才會開服務）
             PerfLog.start()                            // 卡頓紀錄（v12.17.48；Claude 用 GET /perf 讀）
+            VoiceModels.wakeIfBusy()                   // 語音模型在背景下載的話，接回來（v12.17.70）
             SelfTest.run(library)                      // 自動測試的場景（v12.9.9）；平常不會做任何事
             checkSpace()
         }

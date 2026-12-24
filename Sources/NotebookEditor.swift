@@ -2235,6 +2235,7 @@ struct NotebookEditorView: View {
                 if !embedded, library.openNotebook?.id == model.meta.id { model.documentView?.saveLeaveCover() }
             }
             .onDisappear {
+                model.documentView?.closeVoice()
                 model.documentView?.flushAll()
                 if !embedded { penBox.leaveNotebook(model.meta.id) }
                 if model.meta.deletedAt == nil { library.touchNotebook(model.meta.id) }

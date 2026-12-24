@@ -117,6 +117,17 @@ final class VoiceInput {
         cleanUp()
     }
 
+    /// 不等了（再按一次「完成」）：還沒聽完的，用即時字頂著
+    func hurry() { VoiceEngine.shared.cancel() }
+
+    /// 筆記本關掉了：麥克風馬上關（v12.17.70；以前會一直開著）
+    func abandon() {
+        (onPartial, onFinal, onStatus, onError, onInterrupted) = (nil, nil, nil, nil, nil)
+        guard running else { return }
+        hurry()
+        Task { await stop() }
+    }
+
     private func cleanUp() {
         analyzer = nil
         resultsTask = nil
@@ -252,6 +263,8 @@ final class VoiceInput {
                 let said = pick.terms(in: text)
                 recent = Array((said + recent.filter { !said.contains($0) }).prefix(8))
             } catch VoiceEngineError.stopped {
+                let rest = preview(upTo: nil)
+                if !rest.isEmpty { onFinal?(rest) }
                 break
             } catch {
                 VoiceLog.note("這一句聽不出來：\(error.localizedDescription)")
@@ -274,6 +287,8 @@ final class VoiceInput {
         analyzer = nil
         feed?.finish()
         feed = nil
+        let heard = preview(upTo: nil)                              // 載入中講的：用即時字
+        if !heard.isEmpty { onFinal?(heard) }
         guard running else { return }
         onStatus?("新模型載入失敗，改用內建的辨識")
         if await startAnalyzer() { return }
@@ -291,9 +306,13 @@ final class VoiceInput {
             let analyzer = SpeechAnalyzer(modules: [transcriber])
             let (stream, builder) = AsyncStream<AnalyzerInput>.makeStream()
             try await analyzer.start(inputSequence: stream)
-            guard running, self.feed === feed else { builder.finish(); await analyzer.cancelAndFinishNow(); return }
+            guard running, self.feed === feed, let converter = feed.previewConverter(to: format) else {
+                builder.finish()
+                await analyzer.cancelAndFinishNow()
+                return
+            }
             self.analyzer = analyzer
-            feed.attach(TapBox(converter: feed.previewConverter(to: format), format: format, builder: builder, request: nil))
+            feed.attach(TapBox(converter: converter, format: format, builder: builder, request: nil))
             for try await r in transcriber.results {
                 let s = Self.hant.convert(String(r.text.characters))
                 if r.isFinal { fixed += s; live = "" } else { live = s }

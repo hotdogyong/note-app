@@ -62,6 +62,11 @@ final class VoiceModels: ObservableObject {
         }
     }
 
+    /// App 打開時：上次還沒下載完的要早點接回來，才收得到結果
+    static func wakeIfBusy() {
+        if !(UserDefaults.standard.stringArray(forKey: busyKey) ?? []).isEmpty { _ = shared }
+    }
+
     /// 自動測試的截圖：一個下載到一半、一個用著
     func fakeForScreenshot() {
         phase = ["large": .downloading(0.43), "small": .ready]

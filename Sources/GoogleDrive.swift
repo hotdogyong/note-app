@@ -68,7 +68,7 @@ final class GoogleDrive: ObservableObject {
     static let shared = GoogleDrive()
 
     /// Google 發給這個 App 的編號（用戶端 ID）；空的話設定裡會多一個貼編號的欄位
-    nonisolated static let builtInClientID = ""
+    nonisolated static let builtInClientID = "733788844239-j0dfh25alk87o0v4hqp6jaoeuclbh9se.apps.googleusercontent.com"
     nonisolated static let scope = "https://www.googleapis.com/auth/drive.file"
     nonisolated static let folderName = "筆記軟體備份"
     nonisolated static let sessionID = "com.yuan.noteapp.drive-upload"

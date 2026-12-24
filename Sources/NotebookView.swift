@@ -2608,6 +2608,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let voice = VoiceInput.shared
         VoiceModels.shared.askIfNeeded()                    // 還沒下載新的語音模型：問一次（v12.17.70）
         (voice.near, voice.book) = voiceContext(mode)
+        if case .notes = mode { voice.pause = 0.95 } else { voice.pause = 0.75 }
         voice.onInterrupted = { [weak self] in
             self?.stopVoice()
             self?.showMessage("mic.slash", "語音輸入停下來了（離開 App，或麥克風被別的東西用走）")

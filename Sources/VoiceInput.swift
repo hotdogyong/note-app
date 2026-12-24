@@ -27,6 +27,8 @@ final class VoiceInput {
     /// 開始之前給：附近寫過的字、整本寫過的字。拿來挑「可能會講到的術語」，不會送出 iPad
     var near = ""
     var book = ""
+    /// 停多久算講完一句（秒）：一句一個方塊的時候長一點，想一下再接著講才不會被切成兩個方塊
+    var pause = 0.75
 
     private(set) var running = false
     private(set) var engineName = ""
@@ -165,8 +167,9 @@ final class VoiceInput {
     /// 麥克風馬上開，模型在背景載入：載入中講的話先留著，載好再聽
     private func startModel(_ path: String, _ mode: VoiceGuard.Mode) async -> Bool {
         guard let vad = Bundle.main.path(forResource: "silero-vad", ofType: "gguf") else { return false }
+        let pause = self.pause
         let made = try? await Task.detached(priority: .userInitiated) {
-            VoiceFeed(try VoiceSplitter(modelPath: vad),
+            VoiceFeed(try VoiceSplitter(modelPath: vad, pause: pause),
                       onSpeaking: { on in Task { @MainActor in VoiceInput.shared.speaking(on) } },
                       onCut: { Task { @MainActor in VoiceInput.shared.cut() } })
         }.value

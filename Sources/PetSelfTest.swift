@@ -591,8 +591,8 @@ enum PetSelfTest {
             await wait(2)
             var out: [String] = []
             let size = CGSize(width: 180, height: 230)
-            func on(_ id: UUID, folder isFolder: Bool) -> ReorderDropDelegate { ReorderDropDelegate(target: id, folderID: nil, library: library, isFolder: isFolder, size: size) }
-            func order() -> [UUID] { library.items(in: nil).map(\.id) }
+            @MainActor func on(_ id: UUID, folder isFolder: Bool) -> ReorderDropDelegate { ReorderDropDelegate(target: id, folderID: nil, library: library, isFolder: isFolder, size: size) }
+            @MainActor func order() -> [UUID] { library.items(in: nil).map(\.id) }
             // 1. 資料夾拖進資料夾：從邊緣慢慢進去，資料夾不可以跑掉
             HomeDrag.shared.lift(other)
             let before = order()

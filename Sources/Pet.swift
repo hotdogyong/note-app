@@ -142,6 +142,8 @@ final class PetCenter: ObservableObject {
     @Published var journal: [String: PetDayNote] = [:]
     var friendSheet: PetSheet?
     var waitingGift: PetTreasure?
+    /// 正在帶回來的路上：半路被打斷（開始寫字）就等一下再帶一次
+    var coming: PetTreasure?
     var nextTalk = PetCenter.now() + 40
     var chatting = false
     var hideTurn = 0
@@ -318,7 +320,10 @@ final class PetCenter: ObservableObject {
     private var sideWidth: CGFloat { library?.logbookOpen == true && library?.openNotebook == nil ? LogbookPanel.width : 0 }
 
     /// 首頁的日誌面板打開、收起來
-    func roomChanged() { host?.setInset(sideWidth) }
+    func roomChanged() {
+        if host?.hiding != nil || counting { stopHiding() }
+        host?.setInset(sideWidth)
+    }
 
     // MARK: 換一隻、加一隻
 
@@ -467,6 +472,10 @@ final class PetCenter: ObservableObject {
         if study.focusing {                                    // 番茄鐘：安靜陪著念，不走動、不說話
             stay(place == "note" && now - Self.penAt < 5 ? .running : .review)
             return
+        }
+        if let gift = coming, !host.isTalking {
+            coming = nil
+            waitingGift = gift
         }
         if let gift = waitingGift, !host.isTalking, now - max(Self.penAt, Self.readAt) > 4 {
             waitingGift = nil

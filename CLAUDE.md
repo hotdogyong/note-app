@@ -75,7 +75,7 @@
 - 現有場景（挑相關的放進 scenes.txt）：board、notebook、home、pinhome、logbook、notetools、textsel、cardtitle、pagepos、undoink、clip、winsplit、winfull、pills、tidytree、textzone、importdoc、subboard、linkedit、texttidy、textlinks、textstyle、markdown、cards、outline、pdfoutline、boardimage、manypens、frame、tiles、tilestore、tiledboard、collapsed、strokesN（例如 strokes66000）；v12.17.69 加的：inkheavy（8000 筆，選幾百筆移動、複製、刪除、上一步）、pageflip（120 頁快速翻頁）、pdfink（PDF 頁螢光筆分層）、filesafe（檔案壞掉、存不進去）、zoom300、cardperf（卡片封面）、boardimage（一次放 14 張大照片）。
 - `googleset`（設定裡備份那一段）、`googlefull`（雲端空間不夠的提示，v12.17.72）、`googlelogin`（真的按登入，看跳出什麼；v12.17.70）。
 - 語音（v12.17.70）：`voicefile`（`ci/voice/*.flac` 餵進去走完整段流程；workflow 會先下載小模型，要手動分批跑：`-f scenes="board voicefile"`）、`voicemodel`（設定裡的模型）、`voiceask`（第一次按麥克風的詢問）、`voicewords`（語音詞庫的畫面）、`voicemath`、`voicepolish`、`voice`。模擬器會跳麥克風權限的詢問、擋住後面的場景，所以測試一律不要真的開麥克風。
-- 寵物（v12.17.71）：`pet`（首頁：站的位置、點得到後面、走路、泡泡）、`petnote`（筆記本：寫到旁邊跑開、走回來、拿一頁複習）、`petpage`（設定頁）、`petnet`（真的從 petdex 下載那幾隻，只印文字）。番茄鐘（v12.17.73）：`petclock`（整輪：暫停、多 5 分鐘、念完、休息、目標、變熟）、`petclocknote`（筆記本裡）、`petlog`／`petmood`（日誌的讀書時間、心情）、`petplay`（丟球、餵點心、猜拳）、`petstudy`（設定頁）、`petmusic`（選歌單的畫面；真的放音樂只能實機測，模擬器沒有音樂資料庫）；時間用 `StudyCenter.testSkip` 往後撥，不用真的等。**截圖分支是公開的，畫面上只能用 `PetSelfTest.ghost` 畫的小幽靈，不可以出現 petdex 的圖。**
+- 寵物（v12.17.71）：`pet`（首頁：站的位置、點得到後面、走路、泡泡）、`petnote`（筆記本：寫到旁邊跑開、走回來、拿一頁複習）、`petpage`（設定頁）、`petnet`（真的從 petdex 下載那幾隻，只印文字）。番茄鐘（v12.17.73）：`petclock`（整輪：暫停、多 5 分鐘、念完、休息、目標、變熟）、`petclocknote`（筆記本裡）、`petlog`／`petmood`（日誌的讀書時間、心情）、`petplay`（丟球、餵點心、猜拳）、`petstudy`（設定頁）、`petmusic`（選歌單的畫面；真的放音樂只能實機測，模擬器沒有音樂資料庫）；v12.17.74：`petduo`（兩隻、丟球折返換幾次動作、對話）、`petgift`、`petxmas`、`pethide`、`petlaser`、`petwear`、`petbag`、`petphoto`、`petchat`、`petdiary`、`petdrag`（首頁拖曳的判斷，叫同一套程式，真的手指只能實機測）、`pettuck`（筆盒縮到角落）；時間用 `StudyCenter.testSkip` 往後撥，不用真的等。**截圖分支是公開的，畫面上只能用 `PetSelfTest.ghost` 畫的小幽靈，不可以出現 petdex 的圖。**
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
 ### 4.5 做完一版
@@ -123,6 +123,8 @@
 | `VoiceModels.swift` | 語音模型的下載（背景、可接著下載、核對 SHA-256）、設定畫面、`VoiceGuard`（載入時閃退過就換保守的方式） |
 | `VoiceWordsPage.swift` | 語音詞庫的畫面（v12.17.71）：一個一個的小標籤，加、改、刪、復原；資料在 `VoiceWords`（VoiceInput.swift），存檔還是一行一個 |
 | `Pet.swift`、`PetSheet.swift`、`PetView.swift`、`PetPage.swift`、`PetTalk.swift`（台詞）、`PetPlay.swift`（球、點心） | 寵物（v12.17.71）：要做的事、動作圖和 petdex 下載（不用 UIKit，可在 Mac 上單獨編譯測試）、畫面上的那一隻和泡泡、設定頁；測試在 `PetSelfTest.swift` |
+| `PetFun.swift`（只用 Foundation）、`PetLife.swift`、`PetWear.swift`、`PetPages.swift` | v12.17.74：台詞／對話／圖鑑／節日／日記的內容和規則、PetCenter 的後半（兩隻、出門、躲貓貓、雷射筆）、戴東西（每一格的頭頂由 `PetSheet.tops` 自己找）、日記卡／圖鑑／戴東西／合照／聊天的畫面 |
+| `HomeDrag.swift` | 首頁長按拖曳（v12.17.74 重寫）：停一下才讓開、資料夾中間馬上亮、狀態不放 LibraryModel |
 | `StudyLog.swift`、`StudyCenter.swift`、`StudyPage.swift` | 番茄鐘、讀書時間、心情（v12.17.73）：資料和算時間（只用 Foundation，可在 Mac 上測）、計時和通知和存檔、設定頁和日誌裡「這一天」那一塊 |
 | `StudyMusic.swift` | 番茄鐘放 Apple Music 歌單（v12.17.73）：叫系統的「音樂」App 放（`systemMusicPlayer`），不用登入、不用開發者帳號的 MusicKit；只看得到已加進資料庫的歌單；App 不在前景時停不了音樂 |
 | `VoicePolish.swift`、`SpokenMath.swift` | 改口、贅字的規則、需要時才叫 Apple 智慧；口述數學式轉 LaTeX |
@@ -162,9 +164,19 @@
 - 換麥克風（接耳機）時 `AVAudioEngine` 要整個換新的，不然會拿舊麥克風的格式去裝、直接當掉；而且不可以在 `AVAudioEngineConfigurationChange` 的通知裡面直接拆掉它（官方說會卡死），要換一拍。
 - 語音的詞庫不可以整份給模型：275～300 個詞一次給，一句慢十倍、一般的句子變差；每句只挑用得到的（`VoicePick`）。
 - 這台 Mac 不能編整個 App，但只用 Foundation 的檔案（VoiceText、SpokenMath…）可以用 `swiftc` 編來測；直接編會報 `redefinition of module 'SwiftBridging'`，要用 `-vfsoverlay` 把重複的那個 modulemap 蓋成空的。
+- 首頁拖曳：碰到就換位置會讓資料夾一直從手指底下跑掉（看起來在閃）；一定要停一下才讓開，而且拖曳的狀態不可以放在 `LibraryModel` 的 `@Published`（每變一次整個首頁、側邊欄重畫）。
+- 寵物追會動的東西：目標、站哪一邊在出發時就決定，不要每一格重算方向（球快停時會左右來回換動作，看起來跳針）。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
 ## 7. 目前狀態（2026-12-25）
+
+- **v12.17.74 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.74.ipa`**（使用者：寵物提議「1 3 4 其他可以做的全採納」；丟球折返跳針；拿掉 My Logbook；首頁拖曳不順、資料夾放進資料夾一直閃；筆盒三條線點下去縮到最近的角落）：
+  - 寵物：兩隻一起出來（設定頁選；筆記本裡預設一隻；輝夜＋彩葉有專屬對話）、離開 40 分鐘以上帶東西回來（42 種，一天最多 3 次，念越久越容易稀有）、圖鑑、每天的日記（晚上 8 點後，日誌「這一天」下面；前幾天沒寫的會補）、節日和考試前後的招呼（含農曆）、雷射筆（這時 Pencil 是光點，15 秒沒動自己結束）、躲貓貓（躲在首頁封面後面，55 秒找不到自己出來）、戴東西（14 種，照熟度解鎖，可以調大小位置）、合照（只要加入照片的權限）、聊天（Apple 智慧，每句開新的 session）。
+  - 丟球：一丟出去就先算好整段路，牠們直接跑到會停的地方；撿到停一下再轉身。
+  - 首頁拖曳重寫（`HomeDrag.swift`）；「回到上一層」改成浮在上面，不會把整頁往下推；空的資料夾也放得進去。
+  - 筆盒：點三條線＝縮成最近角落的圓鈕（`PenBoxModel.tuck`，以前是收成原地的三條線），點圓鈕回到原本那一邊；縮在左下角、右下角時百分比和位置預覽會讓開。
+  - 使用者沒選、不要再提：考你一題。
+  - 實機要測：首頁拖曳（資料夾放進資料夾、停久打開、換位置、放到最後）、丟球折返、兩隻會不會擋、雷射筆用 Pencil、躲貓貓、戴的東西準不準（6 隻真的圖）、存照片、Apple 智慧聊天的繁中。
 
 - **v12.17.73 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.73.ipa`**（使用者：番茄鐘跟寵物一起、可以自由調；行事曆多幾種模式；每天目標、寵物變熟「可以」；「有 apple music」；「寵物還能多弄一些功能嗎 好玩欸」）：
   - 番茄鐘（`StudyLog.swift`、`StudyCenter.swift`）：點寵物 →「番茄鐘」選模式（預設 25／5、50／10，可改、可加到 4 種）。倒數在寵物腳邊（`PetClock`：環＋分鐘，最後一分鐘跳秒），點倒數可以暫停、多 5 分鐘、結束；念完自動進休息，休息完由寵物叫、等他按才開始下一輪（`autoNext` 可改）。只記「幾點結束」，切出去、App 被關掉都接得上；人在別的 App 用本機通知。念書時寵物不說話、不走動。

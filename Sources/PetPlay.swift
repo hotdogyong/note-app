@@ -61,6 +61,8 @@ final class PetToyBox: NSObject {
     private var path: [CGPoint] = []
     private var pathAt = 0.0
     private var speeds: [ObjectIdentifier: CGFloat] = [:]
+    /// 要站在球的哪一邊：丟出去就決定，跑到一半不改（一改目標就換邊，會左右來回跳針）
+    private var sides: [ObjectIdentifier: CGFloat] = [:]
     /// 現在往哪邊跑：差很多才轉身
     private var heading: [ObjectIdentifier: PetAction] = [:]
     /// 撿到、吃到的那一隻
@@ -195,7 +197,9 @@ final class PetToyBox: NSObject {
         let time = CGFloat(path.count) / 120
         pathAt = 0
         go(.fetch)
+        let end = path.last ?? toy?.center ?? .zero
         for s in host.sprites {
+            sides[ObjectIdentifier(s)] = end.x >= s.center.x ? 1 : -1
             let to = target(s)
             let far = hypot(to.x - s.center.x, to.y - s.center.y)
             let pace = CGFloat.random(in: 0.92 ... 1.08)
@@ -265,8 +269,7 @@ final class PetToyBox: NSObject {
         guard let end = path.last ?? toy?.center else { return s.center }
         let b = body(s)
         let reach = b.width * s.bounds.width * 0.5 + 10
-        let side: CGFloat
-        if let h = heading[ObjectIdentifier(s)] { side = h == .runRight ? 1 : -1 } else { side = end.x >= s.center.x ? 1 : -1 }
+        let side = sides[ObjectIdentifier(s)] ?? 1
         return host.clamp(CGPoint(x: end.x - side * reach, y: end.y + 22 - (b.maxY - 0.5) * s.bounds.height))
     }
 

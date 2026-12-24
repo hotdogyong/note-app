@@ -146,7 +146,7 @@ extension PetCenter {
             data.giftDay = today
             data.giftCount = 0
         }
-        guard data.on, data.trips, waitingGift == nil, left > 0, now - left >= PetTreasure.trip, data.giftCount < PetTreasure.perDay else { return }
+        guard data.on, data.trips, waitingGift == nil, coming == nil, left > 0, now - left >= PetTreasure.trip, data.giftCount < PetTreasure.perDay else { return }
         waitingGift = PetTreasure.pick(owned: Set(data.treasures.keys), hours: (StudyCenter.shared.together - data.giftBase) / 3600) { Double.random(in: 0 ..< 1) }
         data.giftCount += 1
     }
@@ -156,12 +156,14 @@ extension PetCenter {
             waitingGift = gift                                 // 現在看不到牠：下次再給
             return
         }
-        let first = data.treasures[gift.id] == nil
-        data.treasures[gift.id, default: 0] += 1
-        data.giftBase = StudyCenter.shared.together
-        jot { $0.gifts.append(gift.name) }
+        coming = gift
         host.arrive { [weak self] in
             guard let self = self, let host = self.host else { return }
+            self.coming = nil
+            let first = self.data.treasures[gift.id] == nil
+            self.data.treasures[gift.id, default: 0] += 1
+            self.data.giftBase = StudyCenter.shared.together
+            self.jot { $0.gifts.append(gift.name) }
             host.pet.play(.jump, times: 2)
             host.pet.shower(gift.face, 3 + 3 * gift.rank)
             self.touchedAt = Self.now()

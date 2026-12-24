@@ -729,7 +729,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     static func outline(of strokes: [PKStroke], pad: CGFloat) -> CGPath? {
         guard #available(iOS 16.0, *) else { return nil }
         // v12.17.69：筆數多的時候，把每一筆的圈合併起來要好幾秒 → 用方格紙描邊
-        if SelectionOutline.isHeavy(strokes) { return SelectionOutline.coarse(of: strokes, pad: pad) }
+        if !SelectionOutline.offForTest, SelectionOutline.isHeavy(strokes) { return SelectionOutline.coarse(of: strokes, pad: pad) }
         let all = CGMutablePath()
         for stroke in strokes {
             let t = stroke.transform
@@ -1418,6 +1418,37 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     }
 
     // MARK: 模擬器自動測試（場景 selresize）：假裝拖右下角放大 k 倍
+
+    /// 場景 inkheavy（v12.17.69）：假裝按住選取框拖 delta（頁面座標）再放手；回傳第一格、之後每格最慢、放手各花幾毫秒
+    func selfTestMove(by delta: CGPoint, steps: Int) -> (first: Double, slowest: Double, drop: Double) {
+        drag = .move
+        startCenter = boxCenter
+        startSize = boxSize
+        startAngle = angle
+        startA = lineA
+        startB = lineB
+        moved = true
+        startDrawing = pageView?.canvas.drawing ?? PKDrawing()
+        var times: [Double] = []
+        for n in 1 ... max(steps, 1) {
+            let t = CGFloat(n) / CGFloat(max(steps, 1))
+            let t0 = CACurrentMediaTime()
+            applyMove(CGPoint(x: delta.x * t, y: delta.y * t))
+            beginMovePreview()
+            movePreview()
+            previewImages()
+            setNeedsLayout()
+            layoutIfNeeded()
+            times.append((CACurrentMediaTime() - t0) * 1000)
+        }
+        let t0 = CACurrentMediaTime()
+        apply(commit: true)
+        drag = .idle
+        return (times.first ?? 0, times.dropFirst().max() ?? 0, (CACurrentMediaTime() - t0) * 1000)
+    }
+
+    func selfTestDuplicate() { duplicate() }
+    func selfTestDelete() { deleteSelection() }
 
     func selfTestResize(to k: CGFloat, steps: Int, done: @escaping (String) -> Void) {
         let pts = handlePoints()

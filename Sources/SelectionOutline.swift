@@ -10,6 +10,8 @@ import PencilKit
 
 @MainActor
 enum SelectionOutline {
+    static var offForTest = false                       // 自動測試：用以前的算法比時間
+
     /// 這麼多筆（或很長的塗鴉）就用快速的算法；筆數少的照舊，外形比較貼
     static func isHeavy(_ strokes: [PKStroke]) -> Bool {
         if strokes.count > 40 { return true }

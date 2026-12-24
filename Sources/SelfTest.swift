@@ -396,6 +396,72 @@ enum SelfTest {
                     Store.saveDrawing(PKDrawing(strokes: strokes), pageID: page.id)
                 }
                 library.openNotebook = library.notebook(meta.id) ?? meta
+            case "inkheavy":
+                // v12.17.69（使用者：多筆跡的效能）：8000 筆放在畫面中間，圈幾百筆出來搬、複製、刪除
+                let meta = library.addBoard(in: nil, title: "很多筆跡", width: 100 * 842, height: 100 * 595)
+                if let page = Store.loadNotebook(meta.id).rows.first?.pages.first {
+                    let strokes = BoardTileCheck.makeStrokes(count: 8000, markers: 60,
+                                                             origin: CGPoint(x: page.spec.width / 2 - 1100, y: page.spec.height / 2 - 800),
+                                                             spread: CGSize(width: 2200, height: 1600))
+                    Store.saveDrawing(PKDrawing(strokes: strokes), pageID: page.id)
+                }
+                library.openNotebook = library.notebook(meta.id) ?? meta
+            case "pageflip":
+                // v12.17.69：一列三張、每張約 700 筆，往下捲順不順
+                let meta = library.addNotebook(in: nil, title: "翻頁測試")
+                var data = Store.loadNotebook(meta.id)
+                data.rows = (0 ..< 40).map { _ in PageRow(pages: [NotePage(), NotePage(), NotePage()], mainIndex: 0) }
+                Store.saveNotebook(data, id: meta.id)
+                let inks = (0 ..< 4).map { i in
+                    PKDrawing(strokes: BoardTileCheck.makeStrokes(count: 700, markers: 10, origin: CGPoint(x: 40, y: 40),
+                                                                  spread: CGSize(width: 480, height: 740), seed: 0x51AB_0000 + UInt64(i) * 977))
+                }
+                for (r, row) in data.rows.enumerated() {
+                    for (i, page) in row.pages.enumerated() { Store.saveDrawing(inks[(r + i) % inks.count], pageID: page.id) }
+                }
+                Store.finishPendingSaves()
+                library.openNotebook = library.notebook(meta.id) ?? meta
+            case "pdfink":
+                // v12.17.69：PDF 頁有螢光筆才分兩層
+                if let url = makeOutlinePDF(), library.importPDF(from: url, into: nil),
+                   let meta = library.library.notebooks.first(where: { $0.title.hasPrefix("目錄測試") }) {
+                    library.openNotebook = meta
+                }
+            case "zoom300":
+                // v12.17.69（使用者：最多可以放到 300%）
+                let meta = library.addBoard(in: nil, title: "放大測試", width: 100 * 842, height: 100 * 595)
+                var data = Store.loadNotebook(meta.id)
+                if var page = data.rows.first?.pages.first {
+                    let cx = page.spec.width / 2, cy = page.spec.height / 2
+                    var a = TextBox()
+                    a.text = "高斯定律 $\\oint \\vec E\\cdot d\\vec A=\\dfrac{Q}{\\varepsilon_0}$"
+                    a.fontSize = 20
+                    a.x = cx - 170
+                    a.y = cy - 90
+                    a.width = 330
+                    a.fixedWidth = 330
+                    a.fill = [0.451, 0.722, 1.0]
+                    a.fillMode = 2
+                    a.shape = 1
+                    var b = TextBox()
+                    b.text = "放大到 300% 字要清楚"
+                    b.fontSize = 18
+                    b.x = cx - 170
+                    b.y = cy - 10
+                    b.width = 240
+                    page.texts = [a, b]
+                    data.rows[0].pages[0] = page
+                    Store.saveNotebook(data, id: meta.id)
+                    let ink = BoardTileCheck.makeStrokes(count: 1500, markers: 10, origin: CGPoint(x: cx - 700, y: cy - 500),
+                                                         spread: CGSize(width: 1400, height: 1000))
+                    Store.saveDrawing(PKDrawing(strokes: ink), pageID: page.id)
+                }
+                library.openNotebook = library.notebook(meta.id) ?? meta
+            case "cardperf":
+                // v12.17.69：卡片封面在背景畫；浮動視窗重畫時不重讀整本
+                library.openNotebook = library.addBoard(in: nil, title: "卡片效能測試", width: 100 * 842, height: 100 * 595)
+            case "filesafe":
+                fileSafety(library)
             case "fracmerge":
                 library.openNotebook = library.addNotebook(in: nil, title: "分數線測試")
             case "imageboard":
@@ -830,6 +896,48 @@ enum SelfTest {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                     view?.selfTestPinchJump { show($0) }
                 }
+            }
+            return
+        }
+        if scene == "inkheavy" || scene == "zoom300", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in
+                if scene == "inkheavy" { view?.selfTestInkHeavy { show($0) } } else { view?.selfTestZoom300 { show($0) } }
+            }
+            return
+        }
+        if scene == "pageflip" || scene == "pdfink", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                if scene == "pageflip" { view?.selfTestPageFlip { show($0) } } else { view?.selfTestPDFInk { show($0) } }
+            }
+            return
+        }
+        if scene == "cardperf", view.model.isBoard, !view.model.embedded, !sceneDone, let library = library {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                guard let view = view else { return }
+                var metas: [NotebookMeta] = []
+                for i in 0 ..< 5 {
+                    let meta = library.addNotebook(inBoard: view.model.meta, title: "第 \(i + 1) 章 筆記")
+                    var data = Store.loadNotebook(meta.id)
+                    data.rows = (0 ..< 30).map { _ in PageRow() }
+                    // 第一頁：2000 筆、一張大圖
+                    if let file = Store.saveImage(testImage(2400, 1600, [.systemTeal, .systemOrange, .systemPink, .systemGreen, .systemPurple][i]),
+                                                  pageID: data.rows[0].pages[0].id) {
+                        var image = ImageBox(file: file)
+                        image.x = 60
+                        image.y = 420
+                        image.width = 460
+                        image.height = 307
+                        data.rows[0].pages[0].images = [image]
+                    }
+                    Store.saveNotebook(data, id: meta.id)
+                    let ink = BoardTileCheck.makeStrokes(count: 2000, markers: 10, origin: CGPoint(x: 40, y: 40), spread: CGSize(width: 480, height: 340))
+                    Store.saveDrawing(PKDrawing(strokes: ink), pageID: data.rows[0].pages[0].id)
+                    metas.append(library.notebook(meta.id) ?? meta)
+                }
+                view.selfTestCardPerf(metas) { show("卡片封面、浮動視窗（v12.17.69）\n" + $0) }
             }
             return
         }
@@ -1399,6 +1507,15 @@ enum SelfTest {
         c21.parentID = c2.id
         let c3 = OutlineItem(title: "Chp3", pageID: pid(6))
         data.outline = [c1, c2, c21, c3]
+        data.outlineManual = true
+        // 圖釘：一個在分冊外面、一個在裡面（v12.17.69：以前從分冊存回去，圖釘和大綱的上一層會不見）
+        var pinOut = BoardPin(name: "外面的圖釘", x: 50, y: 50)
+        pinOut.pageID = pid(0)
+        var pinIn = BoardPin(name: "裡面的圖釘", x: 60, y: 60)
+        pinIn.pageID = pid(4)
+        pinIn.group = "章"
+        data.pins = [pinOut, pinIn]
+        data.pinGroups = ["章"]
         Store.saveNotebook(data, id: book.id)
         let meta = library.notebook(book.id) ?? book
         if pickOnly {
@@ -1429,6 +1546,9 @@ enum SelfTest {
             w.model.save()
             let full = Store.loadNotebook(meta.id)
             out.append("大本第 4 頁看得到：\((full.rows[3].pages[0].texts ?? []).contains { $0.text == "在分冊裡寫的" } ? "是" : "否")；大本還是 \(full.rows.count) 頁")
+            out.append("分冊裡看到的圖釘 \(w.model.notebook.pins?.count ?? 0) 個（應該 1）；存回大本後：大綱 \(full.outline?.count ?? 0) 項（應該 4）、"
+                       + "2.1 還在 Chp2 底下：\(full.outline?.first(where: { $0.id == c21.id })?.parentID == c2.id ? "是" : "否")、"
+                       + "圖釘 \(full.pins?.count ?? 0) 個（應該 2）、分組 \(full.pinGroups ?? [])、自己排的順序：\(full.outlineManual == true ? "還在" : "不見了")")
             // 後面多一頁
             w.adjustChapter(before: 0, after: 1)
             let card2 = view.model.images(of: boardPage).first { $0.id == card.id }
@@ -1444,7 +1564,131 @@ enum SelfTest {
         }
     }
 
+    /// 場景 filesafe（v12.17.69）：檔案壞掉、一時讀不到、數字壞掉、搬資料夾撞名或搬不動：原本的東西都要還在
+    static func fileSafety(_ library: LibraryModel) {
+        var out: [String] = []
+        var bad = 0
+        func check(_ ok: Bool, _ what: String) {
+            out.append((ok ? "✓ " : "✗ ") + what)
+            if !ok { bad += 1 }
+        }
+        let fm = FileManager.default
+        func kept(_ dir: URL) -> [URL] {
+            ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasPrefix("讀不出來-") }.map { dir.appendingPathComponent($0) }
+        }
+        func ink(_ n: Int, _ seed: UInt64) -> PKDrawing {
+            PKDrawing(strokes: BoardTileCheck.makeStrokes(count: n, markers: 0, origin: CGPoint(x: 40, y: 40),
+                                                          spread: CGSize(width: 400, height: 600), seed: seed))
+        }
+        let junk = Data("這不是筆記的檔案".utf8)
+        let book = library.addNotebook(in: nil, title: "壞檔測試")
+
+        // 1. 筆跡檔壞掉：先顯示空白，存新的時候原本的改名留著
+        let page = Store.loadNotebook(book.id).rows[0].pages[0].id
+        Store.saveDrawing(ink(5, 11), pageID: page)
+        let file = Store.drawingURL(page)
+        try? junk.write(to: file)
+        let empty = Store.loadDrawing(page).strokes.isEmpty
+        Store.saveDrawing(ink(2, 12), pageID: page)
+        let left = kept(file.deletingLastPathComponent())
+        check(empty && left.count == 1 && left.first.flatMap { try? Data(contentsOf: $0) } == junk && Store.loadDrawing(page).strokes.count == 2,
+              "筆跡檔壞掉：原本的改名留著（\(left.count) 個），新寫的 \(Store.loadDrawing(page).strokes.count) 筆存好")
+
+        // 2. 一時讀不到（記憶體、檔案開太多）：存檔時讀得到了，新舊合在一起
+        let second = library.addNotebook(in: nil, title: "一時讀不到")
+        let page2 = Store.loadNotebook(second.id).rows[0].pages[0].id
+        Store.saveDrawing(ink(5, 21), pageID: page2)
+        let file2 = Store.drawingURL(page2)
+        try? fm.setAttributes([.posixPermissions: 0], ofItemAtPath: file2.path)
+        let blind = Store.loadDrawing(page2).strokes.count
+        try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file2.path)
+        Store.saveDrawing(ink(2, 22), pageID: page2)
+        let both = Store.loadDrawing(page2).strokes.count
+        check(blind == 0 && both == 7, "一時讀不到（當時看到 \(blind) 筆）：之後新舊合起來 \(both) 筆（應該 7）")
+
+        // 3. 筆記本的頁面清單壞掉：用最近的歷史版本，壞的留著
+        var data = Store.loadNotebook(book.id)
+        data.rows.append(PageRow())
+        data.rows.append(PageRow())
+        Store.saveNotebook(data, id: book.id)
+        let snap = Store.makeSnapshot(data, id: book.id, manual: true, reason: "測試")
+        Store.finishPendingSaves()
+        let url = Store.notebookURL(book.id)
+        try? junk.write(to: url)
+        let back = Store.loadNotebook(book.id)
+        Store.saveNotebook(back, id: book.id)
+        Store.finishPendingSaves()
+        check(snap != nil && back.rows.count == 3 && back.rows[0].pages[0].id == page && kept(url.deletingLastPathComponent()).count == 1
+                && Store.loadNotebook(book.id).rows.count == 3,
+              "頁面清單壞掉：用歷史版本的 \(back.rows.count) 頁（應該 3），壞的留著 \(kept(url.deletingLastPathComponent()).count) 個")
+
+        // 4. 首頁的清單壞掉：用上次的備份
+        let lib = library.library
+        Store.saveLibrary(lib)
+        _ = Store.loadLibrary()                                 // 成功讀到：留一份備份
+        try? junk.write(to: Store.libraryURL)
+        let again = Store.loadLibrary()
+        let asideLib = kept(Store.systemDir).count
+        Store.saveLibrary(lib)
+        check(again.notebooks.count == lib.notebooks.count && asideLib == 1,
+              "首頁清單壞掉：備份裡 \(again.notebooks.count) 本（應該 \(lib.notebooks.count)），壞的留著 \(asideLib) 個")
+
+        // 5. 座標壞掉（不是數字）：以前整本都存不進去
+        var broken = Store.loadNotebook(book.id)
+        var t = TextBox()
+        t.text = "座標壞掉的方塊"
+        t.x = CGFloat.nan
+        t.width = CGFloat.infinity
+        broken.rows[0].pages[0].texts = [t]
+        Store.saveNotebook(broken, id: book.id)
+        Store.finishPendingSaves()
+        let saved = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(NotebookData.self, from: $0) }
+        let savedText = saved?.rows.first?.pages.first?.texts?.first
+        check(savedText?.text == "座標壞掉的方塊" && savedText?.x == 0, "座標是壞的數字：整本照樣存得進去")
+
+        // 6. 搬資料夾，那邊已經有同名的（清單裡沒有的）：兩邊的檔案都在
+        let a = library.addFolder(in: nil, name: "要搬的")
+        let b = library.addFolder(in: nil, name: "目的地")
+        let inside = library.addNotebook(in: a.id, title: "裡面的本子")
+        let page3 = Store.loadNotebook(inside.id).rows[0].pages[0].id
+        Store.saveDrawing(ink(4, 31), pageID: page3)
+        let clash = Store.folderPath(b.id).appendingPathComponent("要搬的", isDirectory: true)
+        try? fm.createDirectory(at: clash, withIntermediateDirectories: true)
+        try? junk.write(to: clash.appendingPathComponent("我自己放的.txt"))
+        library.moveItems([.folder(a.id)], to: b.id)
+        let mine = (fm.enumerator(atPath: Store.folderPath(b.id).path)?.compactMap { $0 as? String } ?? []).contains { $0.hasSuffix("我自己放的.txt") }
+        check(Store.folderPath(a.id).path.hasPrefix(Store.folderPath(b.id).path) && Store.loadDrawing(page3).strokes.count == 4 && mine,
+              "搬資料夾撞到同名：筆跡 \(Store.loadDrawing(page3).strokes.count) 筆還在、原本放在那邊的檔案\(mine ? "也在" : "不見了")")
+
+        // 7. 搬不動（目的地不能寫）：整個不搬，清單也不變
+        let locked = library.addFolder(in: nil, name: "鎖住的")
+        let lockedDir = Store.folderPath(locked.id)
+        Store.ensureDir(lockedDir)
+        try? fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: lockedDir.path)
+        library.moveItems([.notebook(second.id)], to: locked.id)
+        let stays = library.notebook(second.id)?.folderID == nil && Store.exists(Store.notebookURL(second.id)) && Store.loadDrawing(page2).strokes.count == 7
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lockedDir.path)
+        check(stays, "搬不動的時候：留在原位、內容都在")
+
+        // 8. 圖片在背景存：還沒寫完就讀得到，寫完檔案在
+        let name = Store.saveImage(testImage(800, 600, .systemTeal), pageID: page) ?? ""
+        let early = Store.loadImage(name, pageID: page) != nil
+        Store.finishPendingSaves()
+        check(early && Store.exists(Store.imagesDir(page).appendingPathComponent(name)), "圖片在背景存：馬上讀得到、檔案也寫好了")
+
+        // 9. 複製一本：頁數、筆跡都一樣，原本的沒動
+        let copy = library.duplicateNotebook(second.id, into: nil, title: "一時讀不到 副本")
+        let copyPage = copy.flatMap { Store.loadNotebook($0).rows.first?.pages.first?.id }
+        check(copyPage != nil && copyPage != page2 && copyPage.map { Store.loadDrawing($0).strokes.count } == 7 && Store.loadDrawing(page2).strokes.count == 7,
+              "複製一本：副本 \(copyPage.map { Store.loadDrawing($0).strokes.count } ?? -1) 筆，原本的 7 筆沒動")
+        Store.finishPendingSaves()
+        check(Store.waitingCount == 0, "排隊的都寫完了（剩 \(Store.waitingCount) 個）")
+        out.insert(bad == 0 ? "檔案安全：全部通過" : "檔案安全：有 \(bad) 個不對", at: 0)
+        show(out.joined(separator: "\n"))
+    }
+
     static func show(_ text: String) {
+        print(text)
         print("[場景結果]")                                  // sim.yml 等到這一行才截圖（v12.17.66）
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
               let window = scene.keyWindow else { return }

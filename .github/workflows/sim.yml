@@ -6,14 +6,28 @@ name: sim
 on:
   push:
     branches: [main]
+  # 手動跑（v12.17.69）：可以分幾批在好幾台機器同時跑，不用推 main，例如
+  #   gh workflow run sim.yml --ref wip/12.17.69 -f batch=a -f scenes="board inkheavy"
+  # 結果放到分支 ci-shots-<批>（邊跑邊傳的在 ci-live-<批>）；沒填就照 ci/scenes.txt、放到 ci-shots
   workflow_dispatch:
+    inputs:
+      batch:
+        description: "第幾批（a、b、c…）"
+        default: ""
+      scenes:
+        description: "場景，空白隔開"
+        default: ""
 
 permissions:
   contents: write
 
 concurrency:
-  group: sim
+  group: sim${{ inputs.batch }}
   cancel-in-progress: true
+
+env:
+  BATCH: ${{ inputs.batch }}
+  SCENES: ${{ inputs.scenes }}
 
 jobs:
   sim:
@@ -50,6 +64,7 @@ jobs:
         timeout-minutes: 24             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
         run: |
           set +e
+          case "$BATCH" in *[!a-z0-9]*) echo "批次名稱只能用小寫英文、數字"; exit 1 ;; esac
           U="${{ steps.pick.outputs.udid }}"
           APP=simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app
           mkdir -p shots
@@ -68,9 +83,10 @@ jobs:
           ( while sleep 45; do
               rm -rf /tmp/live; mkdir -p /tmp/live; cp shots/*.txt shots/*.jpg /tmp/live/ 2>/dev/null
               for f in $(find ~/Library/Logs/DiagnosticReports -name "*.ips" -mmin -60 2>/dev/null); do head -c 60000 "$f" > "/tmp/live/crash-$(basename "$f" .ips).txt"; done
-              ( cd /tmp/live && echo "commit=$GITHUB_SHA time=$(date -u +%FT%TZ)" > status.txt && vm_stat > vm.txt && git init -q -b ci-live && git add -A \
+              LB="ci-live${BATCH:+-$BATCH}"
+              ( cd /tmp/live && echo "commit=$GITHUB_SHA time=$(date -u +%FT%TZ)" > status.txt && vm_stat > vm.txt && git init -q -b "$LB" && git add -A \
                 && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm live \
-                && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-live ) >/dev/null 2>&1
+                && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$LB" ) >/dev/null 2>&1
             done ) & LIVE=$!
           stamp boot; lim 240 xcrun simctl boot "$U"
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
@@ -80,7 +96,7 @@ jobs:
           done
           stamp "負載 $L"
           stamp install; lim 180 xcrun simctl install "$U" "$APP"
-          for scene in $(cat ci/scenes.txt); do
+          for scene in ${SCENES:-$(cat ci/scenes.txt)}; do
             stamp "scene $scene"
             lim 30 xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
             # --console-pty：App 印出來的字、Swift 的錯誤訊息都存進 launch.txt（閃退時看得到原因）
@@ -97,7 +113,7 @@ jobs:
                   fi
                   sleep 2
                 done; sleep 5 ;;
-              htmlcard|bigboard|linkdrop|remotefit|dropfile|pastehtml)      # 機器慢的時候 20 秒跑不完：等 App 印出結果（最多再等 110 秒），再等數學式排好
+              htmlcard|bigboard|linkdrop|remotefit|dropfile|pastehtml|inkheavy|pageflip|pdfink|filesafe|zoom300|cardperf|chapters|selresize|undoink|imageink|inkmore|frametap|fracmerge|tiledboard|tilestore|sidemove|clearall|flagcard|cropside|remotemarks|imagesnap|coverperf)      # 機器慢的時候 20 秒跑不完：等 App 印出結果（最多再等 110 秒），再等數學式排好
                 for i in $(seq 1 55); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 12 ;;
             esac      # 716 頁的捲動量測要比較久（v12.17.37）
             stamp "截圖 $scene"
@@ -124,7 +140,8 @@ jobs:
           tail -n 60 simbuild.log > /tmp/shots/simbuild-tail.txt 2>/dev/null || true
           echo "commit=$GITHUB_SHA run=$GITHUB_RUN_ID time=$(date -u +%FT%TZ)" > /tmp/shots/status.txt
           cd /tmp/shots
-          git init -q -b ci-shots
+          SB="ci-shots${BATCH:+-$BATCH}"
+          git init -q -b "$SB"
           git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screenshots for $GITHUB_SHA"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$SB"

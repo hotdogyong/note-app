@@ -10143,6 +10143,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
         }
         waitingPages = later.sorted { $0.cost < $1.cost }.map { $0.item }
+        if Self.buildAllForTest {                              // 自動測試：照以前的做法一次全建，比較用
+            for w in waitingPages {
+                guard let rv = rowViews[w.row], let row = list.first(where: { $0.id == w.row }),
+                      let i = row.pages.firstIndex(where: { $0.id == w.page }) else { continue }
+                buildPage(row.pages[i], index: i, in: rv)
+            }
+            waitingPages = []
+        }
         preloadWaiting()
         if waitingPages.isEmpty { stopPageBuilder() } else { startPageBuilder() }
     }
@@ -11277,6 +11285,281 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         editor.layoutIfNeeded()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak editor] in
             editor?.selfTestResize(to: 1.6, steps: 40) { done("選了 \(picked.count) 筆／白板共 \(strokes.count) 筆。" + $0) }
+        }
+    }
+
+    // MARK: 自動測試（v12.17.69）：筆跡很多、PDF 頁分層、翻頁、放大到 300%
+
+    /// 場景 inkheavy：8000 筆的白板圈幾百筆：選取、外框、移動、放手、上一步、複製、刪除、搬區塊、收合各花多久，結果對不對；
+    /// 跟以前「一筆一筆改」的寫法比
+    func selfTestInkHeavy(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return done("找不到白板") }
+        var out: [String] = []
+        var bad: [String] = []
+        func ms(_ body: () -> Void) -> Double {
+            let t = CACurrentMediaTime()
+            body()
+            return (CACurrentMediaTime() - t) * 1000
+        }
+        func check(_ ok: Bool, _ what: String) { if !ok { bad.append(what) } }
+        func near(_ a: CGRect, _ b: CGRect) -> Bool {
+            abs(a.minX - b.minX) < 0.6 && abs(a.minY - b.minY) < 0.6 && abs(a.width - b.width) < 0.6 && abs(a.height - b.height) < 0.6
+        }
+        func rects() -> [CGRect] { pv.canvas.drawing.strokes.map { $0.renderBounds } }
+        /// 每一筆的位置：picked 的多了 d，其他的沒動
+        func matches(_ now: [CGRect], _ base: [CGRect], picked: Set<Int>, d: CGPoint) -> Bool {
+            now.count == base.count && now.indices.allSatisfy {
+                near(now[$0], picked.contains($0) ? base[$0].offsetBy(dx: d.x, dy: d.y) : base[$0])
+            }
+        }
+        func circle(_ w: CGFloat, _ h: CGFloat) {
+            lassoPoints = (0 ... 72).map { i in
+                let a = CGFloat(i) / 72 * 2 * .pi
+                return CGPoint(x: bounds.midX + cos(a) * w / 2, y: bounds.midY + sin(a) * h / 2)
+            }
+            finishLasso()
+        }
+        let base = rects()
+        // 1. 套索
+        let lasso = ms { circle(620, 460) }
+        guard let editor = shapeEditor else { return done("套索沒有選到東西（全部 \(base.count) 筆）") }
+        let picked = editor.indices
+        let set = Set(picked)
+        let strokes = pv.canvas.drawing.strokes
+        let chosen = picked.map { strokes[$0] }
+        out.append(String(format: "白板 %d 筆，套索圈到 %d 筆：放開到選取框出來 %.0f ms", base.count, picked.count, lasso))
+        // 2. 外框：新舊算法
+        var path: CGPath?
+        let fast = ms { path = SelectionEditorView.outline(of: chosen, pad: 8) }
+        SelectionOutline.offForTest = true
+        let some = Array(chosen.prefix(120))
+        let slow = ms { _ = SelectionEditorView.outline(of: some, pad: 8) }
+        SelectionOutline.offForTest = false
+        let outside = chosen.filter { s in
+            !(path?.contains(CGPoint(x: s.renderBounds.midX, y: s.renderBounds.midY), using: .winding) ?? false)
+        }.count
+        out.append(String(format: "外框：現在 %.0f ms；以前的算法光 %d 筆就要 %.0f ms；沒包到的筆 %d", fast, some.count, slow, outside))
+        check(outside == 0, "外框漏掉 \(outside) 筆")
+        // 3. 拿掉選到的筆（移動一開始要做的）：以前一筆一筆
+        let n = min(picked.count, 40)
+        let whole = pv.canvas.drawing
+        let oldWay = ms {
+            var d = whole
+            for i in picked.prefix(n).reversed() { d.strokes.remove(at: i) }
+        }
+        let newWay = ms { _ = whole.removingStrokes(picked) }
+        out.append(String(format: "從畫布拿掉選到的筆：現在 %.0f ms；以前 %d 筆就要 %.0f ms（全部約 %.0f ms）",
+                          newWay, n, oldWay, oldWay / Double(max(n, 1)) * Double(picked.count)))
+        // 4. 移動、放手、上一步、重做
+        let d = CGPoint(x: 90, y: 60)
+        let m = editor.selfTestMove(by: d, steps: 12)
+        out.append(String(format: "移動：第一下 %.0f ms、之後每格最慢 %.1f ms、放手 %.0f ms", m.first, m.slowest, m.drop))
+        check(matches(rects(), base, picked: set, d: d), "移動後位置不對")
+        let undo = ms { history.undo() }
+        check(matches(rects(), base, picked: [], d: .zero), "上一步沒有回到原位")
+        let redo = ms { history.redo() }
+        check(matches(rects(), base, picked: set, d: d), "重做後位置不對")
+        history.undo()
+        out.append(String(format: "上一步 %.0f ms、重做 %.0f ms", undo, redo))
+        // 5. 複製一份、刪除
+        showSelection(on: pv, indices: picked)
+        let copy = ms { shapeEditor?.selfTestDuplicate() }
+        let copied = rects()
+        check(copied.count == base.count + picked.count, "複製後 \(copied.count) 筆")
+        check(zip(copied.suffix(picked.count), picked).allSatisfy { near($0, base[$1].offsetBy(dx: 20, dy: 20)) }, "複製的位置不對")
+        let delete = ms { shapeEditor?.selfTestDelete() }
+        check(matches(rects(), base, picked: [], d: .zero), "刪掉複製的之後，跟原本不一樣")
+        out.append(String(format: "複製一份 %.0f ms、刪除 %.0f ms", copy, delete))
+        // 6. 區塊：搬、收合、展開（裡面的筆跡一起）
+        let area = chosen.reduce(CGRect.null) { $0.union($1.renderBounds) }
+        var f = BoardFrame(name: "測試區塊", x: area.minX, y: area.minY, width: area.width, height: area.height)
+        f.color = 1
+        setBoardMarks(frames: boardFrames + [f], pins: boardPins)
+        let inside = Set(base.indices.filter { f.rect.contains(CGPoint(x: base[$0].midX, y: base[$0].midY)) })
+        let moveFrame = ms { try? remoteMoveFrame(f.id, by: CGPoint(x: 0, y: 40)) }
+        check(matches(rects(), base, picked: inside, d: CGPoint(x: 0, y: 40)), "搬區塊後位置不對")
+        try? remoteMoveFrame(f.id, by: CGPoint(x: 0, y: -40))
+        check(matches(rects(), base, picked: [], d: .zero), "區塊搬回來後位置不對")
+        let fold = ms { try? remoteFrameAction(f.id, collapse: true, fit: false) }
+        let folded = pv.canvas.drawing.strokes.count
+        check(folded == base.count - inside.count, "收合後剩 \(folded) 筆，應該 \(base.count - inside.count)")
+        let open = ms { try? remoteFrameAction(f.id, collapse: false, fit: false) }
+        let opened = rects()
+        check(opened.count == base.count, "展開後 \(opened.count) 筆")
+        out.append(String(format: "區塊（裡面 %d 筆）：搬 %.0f ms、收合 %.0f ms、展開 %.0f ms", inside.count, moveFrame, fold, open))
+        setBoardMarks(frames: boardFrames.filter { $0.id != f.id }, pins: boardPins)
+        // 7. 存檔
+        let queue = ms { pv.flush() }
+        Store.finishPendingSaves()
+        let file = Store.loadDrawing(page.id).strokes.count
+        check(file == opened.count, "檔案裡 \(file) 筆")
+        out.append(String(format: "存檔（主執行緒）%.1f ms、檔案 %d 筆", queue, file))
+        out.append(bad.isEmpty ? "結果全部正確" : "有錯：" + bad.joined(separator: "；"))
+        circle(620, 460)                                      // 截圖看外框的樣子
+        done(out.joined(separator: "\n"))
+    }
+
+    /// 場景 pageflip：一列三張、每張幾百筆的筆記本往下捲：分幾格建 vs 以前一次全建
+    static var buildAllForTest = false
+    func selfTestPageFlip(_ done: @escaping (String) -> Void) {
+        func summary(_ name: String, _ p: ScrollProbe) -> String {
+            let slow = p.frames.filter { $0 > 25 }.count
+            let very = p.frames.filter { $0 > 50 }.count
+            let make = p.make.isEmpty ? 0 : p.make.reduce(0, +) / Double(p.make.count)
+            return String(format: "%@：%d 格，超過 25 ms 的 %d 格、超過 50 ms 的 %d 格，最慢 %.0f ms；建了 %d 頁，一頁平均 %.1f ms",
+                          name, p.frames.count, slow, very, p.frames.max() ?? 0, p.make.count, make)
+        }
+        func run(_ all: Bool, _ next: @escaping (ScrollProbe) -> Void) {
+            Self.buildAllForTest = all
+            outer.setContentOffset(.zero, animated: false)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                self?.selfTestScroll(seconds: 5, speed: 30, done: next)
+            }
+        }
+        run(false) { _ in                                     // 第一輪暖機（檔案讀過一次）
+            run(true) { old in
+                run(false) { new in
+                    Self.buildAllForTest = false
+                    var out = ["一列三張、每張約 700 筆，每格往下捲 30 點", summary("以前（整列一次建）", old), summary("現在（看得到的先建）", new)]
+                    // 停下來之後，附近的頁要全部建好
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                        guard let self = self else { return }
+                        out.append("停下來 2.5 秒後還在排隊的頁：\(self.waitingPageCount)（應該 0）")
+                        // 往旁邊滑：露出來的旁頁馬上要在
+                        let h = self.outer.bounds.height
+                        let y = self.outer.contentOffset.y + h + 40
+                        self.outer.contentOffset.y = self.clampOuterY(y + h)       // 跳到沒去過的地方
+                        let list = self.model.notebook.rows
+                        let top = self.outer.contentOffset.y
+                        if let r = self.rows(from: top + 80, to: top + h - 80).first, let rv = self.rowViews[list[r].id], rv.pageFrames.count > 1 {
+                            let side = list[r].pages[1].id
+                            let was = self.pageViews[side] != nil
+                            rv.contentOffset.x = rv.offsetFor(1, inPage: 0)
+                            let now = self.pageViews[side]
+                            out.append("滑到旁頁：滑之前\(was ? "已經建了" : "還沒建")、滑過去當下\(now != nil ? "有" : "沒有（不對）")，筆跡 \(now?.canvas.drawing.strokes.count ?? 0) 筆")
+                        } else {
+                            out.append("找不到可以往旁邊滑的列")
+                        }
+                        done(out.joined(separator: "\n"))
+                    }
+                }
+            }
+        }
+    }
+
+    /// 場景 pdfink：PDF 頁有螢光筆才分兩層（寫、貼上、上一步、換筆都要對），黑字不會被螢光筆蓋淡
+    func selfTestPDFInk(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, page.pdf != nil, let pv = pageViews[page.id] else { return done("第一頁不是 PDF") }
+        var out: [String] = []
+        var bad: [String] = []
+        func step(_ name: String, layered: Bool, ink: Int) {
+            let ok = pv.hasInkOverlay == layered && (!layered || pv.overlayStrokeCount == ink)
+            out.append("\(name)：\(pv.hasInkOverlay ? "兩層（上面 \(pv.overlayStrokeCount) 筆）" : "一層")\(ok ? "" : " ← 不對")")
+            if !ok { bad.append(name) }
+        }
+        func line(_ y: CGFloat, _ width: CGFloat, _ ink: PKInk, from x0: CGFloat = 60, to x1: CGFloat = 420) -> PKStroke {
+            let pts = stride(from: x0, through: x1, by: 12).enumerated().map { k, x in
+                PKStrokePoint(location: CGPoint(x: x, y: y + (width < 6 ? sin(x / 14) * 7 : 0)), timeOffset: Double(k) * 0.02,
+                              size: CGSize(width: width, height: width), opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
+            }
+            return PKStroke(ink: ink, path: PKStrokePath(controlPoints: pts, creationDate: Date()))
+        }
+        let pen = PKInk(.pen, color: .black)
+        let marker = PKInk(.marker, color: UIColor.systemYellow.withAlphaComponent(0.8))
+        setTool(PKInkingTool(.pen, color: .black, width: 3))
+        step("剛打開", layered: false, ink: 0)
+        let a = (0 ..< 3).map { line(300 + CGFloat($0) * 60, 3, pen) }
+        pv.setDrawingRecorded(PKDrawing(strokes: a))
+        step("寫三筆黑字", layered: false, ink: 3)
+        pv.setDrawingRecorded(PKDrawing(strokes: [line(300, 22, marker)] + a))
+        step("加一筆螢光筆", layered: true, ink: 3)
+        history.undo()
+        step("上一步", layered: false, ink: 3)
+        history.redo()
+        step("重做", layered: true, ink: 3)
+        // 貼上兩筆（一筆螢光筆、一筆黑字）
+        let all = pv.canvas.drawing.strokes
+        pv.setDrawingRecorded(PKDrawing(strokes: all + [line(360, 22, marker), line(480, 3, pen)]))
+        step("貼上一筆螢光筆、一筆黑字", layered: true, ink: 4)
+        pv.setDrawingRecorded(PKDrawing(strokes: a))
+        step("螢光筆都擦掉", layered: false, ink: 3)
+        // 沒分層時只接一筆螢光筆在最後（貼上、拖進來）
+        pv.setDrawingRecorded(PKDrawing(strokes: a + [line(420, 22, marker)]))
+        step("只貼一筆螢光筆", layered: true, ink: 3)
+        pv.setDrawingRecorded(PKDrawing(strokes: a))
+        setTool(PKInkingTool(.marker, color: .systemYellow, width: 20))
+        step("拿起螢光筆", layered: true, ink: 3)
+        setTool(PKInkingTool(.pen, color: .black, width: 3))
+        step("換回鋼筆", layered: false, ink: 3)
+        // 截圖：PDF 的字、手寫的黑字在螢光筆上都要一樣黑
+        pv.setDrawingRecorded(PKDrawing(strokes: [line(120, 60, marker), line(300, 22, marker), line(420, 22, marker)] + a))
+        out.append(bad.isEmpty ? "全部正確" : "有錯：" + bad.joined(separator: "、"))
+        done(out.joined(separator: "\n"))
+    }
+
+    /// 場景 zoom300：白板放大到 300%（v12.17.69，使用者：200% 太少）
+    func selfTestZoom300(_ done: @escaping (String) -> Void) {
+        var out: [String] = []
+        for p in [1.0, 2.0, 3.0, 5.0] as [CGFloat] {
+            let t = CACurrentMediaTime()
+            selfTestZoom(percent: p)
+            layoutIfNeeded()
+            out.append(String(format: "要 %.0f%% → 停在 %.0f%%（%.0f ms）", p * 100, boardPercent * 100, (CACurrentMediaTime() - t) * 1000))
+        }
+        guard let pv = boardPV else { return done("找不到白板") }
+        // 300% 時寫一筆在畫面正中間：座標對不對
+        if let v = boardVisibleRect() {
+            let more = BoardTileCheck.makeStrokes(count: 1, markers: 0, origin: CGPoint(x: v.midX, y: v.midY + 40), spread: CGSize(width: 1, height: 1))
+            pv.setDrawingRecorded(pv.canvas.drawing.addingStrokes(more))
+            out.append(String(format: "畫面看得到 %.0f × %.0f 點的範圍；畫布 %.0f × %.0f", v.width, v.height,
+                              pv.canvas.frame.width, pv.canvas.frame.height))
+        }
+        out.append("記憶體 \(Int(PerfLog.footprintMB())) MB")
+        out.append(abs(boardPercent - 3) < 0.01 ? "最多 300%：正確" : "不對：停在 \(boardPercent)")
+        done(out.joined(separator: "\n"))
+    }
+
+    /// 場景 cardperf：白板上放幾張卡片、開一個浮動視窗：視窗重畫時不可以一直重讀整本；封面在背景畫
+    func selfTestCardPerf(_ metas: [NotebookMeta], _ done: @escaping (String) -> Void) {
+        var out: [String] = []
+        for (i, meta) in metas.enumerated() {
+            placeCard(for: meta, at: CGPoint(x: bounds.width * (0.12 + 0.17 * CGFloat(i % 5)), y: bounds.height * 0.78))
+        }
+        guard let first = metas.first, let pid = Store.loadNotebook(first.id).rows.first?.pages.first?.id else { return done("沒有筆記本") }
+        model.openCard(first.id)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self = self else { return }
+            let made = SelfTest.modelsMade
+            // 換跳去的地方 20 次＝外面那層重畫 20 次（跟拖視窗一樣會重跑視窗裡那本的 init）
+            func again(_ n: Int) {
+                guard n > 0 else {
+                    out.append("視窗重畫 20 次，整本多讀了 \(SelfTest.modelsMade - made) 次（應該 0；以前每次都讀）")
+                    _ = PerfLog.report(clear: true)
+                    let t = CACurrentMediaTime()
+                    UserDefaults.standard.removeObject(forKey: "cardCoverRevision." + (self.boardPV?.page.id.uuidString ?? ""))
+                    self.refreshCardCovers()
+                    let call = (CACurrentMediaTime() - t) * 1000
+                    let drawn = self.cardCoversDrawn
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
+                        guard let self = self else { return }
+                        let r = PerfLog.report(clear: false)
+                        let hitches = (r["hitches"] as? [[String: Any]] ?? []).compactMap { $0["ms"] as? Int }
+                        out.append(String(format: "重畫 %d 張封面：呼叫 %.1f ms、畫了 %d 張；這段時間主執行緒停超過 50 ms 的 %d 次，最久 %d ms",
+                                          metas.count, call, self.cardCoversDrawn - drawn, hitches.count, hitches.max() ?? 0))
+                        let before = self.cardCoversDrawn
+                        self.refreshCardCovers()               // 再開一次：沒改過的不用畫
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                            guard let self = self else { return }
+                            out.append("再打開一次白板：又畫了 \(self.cardCoversDrawn - before) 張（應該 0）")
+                            done(out.joined(separator: "\n"))
+                        }
+                    }
+                    return
+                }
+                self.model.openCard(first.id, jumpTo: (pid, CGRect(x: 60, y: 60 + CGFloat(n), width: 200, height: 80)))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { again(n - 1) }
+            }
+            again(20)
         }
     }
 

@@ -1,38 +1,46 @@
 #!/bin/bash
-# 查模擬器開機怎麼關掉用不到的服務（只有手動跑 sim.yml、場景填 @probe 才會用到）
+# 查模擬器「記住不要開的服務」存在哪個檔案（只有手動跑 sim.yml、場景填 @probe 才會用到）
 U=$1; OUT=$2
-D=~/Library/Developer/CoreSimulator/Devices/$U/data
+C=~/Library/Developer/CoreSimulator
+D=$C/Devices/$U/data
 say() { echo "$(date -u +%T) $*" >> "$OUT"; }
 running() { xcrun simctl spawn "$U" launchctl list 2>/dev/null | awk 'NR > 1 && $1 != "-" {print $3}'; }
 show() {
-  say "$1：正在跑 $(running | wc -l | tr -d ' ') 個，負載 $(sysctl -n vm.loadavg)"
-  running | grep -E "homed|maild|remindd|chronod|PosterBoard|itunescloudd" >> "$OUT"
+  say "$1：正在跑 $(running | wc -l | tr -d ' ') 個（該關的還在跑 $(running | grep -cxFf /tmp/quiet.txt) 個），負載 $(sysctl -n vm.loadavg)"
+  say "登記不要開的 $(xcrun simctl spawn "$U" launchctl print-disabled system 2>&1 | grep -c '=> disabled') 個"
+}
+look() {   # 最近改過、裡面有這個名字的檔案
+  say "$1"
+  sudo find "$C" /private/var/db /private/var/run /private/var/tmp /private/tmp /private/var/folders -newer /tmp/mark -type f -size -2000k 2>/dev/null \
+    | while read -r f; do sudo grep -lq "com.apple.remindd" "$f" 2>/dev/null && { echo "找到 $f"; sudo ls -la "$f"; sudo plutil -p "$f" 2>/dev/null | head -12; }; done >> "$OUT" 2>&1
 }
 
-say "A. 開機時指定兩個不要開"
-xcrun simctl boot "$U" --disabledJob=com.apple.homed --disabledJob=com.apple.email.maild >> "$OUT" 2>&1
-sleep 25
-ps -Ao args | grep "[l]aunchd_sim" >> "$OUT"
-show "A"
-xcrun simctl spawn "$U" launchctl print-disabled system 2>&1 | head -30 >> "$OUT"
-find "$D/var/run" "$D/var/db" -maxdepth 3 -iname "*launchd*" >> "$OUT" 2>&1
-B=$(find "$D/var/run" -name "launchd_bootstrap.plist" | head -1)
-[ -n "$B" ] && plutil -convert xml1 -o /tmp/boot.xml "$B" && { wc -c /tmp/boot.xml; head -c 1500 /tmp/boot.xml; grep -n -A 3 -i "disabled" /tmp/boot.xml | head -40; } >> "$OUT" 2>&1
-
-say "B. 開著的時候叫它記住不要開"
+python3 ci/quiet.py "$U" > /tmp/quiet.txt 2>> "$OUT"
+say "1. 開機前先寫好清單（照 Mac 放的位置猜）"
+python3 - "$D" <<'PY' >> "$OUT" 2>&1
+import os, plistlib, sys
+labels = open("/tmp/quiet.txt").read().split()
+for sub in ("var/db/com.apple.xpc.launchd", "private/var/db/com.apple.xpc.launchd"):
+    d = os.path.join(sys.argv[1], sub)
+    if sub.startswith("private") and not os.path.isdir(os.path.join(sys.argv[1], "private")):
+        continue
+    os.makedirs(d, exist_ok=True)
+    for name in ("disabled.plist", "disabled.501.plist", "disabled.0.plist"):
+        with open(os.path.join(d, name), "wb") as f:
+            plistlib.dump({l: True for l in labels}, f)
+    print("寫了", d, len(labels))
+PY
+ls -la "$D" "$D/var" "$D/var/db" >> "$OUT" 2>&1
 touch /tmp/mark; sleep 1
-for L in com.apple.remindd com.apple.chronod com.apple.itunescloudd; do
-  xcrun simctl spawn "$U" launchctl disable "system/$L" >> "$OUT" 2>&1
-done
-sleep 3
-xcrun simctl spawn "$U" launchctl print-disabled system 2>&1 | head -40 >> "$OUT"
-find "$D" -newer /tmp/mark -type f 2>/dev/null | grep -i "launchd\|disabled\|overrid" >> "$OUT"
-for f in $(find "$D" -newer /tmp/mark -type f 2>/dev/null | grep -i "launchd\|disabled\|overrid" | head -4); do echo "== $f"; plutil -p "$f" | head -40; done >> "$OUT" 2>&1
-xcrun simctl shutdown "$U"; sleep 3
-
-say "C. 關機再開，看有沒有記住"
 xcrun simctl boot "$U" >> "$OUT" 2>&1
-sleep 25
-show "C"
-xcrun simctl spawn "$U" launchctl print-disabled system 2>&1 | head -40 >> "$OUT"
+sleep 20
+show "開機前寫好清單"
+
+say "2. 用指令登記一個，找它寫在哪裡"
+touch /tmp/mark; sleep 1
+xcrun simctl spawn "$U" launchctl disable system/com.apple.remindd >> "$OUT" 2>&1
+sleep 4
+look "登記之後"
+xcrun simctl shutdown "$U" >> "$OUT" 2>&1; sleep 3
+look "關機之後"
 say "完成"

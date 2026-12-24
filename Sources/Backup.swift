@@ -1,12 +1,15 @@
 import SwiftUI
 import UIKit
+import Network
 import UniformTypeIdentifiers
 
 // Backup.swift（v12.17.10，使用者：希望這些東西能備份到我的 Google 雲端）
+// ・每次都是整份：全部的筆記本、白板、手寫、圖片、PDF、設定（v12.17.71：畫面上以前只寫「只留最近 7 份」，會看成只備份最近幾本）。
 // 不在 App 裡登入 Google：使用者在「檔案」App 的 Google 雲端硬碟（或任何位置）選一個資料夾，
 // App 把整個資料夾（我的 iPad／筆記軟體）壓成一個 zip 放進去，Google 雲端硬碟 App 會自己上傳。
 // ・每天自動一次（打開 App 20 秒後，離上次超過 24 小時才做）；也可以按「立即備份」。
-// ・那個資料夾只留最近 7 份（只動自己做的「筆記軟體備份-…zip」，別的檔案不碰）。
+// ・那個資料夾留最近 7 次的整份（只動自己做的「筆記軟體備份-…zip」，別的檔案不碰）。
+// ・自動備份只在 Wi-Fi 上做：使用者常用手機熱點，整份傳上去會用掉很多流量（v12.17.71）。
 // ・壓縮要先在 iPad 上暫存一份 zip：剩餘空間不夠就不做、跳說明（使用者的 iPad 空間很緊）。
 // ・也可以「匯出一份…」用分享選單存到任何地方（Google 雲端硬碟 App 不能選資料夾時的備案）。
 
@@ -82,12 +85,31 @@ final class BackupManager: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
             guard let self = self, UIApplication.shared.applicationState == .active else { return }
             if let last = self.lastDate, Date().timeIntervalSince(last) < 24 * 3600 { return }
-            self.backupNow(automatic: true)
+            Task { @MainActor in
+                if GoogleDrive.shared.connected, await Self.onMobileData() {
+                    self.status = "現在是手機的網路（熱點），等連到 Wi-Fi 再自動備份。想現在就傳可以按「立即備份」"
+                    return
+                }
+                self.backupNow(automatic: true)
+            }
         }
+    }
+
+    /// 現在用的是手機熱點、行動網路，或開了低數據模式
+    nonisolated static func onMobileData() async -> Bool {
+        for await path in NWPathMonitor() { return path.isExpensive || path.isConstrained }
+        return false
+    }
+
+    /// 這一份裡有幾本（畫面上寫給使用者看）
+    private var countText: String {
+        let n = Store.libraryCache.notebooks.filter { $0.deletedAt == nil && $0.draftOf == nil }.count
+        return "整份（\(n) 本）"
     }
 
     func backupNow(automatic: Bool = false, toFolder: Bool = false) {
         guard !running else { return }
+        Store.backupSettings()                           // 筆盒、模板、語音詞庫這些設定也要是最新的（v12.17.71）
         // v12.17.11：連上 Google 雲端硬碟就直接傳上去（「檔案」資料夾是備案）
         if GoogleDrive.shared.connected, !toFolder {
             guard GoogleDrive.shared.progress == nil else { return }
@@ -121,11 +143,13 @@ final class BackupManager: ObservableObject {
                     UserDefaults.standard.set(now, forKey: manager.lastKey)
                     let f = DateFormatter()
                     f.dateFormat = "M/d HH:mm"
-                    manager.lastInfo = "\(f.string(from: now))　\(info)"
+                    manager.lastInfo = "\(f.string(from: now))　\(manager.countText)\(info)"
                     UserDefaults.standard.set(manager.lastInfo, forKey: manager.lastInfoKey)
                     manager.status = automatic ? "今天的自動備份完成" : "備份完成"
+                    PetCenter.shared.cheer("備份好了")
                 case .failure(let message):
                     manager.status = message
+                    PetCenter.shared.trouble("備份沒有成功")
                     if automatic {
                         // 自動備份失敗：跳一次提醒（不然不會知道）
                         let alert = UIAlertController(title: "自動備份沒有成功", message: message, preferredStyle: .alert)
@@ -146,7 +170,7 @@ final class BackupManager: ObservableObject {
             status = "正在連 Google 雲端硬碟…"
             driveAutomatic = automatic
             do {
-                try await GoogleDrive.shared.upload(zip: zip)
+                try await GoogleDrive.shared.upload(zip: zip, wifiOnly: automatic)
                 running = false
                 status = "上傳中…（App 到背景也會繼續傳）"
             } catch {
@@ -166,9 +190,10 @@ final class BackupManager: ObservableObject {
             UserDefaults.standard.set(now, forKey: lastKey)
             let f = DateFormatter()
             f.dateFormat = "M/d HH:mm"
-            lastInfo = "\(f.string(from: now))　\(info)"
+            lastInfo = "\(f.string(from: now))　\(countText)\(info)"
             UserDefaults.standard.set(lastInfo, forKey: lastInfoKey)
             status = driveAutomatic ? "今天的自動備份完成" : "備份完成"
+            PetCenter.shared.cheer("備份好了")
         } else {
             driveFailed(info, automatic: driveAutomatic)
         }
@@ -176,6 +201,7 @@ final class BackupManager: ObservableObject {
 
     private func driveFailed(_ message: String, automatic: Bool) {
         status = message
+        PetCenter.shared.trouble("備份沒有成功")
         if automatic {
             let alert = UIAlertController(title: "自動備份沒有成功", message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "好", style: .default))
@@ -290,6 +316,7 @@ final class BackupManager: ObservableObject {
     /// 「匯出一份…」：壓好之後用分享選單（可以選「儲存到檔案」→ Google 雲端硬碟，或 Google 雲端硬碟 App）
     func exportOnce() {
         guard !running else { return }
+        Store.backupSettings()
         running = true
         status = "正在壓縮…"
         let source = Store.dir
@@ -371,7 +398,7 @@ struct BackupSection: View {
         } header: {
             Text(drive.connected ? "備案：放進「檔案」裡的資料夾（已連上 Google 時不用）" : "備案：放進「檔案」裡的資料夾")
         } footer: {
-            Text("在「檔案」選 Google 雲端硬碟裡的一個資料夾（要先裝 Google 雲端硬碟 App，並在「檔案」的位置打開它）。每次把整個筆記軟體的資料壓成一個 zip 放進去，Google 雲端硬碟會自己上傳；那個資料夾只留最近 \(BackupManager.keep) 份。要還原：把 zip 下載回來解壓，放回「我的 iPad／筆記軟體」。")
+            Text("在「檔案」選 Google 雲端硬碟裡的一個資料夾（要先裝 Google 雲端硬碟 App，並在「檔案」的位置打開它）。每次都是整份：全部的筆記本、白板、手寫、圖片、PDF 和設定壓成一個 zip 放進去，Google 雲端硬碟會自己上傳。最近 \(BackupManager.keep) 次的整份都會留著，再舊的才刪。要還原：把 zip 下載回來解壓，放回「我的 iPad／筆記軟體」。")
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.folder]) { result in
             if case .success(let url) = result { backup.chooseFolder(url) }

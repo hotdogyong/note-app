@@ -1,0 +1,237 @@
+import SwiftUI
+import UIKit
+import PencilKit
+
+// PetSelfTest.swift（v12.17.71）：寵物的自動測試場景（pet、petnote、petpage、petnet）；平常不會跑。
+// 截圖會放到公開的 GitHub，所以畫面上只用這裡自己畫的小幽靈；petdex 的圖只下載來核對，不出現在截圖裡。
+
+@MainActor
+enum PetSelfTest {
+    static func run(_ scene: String, _ library: LibraryModel) {
+        switch scene {
+        case "pet": home(library)
+        case "petnote": note(library)
+        case "petpage": page()
+        case "petnet": net()
+        default: break
+        }
+    }
+
+    /// 印出來、不蓋在畫面上（截圖要看得到寵物）
+    private static func report(_ lines: [String]) {
+        print(lines.joined(separator: "\n"))
+        print("[場景結果]")
+    }
+
+    private static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+
+    /// 自己畫的小幽靈（背景透明）
+    static func ghost(_ color: UIColor) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.opaque = false
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 360, height: 400), format: format).image { ctx in
+            let c = ctx.cgContext
+            let body = UIBezierPath()
+            body.move(to: CGPoint(x: 50, y: 370))
+            body.addLine(to: CGPoint(x: 50, y: 180))
+            body.addArc(withCenter: CGPoint(x: 180, y: 170), radius: 130, startAngle: .pi, endAngle: 0, clockwise: true)
+            body.addLine(to: CGPoint(x: 310, y: 370))
+            for i in 0 ..< 4 {
+                let x = 310 - CGFloat(i) * 65
+                body.addQuadCurve(to: CGPoint(x: x - 65, y: 370), controlPoint: CGPoint(x: x - 32, y: i % 2 == 0 ? 330 : 400))
+            }
+            body.close()
+            color.setFill()
+            body.fill()
+            UIColor(white: 0.15, alpha: 1).setStroke()
+            body.lineWidth = 10
+            body.stroke()
+            UIColor(white: 0.12, alpha: 1).setFill()
+            c.fillEllipse(in: CGRect(x: 118, y: 150, width: 34, height: 46))
+            c.fillEllipse(in: CGRect(x: 208, y: 150, width: 34, height: 46))
+            UIColor(red: 1, green: 0.55, blue: 0.6, alpha: 0.8).setFill()
+            c.fillEllipse(in: CGRect(x: 84, y: 200, width: 40, height: 24))
+            c.fillEllipse(in: CGRect(x: 236, y: 200, width: 40, height: 24))
+            UIColor.white.setFill()
+            c.fillEllipse(in: CGRect(x: 134, y: 158, width: 11, height: 14))
+            c.fillEllipse(in: CGRect(x: 224, y: 158, width: 11, height: 14))
+        }.pngData() ?? Data()
+    }
+
+    private static func add(_ id: String, _ name: String, _ color: UIColor) async -> String {
+        let picture = ghost(color)
+        let made = await Task.detached { PetMaker.sheet(from: picture) }.value
+        guard let made = made else { return "\(name)：動作圖做不出來" }
+        await PetCenter.shared.testAdd(made, id: id, name: name)
+        let info = PetCenter.shared.data.pets.first { $0.id == id }
+        return "\(name)：動作圖 \(made.count / 1024) KB，\(info == nil ? "沒有加進來" : "加進來了")"
+    }
+
+    // MARK: 首頁
+
+    private static func home(_ library: LibraryModel) {
+        for title in ["量子力學 上", "電磁學", "線性代數"] { _ = library.addNotebook(in: nil, title: title) }
+        Task { @MainActor in
+            var out = [await add("ghost", "小幽靈", UIColor(red: 0.72, green: 0.86, blue: 1, alpha: 1))]
+            await wait(1)
+            guard let host = PetCenter.shared.host, let window = host.window else { return report(out + ["寵物沒有出現在畫面上"]) }
+            let first = host.testState.pet
+            out.append("站在 \(text(first))，視窗 \(text(window.bounds))，在畫面裡：\(window.bounds.contains(first) ? "對" : "不對")")
+            // 點得到牠、點得到牠後面
+            let onPet = window.hitTest(CGPoint(x: first.midX, y: first.midY), with: nil)
+            let beside = window.hitTest(CGPoint(x: first.minX - 60, y: first.midY - 120), with: nil)
+            out.append("點牠點得到：\(onPet is PetSprite ? "對" : "不對")；點旁邊點到後面：\(beside != nil && !(beside?.isDescendant(of: host) ?? true) ? "對" : "不對")")
+            // 自己走一走
+            host.wander()
+            await wait(1.2)
+            let walked = host.testState.pet
+            out.append("走一走：移動了 \(Int(abs(walked.midX - first.midX))) 點，高度差 \(Int(abs(walked.midY - first.midY)))，正在走：\(host.isMoving ? "對" : "不對")")
+            // 泡泡
+            PetCenter.shared.data.exams = [PetExam(name: "台大物理所", day: Calendar.current.date(byAdding: .day, value: 32, to: Date()) ?? Date())]
+            PetCenter.shared.testSay(PetSay(text: "早安！" + (PetCenter.shared.countdown() ?? "（沒有倒數）") + "\n上次寫到《量子力學 上》", choices: [
+                .init(title: "接著寫") {}, .init(title: "換一隻、設定") {},
+            ], seconds: 200))
+            await wait(1)
+            let now = host.testState
+            if let b = now.bubble {
+                let box = b.insetBy(dx: PetBubble.edge, dy: PetBubble.edge)
+                out.append("泡泡 \(text(box))，在畫面裡：\(window.bounds.contains(box) ? "對" : "不對")；沒蓋到牠：\(box.intersects(now.pet.insetBy(dx: 6, dy: 6)) ? "不對" : "對")")
+            } else {
+                out.append("泡泡沒有出來")
+            }
+            report(out)
+        }
+    }
+
+    // MARK: 筆記本
+
+    private static func note(_ library: LibraryModel) {
+        // 一本三天前寫過的
+        let old = library.addNotebook(in: nil, title: "量子力學 上")
+        var data = Store.loadNotebook(old.id)
+        var lines: [(String, CGFloat, CGFloat)] = [("2.2 無限深方位能井", 26, 50), ("允許能量是分立的，基態能量不是零", 17, 110), ("波函數在井外是零，邊界要連續", 17, 150), ("n 愈大，節點愈多", 17, 190)]
+        if !data.rows.isEmpty, !data.rows[0].pages.isEmpty {
+            data.rows[0].pages[0].texts = lines.map { line in
+                var t = TextBox()
+                t.text = line.0
+                t.fontSize = line.1
+                t.x = 50
+                t.y = line.2
+                t.rgba = [1, 1, 1, 1]
+                return t
+            }
+            let id = data.rows[0].pages[0].id
+            let ink = BoardTileCheck.makeStrokes(count: 60, markers: 0, origin: CGPoint(x: 60, y: 260), spread: CGSize(width: 420, height: 160))
+            Store.saveDrawing(PKDrawing(strokes: ink), pageID: id)
+            Store.saveNotebook(data, id: old.id)
+            ActivityLog.testTouched(page: id, notebook: old.id, daysAgo: 3)
+        }
+        lines = []
+        Task { @MainActor in
+            var out = [await add("ghost", "小幽靈", UIColor(red: 0.72, green: 0.86, blue: 1, alpha: 1))]
+            library.openNotebook = library.addNotebook(in: nil, title: "今天的筆記")
+            await wait(4)
+            guard let host = PetCenter.shared.host, let window = host.window else { return report(out + ["寵物沒有出現在畫面上"]) }
+            let stand = host.testState.pet
+            out.append("進筆記本後站在 \(text(stand))，走過來了：\(host.isMoving ? "還在走" : "對")")
+            // 在牠左邊下筆
+            let pen = CGPoint(x: stand.minX - 10, y: stand.midY)
+            PetCenter.pen(at: pen)
+            await wait(1.5)
+            let ran = host.testState.pet
+            out.append("在旁邊下筆：跑到 \(text(ran))，離筆 \(Int(hypot(ran.midX - pen.x, ran.midY - pen.y))) 點，沒擋到：\(ran.insetBy(dx: -46, dy: -40).contains(pen) ? "不對" : "對")")
+            // 離很遠下筆：不用動
+            PetCenter.pen(at: CGPoint(x: window.bounds.midX, y: 300))
+            await wait(0.4)
+            out.append("在遠的地方下筆：\(host.isMoving ? "不對，又跑了" : "沒有動，對")")
+            host.goBack()
+            await wait(4)
+            out.append("停筆後走回來：差 \(Int(hypot(host.testState.pet.midX - stand.midX, host.testState.pet.midY - stand.midY))) 點")
+            // 拿一頁回來複習
+            await PetCenter.shared.bringPage(asked: true)
+            await wait(1)
+            let state = host.testState
+            if let b = state.bubble {
+                let box = b.insetBy(dx: PetBubble.edge, dy: PetBubble.edge)
+                out.append("複習的泡泡 \(text(box))，在畫面裡：\(window.bounds.contains(box) ? "對" : "不對")")
+            } else {
+                out.append("複習的泡泡沒有出來")
+            }
+            report(out)
+        }
+    }
+
+    // MARK: 設定
+
+    private static func page() {
+        Task { @MainActor in
+            var out: [String] = []
+            out.append(await add("ghost", "小幽靈", UIColor(red: 0.72, green: 0.86, blue: 1, alpha: 1)))
+            out.append(await add("ghost2", "抹茶", UIColor(red: 0.74, green: 0.9, blue: 0.68, alpha: 1)))
+            out.append(await add("ghost3", "桃子", UIColor(red: 1, green: 0.8, blue: 0.78, alpha: 1)))
+            let c = Calendar.current
+            PetCenter.shared.data.exams = [PetExam(name: "台大物理所", day: c.date(byAdding: .day, value: 32, to: Date()) ?? Date()),
+                                           PetExam(name: "清大物理所", day: c.date(byAdding: .day, value: 40, to: Date()) ?? Date())]
+            PetPage.present()
+            await wait(3)
+            out.append("設定頁：\(PetCenter.shared.data.pets.count) 隻、小圖 \(PetCenter.shared.faces.count) 張")
+            report(out)
+        }
+    }
+
+    // MARK: 真的從 petdex 下載（只核對，不顯示）
+
+    private static func net() {
+        Task { @MainActor in
+            var out: [String] = []
+            for slug in PetCenter.starters {
+                let t = Date()
+                do {
+                    let entry = try await PetDex.find(slug)
+                    let data = try await PetDex.download(entry)
+                    let sheet = await Task.detached { () -> PetSheet? in
+                        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+                        return PetSheet.read(source, id: slug)
+                    }.value
+                    out.append("\(slug)：\(data.count / 1024) KB，\(sheet.map { "\($0.rows) 列，讀得到" } ?? "讀不出來")，\(String(format: "%.1f", Date().timeIntervalSince(t))) 秒")
+                } catch {
+                    out.append("\(slug)：\((error as? PetProblem)?.message ?? error.localizedDescription)")
+                }
+            }
+            let wrong = await PetCenter.shared.adopt("https://example.com/pets/abc")
+            out.append("別的網站的連結：\(wrong ?? "收下了，不對")")
+            let missing = await PetCenter.shared.adopt("https://petdex.dev/pets/this-pet-does-not-exist-0000")
+            out.append("沒有的寵物：\(missing ?? "收下了，不對")")
+            SelfTest.show(out.joined(separator: "\n"))
+        }
+    }
+
+    // MARK: 詞庫
+
+    /// 場景 voicewords：一個一個加、刪、改、復原；最後把詞庫換回預設的，加幾個自己的給截圖看
+    static func voiceWords() -> [String] {
+        let saved = VoiceWords.text
+        func has(_ line: String) -> Bool { VoiceWords.items().contains { $0.line == line } }
+        var out: [String] = []
+        func check(_ name: String, _ ok: Bool) { out.append("\(ok ? "對" : "不對")：\(name)") }
+        VoiceWords.text = "# 註解\n自己的詞\n甲、乙，丙\n聽錯 → 正確\n特徵直 → 特徵值\n哈密頓量"
+        let items = VoiceWords.items()
+        check("拆成一個一個（\(items.map(\.line).joined(separator: "｜"))）", items.count == 7 && !items.contains { $0.word.contains("#") })
+        check("分得出自己加的和內建的", items.filter(\.builtIn).map(\.line) == ["特徵直 → 特徵值", "哈密頓量"])
+        if let b = items.first(where: { $0.word == "乙" }) { VoiceWords.delete(b) }
+        check("刪掉同一行裡的一個，其他的還在", !has("乙") && has("甲") && has("丙"))
+        if let f = items.first(where: { $0.heard == "特徵直" }) {
+            VoiceWords.delete(f)
+            check("刪掉內建的，記得不要再加回來", !has("特徵直 → 特徵值") && (UserDefaults.standard.stringArray(forKey: VoiceWords.removedKey) ?? []).contains("特徵直 → 特徵值"))
+            VoiceWords.insert(f)
+            check("復原", has("特徵直 → 特徵值") && VoiceWords.clean("特徵直", math: false) == "特徵值")
+        }
+        VoiceWords.insert(VoiceWords.Item(heard: "波函式子", word: "波函數"))
+        check("加一個聽錯的，馬上有用", VoiceWords.clean("這是波函式子", math: false) == "這是波函數")
+        check("註解還在（Claude 連線看得到）", VoiceWords.text.hasPrefix("# 註解"))
+        VoiceWords.text = saved
+        for item in [VoiceWords.Item(heard: nil, word: "辛格"), .init(heard: nil, word: "索利斯"), .init(heard: nil, word: "超精細分裂"), .init(heard: "黎曼幾合", word: "黎曼幾何")] { VoiceWords.insert(item) }
+        return out
+    }
+}

@@ -83,6 +83,14 @@ enum ActivityLog {
         return out
     }
 
+    /// 自動測試：當作這一頁是幾天前改的
+    static func testTouched(page: UUID, notebook: UUID, daysAgo: Int) {
+        load()
+        let day = Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date()) ?? Date()
+        for key in days.keys { days[key]?[notebook.uuidString] = nil }
+        days[dayKey(day), default: [:]][notebook.uuidString] = [page.uuidString: [day.timeIntervalSince1970, day.timeIntervalSince1970]]
+    }
+
     /// 有紀錄的日子（月曆上打點用）
     static func activeDays() -> Set<String> {
         load()

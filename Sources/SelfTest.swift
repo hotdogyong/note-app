@@ -71,6 +71,10 @@ enum SelfTest {
                 library.openNotebook = meta
                 return
             }
+            if scene.hasPrefix("pet") {                                  // 寵物（v12.17.71；PetSelfTest.swift）
+                PetSelfTest.run(scene, library)
+                return
+            }
             switch scene {
             case "board":
                 library.openNotebook = library.addBoard(in: nil, title: "測試白板", width: 100 * 842, height: 100 * 595)
@@ -1067,7 +1071,7 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 if scene == "voicefile" { view?.selfTestVoiceFile { show($0) } }
-                else if scene == "voicewords" { VoiceWordsSheet.present() }
+                else if scene == "voicewords" { view?.selfTestVoiceWords() }
                 else if scene == "googleset" || scene == "googlelogin" { view?.selfTestGoogle(login: scene == "googlelogin") }
                 else { view?.selfTestVoiceModel(ask: scene == "voiceask") }
             }

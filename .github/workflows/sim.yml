@@ -148,7 +148,7 @@ jobs:
               voicefile)                                                    # 模型用處理器跑、同樣的話聽兩輪：最多再等 8 分鐘
                 for i in $(seq 1 240); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 6 ;;
               # 會印結果的場景（SelfTest.show）：等結果出來（最多再等 150 秒），再等數學式排好
-              tilestore|tiledboard|coverperf|boardcover|widebox|inkhit|inkhitboard|templates|clearall|sidemove|editwrap|cropside|pinchjump|inkheavy|zoom300|pageflip|pdfink|cardperf|bigboard|lod8|lod22|cutmd|imagetext|linklabel|inkmore|imageink|imagescale|imagesnap|imageboard|imagesharp|boardimage|textsplit|video|voicepolish|voicemath|voice|htmlcard|pastehtml|pastetable|selresize|fracmerge|dropfile|dropnote|scroll*|flagcard|undoink|drafts|draftpull|draftfull|mindfold|mathpaste|textedge|invert|placemarks|wintuck|texttidy|linkedit|frametap|linkdrop|chapters|remote|remoteboard|remotefit|remotemarks|filesafe|outlinedrag)
+              tilestore|tiledboard|coverperf|boardcover|widebox|inkhit|inkhitboard|templates|clearall|sidemove|editwrap|cropside|pinchjump|inkheavy|zoom300|pageflip|pdfink|cardperf|bigboard|lod8|lod22|cutmd|imagetext|linklabel|inkmore|imageink|imagescale|imagesnap|imageboard|imagesharp|boardimage|textsplit|video|voicepolish|voicemath|voice|voicewords|pet*|htmlcard|pastehtml|pastetable|selresize|fracmerge|dropfile|dropnote|scroll*|flagcard|undoink|drafts|draftpull|draftfull|mindfold|mathpaste|textedge|invert|placemarks|wintuck|texttidy|linkedit|frametap|linkdrop|chapters|remote|remoteboard|remotefit|remotemarks|filesafe|outlinedrag)
                 for i in $(seq 1 75); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 6 ;;
             esac
             stamp "截圖 $scene"

@@ -11,7 +11,8 @@ import Security
 //   按下去直接出 Google 的登入畫面（v12.17.70，使用者要的）。沒寫的時候才會出現貼編號的欄位。
 //   編號是使用者自己的 Google 帳號在 Google Cloud「個人模式」建的（iOS 類型、com.yuan.noteapp）：只有那個帳號登得進來，不會 7 天失效。
 // ・上傳：先開一個 resumable 上傳，再用背景 URLSession 把 zip 傳上去（App 跑到背景也會繼續傳）。
-// ・放在雲端硬碟最上層的「筆記軟體備份」資料夾（App 自己建），只留最近 7 份（只刪自己建的）。
+// ・放在雲端硬碟最上層的「筆記軟體備份」資料夾（App 自己建），每一份都是整份，留最近 7 次的（只刪自己建的）。
+// ・雲端快滿時少留幾份、至少 2 份：免費的 15 GB 跟 Gmail 共用，塞滿會收不到信（v12.17.71）。
 // ・「檔案」選資料夾的方式留著當備案（Backup.swift）。
 
 /// 鑰匙圈：只存 refresh token
@@ -81,6 +82,7 @@ final class GoogleDrive: ObservableObject {
     }
     @Published private(set) var connected: Bool
     @Published var progress: Double?          // 上傳中：0～1
+    @Published private(set) var cloud: String?   // 雲端上有幾份、還剩多少（設定裡顯示）
     @Published var message = ""
 
     private var accessToken: String?
@@ -288,31 +290,89 @@ final class GoogleDrive: ObservableObject {
         return id
     }
 
-    /// 只留最近 7 份（drive.file 只看得到自己建的，不會動到別的檔案）
-    func prune() async {
-        guard connected, let folder = try? await folderID() else { return }
+    /// 雲端上自己放的備份，新的在前面（drive.file 只看得到自己建的，不會動到別的檔案）；問不到回 nil
+    private func backups() async -> [(id: String, size: Int64)]? {
+        guard connected, let folder = try? await folderID() else { return nil }
         var comps = URLComponents(string: "https://www.googleapis.com/drive/v3/files")!
         comps.queryItems = [
             URLQueryItem(name: "q", value: "'\(folder)' in parents and trashed = false and name contains '\(BackupManager.prefix)'"),
             URLQueryItem(name: "orderBy", value: "createdTime desc"),
-            URLQueryItem(name: "fields", value: "files(id,name)"),
+            URLQueryItem(name: "fields", value: "files(id,name,size)"),
             URLQueryItem(name: "pageSize", value: "100"),
         ]
         guard let url = comps.url?.absoluteString, let result = try? await api("GET", url), result.0 == 200,
-              let files = result.1["files"] as? [[String: Any]] else { return }
-        for f in files.dropFirst(BackupManager.keep) {
-            if let id = f["id"] as? String {
-                _ = try? await api("DELETE", "https://www.googleapis.com/drive/v3/files/\(id)")
-            }
+              let files = result.1["files"] as? [[String: Any]] else { return nil }
+        // 名稱再看一次：只認自己取的檔名
+        return files.compactMap { f in
+            guard let id = f["id"] as? String, (f["name"] as? String)?.hasPrefix(BackupManager.prefix) == true else { return nil }
+            return (id, (f["size"] as? String).flatMap(Int64.init) ?? 0)
         }
     }
+
+    private func delete(_ id: String) async -> Bool {
+        guard let r = try? await api("DELETE", "https://www.googleapis.com/drive/v3/files/\(id)") else { return false }
+        return r.0 == 204 || r.0 == 200
+    }
+
+    /// 傳完：最近 7 次的整份留著，再舊的刪掉
+    func prune() async {
+        for old in (await backups() ?? []).dropFirst(BackupManager.keep) { _ = await delete(old.id) }
+        await refreshCloud()
+    }
+
+    /// 雲端還剩多少、總共多少；沒有上限或問不到回 nil
+    private func quota() async -> (left: Int64, limit: Int64)? {
+        guard let r = try? await api("GET", "https://www.googleapis.com/drive/v3/about?fields=storageQuota"), r.0 == 200,
+              let q = r.1["storageQuota"] as? [String: Any],
+              let limit = (q["limit"] as? String).flatMap(Int64.init), let usage = (q["usage"] as? String).flatMap(Int64.init) else { return nil }
+        return (limit - usage, limit)
+    }
+
+    /// 設定裡那一行：雲端上有幾份、還剩多少
+    func refreshCloud() async {
+        guard connected, !fake, let list = await backups() else { return }
+        var text = list.isEmpty ? "雲端上還沒有備份" : "雲端上有 \(list.count) 份整份備份"
+        if let q = await quota() { text += "，還剩 \(BackupManager.sizeText(max(q.left, 0)))（共 \(BackupManager.sizeText(q.limit))）" }
+        cloud = text
+    }
+
+    /// 傳之前先看放不放得下：不夠就從最舊的備份開始刪，最新的那一份一定留著（傳完就有兩份）
+    private func makeRoom(for size: Int64) async throws {
+        guard let q = await quota() else { return }
+        let mine = await backups() ?? []
+        guard let n = Self.surplus(left: q.left, need: size, sizes: mine.map(\.size)) else {
+            throw DriveError("Google 雲端硬碟放不下：這一份要 \(BackupManager.sizeText(size))，只剩 \(BackupManager.sizeText(max(q.left, 0)))。雲端硬碟、Gmail、相簿共用同一個空間，清掉一些大檔案再試")
+        }
+        for old in mine.suffix(n) { _ = await delete(old.id) }
+    }
+
+    /// 要刪掉最舊的幾份才放得下；怎麼刪都放不下回 nil（那就一份都不刪）。sizes：新的在前面，最新的那份不算在內
+    nonisolated static func surplus(left: Int64, need size: Int64, sizes: [Int64]) -> Int? {
+        let spare: Int64 = 1_000_000_000                       // 留 1 GB 給 Gmail
+        var left = left, n = 0
+        while left < size + spare, n < sizes.count - 1 {
+            n += 1
+            left += sizes[sizes.count - n]
+        }
+        return left > size + 50_000_000 ? n : nil
+    }
+
+    /// 給截圖看連上之後的樣子（自動測試）
+    func fakeForScreenshot() {
+        fake = true
+        connected = true
+        cloud = "雲端上有 3 份整份備份，還剩 8.2 GB（共 15 GB）"
+    }
+    private var fake = false
 
     // MARK: 上傳
 
     /// 開一個 resumable 上傳，交給背景 URLSession 傳（zip 會先搬到 App 自己的暫存夾，傳完刪掉）
-    func upload(zip: URL) async throws {
+    /// wifiOnly：自動備份只用 Wi-Fi，傳到一半換成手機熱點就先停著等
+    func upload(zip: URL, wifiOnly: Bool) async throws {
         let size = (try? zip.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         let folder = try await folderID()
+        try await makeRoom(for: Int64(size))
         var r = URLRequest(url: URL(string: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size")!)
         r.httpMethod = "POST"
         let t = try await token()
@@ -322,7 +382,8 @@ final class GoogleDrive: ObservableObject {
         r.setValue("\(size)", forHTTPHeaderField: "X-Upload-Content-Length")
         r.httpBody = try JSONSerialization.data(withJSONObject: ["name": zip.lastPathComponent, "parents": [folder]])
         r.timeoutInterval = 30
-        let (_, resp) = try await URLSession.shared.data(for: r)
+        let (answer, resp) = try await URLSession.shared.data(for: r)
+        if String(decoding: answer.prefix(2000), as: UTF8.self).contains("storageQuotaExceeded") { throw DriveError("Google 雲端硬碟滿了，清一點空間再試") }
         guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
               let location = http.value(forHTTPHeaderField: "Location"), let target = URL(string: location) else {
             throw DriveError("Google 雲端硬碟不讓上傳（HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0)）")
@@ -337,6 +398,8 @@ final class GoogleDrive: ObservableObject {
         var put = URLRequest(url: target)
         put.httpMethod = "PUT"
         put.setValue("application/zip", forHTTPHeaderField: "Content-Type")
+        put.allowsExpensiveNetworkAccess = !wifiOnly
+        put.allowsConstrainedNetworkAccess = !wifiOnly
         progress = 0
         message = "上傳中…（App 到背景也會繼續傳）"
         uploader.start(put, file: file)
@@ -422,6 +485,9 @@ struct GoogleDriveSection: View {
                     Spacer()
                     Text("「\(GoogleDrive.folderName)」").foregroundStyle(.secondary)
                 }
+                if let cloud = drive.cloud {
+                    Text(cloud).font(.footnote).foregroundStyle(.secondary)
+                }
                 Toggle("每天自動備份一次", isOn: $backup.auto)
                 Button {
                     backup.backupNow()
@@ -456,7 +522,8 @@ struct GoogleDriveSection: View {
         } header: {
             Text("Google 雲端硬碟（直接上傳）")
         } footer: {
-            Text("App 直接把整個 Notee 的資料壓成 zip 傳到你的 Google 雲端硬碟「\(GoogleDrive.folderName)」資料夾，只留最近 \(BackupManager.keep) 份。權限只有「這個 App 自己建的檔案」，看不到你雲端硬碟裡別的東西。密碼是打在 Google 自己的登入畫面上，App 拿不到。")
+            Text("每次都是整份：全部的筆記本、白板、手寫、圖片、PDF 和設定壓成一個檔，放到雲端硬碟的「\(GoogleDrive.folderName)」。最近 \(BackupManager.keep) 次的整份都會留著，再舊的才刪；雲端快滿時會少留幾份，至少 2 份。自動備份只用 Wi-Fi，不會用手機熱點的流量。\n\n權限只有「這個 App 自己放的檔案」，看不到你雲端硬碟裡別的東西。密碼是打在 Google 自己的登入畫面上，App 拿不到。")
         }
+        .task(id: drive.connected) { await drive.refreshCloud() }
     }
 }

@@ -11362,7 +11362,36 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 場景 googleset、googlelogin（v12.17.70）：設定裡備份那一段；真的按「用 Google 帳號登入」會跳出什麼
+    /// 場景 voicewords（v12.17.71）：詞庫一個一個加、刪、復原；從筆記學兩次結果要一樣；最後打開畫面
+    func selfTestVoiceWords() {
+        var out = PetSelfTest.voiceWords()
+        if let pv = pageViews.values.first {
+            var b = TextBox()
+            b.text = "# 態疊加\n超導體（superconductor）的庫柏對（Cooper pair）"
+            b.x = 60
+            b.y = 60
+            model.setTexts([b], pageID: pv.page.id)
+        }
+        Task { @MainActor in
+            let first = await VoiceLearn.scanNow(), words = VoiceLearn.autoTerms
+            let second = await VoiceLearn.scanNow()
+            out.append("\(first > 0 && first == second && words == VoiceLearn.autoTerms ? "對" : "不對")：從筆記學兩次，結果一樣（\(words.joined(separator: "、"))，\(first)、\(second) 個）")
+            VoiceWordsSheet.present()
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            print(out.joined(separator: "\n"))
+            print("[場景結果]")
+        }
+    }
+
     func selfTestGoogle(login: Bool) {
+        if !login { GoogleDrive.shared.fakeForScreenshot() }
+        // 雲端放不放得下（GB）：還剩、這一份、雲端上有的（新到舊）→ 要刪幾份
+        let g: (Double) -> Int64 = { Int64($0 * 1_000_000_000) }
+        let cases: [(Double, Double, [Double], Int?)] = [(10, 1, [1, 1, 1], 0), (1.5, 1, [1, 1, 1], 1), (0.2, 1, [1, 1, 1], 2), (0, 2, [1, 1], nil), (0.5, 0.4, [0.4], 0), (0, 1, [], nil)]
+        for c in cases {
+            let n = GoogleDrive.surplus(left: g(c.0), need: g(c.1), sizes: c.2.map(g))
+            print("\(n == c.3 ? "對" : "不對")：剩 \(c.0)、要 \(c.1)、有 \(c.2) → \(n.map { "刪最舊的 \($0) 份" } ?? "放不下")")
+        }
         let vc = UIHostingController(rootView: NavigationStack {
             Form { BackupSection() }.navigationTitle("設定").navigationBarTitleDisplayMode(.inline)
         })

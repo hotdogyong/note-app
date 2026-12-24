@@ -833,7 +833,7 @@ final class VoiceBar: UIView {
 }
 
 /// 語音詞庫（v12.16.2，使用者：有沒有像辭典的地方可以存）。存在這台 iPad（UserDefaults），不上傳。
-/// 一行一個：
+/// 畫面在 VoiceWordsPage.swift（v12.17.71 起一個一個的，看不到這裡的寫法）；存檔還是一行一個（Claude 連線、備份照舊）：
 /// ・只寫一個詞（例如「標準矩陣」）＝提示辨識器這個詞常出現
 /// ・「聽錯的 → 正確的」（也可以用 = 或 ->）＝辨識出來後自動改掉，最確實
 @MainActor
@@ -851,13 +851,20 @@ enum VoiceWords {
     /// 預設詞庫的版本（tools/voice_terms.txt 改了要加一，才會再合併一次）
     static let defaultsVersion = 2              // 2：v12.17.18 加了偏微分、常微分、齊性的聽錯改正
     static let defaultsKey = "voiceDefaultsMerged"
+    /// 使用者刪掉的內建詞：預設詞庫改版時不要又加回來（v12.17.71）
+    static let removedKey = "voiceRemovedWords"
+
+    private static var defaults: String {
+        Bundle.main.url(forResource: "voice_terms", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    }
 
     /// 第一次（或預設詞庫改版）：把預設詞庫合併進使用者的詞庫：不重複、保留他自己加的
     static func ensureDefaults() {
         let d = UserDefaults.standard
         guard d.integer(forKey: defaultsKey) < defaultsVersion else { return }
-        guard let url = Bundle.main.url(forResource: "voice_terms", withExtension: "txt"),
-              let def = try? String(contentsOf: url, encoding: .utf8) else { return }
+        let gone = Set(d.stringArray(forKey: removedKey) ?? [])
+        let def = defaults.components(separatedBy: "\n").filter { !gone.contains($0.trimmingCharacters(in: .whitespaces)) }.joined(separator: "\n")
+        guard !def.isEmpty else { return }
         d.set(merged(user: d.string(forKey: key) ?? "", defaults: def), forKey: key)
         d.set(defaultsVersion, forKey: defaultsKey)
     }
@@ -904,17 +911,67 @@ enum VoiceWords {
     }
 
     /// 「聽錯 → 正確」
-    static var fixes: [(String, String)] {
-        lines().compactMap { line in
-            for sep in ["→", "->", "＝", "="] where line.contains(sep) {
-                let parts = line.components(separatedBy: sep)
-                guard parts.count >= 2 else { continue }
-                let from = parts[0].trimmingCharacters(in: .whitespaces)
-                let to = parts[1...].joined(separator: sep).trimmingCharacters(in: .whitespaces)
-                return from.isEmpty ? nil : (from, to)
-            }
-            return nil
+    static var fixes: [(String, String)] { lines().compactMap(fix) }
+
+    private static func fix(_ line: String) -> (String, String)? {
+        for sep in ["→", "->", "＝", "="] where line.contains(sep) {
+            let parts = line.components(separatedBy: sep)
+            guard parts.count >= 2 else { continue }
+            let from = parts[0].trimmingCharacters(in: .whitespaces)
+            let to = parts[1...].joined(separator: sep).trimmingCharacters(in: .whitespaces)
+            return from.isEmpty ? nil : (from, to)
         }
+        return nil
+    }
+
+    // MARK: 一個一個的（v12.17.71，使用者：改成一個一個、可以增加刪除，不要像 md）
+
+    /// 詞庫裡的一個：只有詞；或「聽成 heard，一律改成 word」
+    struct Item: Identifiable, Hashable {
+        var heard: String?
+        var word: String
+        /// App 本來就有的（不是使用者加的）
+        var builtIn = false
+        var id: String { (heard ?? "") + "→" + word }
+        var line: String { heard.map { $0 + " → " + word } ?? word }
+    }
+
+    static func parse(_ text: String) -> [Item] {
+        text.components(separatedBy: .newlines).flatMap { raw -> [Item] in
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty, !line.hasPrefix("#") else { return [] }
+            if let f = fix(line) { return [Item(heard: f.0, word: f.1)] }
+            return line.components(separatedBy: CharacterSet(charactersIn: "、,，"))
+                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.map { Item(heard: nil, word: $0) }
+        }
+    }
+
+    /// 現在有的，照存的順序（自己加的在前面）
+    static func items() -> [Item] {
+        let base = Set(parse(defaults).map(\.id))
+        var seen = Set<String>()
+        let all = parse(text).filter { seen.insert($0.id).inserted }.map { Item(heard: $0.heard, word: $0.word, builtIn: base.contains($0.id)) }
+        return all.filter { !$0.builtIn } + all.filter(\.builtIn)
+    }
+
+    static func insert(_ item: Item) {
+        _ = add([item.line])
+        let d = UserDefaults.standard
+        d.set((d.stringArray(forKey: removedKey) ?? []).filter { $0 != item.line }, forKey: removedKey)
+    }
+
+    static func delete(_ item: Item) {
+        let left = text.components(separatedBy: "\n").compactMap { raw -> String? in
+            let found = parse(raw)
+            guard found.contains(where: { $0.id == item.id }) else { return raw }
+            // 一行寫了好幾個詞（、隔開）的，只拿掉那一個
+            let rest = found.filter { $0.id != item.id }.map(\.word)
+            return rest.isEmpty ? nil : rest.joined(separator: "、")
+        }
+        text = left.joined(separator: "\n")
+        guard item.builtIn else { return }
+        let d = UserDefaults.standard
+        d.set((d.stringArray(forKey: removedKey) ?? []).filter { $0 != item.line } + [item.line], forKey: removedKey)
     }
 
     /// 給辨識器的提示：內建的物理詞＋詞庫裡的詞＋改正後的詞＋從筆記自動學到的（VoiceLearn）
@@ -924,7 +981,7 @@ enum VoiceWords {
     }
 
     /// 內建的英文術語、使用者詞庫裡的詞、改正後的詞
-    private static var own: [String] {
+    static var own: [String] {
         var list = VoiceInput.terms
         for line in lines() where !["→", "->", "＝", "="].contains(where: { line.contains($0) }) {
             list.append(contentsOf: line.components(separatedBy: CharacterSet(charactersIn: "、,，")).map {
@@ -959,98 +1016,5 @@ enum VoiceWords {
         t = t.replacingOccurrences(of: "。", with: "，")
         if math && SpokenMath.enabled { t = SpokenMath.convert(t) }      // 口述的數學式轉 LaTeX（v12.17.15）
         return t
-    }
-}
-
-/// 詞庫的編輯畫面
-struct VoiceWordsSheet: View {
-    @State private var text = VoiceWords.text
-    @AppStorage(SpokenMath.key) private var mathOn = true
-    @AppStorage(VoicePolish.key) private var aiOn = true
-    @State private var autoTerms = VoiceLearn.autoTerms
-    @State private var showAuto = false
-    @ObservedObject private var models = VoiceModels.shared
-    let close: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 10) {
-                NavigationLink {
-                    Form { VoiceModelSection() }
-                        .navigationTitle("語音輸入的模型")
-                        .navigationBarTitleDisplayMode(.inline)
-                } label: {
-                    HStack {
-                        Label("語音輸入的模型", systemImage: "waveform")
-                        Spacer()
-                        Text(models.usable?.title ?? (models.downloading ? "下載中" : "還沒下載")).foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
-                    }
-                    .font(.callout)
-                }
-                Toggle("Apple 智慧幫忙整理（講錯改口、贅字、比較長的數學式才會用到）", isOn: $aiOn)
-                    .font(.callout)
-                if aiOn, let why = VoicePolish.unavailableReason() {
-                    Text("現在不能用：\(why)。會改用下面的規則轉換").font(.caption).foregroundStyle(.orange)
-                }
-                Toggle("數學式自動轉 LaTeX（「x 平方加 y 平方」→ $x^2+y^2$）", isOn: $mathOn)
-                    .font(.callout)
-                HStack {
-                    Button(showAuto ? "收起" : "從筆記自動學到的詞：\(autoTerms.count) 個") { showAuto.toggle() }
-                    Spacer()
-                    Button("重新掃描") {
-                        Task { @MainActor in
-                            await VoiceLearn.scanNow()
-                            autoTerms = VoiceLearn.autoTerms
-                        }
-                    }
-                    Button("清掉", role: .destructive) { VoiceLearn.clearAuto(); autoTerms = [] }
-                }
-                .font(.callout)
-                if showAuto {
-                    ScrollView {
-                        Text(autoTerms.isEmpty ? "（還沒有：App 進背景時一天掃一次所有方塊的「中文（英文）」和 Markdown 標題）" : autoTerms.joined(separator: "、"))
-                            .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: 120)
-                }
-                Text("一行一個。只寫一個詞：聽起來像這個詞的時候會用它（同音字自動改回來）。寫「聽錯的 → 正確的」：一定會改掉。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Text("例如：\n標準矩陣\n高斯面\n特徵直 → 特徵值\n標準舉陣 → 標準矩陣")
-                    .font(.callout.monospaced())
-                    .foregroundStyle(.secondary)
-                TextEditor(text: $text)
-                    .font(.body)
-                    .scrollContentBackground(.hidden)
-                    .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(uiColor: .secondarySystemBackground)))
-            }
-            .padding(16)
-            .navigationTitle("語音詞庫")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消", action: close)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("儲存") {
-                        VoiceWords.text = text
-                        close()
-                    }
-                }
-            }
-        }
-    }
-
-    /// 開詞庫（語音的黑色膠囊、麥克風長按）
-    static func present() {
-        var holder: UIViewController?
-        let sheet = VoiceWordsSheet(close: { holder?.dismiss(animated: true) })
-        let vc = UIHostingController(rootView: sheet)
-        vc.modalPresentationStyle = .formSheet
-        vc.preferredContentSize = CGSize(width: 560, height: 640)
-        holder = vc
-        Presenter.present(vc)
     }
 }

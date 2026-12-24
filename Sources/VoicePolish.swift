@@ -241,6 +241,21 @@ enum VoiceLearn {
         set { UserDefaults.standard.set(newValue, forKey: autoKey) }
     }
 
+    /// 一個一個刪掉的（v12.17.71）：之後重新掃描也不要再加回來
+    static let autoSkipKey = "voiceAutoSkipped"
+
+    static func removeAuto(_ word: String) {
+        autoTerms.removeAll { $0 == word }
+        let d = UserDefaults.standard
+        d.set((d.stringArray(forKey: autoSkipKey) ?? []).filter { $0 != word } + [word], forKey: autoSkipKey)
+    }
+
+    static func restoreAuto(_ word: String) {
+        let d = UserDefaults.standard
+        d.set((d.stringArray(forKey: autoSkipKey) ?? []).filter { $0 != word }, forKey: autoSkipKey)
+        if !autoTerms.contains(word) { autoTerms.insert(word, at: 0) }
+    }
+
     static func clearAuto() {
         autoTerms = []
         UserDefaults.standard.removeObject(forKey: autoDateKey)
@@ -277,7 +292,8 @@ enum VoiceLearn {
             }
             return found
         }.value
-        let mine = Set(VoiceWords.hints)
+        // v12.17.71：只排掉詞庫裡本來就有的。以前連上次學到的也排掉，每掃一次就整批不見、下一次才又回來
+        let mine = Set(VoiceWords.own).union(UserDefaults.standard.stringArray(forKey: autoSkipKey) ?? [])
         autoTerms = Array(found.filter { !mine.contains($0) }.prefix(400))
         UserDefaults.standard.set(Date(), forKey: autoDateKey)
         return autoTerms.count

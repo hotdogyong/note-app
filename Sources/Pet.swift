@@ -578,8 +578,8 @@ final class PetCenter: ObservableObject {
 
     // MARK: 測試
 
-    func testAdd(_ image: Data, name: String) async {
-        try? await keep(image, info: PetInfo(id: "test", name: name, author: "測試", file: "test.img"), choose: true)
+    func testAdd(_ image: Data, id: String, name: String) async {
+        try? await keep(image, info: PetInfo(id: id, name: name, author: "測試", file: id + ".img"), choose: data.current == nil)
     }
 
     func testSay(_ say: PetSay) { self.say(say) }

@@ -30,7 +30,7 @@ with transcribe_cpp.Model(hf_hub_download(repo, fn)) as m:
                 if 'd' in base: kw['vocabulary'] = vocab(i, 32, False)
                 if 'p' in base: kw['vocabulary'] = picked.get(i['id'], [])
                 if 'c' in base: kw['prompt'] = '以下是物理系學生的筆記聽寫，中文夾英文術語。'
-                if base == 'v' and not i['terms']: continue
+                if 'v' in base and not i['terms']: continue
                 t = time.time(); r = s.run(x, **kw); T.setdefault(c, []).append(time.time() - t)
                 res.setdefault(f'{tag}.{c}', {})[i['id']] = r.text
 for a, b in T.items(): print(tag, a, '平均', round(sum(b) / len(b), 2), '秒，', len(b), '句')

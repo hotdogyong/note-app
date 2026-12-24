@@ -7,37 +7,47 @@ permissions:
 jobs:
   prep:
     runs-on: xcode-27
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - run: python3 bench/prep.py audio
+      - uses: actions/checkout@v4
+        with: { ref: wip/12.17.70, path: app }
+      - run: |
+          cp app/Sources/VoiceText.swift app/Sources/VoiceEngine.swift cli/Sources/voicecli/
+          cd cli && swift build -c release 2>&1 | tail -25 && mkdir -p ../bin && cp "$(swift build -c release --show-bin-path)/voicecli" ../bin/
       - uses: actions/upload-artifact@v4
         with: { name: audio, path: audio, retention-days: 3 }
-  tune:
+      - uses: actions/upload-artifact@v4
+        with: { name: bin, path: bin, retention-days: 3 }
+  run:
     needs: prep
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: xcode-27
+    timeout-minutes: 25
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 0, n: 2, conds: 'p' }
-          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 1, n: 2, conds: 'p' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 0, n: 4, conds: 'p' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 1, n: 4, conds: 'p' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 2, n: 4, conds: 'p' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 3, n: 4, conds: 'p' }
+          - { tag: L, k: 0, n: 2, sets: 'ph,tune,ml', cpu: '1', noisy: '' }
+          - { tag: L, k: 1, n: 2, sets: 'ph,tune,ml', cpu: '1', noisy: '' }
+          - { tag: S, k: 0, n: 1, sets: 'ph,tune,ml', cpu: '1', noisy: '' }
+          - { tag: L, k: 0, n: 12, sets: 'ph,tune', cpu: '0', noisy: '' }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: wip/12.17.70, path: app }
       - uses: actions/download-artifact@v4
         with: { name: audio, path: audio }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
       - run: |
-          mkdir -p out
-          pip install -q transcribe-cpp huggingface_hub soundfile numpy 2>&1 | tail -2
-          python bench/tune.py audio out ${{ matrix.repo }} ${{ matrix.file }} ${{ matrix.tag }} ${{ matrix.k }} ${{ matrix.n }} ${{ matrix.conds }} 2>&1 | grep -v "^ggml\|^llama\|Warning"
+          set -o pipefail
+          if [ "${{ matrix.tag }}" = L ]; then U=https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF/resolve/f8c9aef94329e30f6c408a6d5c9255d83367a406/Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf; else U=https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF/resolve/a520190e2edf9d0065cfaed69318842addf9d5c6/Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf; fi
+          curl -sL --retry 3 -o model.gguf "$U"; ls -la model.gguf; chmod +x bin/voicecli; mkdir -p out; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          D=audio; T="${{ matrix.tag }}"; [ "${{ matrix.cpu }}" = 0 ] && T="${T}gpu"
+          if [ -n "${{ matrix.noisy }}" ]; then python3 -m venv ve && ve/bin/pip -q install numpy soundfile && ve/bin/python bench/noisy.py audio audio-n; D=audio-n; T="${T}n"; fi
+          CPU=${{ matrix.cpu }} ./bin/voicecli model.gguf app/Resources/Voice/silero-vad.gguf app $D "out/hyp-$T.app-${{ matrix.k }}.json" ${{ matrix.k }} ${{ matrix.n }} ${{ matrix.sets }} 2>&1 | grep -v "^ggml\|^llama"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "hyp-${{ matrix.tag }}-${{ matrix.k }}", path: out, retention-days: 3 }
+        with: { name: "app-${{ matrix.tag }}-${{ matrix.cpu }}-${{ matrix.noisy }}${{ matrix.k }}", path: out, retention-days: 3 }

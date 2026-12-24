@@ -89,6 +89,20 @@ enum PetSelfTest {
             await wait(1.2)
             let walked = host.testState.pet
             out.append("走一走：移動了 \(Int(abs(walked.midX - first.midX))) 點，高度差 \(Int(abs(walked.midY - first.midY)))，正在走：\(host.isMoving ? "對" : "不對")")
+            // 摸牠、甩牠
+            host.startStroking()
+            await wait(1.1)
+            let hearts = host.pet.hearts
+            host.stopStroking(happy: false)
+            out.append("摸牠：冒了 \(hearts) 顆愛心，\(hearts >= 2 ? "對" : "不對")")
+            let before = host.testState.pet
+            host.toss(CGVector(dx: -1500, dy: -900))
+            await wait(1.6)
+            let after = host.testState.pet
+            out.append("往左上甩：移動 (\(Int(after.midX - before.midX)), \(Int(after.midY - before.midY)))，\(after.midX < before.midX - 200 && after.midY < before.midY - 100 && window.bounds.contains(after) ? "對" : "不對")")
+            host.toss(CGVector(dx: 4000, dy: 4000))
+            await wait(1.6)
+            out.append("往右下用力甩：停在 \(text(host.testState.pet))，在畫面裡：\(window.bounds.contains(host.testState.pet) ? "對" : "不對")")
             // 泡泡
             PetCenter.shared.data.exams = [PetExam(name: "台大物理所", day: Calendar.current.date(byAdding: .day, value: 32, to: Date()) ?? Date())]
             PetCenter.shared.testSay(PetSay(text: "早安！" + (PetCenter.shared.countdown() ?? "（沒有倒數）") + "\n上次寫到《量子力學 上》", choices: [

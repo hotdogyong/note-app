@@ -224,6 +224,8 @@ struct PetForm: View {
         Section {
             Toggle("讓寵物出現", isOn: Binding(get: { pet.data.on }, set: { pet.data.on = $0; pet.refresh() }))
             Toggle("筆記本、白板裡也出現", isOn: Binding(get: { pet.data.inNotebook }, set: { pet.data.inNotebook = $0; pet.refresh() }))
+            Toggle("筆記本、白板裡也自己走來走去", isOn: $pet.data.walkInNote)
+                .disabled(!pet.data.inNotebook)
             Picker("大小", selection: Binding(get: { pet.data.size }, set: { pet.data.size = $0; pet.refresh() })) {
                 Text("小").tag(0)
                 Text("中").tag(1)
@@ -240,7 +242,7 @@ struct PetForm: View {
         } header: {
             Text("牠會做的事")
         } footer: {
-            Text("寫字時跟著忙、翻頁時跟著看、太久沒動會睡著。寫到牠旁邊會自己跑開，Pencil 不會點到牠。複習的頁挑隔了 1、3、7、14、30、60 天沒動的。")
+            Text("點牠會說話，按住可以摸牠，拖著走、用力甩出去都可以。寫字時跟著忙、翻頁時跟著看、太久沒動會睡著。寫到牠旁邊會自己跑開，Pencil 不會點到牠。複習的頁挑隔了 1、3、7、14、30、60 天沒動的。")
         }
     }
 }

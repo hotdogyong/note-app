@@ -187,6 +187,40 @@ final class PetSprite: UIView {
         }
     }
 
+    /// 冒一顆愛心（摸牠的時候）
+    func heart() {
+        let b = sheet?.body ?? CGRect(x: 0.2, y: 0.05, width: 0.6, height: 0.95)
+        let size = bounds.height * CGFloat.random(in: 0.13 ... 0.2)
+        let h = CATextLayer()
+        h.string = "♥"
+        h.font = UIFont.systemFont(ofSize: size)
+        h.fontSize = size
+        h.alignmentMode = .center
+        h.contentsScale = 3
+        h.foregroundColor = UIColor(red: 1, green: 0.36, blue: 0.5, alpha: 1).cgColor
+        h.bounds = CGRect(x: 0, y: 0, width: size * 1.4, height: size * 1.4)
+        let from = CGPoint(x: bounds.width * (b.midX + CGFloat.random(in: -0.24 ... 0.24)), y: bounds.height * (b.minY + 0.16))
+        let to = CGPoint(x: from.x + CGFloat.random(in: -16 ... 16), y: from.y - bounds.height * 0.5)
+        h.position = to
+        h.opacity = 0
+        layer.addSublayer(h)
+        let rise = CABasicAnimation(keyPath: "position")
+        rise.fromValue = NSValue(cgPoint: from)
+        rise.toValue = NSValue(cgPoint: to)
+        rise.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 1, 1, 0]
+        fade.keyTimes = [0, 0.15, 0.6, 1]
+        let group = CAAnimationGroup()
+        group.animations = [rise, fade]
+        group.duration = 1.3
+        h.add(group, forKey: "heart")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { h.removeFromSuperlayer() }
+    }
+
+    /// 現在有幾顆愛心（自動測試用）
+    var hearts: Int { (layer.sublayers ?? []).filter { $0.animation(forKey: "heart") != nil }.count }
+
     /// 從頭開始播（換圖、App 從背景回來時系統會把動畫拿掉）
     func resume() {
         token += 1
@@ -358,6 +392,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     private var bubbleToken = 0
     private var mover: UIViewPropertyAnimator?
     private var dragging = false
+    private var stroking: Timer?
     private var grip = CGPoint.zero
     /// 站的位置（可以站的範圍的幾分之幾）
     private var spot = CGPoint(x: 0.86, y: 1)
@@ -365,7 +400,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     /// 寫字時跑開了，停筆之後要走回去
     private(set) var away = false
 
-    var isMoving: Bool { dragging || mover != nil }
+    var isMoving: Bool { dragging || mover != nil || stroking != nil }
     var isTalking: Bool { bubble != nil }
 
     override init(frame: CGRect) {
@@ -380,6 +415,17 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         pan.allowedTouchTypes = fingers
         pan.maximumNumberOfTouches = 1
         pet.addGestureRecognizer(pan)
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(stroke(_:)))
+        press.allowedTouchTypes = fingers
+        press.minimumPressDuration = 0.35
+        press.allowableMovement = 30
+        press.delegate = self
+        pet.addGestureRecognizer(press)
+    }
+
+    /// 摸著摸著要拖走也可以
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        g is UILongPressGestureRecognizer && other is UIPanGestureRecognizer && other.view === pet
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -438,7 +484,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     // MARK: 走路
 
-    private func run(to target: CGPoint, speed: CGFloat, curve: UIView.AnimationCurve = .linear) {
+    private func run(to target: CGPoint, speed: CGFloat, curve: UIView.AnimationCurve = .linear, then: (() -> Void)? = nil) {
         stopMoving()
         let dx = target.x - pet.center.x
         let distance = hypot(dx, target.y - pet.center.y)
@@ -452,6 +498,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         a.addCompletion { [weak self] _ in
             self?.mover = nil
             self?.pet.walk(nil)
+            then?()
         }
         mover = a
         a.startAnimation()
@@ -510,10 +557,57 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     @objc private func tapped() { PetCenter.shared.tapped() }
 
+    /// 按住：摸牠，一直冒愛心，放開才停
+    @objc private func stroke(_ g: UILongPressGestureRecognizer) {
+        switch g.state {
+        case .began: startStroking()
+        case .ended, .cancelled, .failed: stopStroking(happy: g.state == .ended)
+        default: break
+        }
+    }
+
+    func startStroking() {
+        guard !dragging, stroking == nil else { return }
+        stopMoving()
+        close()
+        pet.play(.wave, times: 60)
+        pet.heart()
+        stroking = Timer.scheduledTimer(withTimeInterval: 0.32, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pet.heart() }
+        }
+    }
+
+    func stopStroking(happy: Bool) {
+        guard let t = stroking else { return }
+        t.invalidate()
+        stroking = nil
+        if happy { pet.play(.jump, times: 1) }
+        PetCenter.shared.stroked(happy: happy)
+    }
+
+    /// 甩出去：照甩的方向衝一段，撞到邊會難過一下
+    func toss(_ v: CGVector) {
+        let far = CGPoint(x: pet.center.x + min(max(v.dx * 0.24, -620), 620), y: pet.center.y + min(max(v.dy * 0.24, -620), 620))
+        let end = clamp(far)
+        let hit = hypot(far.x - end.x, far.y - end.y) > 60
+        settleDown(at: end)
+        run(to: end, speed: min(max(hypot(v.dx, v.dy) * 0.62, 520), 1500), curve: .easeOut) { [weak self] in
+            self?.pet.play(hit ? .failed : .jump, times: 1)
+        }
+    }
+
+    /// 以後就站在這裡
+    private func settleDown(at p: CGPoint) {
+        let a = area
+        spot = CGPoint(x: (p.x - a.minX) / a.width, y: (p.y - a.minY) / a.height)
+        PetCenter.shared.dragged(to: spot)
+    }
+
     @objc private func drag(_ g: UIPanGestureRecognizer) {
         let p = g.location(in: self)
         switch g.state {
         case .began:
+            stopStroking(happy: false)
             stopMoving()
             close()
             dragging = true
@@ -527,9 +621,8 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
             dragging = false
             pet.walk(nil)
             away = false
-            let a = area
-            spot = CGPoint(x: (pet.center.x - a.minX) / a.width, y: (pet.center.y - a.minY) / a.height)
-            PetCenter.shared.dragged(to: spot)
+            let v = g.velocity(in: self)
+            if g.state == .ended, hypot(v.x, v.y) > 800 { toss(CGVector(dx: v.x, dy: v.y)) } else { settleDown(at: pet.center) }
         default: break
         }
     }

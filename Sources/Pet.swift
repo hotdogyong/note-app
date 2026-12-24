@@ -24,6 +24,8 @@ struct PetExam: Codable, Identifiable, Hashable, Sendable {
 struct PetData: Codable, Sendable {
     var on = true
     var inNotebook = true
+    /// 筆記本、白板裡也自己走來走去（預設不要，寫字時才不會分心）
+    var walkInNote = false
     /// 0 小、1 中、2 大
     var size = 1
     var current: String?
@@ -54,6 +56,7 @@ struct PetData: Codable, Sendable {
         func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T { ((try? c.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback }
         on = get(.on, true)
         inNotebook = get(.inNotebook, true)
+        walkInNote = get(.walkInNote, false)
         size = get(.size, 1)
         current = try? c.decodeIfPresent(String.self, forKey: .current)
         pets = get(.pets, [])
@@ -119,6 +122,7 @@ final class PetCenter: ObservableObject {
     private var workStart: Double = 0
     private var lastWork: Double = 0
     private var nextWalk = PetCenter.now() + 14
+    private var nextPlay = PetCenter.now() + 25
 
     static var folder: URL { Store.systemDir.appendingPathComponent("寵物", isDirectory: true) }
     private static var file: URL { folder.appendingPathComponent("寵物.json") }
@@ -230,7 +234,7 @@ final class PetCenter: ObservableObject {
             data.introduced = true
             data.greeted = ActivityLog.dayKey(Date())
             host?.pet.play(.wave, times: 3)
-            say(PetSay(text: "嗨，我是\(name)！點我可以看考試倒數、複習以前寫的，也可以換一隻。拖著我可以放到別的地方。",
+            say(PetSay(text: "嗨，我是\(name)！點我可以看考試倒數、複習以前寫的，也可以換一隻。按住可以摸我，也可以拖著我走、用力甩出去。",
                        choices: [.init(title: "考試倒數、換一隻") { PetPage.present() }], seconds: 16))
         }
     }
@@ -400,10 +404,14 @@ final class PetCenter: ObservableObject {
         } else {
             host.pet.sleep()
         }
-        // 首頁沒事時自己走一走
-        if place == "home", quiet < 300, now > nextWalk, !host.isTalking {
-            nextWalk = now + Double.random(in: 18 ... 40)
+        guard quiet < 300, !host.isTalking, place == "home" || quiet > 12 else { return }
+        // 沒事時自己走一走、做點小動作（筆記本裡：停筆、停止翻頁之後才動）
+        if now > nextWalk, place == "home" || data.walkInNote {
+            nextWalk = now + Double.random(in: 12 ... 30)
             host.wander()
+        } else if now > nextPlay {
+            nextPlay = now + Double.random(in: 25 ... 60)
+            host.pet.play([PetAction.wave, .jump, .review].randomElement() ?? .wave, times: 1)
         }
     }
 
@@ -506,6 +514,13 @@ final class PetCenter: ObservableObject {
         var choices: [PetSay.Choice] = [.init(title: "複習一頁") { [weak self] in Task { await self?.bringPage(asked: true) } }]
         choices.append(.init(title: data.exams.isEmpty ? "考試倒數、換一隻" : "換一隻、設定") { PetPage.present() })
         say(PetSay(text: lines.joined(separator: "\n"), choices: choices, seconds: 12))
+    }
+
+    /// 摸完牠了：偶爾說一句
+    func stroked(happy: Bool) {
+        touchedAt = Self.now()
+        guard happy, Int.random(in: 0 ..< 3) == 0 else { return }
+        speak(PetSay(text: ["嘿嘿", "再摸一下", "好舒服", "有你在真好", "我陪你念完這一章"].randomElement() ?? "嘿嘿", seconds: 3))
     }
 
     func dragged(to spot: CGPoint) {

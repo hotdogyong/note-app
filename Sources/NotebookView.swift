@@ -11150,8 +11150,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         out.append("真的建了輸入框的方塊 \(pv.textViews.values.filter { $0.hasTextView }.count) 個")
         out.append("畫面外先不重排的方塊 \(stale) 個；畫面上的數學式圖 \(imageMB()) MB")
         _ = zoomTime(0.7)                                     // 字看得清楚的大小（不是灰條）才會真的載入圖
+        _ = PerfLog.report(clear: true)
         selfTestScroll(seconds: 3, speed: 30) { p in
             let slow = p.frames.filter { $0 > 25 }.count
+            // 卡住的那幾格在做什麼（v12.17.75）
+            for h in PerfLog.report(clear: true)["hitches"] as? [[String: Any]] ?? [] {
+                out.append("卡住 \(h["ms"] ?? 0) ms（\(h["at"] ?? "")）：\((h["works"] as? [String] ?? []).joined(separator: "、"))")
+            }
+            if let k = p.frames.indices.max(by: { p.frames[$0] < p.frames[$1] }) { out.append("最久的是第 \(k) 格") }
             let missing = pv.textViews.values.filter { !$0.distant && $0.mathImageMissing }.count
             out.append("捲完：附近還沒有圖的方塊 \(missing) 個；數學式圖 \(imageMB()) MB；記憶體 \(Int(PerfLog.footprintMB())) MB")
             out.append(String(format: "捲動 3 秒：%d 格，超過 25 ms 的 %d 格，最久 %.0f ms", p.frames.count, slow, p.frames.max() ?? 0))

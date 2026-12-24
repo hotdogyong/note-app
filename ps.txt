@@ -1,0 +1,46 @@
+{ 523.79 479.77 342.84 }
+%CPU RSS  %CPU    RSS COMM
+42.8 21264 diagnosticd
+30.4 6864 diagnosticd
+14.5 270080 ExtragalacticPoster
+13.8 13600  13.8  13600 (diskutil)
+13.6 335904 PridePosterExtension
+11.4 46752 diskimagesiod
+10.2 325520 Unity2025Poster
+9.7 50736 apsd
+9.2 315488 PridePosterExtension
+8.0 66592 runningboardd
+6.8 60624 SimMetalHost
+5.2 9312 diskimagesiod
+5.1 272480 GradientPosterExtension
+4.4 316032 WeatherPoster
+4.2 14016 simctl
+4.2 14496 simctl
+4.2 14448 simctl
+3.9 14432 simctl
+3.7 14128 simctl
+3.6 14592 simctl
+3.4 14272 simctl
+3.4 19648 provjobd3656137462
+2.9 166528 InputUI
+2.5 121792 AdaptiveMusicControl
+2.3 268672 PosterBoard
+2.2 12784 MTLCompilerService
+2.2 42544 trustd
+2.0 53008 MTLCompilerService
+1.8 53360 MTLCompilerService
+1.6 44144 Runner.Listener
+1.5 96688 backboardd
+1.4 62064 securityd
+1.2 14304 amsondevicestoraged
+1.2 13984 simctl
+1.1 14704 logd
+1.1 298048 MercuryPosterExtension
+1.0 9360 cfprefsd
+0.9 16928 SimRenderServer
+0.8 101344 linkd
+0.7 1504   0.7   1504 (bash)
+0.6 332832 SpringBoard
+0.5 17104 com.apple.CoreSimulator.CoreSimulatorService
+0.5 1552   0.5   1552 (sed)
+0.5 1536   0.5   1536 (grep)

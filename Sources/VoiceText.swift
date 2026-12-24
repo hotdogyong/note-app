@@ -361,6 +361,36 @@ enum VoiceGlossary {
     }
 }
 
+// MARK: - 一段文字裡有哪些詞
+
+/// 整段只掃一次：看每個位置開頭的兩個字對不對得到某個詞。
+/// 一個詞一個詞去找的話，整本 6 萬字的筆記要 11 秒（2026-12-24 量的），第一句會等很久
+struct TermFinder: Sendable {
+    private var heads: [UInt32: [(units: [UInt16], index: Int)]] = [:]
+
+    init(_ terms: [String]) {
+        for (i, t) in terms.enumerated() {
+            let u = Self.units(t)
+            guard u.count >= 2 else { continue }
+            heads[UInt32(u[0]) << 16 | UInt32(u[1]), default: []].append((u, i))
+        }
+    }
+
+    func found(in text: String) -> Set<Int> {
+        let u = Self.units(text)
+        var out = Set<Int>()
+        guard u.count >= 2 else { return out }
+        for i in 0 ..< u.count - 1 {
+            guard let list = heads[UInt32(u[i]) << 16 | UInt32(u[i + 1])] else { continue }
+            for (w, k) in list where !out.contains(k) && i + w.count <= u.count && w.indices.allSatisfy({ w[$0] == u[i + $0] }) { out.insert(k) }
+        }
+        return out
+    }
+
+    /// 英文不分大小寫
+    private static func units(_ s: String) -> [UInt16] { s.utf16.map { $0 >= 65 && $0 <= 90 ? $0 + 32 : $0 } }
+}
+
 // MARK: - 挑詞
 
 /// 這一次講話用到的詞：開始時建一次（在背景），之後每一句拿來挑
@@ -376,22 +406,22 @@ struct VoicePick: Sendable {
         let all = words + mined
         let han = SoundIndex(terms: all), latin = EnglishIndex(terms: all)
         let candidates = han.entries.map(\.text) + latin.entries.map(\.text)
+        let finder = TermFinder(candidates)
+        let here = finder.found(in: near), there = finder.found(in: book)
         var picked: [String] = []
         // 長的先看（「無限深方位能井」在的時候不用再放「位能井」）
-        func take(_ text: String, _ limit: Int) {
-            guard !text.isEmpty else { return }
-            let low = text.lowercased()
-            for t in candidates where picked.count < limit {
-                guard low.contains(t.lowercased()), !picked.contains(where: { $0.contains(t) }) else { continue }
-                picked.append(t)
+        func take(_ found: Set<Int>, _ limit: Int) {
+            for i in found.sorted() where picked.count < limit {
+                let t = candidates[i]
+                if !picked.contains(where: { $0.contains(t) }) { picked.append(t) }
             }
         }
-        take(near, 16)
-        take(book, 24)
+        take(here, 16)
+        take(there, 24)
         sound = han
         english = latin
         nearby = picked
-        context = Set(han.entries.map(\.text).filter { near.contains($0) || book.contains($0) })
+        context = Set(here.union(there).filter { $0 < han.entries.count }.map { candidates[$0] })
     }
 
     /// 第一次聽：剛剛講過的、附近寫過的詞

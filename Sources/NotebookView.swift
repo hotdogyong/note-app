@@ -11150,6 +11150,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         out.append("真的建了輸入框的方塊 \(pv.textViews.values.filter { $0.hasTextView }.count) 個")
         out.append("畫面外先不重排的方塊 \(stale) 個；畫面上的數學式圖 \(imageMB()) MB")
         _ = zoomTime(0.7)                                     // 字看得清楚的大小（不是灰條）才會真的載入圖
+        // 縮放完、真的畫到螢幕上那一下另外量，不要混進捲動（v12.17.75：以前有時算進捲動的第一格）
+        let drawn = CACurrentMediaTime()
+        CATransaction.flush()
+        out.append(String(format: "縮到 70%% 之後畫上去：%.0f ms", (CACurrentMediaTime() - drawn) * 1000))
         _ = PerfLog.report(clear: true)
         selfTestScroll(seconds: 3, speed: 30) { p in
             let slow = p.frames.filter { $0 > 25 }.count

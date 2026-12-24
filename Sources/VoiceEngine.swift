@@ -265,7 +265,9 @@ final class VoiceEngine: @unchecked Sendable {
                 h.words = more
                 h.second = again
                 if Self.plausible(again, clip.seconds), !Self.echo(again, more), !again.isEmpty {
-                    text = pick.merge(first: text, second: pick.repair(table.convert(again)))
+                    let other = pick.repair(table.convert(again))
+                    // 數學式不能一個字一個字混著用（會缺半邊括號）：整句二選一
+                    text = VoicePick.spokenMath(text) ? SpokenMath.better(text, other) : pick.merge(first: text, second: other)
                 }
             }
         }

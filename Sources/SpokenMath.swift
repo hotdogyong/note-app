@@ -174,12 +174,27 @@ enum SpokenMath {
         return out
     }
 
+    /// 同一句聽了兩次，哪一次比較像完整的式子：轉完還露在 $…$ 外面的英文字母、沒轉到的「平方、分之」越少越好。
+    /// 一樣就用第二次（帶著常用念法聽的）（v12.17.70）
+    static func better(_ first: String, _ second: String) -> String { leftover(second) <= leftover(first) ? second : first }
+
+    private static func leftover(_ s: String) -> Int {
+        let parts = convert(s).components(separatedBy: "$")
+        let outside = stride(from: 0, to: parts.count, by: 2).map { parts[$0] }.joined(separator: " ")
+        let marks = ["平方", "次方", "分之", "根號", "除以", "乘以"].reduce(0) { $0 + outside.components(separatedBy: $1).count - 1 }
+        return outside.filter { $0.isASCII && $0.isLetter }.count + marks * 3
+    }
+
     /// 開關開著才轉（AI 逾時退回規則時用）
     static func convertIfOn(_ text: String) -> String { enabled ? convert(text) : text }
 
     /// 說之前先整理：積分的上下限後面會停一下（多一個逗號）；「大寫 E」「小寫 v」
     private static func prepare(_ text: String) -> String {
         var t = text.replacingOccurrences(of: "double dot", with: "ddot", options: .caseInsensitive)
+        // 「偏 f 偏 x」有時候會聽成「πf πx」
+        if let r = try? NSRegularExpression(pattern: "π\\s?([A-Za-z])\\s?π\\s?([A-Za-z])(?![A-Za-z])") {
+            t = r.stringByReplacingMatches(in: t, range: NSRange(t.startIndex..., in: t), withTemplate: "偏$1偏$2")
+        }
         if let r = try? NSRegularExpression(pattern: "(積分從[^，。]{1,8}到[^，。]{1,6})，") {
             t = r.stringByReplacingMatches(in: t, range: NSRange(t.startIndex..., in: t), withTemplate: "$1 ")
         }
@@ -235,7 +250,13 @@ enum SpokenMath {
         var s = seg
         while let f = s.first, isLeadJunk(f.tok) { s.removeFirst() }
         while let l = s.last, isTailJunk(l.tok) { s.removeLast() }
-        let toks = s.map { $0.tok }.filter { $0 != .space }
+        var toks = s.map { $0.tok }.filter { $0 != .space }
+        // 「delta x」是 Δx（位移、不確定性）；後面接兩個字母的「delta m n」才是 δ
+        func one(_ i: Int) -> Bool {
+            if i < toks.count, case .operand(let x, true) = toks[i] { return x.count == 1 }
+            return false
+        }
+        for i in toks.indices where toks[i] == .operand("\\delta", strong: true) && one(i + 1) && !one(i + 2) { toks[i] = .operand("\\Delta", strong: true) }
         guard toks.count >= 2, let a = s.first?.start, let b = s.last?.end else { return nil }
         let strong = toks.contains { t in
             if case .operand(_, let st) = t { return st }

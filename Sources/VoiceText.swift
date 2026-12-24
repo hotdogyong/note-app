@@ -478,7 +478,7 @@ struct VoicePick: Sendable {
     /// 兩次聽的合在一起：照第二次的，但第一次已經聽對的術語、標點照第一次（給了提示會把「鏡像法」聽成「徑向法」）
     func merge(first: String, second: String) -> String {
         let a = Self.tokens(first), b = Self.tokens(second)
-        guard !a.isEmpty, !b.isEmpty, second.count <= first.count * 3 / 2 + 8, a.count < 400, b.count < 400 else { return first }
+        guard !a.isEmpty, !b.isEmpty, b.count <= a.count * 3 / 2 + 8, a.count < 400, b.count < 400 else { return first }
         let kept = knownTokens(a)
         // 最長共同的部分
         var l = [[Int]](repeating: [Int](repeating: 0, count: b.count + 1), count: a.count + 1)

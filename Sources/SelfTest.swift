@@ -487,7 +487,7 @@ enum SelfTest {
             case "voicefile":
                 // v12.17.70：錄音檔走完整段流程（斷句、新模型、挑詞再聽一次、變成方塊）；模型和聲音在 VOICE_TEST_DIR
                 library.openNotebook = library.addBoard(in: nil, title: "語音實測", width: 100 * 842, height: 100 * 595)
-            case "voicemodel", "voiceask", "voicewords":
+            case "voicemodel", "voiceask", "voicewords", "googleset", "googlelogin":
                 // v12.17.70：設定裡的語音模型；第一次按麥克風時問要不要下載；語音詞庫的畫面
                 library.openNotebook = library.addBoard(in: nil, title: "語音模型", width: 100 * 842, height: 100 * 595)
             case "pastehtml":
@@ -1063,11 +1063,12 @@ enum SelfTest {
             }
             return
         }
-        if ["voicefile", "voicemodel", "voiceask", "voicewords"].contains(scene), view.model.isBoard, !view.model.embedded, !sceneDone {
+        if ["voicefile", "voicemodel", "voiceask", "voicewords", "googleset", "googlelogin"].contains(scene), view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 if scene == "voicefile" { view?.selfTestVoiceFile { show($0) } }
                 else if scene == "voicewords" { VoiceWordsSheet.present() }
+                else if scene.hasPrefix("google") { view?.selfTestGoogle(login: scene == "googlelogin") }
                 else { view?.selfTestVoiceModel(ask: scene == "voiceask") }
             }
             return

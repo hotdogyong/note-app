@@ -11328,6 +11328,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         Presenter.present(vc)
     }
 
+    /// 場景 googleset、googlelogin（v12.17.70）：設定裡備份那一段；真的按「用 Google 帳號登入」會跳出什麼
+    func selfTestGoogle(login: Bool) {
+        let vc = UIHostingController(rootView: NavigationStack {
+            Form { BackupSection() }.navigationTitle("設定").navigationBarTitleDisplayMode(.inline)
+        })
+        vc.modalPresentationStyle = .formSheet
+        Presenter.present(vc)
+        if login { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { GoogleDrive.shared.signIn() } }
+    }
+
     /// 場景 voicemath（v12.17.15）：一串假的辨識結果 → VoiceWords.clean（詞庫改字＋數學式轉 LaTeX），結果放進一個方塊排版
     func selfTestVoiceMath(_ done: @escaping (String) -> Void) {
         guard let pv = pageViews.values.first else { done("沒有頁面"); return }

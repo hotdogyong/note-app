@@ -15,6 +15,7 @@ let english = block.components(separatedBy: "\"").enumerated().filter { $0.offse
 let words = english + lines.filter { !$0.contains("→") } + fixes.map(\.1) + VoiceGlossary.parse(app.appendingPathComponent("tools/voice_glossary.txt"))
 let pick = VoicePick(words: words)
 let engine = VoiceEngine(table: HantTable(url: app.appendingPathComponent("tools/s2t.txt")))
+let recent = (ProcessInfo.processInfo.environment["RECENT"] ?? "").split(separator: "|").map(String.init)      // 試：一開始就給的詞
 let cpu = ProcessInfo.processInfo.environment["CPU"] == "1"
 let t0 = Date()
 let backend = try await engine.load(a[1], cpu: cpu)
@@ -37,7 +38,7 @@ for (i, item) in items.enumerated() where i % n == k {
     clips += s.finish()
     var parts: [String] = []
     for c in clips {
-        let h = try await engine.hear(c, pick: pick)
+        let h = try await engine.hear(c, pick: pick, recent: recent)
         total += c.seconds; cost += h.ms; count += 1
         if h.second != nil { twice += 1 }
         if h.text.isEmpty { continue }

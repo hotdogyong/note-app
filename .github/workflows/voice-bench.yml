@@ -29,9 +29,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { tag: L, k: 0, n: 2, sets: 'ph,tune,final,trap', cpu: '1', noisy: '' }
-          - { tag: L, k: 1, n: 2, sets: 'ph,tune,final,trap', cpu: '1', noisy: '' }
-          - { tag: S, k: 0, n: 1, sets: 'ph,tune,final,trap', cpu: '1', noisy: '' }
+          - { tag: S, k: 0, n: 1, sets: 'math', cpu: '1', noisy: '', name: 'mathA', recent: 'sin|cos|theta|phi|psi|omega|lambda|epsilon 零|delta|pi|h bar' }
+          - { tag: S, k: 0, n: 1, sets: 'math', cpu: '1', noisy: '', name: 'mathB', recent: 'sin 平方 theta|cos 平方 theta|四 pi epsilon 零|h bar omega|偏 f 偏 x|e 的 i k x 次方|x dot|delta x' }
+          - { tag: L, k: 0, n: 1, sets: 'math', cpu: '1', noisy: '', name: 'mathA', recent: 'sin|cos|theta|phi|psi|omega|lambda|epsilon 零|delta|pi|h bar' }
+          - { tag: L, k: 0, n: 1, sets: 'math', cpu: '1', noisy: '', name: 'mathB', recent: 'sin 平方 theta|cos 平方 theta|四 pi epsilon 零|h bar omega|偏 f 偏 x|e 的 i k x 次方|x dot|delta x' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -46,8 +47,9 @@ jobs:
           curl -sL --retry 3 -o model.gguf "$U"; ls -la model.gguf; tar xzf bin/bin.tgz; ls bin; mkdir -p out; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
           D=audio; T="${{ matrix.tag }}"; [ "${{ matrix.cpu }}" = 0 ] && T="${T}gpu"
           if [ -n "${{ matrix.noisy }}" ]; then python3 -m venv ve && ve/bin/pip -q install numpy soundfile && ve/bin/python bench/noisy.py audio audio-n; D=audio-n; T="${T}n"; fi
+          export RECENT="${{ matrix.recent }}"
           CPU=${{ matrix.cpu }} ./bin/voicecli model.gguf app/Resources/Voice/silero-vad.gguf app $D "out/hyp-$T.app-${{ matrix.k }}.json" ${{ matrix.k }} ${{ matrix.n }} ${{ matrix.sets }}  2>&1 | tail -260
           ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1 | xargs -I{} head -c 9000 {}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "app-${{ matrix.tag }}-${{ matrix.cpu }}-${{ matrix.noisy }}${{ matrix.k }}", path: out, retention-days: 3 }
+        with: { name: "app-${{ matrix.tag }}-${{ matrix.cpu }}-${{ matrix.noisy }}${{ matrix.k }}${{ matrix.name }}", path: out, retention-days: 3 }

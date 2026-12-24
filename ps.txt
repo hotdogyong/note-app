@@ -1,0 +1,46 @@
+{ 83.58 94.02 117.31 }
+%CPU RSS  %CPU    RSS COMM
+106.2 1329152 106.2 1329152 (NoteApp)
+35.1 20416  35.1  20416 (simctl)
+33.6 16176  33.6  16176 launchd_sim
+17.2 7248 mediaremoted
+14.1 21984 logd
+11.5 205776 GeneralMapsWidget
+10.6 121872 com.apple.MapKit.SnapshotService
+6.8 11488 coreaudiod
+6.6 36976 apsd
+4.6 15152 runningboardd
+2.2 2736   2.2   2736 Core Audio Driver (NullAudio.driver)
+1.2 1648 bash
+1.0 4656 powerd
+1.0 187552   1.0 187552 (com.apple.WebKit)
+0.9 25792 provjobd3938369261
+0.9 1808 syslogd
+0.9 10256 gamepolicyd
+0.7 42640 trustd
+0.6 8832 WiFiAgent
+0.5 4176 cfprefsd
+0.4 7456 mDNSResponder
+0.4 11888 com.apple.CoreSimulator.CoreSimulatorService
+0.4 1456   0.4   1456 sleep
+0.3 13408 launchd
+0.3 29632 securityd
+0.3 61856 passwordbreachd
+0.3 9840 logd
+0.3 4656 fseventsd
+0.3 4688 notifyd
+0.3 1552 bash
+0.3 291200 SpringBoard
+0.3 14560 cfprefsd
+0.2 11040 secd
+0.2 5712 contextstored
+0.2 9856 simdiskimaged
+0.1 26896 Runner.Worker
+0.1 31424 GSSCred
+0.1 4368 diskarbitrationd
+0.1 3856 UserEventAgent
+0.1 14448 WindowServer
+0.1 9728 mds
+0.0 848 dirhelper
+0.0 11792 appleaccounttransparencyd
+0.0 15680 imageplaygroundd

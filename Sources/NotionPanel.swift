@@ -375,7 +375,7 @@ struct NotionPickSheet: View {
             if !picker.rows.isEmpty || picker.problem == nil {
                 listHeader
                     .padding(.horizontal, 20)
-                    .padding(.top, picker.tagFields.isEmpty && picker.marks.isEmpty ? 10 : 2)
+                    .padding(.top, picker.tagFields.isEmpty && picker.marks.isEmpty ? 10 : 5)
                     .padding(.bottom, 10)
             }
         }

@@ -55,6 +55,8 @@ final class VoiceModels: ObservableObject {
     private init() {
         chosen = UserDefaults.standard.string(forKey: "voiceModelChoice") ?? "large"
         for s in Self.all { phase[s.id] = Self.exists(s) ? .ready : Phase.none }
+        // 上次下載完、核對到一半 App 就被關掉：接著核對（不然 1.5 GB 白白占著空間，還要重新下載）
+        for s in Self.all where phase[s.id] == Phase.none && FileManager.default.fileExists(atPath: Self.part(s).path) { arrived(s.id, Self.part(s)) }
         let busy = UserDefaults.standard.stringArray(forKey: Self.busyKey) ?? []
         if !busy.isEmpty {
             for id in busy where phase[id] == Phase.none { phase[id] = .downloading(0) }
@@ -90,6 +92,9 @@ final class VoiceModels: ObservableObject {
     }
 
     nonisolated static func location(_ s: VoiceModelSpec) -> URL { dir.appendingPathComponent(s.file) }
+
+    /// 下載完、還沒核對的
+    nonisolated static func part(_ s: VoiceModelSpec) -> URL { location(s).appendingPathExtension("part") }
 
     private static func exists(_ s: VoiceModelSpec) -> Bool { FileManager.default.fileExists(atPath: location(s).path) }
 
@@ -157,11 +162,11 @@ final class VoiceModels: ObservableObject {
     /// 下載完：核對內容（1.5 GB 大約要幾秒），對了才放進去
     fileprivate func arrived(_ id: String, _ part: URL) {
         guard let s = Self.all.first(where: { $0.id == id }) else { return }
-        setBusy(id, false)
         problem[id] = nil
         phase[id] = .checking
         Task {
             let ok = await Task.detached(priority: .userInitiated) { Self.sha256(part) == s.sha256 }.value
+            setBusy(id, false)
             do {
                 guard ok else { throw DriveError("下載到的檔案不完整，再按一次重新下載") }
                 let to = Self.location(s)
@@ -316,6 +321,12 @@ private final class VoiceModelDownloader: NSObject, URLSessionDownloadDelegate, 
         t?.cancel { data in if let d = data { try? d.write(to: file) } }
     }
 
+    private func idle(_ id: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return tasks[id] == nil
+    }
+
     /// App 重開：接回還在下載的
     func reconnect() {
         session.getAllTasks { all in
@@ -323,8 +334,11 @@ private final class VoiceModelDownloader: NSObject, URLSessionDownloadDelegate, 
             self.lock.lock()
             for t in all { if let id = t.taskDescription, let d = t as? URLSessionDownloadTask { self.tasks[id] = d; alive.insert(id) } }
             self.lock.unlock()
+            let running = alive
             Task { @MainActor in
-                for s in VoiceModels.all where !alive.contains(s.id) {
+                // App 沒開的時候就下載好的，系統晚一點才會交過來：等一下再決定是不是真的斷了
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                for s in VoiceModels.all where !running.contains(s.id) && self.idle(s.id) {
                     if case .downloading = VoiceModels.shared.phase[s.id] { VoiceModels.shared.failed(s.id, "下載中斷了，再按一次會接著下載") }
                 }
             }
@@ -356,7 +370,7 @@ private final class VoiceModelDownloader: NSObject, URLSessionDownloadDelegate, 
             return
         }
         // 這個函式一結束系統就會刪掉暫存檔，要馬上搬走
-        let part = VoiceModels.location(s).appendingPathExtension("part")
+        let part = VoiceModels.part(s)
         try? FileManager.default.removeItem(at: part)
         do {
             try FileManager.default.moveItem(at: location, to: part)

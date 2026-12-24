@@ -38,7 +38,7 @@ final class VoiceInput {
     private func deliver(_ text: String) { if !dropped { onFinal?(text) } }
     private(set) var engineName = ""
 
-    private let audio = AVAudioEngine()
+    private var audio = AVAudioEngine()                     // 每次開始、換麥克風都用新的：舊的會記著上一支麥克風的格式，裝上去會當掉（v12.17.70）
     private var tapBox: TapBox?
     // 新的（iPadOS 26）
     private var analyzer: SpeechAnalyzer?
@@ -98,6 +98,8 @@ final class VoiceInput {
                 fail("麥克風開不起來：\(error.localizedDescription)")
                 return
             }
+            audio = AVAudioEngine()
+            UIApplication.shared.isIdleTimerDisabled = true  // 邊想邊講、一直沒碰螢幕時不要自己鎖起來（鎖了就會停）
         }
         if let path = path, let mode = mode {
             if await startModel(path, mode, me) { return }
@@ -169,6 +171,7 @@ final class VoiceInput {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
         testAudio = nil
+        UIApplication.shared.isIdleTimerDisabled = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
@@ -238,13 +241,8 @@ final class VoiceInput {
     /// 接上耳機、來電、退到背景
     private func watch() {
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                let me = VoiceInput.shared
-                guard me.running, let feed = me.feed else { return }
-                me.audio.inputNode.removeTap(onBus: 0)              // 換了麥克風：用新的格式重開
-                _ = me.openMic(feed)
-            }
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { _ in
+            Task { @MainActor in VoiceInput.shared.micChanged() }       // 官方說明：在通知裡面直接把引擎拆掉會卡死，換一拍再做
         })
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
             let kind = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
@@ -263,6 +261,19 @@ final class VoiceInput {
             VoiceEngine.shared.resume()
         })
         VoiceEngine.shared.resume()
+    }
+
+    /// 換了麥克風（接上、拔掉耳機）：引擎自己停了，用新的格式重開。剛換的那一下可能還沒有麥克風，等一下再試
+    private func micChanged(_ left: Int = 5) {
+        guard running, let feed = feed, !audio.isRunning else { return }
+        audio.inputNode.removeTap(onBus: 0)
+        audio = AVAudioEngine()
+        let f = audio.inputNode.outputFormat(forBus: 0)
+        if left > 0, f.sampleRate == 0 || f.channelCount == 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { VoiceInput.shared.micChanged(left - 1) }
+            return
+        }
+        _ = openMic(feed)
     }
 
     /// 一句一句照順序聽

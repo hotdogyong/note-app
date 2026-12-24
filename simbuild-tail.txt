@@ -1,0 +1,60 @@
+    builtin-SwiftPerFileCompile BoardSettings.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/BoardTileCheck.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile BoardTileCheck.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/BoardTileStore.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile BoardTileStore.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/BoardTiles.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile BoardTiles.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/Chapters.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile Chapters.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/ContentView.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile ContentView.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/CoverStore.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile CoverStore.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/Drafts.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile Drafts.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/GoogleDrive.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile GoogleDrive.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/HTMLCard.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile HTMLCard.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/ImageSnap.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile ImageSnap.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/ImageText.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile ImageText.swift
+
+SwiftCompile normal arm64 /Users/runner/work/note-app/note-app/Sources/InsertMenu.swift (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-SwiftPerFileCompile InsertMenu.swift
+
+/Users/runner/work/note-app/note-app/Sources/GoogleDrive.swift:56:108: warning: 'init()' was deprecated in iOS 26.0: Use init(windowScene:) instead. [#DeprecatedDeclaration]
+ 54 |         MainActor.assumeIsolated {
+ 55 |             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+ 56 |             return scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.first?.windows.first ?? UIWindow()
+    |                                                                                                            `- warning: 'init()' was deprecated in iOS 26.0: Use init(windowScene:) instead. [#DeprecatedDeclaration]
+ 57 |         }
+ 58 |     }
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+SwiftCompile normal arm64 Compiling\ LibraryModel.swift,\ LibraryViews.swift,\ Logbook.swift,\ Models.swift,\ MyApp.swift,\ NotebookEditor.swift,\ NotebookSheets.swift,\ NotebookView.swift,\ PageTools.swift,\ PageViews.swift,\ PenBox.swift,\ PerfLog.swift,\ RemoteAccess.swift,\ RemoteMarks.swift,\ RemoteTools.swift,\ SelectionOutline.swift,\ SelfTest.swift /Users/runner/work/note-app/note-app/Sources/LibraryModel.swift /Users/runner/work/note-app/note-app/Sources/LibraryViews.swift /Users/runner/work/note-app/note-app/Sources/Logbook.swift /Users/runner/work/note-app/note-app/Sources/Models.swift /Users/runner/work/note-app/note-app/Sources/MyApp.swift /Users/runner/work/note-app/note-app/Sources/NotebookEditor.swift /Users/runner/work/note-app/note-app/Sources/NotebookSheets.swift /Users/runner/work/note-app/note-app/Sources/NotebookView.swift /Users/runner/work/note-app/note-app/Sources/PageTools.swift /Users/runner/work/note-app/note-app/Sources/PageViews.swift /Users/runner/work/note-app/note-app/Sources/PenBox.swift /Users/runner/work/note-app/note-app/Sources/PerfLog.swift /Users/runner/work/note-app/note-app/Sources/RemoteAccess.swift /Users/runner/work/note-app/note-app/Sources/RemoteMarks.swift /Users/runner/work/note-app/note-app/Sources/RemoteTools.swift /Users/runner/work/note-app/note-app/Sources/SelectionOutline.swift /Users/runner/work/note-app/note-app/Sources/SelfTest.swift (in target 'NoteApp' from project 'NoteApp')

@@ -1068,7 +1068,7 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 if scene == "voicefile" { view?.selfTestVoiceFile { show($0) } }
                 else if scene == "voicewords" { VoiceWordsSheet.present() }
-                else if scene.hasPrefix("google") { view?.selfTestGoogle(login: scene == "googlelogin") }
+                else if scene == "googleset" || scene == "googlelogin" { view?.selfTestGoogle(login: scene == "googlelogin") }
                 else { view?.selfTestVoiceModel(ask: scene == "voiceask") }
             }
             return

@@ -301,6 +301,7 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "熱統筆記")
             case "drafts", "draftend":
                 // v12.16.0：隨手記。drafts：拉出來、寫一行、整頁放進筆記本；draftend：寫了之後換到別本，問要不要保留
+                UserDefaults.standard.set(scene == "drafts", forKey: DraftDrawerState.openFullKey)   // drafts 用全開：看最上面那條是不是黑的（v12.17.69）
                 let a = library.addNotebook(in: nil, title: "電磁學 Griffiths 筆記")
                 if scene == "draftend" { otherNotebook = library.addNotebook(in: nil, title: "工數習題") }
                 library.openNotebook = a
@@ -1759,7 +1760,7 @@ enum RemoteSelfTest {
         guard let url = URL(string: base + path) else { return (0, Data()) }
         var req = URLRequest(url: url)
         req.httpMethod = method
-        req.timeoutInterval = 12
+        req.timeoutInterval = 45                         // 跟 Mac 端的工具一樣（12 秒在雲端機器很慢時會誤判；v12.17.69）
         if !token.isEmpty { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         if let body = body {
             req.httpBody = try? JSONSerialization.data(withJSONObject: body)
@@ -1808,9 +1809,10 @@ enum RemoteSelfTest {
         let x0 = (c.minX + 80).rounded(), y0 = (c.minY + 80).rounded()
 
         // 1. 有框的方塊：寫進去的 x、y 讀回來一樣
-        let (_, a1) = await call("POST", "/notebooks/\(id)/texts", ["boxes": [
+        let (s1, a1) = await call("POST", "/notebooks/\(id)/texts", ["boxes": [
             ["key": "a", "text": "有框的方塊", "x": x0, "y": y0, "frame": "blue", "size": 20],
             ["key": "b", "text": "圓頭 $E=mc^2$", "x": x0, "y": y0 + 120, "frame": "#73B8FF", "shape": 2, "size": 20]]])
+        print("remotefit：加兩個方塊 \(s1)，\(lastMs) ms")
         let boxes = (json(a1)["boxes"] as? [[String: Any]]) ?? []
         let bA = boxes.first { $0["key"] as? String == "a" } ?? [:]
         let bB = boxes.first { $0["key"] as? String == "b" } ?? [:]

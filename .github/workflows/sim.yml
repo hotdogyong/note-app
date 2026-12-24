@@ -71,7 +71,7 @@ jobs:
           # 每個 simctl 最多等這麼多秒（macOS 沒有 timeout 指令，用 perl 的 alarm）
           # 2026-12-22：simctl 卡死時 alarm 也殺不掉、整個步驟停住 → 放背景跑，時間到就 kill -9、不等它
           lim() {
-            local s=$1; shift
+            local s=$1 n; shift
             "$@" & local p=$!
             for ((n = 0; n < s; n++)); do kill -0 $p 2>/dev/null || { wait $p; return $?; }; sleep 1; done
             kill -9 $p 2>/dev/null; disown $p 2>/dev/null
@@ -95,21 +95,16 @@ jobs:
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
           top -l 1 -o mem -n 45 -stats pid,command,cpu,mem > shots/top-boot.txt 2>&1
           lim 40 xcrun simctl spawn "$U" launchctl list > shots/services.txt 2>&1
-          QUIET='intelligence|photoanalysis|mediaanalysis|photolibraryd|suggest|spotlight|searchd|corespeech|siri|assistant|modelcatalog|modelmanager|generative|knowledge|proactive|health|news|stocks|weather|tipsd|podcast|gamed|gamecenter|homed|homeenergy|itunesstored|appstore|storekit|cloudd|bird|translation|maps|geod|navd|fitness|sleepd|wallet|passd|financ|exchangesync|calaccess|remindd|contactsd|accountsd|dmd|mobileasset|parsec|amsaccounts|amsengagement|appleaccount|triald|feedback|diagnostic|analytics|journal|screentime|familycircle|findmy|icloud|nearby|rapport|sharingd|audioaccessory|voicememo|videosubscription|askpermission|replicator|linkd|appintents|textunderstanding|momentsd|coreduet|contextstore|biome'
+          QUIET='intelligence|photoanalysis|mediaanalysis|photolibraryd|suggest|spotlight|searchd|corespeech|siri|assistant|modelcatalog|modelmanager|generative|knowledge|proactive|health|news|stocks|weather|tipsd|podcast|gamed|gamecenter|homed|homeenergy|itunesstored|appstore|storekit|cloudd|bird|translation|maps|geod|navd|fitness|sleepd|wallet|passd|financ|exchangesync|calaccess|remindd|contactsd|accountsd|dmd|mobileasset|parsec|amsaccounts|amsengagement|appleaccount|triald|feedback|diagnostic|analytics|journal|screentime|familycircle|findmy|icloud|nearby|rapport|sharingd|audioaccessory|voicememo|videosubscription|askpermission|replicator|linkd|appintents|textunderstanding|momentsd|coreduet|contextstore|biome|maild|routined|bookmark|peopled|avatarsd|carkitd|nanotimekit|nanoprefsync|sociallayer|fitcore|assetsubscription|AssetCacheLocator|adprivacy|tvremoted|medialibraryd|fileindexer|UsageTracking|clipserviced|cmfsync|dataaccessd|revisiond'
           stamp "關掉用不到的服務"
-          DOM=""
+          # 一個要 2 秒多：8 個同時關（100 個約半分鐘）。網域是 system（2026-12-24 試過）
+          P=""; n=0
           for L in $(awk 'NR > 1 {print $3}' shots/services.txt | grep -iE "$QUIET" | grep -vE '^(UIKitApplication|application)'); do
-            if [ -z "$DOM" ]; then                                    # 第一個服務試出是哪個網域，後面就不用再試
-              for d in system user/$(id -u) user/foreground gui/$(id -u); do
-                lim 20 xcrun simctl spawn "$U" launchctl bootout "$d/$L" >> shots/quiet.txt 2>&1 && { DOM=$d; break; }
-              done
-              echo "$L -> ${DOM:-沒有一個網域行}" >> shots/quiet.txt
-              [ -z "$DOM" ] && { TRY=$((${TRY:-0} + 1)); [ "$TRY" -ge 4 ] && break; }
-            else
-              lim 20 xcrun simctl spawn "$U" launchctl bootout "$DOM/$L" >> shots/quiet.txt 2>&1 && echo "關 $L" >> shots/quiet.txt
-            fi
+            ( lim 20 xcrun simctl spawn "$U" launchctl bootout "system/$L" >/dev/null 2>&1 && echo "關 $L" >> shots/quiet.txt ) & P="$P $!"
+            n=$((n + 1)); [ $((n % 8)) -eq 0 ] && { wait $P; P=""; }
           done
-          stamp "關好了：$(grep -c '^關 ' shots/quiet.txt 2>/dev/null) 個（網域 ${DOM:-找不到}）"
+          [ -n "$P" ] && wait $P
+          stamp "關好了：$(grep -c '^關 ' shots/quiet.txt 2>/dev/null) 個"
           # 剛開機的模擬器會有幾百個程式一起跑（負載 600 多），這時測什麼都不準、還會整台停住 → 等負載降下來，最多一分半
           for i in $(seq 1 9); do
             L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 25 ] && break; sleep 10

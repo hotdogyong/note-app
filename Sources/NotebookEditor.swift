@@ -1956,6 +1956,10 @@ struct NotebookEditorView: View {
             // 白板（v12.8）：白板一路鋪到最上面，工具列浮在白板上（上面不要有一條黑色）
             .ignoresSafeArea(edges: embedded ? Edge.Set() : (model.isBoard ? Edge.Set.all : Edge.Set.bottom))
             .modifier(BoardStatusBar(hidden: model.isBoard && !embedded))   // 白板：最上面時間、網路那一列拿掉（v12.15.4，使用者要求）
+            .background {
+                // 筆記本裡隨手記全開：分頁、工具列收起來後，時間那一列會露出白底，鋪成黑的跟抽屜一樣（v12.17.69）
+                if drawer.coversBars && !model.isBoard { Color.black.ignoresSafeArea(edges: .top) }
+            }
             .overlay {
                 // 白板上的浮動視窗（v12.12.0）：在白板上面、筆盒下面
                 if model.isBoard && !embedded {

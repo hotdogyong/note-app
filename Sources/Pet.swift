@@ -686,6 +686,7 @@ final class PetCenter: ObservableObject {
             return
         }
         var choices: [PetSay.Choice] = [.init(title: "番茄鐘") { [weak self] in self?.pickMode() }]
+        choices.append(musicChoice())
         choices.append(.init(title: "跟牠玩") { [weak self] in self?.playMenu() })
         choices.append(.init(title: "複習一頁") { [weak self] in Task { await self?.bringPage(asked: true) } })
         choices.append(.init(title: data.exams.isEmpty ? "考試倒數、換一隻" : "換一隻、設定") { PetPage.present() })
@@ -713,7 +714,7 @@ final class PetCenter: ObservableObject {
         let study = StudyCenter.shared
         var choices = study.saved.modes.prefix(4).map { mode in PetSay.Choice(title: mode.title) { study.start(mode) } }
         choices.append(.init(title: "調時間") { StudyPage.present() })
-        say(PetSay(text: "要念多久？", small: "念書／休息（分鐘）" + (study.saved.song.map { "・放「\($0.name)」" } ?? ""), choices: choices, seconds: 30, equal: true))
+        say(PetSay(text: "要念多久？", small: "念書／休息（分鐘）", choices: choices, seconds: 30, equal: true))
     }
 
     func studyStarted() {
@@ -722,7 +723,7 @@ final class PetCenter: ObservableObject {
         host?.pet.play(.jump, times: 1)
         if let c = StudyCenter.shared.clock {
             say(PetSay(text: line(.focus), small: "念 \(c.mode.focus) 分鐘，再休息 \(c.mode.rest) 分鐘",
-                       choices: StudyMusic.shared.on ? [] : songChoice(), seconds: SelfTest.scene == nil ? (StudyCenter.shared.saved.song == nil ? 5 : 8) : 200))
+                       choices: StudyMusic.shared.on ? [] : songChoices(), seconds: SelfTest.scene == nil ? (StudyCenter.shared.saved.songs.isEmpty ? 5 : 9) : 200))
         }
         showClock()
     }
@@ -735,25 +736,55 @@ final class PetCenter: ObservableObject {
         let left = Int(c.left(StudyCenter.now()).rounded(.up))
         let what = !c.running ? "暫停中" : c.phase == .focus ? "專心念書" : "休息中"
         let music = StudyMusic.shared.now
-        var choices = clockChoices() + songChoice()
+        var choices = clockChoices()
         if music != nil { choices.append(.init(title: "下一首") { StudyMusic.shared.next() }) }
         say(PetSay(text: "\(what)，還有 \(left / 60) 分 \(left % 60) 秒", small: music.map { "♪ \($0)" }, choices: choices, seconds: SelfTest.scene == nil ? 8 : 200, equal: true))
     }
 
     /// 音樂要自己按才放（v12.17.74，使用者：不一定都在家）
-    private func songChoice() -> [PetSay.Choice] {
-        guard StudyCenter.shared.saved.song != nil else { return [] }
-        return [.init(title: StudyMusic.shared.on ? "停音樂" : "🎵 放歌單") { StudyMusic.shared.toggle() }]
+    /// 開始番茄鐘的時候：歌單少就直接列出來，多了才再問
+    private func songChoices() -> [PetSay.Choice] {
+        let songs = StudyCenter.shared.saved.songs
+        if songs.count > 3 { return [musicChoice()] }
+        return songs.map { one in .init(title: "🎵 " + Self.short(one.name)) { [weak self] in self?.playSong(one) } }
+    }
+
+    private func musicChoice() -> PetSay.Choice { .init(title: "🎵 音樂") { [weak self] in self?.musicMenu() } }
+
+    private static func short(_ name: String) -> String { name.count > 12 ? String(name.prefix(11)) + "…" : name }
+
+    private func playSong(_ one: StudySong) {
+        host?.pet.play(.jump, times: 1)
+        say(PetSay(text: "♪ \(one.name)", seconds: 3))
+        StudyMusic.shared.play(one)
+    }
+
+    /// 點寵物 → 音樂（v12.17.74，使用者：讀書用的、平常聽的兩個歌單，放的時候再選）
+    func musicMenu() {
+        touchedAt = Self.now()
+        let music = StudyMusic.shared, saved = StudyCenter.shared.saved
+        let playing = music.playing
+        var choices: [PetSay.Choice] = []
+        if playing {
+            choices.append(.init(title: "停") { music.stop() })
+            choices.append(.init(title: "下一首") { music.next() })
+        }
+        for one in saved.songs.prefix(6) where !playing || one.id != saved.song?.id {
+            choices.append(.init(title: (playing ? "換成 " : "🎵 ") + Self.short(one.name)) { [weak self] in self?.playSong(one) })
+        }
+        choices.append(.init(title: saved.songs.isEmpty ? "選歌單" : "加歌單") { StudyMusicSheet.present() })
+        let text = playing ? "正在放「\(saved.song?.name ?? "")」" : saved.songs.isEmpty ? "先選幾個歌單，之後點我就能放" : "要聽哪個？"
+        say(PetSay(text: text, small: music.now.map { "♪ \($0)" }, choices: choices, seconds: SelfTest.scene == nil ? 15 : 200, equal: !playing))
     }
 
     private func clockChoices() -> [PetSay.Choice] {
         let study = StudyCenter.shared
         guard let c = study.clock else { return [] }
         if c.phase == .rest {
-            return [.init(title: "跟牠玩") { [weak self] in self?.playMenu() }, .init(title: "不休息了，開始念") { study.start(c.mode) }, .init(title: "結束") { study.stop() }]
+            return [musicChoice(), .init(title: "跟牠玩") { [weak self] in self?.playMenu() }, .init(title: "不休息了，開始念") { study.start(c.mode) }, .init(title: "結束") { study.stop() }]
         }
         let back: [PetSay.Choice] = study.away.map { a in [.init(title: "剛剛離開的 \(StudyText.long(a.seconds)) 也算") { study.countAway() }] } ?? []
-        return back + [c.running ? .init(title: "暫停") { study.pause() } : .init(title: "繼續") { study.resume() },
+        return back + [musicChoice(), c.running ? .init(title: "暫停") { study.pause() } : .init(title: "繼續") { study.resume() },
                 .init(title: "多 5 分鐘") { study.add(minutes: 5) }, .init(title: "結束") { study.stop() }]
     }
 

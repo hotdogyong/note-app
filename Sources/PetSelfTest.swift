@@ -20,6 +20,7 @@ enum PetSelfTest {
         case "petstudy", "petmusic": study(music: scene == "petmusic")
         case "petduo": duo(library)
         case "petaway": away()
+        case "petsong": songs()
         case "petgift", "petxmas": gift(xmas: scene == "petxmas")
         case "pethide": hide(library)
         case "petlaser": laser()
@@ -397,6 +398,38 @@ enum PetSelfTest {
         return (Date().timeIntervalSince(start), turns, jump)
     }
 
+    /// 點寵物 → 音樂：兩個歌單挑一個（模擬器沒有音樂資料庫，只測選單和狀態）
+    private static func songs() {
+        Task { @MainActor in
+            var out = [await orange()]
+            await wait(2)
+            guard let host = PetCenter.shared.host else { report(out + ["寵物沒有出來"]); return }
+            let pet = PetCenter.shared, music = StudyMusic.shared, study = StudyCenter.shared
+            pet.musicMenu()
+            await wait(0.5)
+            out.append("還沒選歌單：「\(host.testText)」：\(ok(!music.on))")
+            study.saved.songs = [StudySong(id: "2", name: "讀書用的鋼琴", count: 48), StudySong(id: "5", name: "平常聽的", count: 210)]
+            pet.musicMenu()
+            await wait(0.5)
+            out.append("兩個歌單：「\(host.testText)」")
+            host.testChoose(0)
+            await wait(0.3)
+            out.append("選第一個：\(ok(music.playing && study.saved.song?.id == "2"))，「\(host.testText)」")
+            pet.musicMenu()
+            await wait(0.5)
+            out.append("正在放的時候：「\(host.testText)」")
+            host.testChoose(2)
+            out.append("換成另一個：\(ok(music.playing && study.saved.song?.id == "5"))")
+            pet.musicMenu()
+            await wait(0.5)
+            host.testChoose(0)
+            out.append("停：\(ok(!music.on))")
+            pet.musicMenu()                                    // 留給截圖
+            await wait(1)
+            report(out)
+        }
+    }
+
     /// 番茄鐘念到一半離開 App
     private static func away() {
         Task { @MainActor in
@@ -444,13 +477,13 @@ enum PetSelfTest {
             out.append("不到 10 分鐘的不記：\(Int(plain)) 秒、列出 \(some.shown.count) 本，番茄鐘裡的 \(Int(some.seconds)) 秒：\(ok(plain == 900 && some.shown.count == 1 && some.seconds == 1140))")
             // 音樂：不會自己放，按了才放；暫停跟著停、繼續接著放；新的一輪不自己放
             let music = StudyMusic.shared
-            study.saved.song = StudySong(id: "2", name: "讀書用的鋼琴", count: 48)
+            study.saved.songs = [StudySong(id: "2", name: "讀書用的鋼琴", count: 48), StudySong(id: "5", name: "平常聽的", count: 210)]
             study.start(StudyMode(focus: 25, rest: 5))
             let quiet = music.on
             await wait(0.6)
             let asked = host.testText
-            music.toggle()
-            let on = music.on
+            host.testChoose(1)                                 // 開始的泡泡直接列兩個歌單：選第二個
+            let on = music.on && study.saved.song?.id == "5"
             study.pause()
             let held = music.on
             study.resume()
@@ -791,7 +824,7 @@ enum PetSelfTest {
         Task { @MainActor in
             var out = [await orange()]
             await wait(1)
-            StudyCenter.shared.saved.song = StudySong(id: "2", name: "讀書用的鋼琴", count: 48)
+            StudyCenter.shared.saved.songs = [StudySong(id: "2", name: "讀書用的鋼琴", count: 48), StudySong(id: "4", name: "電影配樂", count: 73)]
             if music {
                 StudyMusic.shared.testLists([StudySong(id: "1", name: "Lo-fi", count: 120), StudySong(id: "2", name: "讀書用的鋼琴", count: 48),
                                              StudySong(id: "3", name: "雨聲", count: 6), StudySong(id: "4", name: "電影配樂", count: 73)])

@@ -75,7 +75,7 @@
 - 現有場景（挑相關的放進 scenes.txt）：board、notebook、home、pinhome、logbook、notetools、textsel、cardtitle、pagepos、undoink、clip、winsplit、winfull、pills、tidytree、textzone、importdoc、subboard、linkedit、texttidy、textlinks、textstyle、markdown、cards、outline、pdfoutline、boardimage、manypens、frame、tiles、tilestore、tiledboard、collapsed、strokesN（例如 strokes66000）；v12.17.69 加的：inkheavy（8000 筆，選幾百筆移動、複製、刪除、上一步）、pageflip（120 頁快速翻頁）、pdfink（PDF 頁螢光筆分層）、filesafe（檔案壞掉、存不進去）、zoom300、cardperf（卡片封面）、boardimage（一次放 14 張大照片）。
 - `googleset`（設定裡備份那一段）、`googlefull`（雲端空間不夠的提示，v12.17.72）、`googlelogin`（真的按登入，看跳出什麼；v12.17.70）。
 - 語音（v12.17.70）：`voicefile`（`ci/voice/*.flac` 餵進去走完整段流程；workflow 會先下載小模型，要手動分批跑：`-f scenes="board voicefile"`）、`voicemodel`（設定裡的模型）、`voiceask`（第一次按麥克風的詢問）、`voicewords`（語音詞庫的畫面）、`voicemath`、`voicepolish`、`voice`。模擬器會跳麥克風權限的詢問、擋住後面的場景，所以測試一律不要真的開麥克風。
-- 寵物（v12.17.71）：`pet`（首頁：站的位置、點得到後面、走路、泡泡）、`petnote`（筆記本：寫到旁邊跑開、走回來、拿一頁複習）、`petpage`（設定頁）、`petnet`（真的從 petdex 下載那幾隻，只印文字）。番茄鐘（v12.17.73）：`petclock`（整輪：暫停、多 5 分鐘、念完、休息、目標、變熟）、`petclocknote`（筆記本裡）、`petlog`／`petmood`（日誌的讀書時間、心情）、`petplay`（丟球、餵點心、猜拳）、`petstudy`（設定頁）、`petmusic`（選歌單的畫面；真的放音樂只能實機測，模擬器沒有音樂資料庫）；v12.17.74：`petaway`（番茄鐘念到一半離開）、`petduo`（兩隻、丟球折返換幾次動作、對話）、`petgift`、`petxmas`、`pethide`、`petlaser`、`petwear`、`petbag`、`petphoto`、`petchat`、`petdiary`、`petdrag`（首頁拖曳的判斷，叫同一套程式，真的手指只能實機測）、`pettuck`（筆盒縮到角落）；時間用 `StudyCenter.testSkip` 往後撥，不用真的等。**截圖分支是公開的，畫面上只能用 `PetSelfTest.ghost` 畫的小幽靈，不可以出現 petdex 的圖。**
+- 寵物（v12.17.71）：`pet`（首頁：站的位置、點得到後面、走路、泡泡）、`petnote`（筆記本：寫到旁邊跑開、走回來、拿一頁複習）、`petpage`（設定頁）、`petnet`（真的從 petdex 下載那幾隻，只印文字）。番茄鐘（v12.17.73）：`petclock`（整輪：暫停、多 5 分鐘、念完、休息、目標、變熟）、`petclocknote`（筆記本裡）、`petlog`／`petmood`（日誌的讀書時間、心情）、`petplay`（丟球、餵點心、猜拳）、`petstudy`（設定頁）、`petmusic`（選歌單的畫面；真的放音樂只能實機測，模擬器沒有音樂資料庫）；v12.17.74：`petaway`（番茄鐘念到一半離開）、`petsong`（選歌單的選單）、`petduo`（兩隻、丟球折返換幾次動作、對話）、`petgift`、`petxmas`、`pethide`、`petlaser`、`petwear`、`petbag`、`petphoto`、`petchat`、`petdiary`、`petdrag`（首頁拖曳的判斷，叫同一套程式，真的手指只能實機測）、`pettuck`（筆盒縮到角落）；時間用 `StudyCenter.testSkip` 往後撥，不用真的等。**截圖分支是公開的，畫面上只能用 `PetSelfTest.ghost` 畫的小幽靈，不可以出現 petdex 的圖。**
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
 ### 4.5 做完一版
@@ -175,7 +175,7 @@
   - 丟球：一丟出去就先算好整段路，牠們直接跑到會停的地方；撿到停一下再轉身。
   - 首頁拖曳重寫（`HomeDrag.swift`）；「回到上一層」改成浮在上面，不會把整頁往下推；空的資料夾也放得進去。
   - 番茄鐘念到一半離開 App（使用者：有時候會出去看 YouTube）：超過 2 分鐘先不算、番茄鐘停在離開的地方，回來時寵物問「是在念書嗎」，選有才補算（`StudyCenter.left/back/countAway`）；可以改成都算、都不算，「離開 5 分鐘叫我回來」預設開（使用者），每次離開只通知一次。iPad 不讓 App 知道去了哪個 App。在 Notee 裡的影片視窗、旁邊並排開著別的 App，分不出來，照算。
-  - 音樂不會自己開始放（使用者：不一定都在家）：開始番茄鐘的泡泡、點倒數、日誌「這一天」按「放歌單」才放；只停使用者在 Notee 按放的，他自己在「音樂」App 放的不動。
+  - 音樂不會自己開始放（使用者：不一定都在家）：設定裡可以勾好幾個歌單（使用者有讀書用的、平常聽的兩個），點寵物 →「🎵 音樂」挑一個才放（`PetCenter.musicMenu`；番茄鐘開始的泡泡、日誌「這一天」也能放）；只停使用者在 Notee 按放的，他自己在「音樂」App 放的不動。
   - 一本一天不到 10 分鐘的不記（使用者；`StudyDay.least`、`shown`、`seconds`）：秒數照樣存著，念滿 10 分鐘整段算進來；開著番茄鐘念的一定算進當天總時間（`timed`）。
   - 寵物的泡泡開著時，點旁邊就收起來（`PetHostView.outside`，裝在視窗上、只看不搶）。
   - 筆盒：點三條線＝縮成最近角落的圓鈕（`PenBoxModel.tuck`，以前是收成原地的三條線），點圓鈕回到原本那一邊；縮在左下角、右下角時百分比和位置預覽會讓開。

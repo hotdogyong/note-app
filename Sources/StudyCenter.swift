@@ -25,6 +25,8 @@ final class StudyCenter: NSObject, ObservableObject {
         var clock: StudyClock?
         /// 念書時放的歌單（Apple Music；StudyMusic.swift）、隨機、休息時要不要繼續放
         var song: StudySong?
+        /// 選好的歌單，可以好幾個（讀書用的、平常聽的）；上面的 song 是最近放的那一個
+        var songs: [StudySong] = []
         var shuffle = true
         var musicInRest = false
         /// 正在跑的這一輪，已經算進讀書時間的秒數
@@ -53,6 +55,7 @@ final class StudyCenter: NSObject, ObservableObject {
             asked = get(.asked, "")
             clock = (try? c.decodeIfPresent(StudyClock.self, forKey: .clock)) ?? nil
             song = (try? c.decodeIfPresent(StudySong.self, forKey: .song)) ?? nil
+            songs = get(.songs, song.map { [$0] } ?? [])
             shuffle = get(.shuffle, true)
             musicInRest = get(.musicInRest, false)
             credited = get(.credited, 0)

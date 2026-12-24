@@ -5,6 +5,27 @@ import UIKit
 
 private let studyOrange = Color(red: 0.95, green: 0.42, blue: 0.27)
 
+/// 選歌單的那一頁自己跳出來（點寵物 → 音樂 → 選歌單）
+@MainActor
+enum StudyMusicSheet {
+    static func present() {
+        let vc = UIHostingController(rootView: StudyMusicShell())
+        vc.modalPresentationStyle = .formSheet
+        Presenter.present(vc)
+    }
+}
+
+private struct StudyMusicShell: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            StudyMusicPage()
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
+        }
+    }
+}
+
 /// 設定頁自己跳出來（點寵物 → 番茄鐘 → 調時間）
 @MainActor
 enum StudyPage {
@@ -78,10 +99,10 @@ struct StudyForm: View {
                     HStack {
                         Label("歌單", systemImage: "music.note.list")
                         Spacer()
-                        Text(study.saved.song?.name ?? "不放音樂").foregroundStyle(.secondary).lineLimit(1)
+                        Text(study.saved.songs.isEmpty ? "還沒選" : study.saved.songs.map(\.name).joined(separator: "、")).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                if study.saved.song != nil {
+                if !study.saved.songs.isEmpty {
                     Toggle("隨機播放", isOn: $study.saved.shuffle)
                         .onChange(of: study.saved.shuffle) { _, _ in StudyMusic.shared.changed() }
                     Toggle("休息時繼續放", isOn: $study.saved.musicInRest)
@@ -89,7 +110,7 @@ struct StudyForm: View {
             } header: {
                 Text("音樂（Apple Music）")
             } footer: {
-                Text("不會自己開始放。開始番茄鐘時、或點寵物腳邊的倒數，按「🎵 放歌單」才放；暫停、念完會跟著停。你自己在「音樂」App 放的歌 Notee 不會動。切到別的 App 時音樂會繼續放，但時間到停不下來，要回到 Notee 才會停。")
+                Text("可以選好幾個。不會自己開始放：點寵物 →「🎵 音樂」，挑一個才放；開始番茄鐘的時候也會問。番茄鐘暫停、念完會跟著停。你自己在「音樂」App 放的歌 Notee 不會動。切到別的 App 時音樂會繼續放，但時間到停不下來，要回到 Notee 才會停。")
             }
             Section {
                 Picker("離開 App 的時間", selection: $study.saved.awayRule) {
@@ -233,12 +254,15 @@ struct StudyDayCard: View {
                     }
                 }
                 Spacer()
-                if study.saved.song != nil {
-                    Button { music.toggle() } label: {
-                        Image(systemName: music.on ? "pause.fill" : "music.note").font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 34)
+                if !study.saved.songs.isEmpty {
+                    Menu {
+                        if music.on { Button("停音樂", systemImage: "pause.fill") { music.stop() } }
+                        ForEach(study.saved.songs) { one in Button(one.name, systemImage: "music.note.list") { music.play(one) } }
+                    } label: {
+                        Image(systemName: music.on ? "music.note" : "music.note.list").font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 34)
                     }
-                    .foregroundStyle(studyOrange)
-                    .accessibilityLabel(music.on ? "停音樂" : "放歌單")
+                    .foregroundStyle(music.on ? studyOrange : Color.secondary)
+                    .accessibilityLabel("音樂")
                 }
                 if clock.phase == .focus {
                     chip(clock.running ? "暫停" : "繼續") { clock.running ? study.pause() : study.resume() }

@@ -3,7 +3,8 @@ import UIKit
 @preconcurrency import MediaPlayer
 
 // StudyMusic.swift（v12.17.73，使用者：番茄鐘連動歌單，用 Apple Music）
-// ・不會自己開始放（v12.17.74，使用者：不一定都在家）：按了「放歌單」才放，暫停、念完跟著停。
+// ・不會自己開始放（v12.17.74，使用者：不一定都在家）：點寵物 →「🎵 音樂」選一個才放，暫停、念完跟著停。
+// ・可以選好幾個歌單（讀書用的、平常聽的），放的時候再挑。
 // ・叫 iPad 內建的「音樂」App 放（systemMusicPlayer）：離開 Notee 照樣放，控制中心、耳機按鍵都能用。
 // ・只看得到已經加進音樂資料庫的歌單；不用另外登入，第一次會問一次「可不可以取用音樂」。
 // ・Notee 不在前景時不能替他按暫停：時間到只有通知，回來那一刻才停。
@@ -40,8 +41,12 @@ final class StudyMusic: ObservableObject {
 
     // MARK: 使用者自己按
 
-    func toggle() {
-        if on, testing || player.playbackState == .playing { stop() } else { play() }
+    /// 正在放（在控制中心按了暫停就不算）
+    var playing: Bool { on && (testing || player.playbackState == .playing) }
+
+    func play(_ pick: StudySong) {
+        if StudyCenter.shared.saved.song != pick { StudyCenter.shared.saved.song = pick }
+        play()
     }
 
     func stop() {
@@ -85,14 +90,19 @@ final class StudyMusic: ObservableObject {
         on = true
         guard !testing else { return }
         turn += 1
-        if loaded == song.id, player.nowPlayingItem != nil {
-            player.play()
-            return
-        }
         let mine = turn
+        let before = loaded == song.id ? player.nowPlayingItem?.persistentID : nil
         Task { @MainActor in
-            let found = await Task.detached(priority: .userInitiated) { Self.find(song) }.value
+            // 剛剛就在放這個歌單：接著放。中間自己去「音樂」App 放過別的，就重新排
+            let (found, same) = await Task.detached(priority: .userInitiated) { () -> (UInt64?, Bool) in
+                let id = Self.find(song)
+                return (id, id != nil && before != nil && Self.query(id ?? 0).items?.contains { $0.persistentID == before } == true)
+            }.value
             guard mine == turn else { return }
+            if same {
+                player.play()
+                return
+            }
             guard let id = found else {
                 on = false
                 tell("找不到「\(song.name)」這個歌單，可能改名或刪掉了")
@@ -179,13 +189,11 @@ final class StudyMusic: ObservableObject {
 struct StudyMusicPage: View {
     @ObservedObject private var music = StudyMusic.shared
     @ObservedObject private var study = StudyCenter.shared
-    @Environment(\.dismiss) private var dismiss
     @State private var search = ""
 
     var body: some View {
         List {
             Section {
-                row(nil)
                 if music.status == .denied || music.status == .restricted {
                     Button("Notee 還不能取用音樂，打開設定") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -195,29 +203,31 @@ struct StudyMusicPage: View {
                 }
                 ForEach(music.lists.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }) { row($0) }
             } footer: {
-                Text("這裡是「音樂」App 資料庫裡的歌單。Apple Music 上別人做的歌單，先在「音樂」App 按「＋」加進資料庫就會出現。")
+                Text("可以勾好幾個，要放的時候再挑。這裡是「音樂」App 資料庫裡的歌單。Apple Music 上別人做的歌單，先在「音樂」App 按「＋」加進資料庫就會出現。")
             }
         }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "找歌單")
-        .navigationTitle("念書時放的歌單")
+        .navigationTitle("選歌單")
         .navigationBarTitleDisplayMode(.inline)
         .task { await music.load() }
     }
 
-    private func row(_ song: StudySong?) -> some View {
-        Button {
-            study.saved.song = song
-            music.changed()
-            dismiss()
+    private func row(_ song: StudySong) -> some View {
+        let on = study.saved.songs.contains { $0.id == song.id }
+        return Button {
+            if on { study.saved.songs.removeAll { $0.id == song.id } } else { study.saved.songs.append(song) }
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(song?.name ?? "不放音樂").foregroundStyle(Color.primary)
-                    if let s = song { Text("\(s.count) 首").font(.caption).foregroundStyle(Color.secondary) }
+                    Text(song.name).foregroundStyle(Color.primary)
+                    Text("\(song.count) 首").font(.caption).foregroundStyle(Color.secondary)
                 }
                 Spacer()
-                if study.saved.song?.id == song?.id { Image(systemName: "checkmark").fontWeight(.semibold) }
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(on ? Color.accentColor : Color.secondary.opacity(0.5))
             }
         }
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

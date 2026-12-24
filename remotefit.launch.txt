@@ -1,0 +1,19 @@
+結束圖片選取：筆跡復原紀錄 沒有
+remotefit：加兩個方塊 200，6828 ms
+remotefit：✅ 有框方塊寫 (41853, 29402) 讀回 (41853.0, 29402.0)
+remotefit：✅ 數學式方塊寫 y 29522 讀回 (41853.0, 29522.0)
+結束圖片選取：筆跡復原紀錄 沒有
+remotefit：✅ 改位置、外框寬 300：讀回 x 41890.0 y 29413.0 w 300.0
+remotefit：✅ 讀一塊範圍：1 個方塊（應該 1）；整份回傳 723 位元組
+remotefit：✅ 量一塊範圍：1 個
+remotefit：✅ 沒打開的白板量數學式：measured 1、by layout、h 102.5（字估的會只有一行高）
+結束圖片選取：筆跡復原紀錄 沒有
+remotefit：✅ 方塊撐出區塊：framesGrown ["測試區塊"]、區塊變成 500×182
+remotefit：✅ 讀白板回 frames
+結束圖片選取：筆跡復原紀錄 沒有
+remotefit：✅ 上一步一次：區塊回 300×120、方塊拿掉
+remotefit：✅ Claude 給的分組有登記：["章", "第 2 章"]
+remotefit：✅ 舊資料沒登記的分組也列出來：["章", "第 2 章"]
+remotefit 完成 11／11
+[畫面好了]
+com.yuan.noteapp: 16768

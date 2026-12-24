@@ -1,0 +1,21 @@
+18:30:29 先開一次，登記 149 個不要開的服務
+18:35:50 登記好了，關機
+18:35:55 boot
+18:36:33 bootstatus
+18:37:30 開好了：負載 { 212.38 224.99 126.92 }
+18:37:31 正在跑的服務 46 個，其中該關沒關掉的 0 個
+18:40:52 負載 292
+18:40:55 install
+18:41:19 scene board
+18:41:51 截圖 board
+18:41:57 scene remotefit
+18:45:13 截圖 remotefit
+18:45:17 scene linkdrop
+18:45:51 截圖 linkdrop
+18:45:55 scene frametap
+18:46:25 截圖 frametap
+18:46:46 scene pastemix
+18:47:21 截圖 pastemix
+18:47:26 scene markdown
+18:47:52 截圖 markdown
+18:47:55 done

@@ -1,0 +1,57 @@
+Processes: 624 total, 9 running, 160 stuck, 455 sleeping, 2271 threads 
+2026/12/24 18:40:55
+Load Avg: 278.34, 252.50, 158.35 
+CPU usage: 49.6% user, 50.69% sys, 0.23% idle 
+SharedLibs: 116M resident, 27M data, 27M linkedit.
+MemRegions: 59455 total, 252M resident, 54M private, 439M shared.
+PhysMem: 3476M used (1758M wired, 202M compressor), 3681M unused.
+VM: 282T vsize, 57G framework vsize, 18437(0) swapins, 109412(0) swapouts.
+Networks: packets: 392486/531M in, 41236/8245K out.
+Disks: 748934/24G read, 234020/8170M written.
+
+PID    COMMAND          %CPU MEM 
+12525  SimRenderServer  0.0  285M
+12571  SimMetalHost     0.0  183M
+1087   Runner.Worker    0.0  91M 
+12692  SpringBoard      0.0  85M 
+1078   Runner.Listener  0.0  76M 
+12573  SimMetalHost     0.0  60M 
+168    WindowServer     0.0  58M 
+4573   Siri AI          0.0  48M 
+1460   diskimagesiod    0.0  48M 
+4325   ValidUpdater     0.0  45M 
+249    syspolicyd       0.0  31M 
+12804  NewsToday2       0.0  30M 
+13181  sirittsd         0.0  30M 
+123    mds              0.0  28M 
+370    Finder           0.0  27M 
+364    ControlCenter    0.0  26M 
+1479   diskimagesiod    0.0  24M 
+12784  WidgetRenderer_D 0.0  24M 
+12795  Spotlight        0.0  24M 
+12754  PosterBoard      0.0  24M 
+276    softwareupdated  0.0  23M 
+1      launchd          0.0  22M 
+1454   diskimagesiod    0.0  22M 
+12792  MercuryPosterExt 0.0  22M 
+12880  CalendarWidgetEx 0.0  22M 
+1468   diskimagesiod    0.0  22M 
+12697  backboardd       0.0  21M 
+362    Dock             0.0  21M 
+552    StocksWidget     0.0  18M 
+12747  chronod          0.0  18M 
+13180  homed            0.0  18M 
+12810  RemindersWidgetE 0.0  18M 
+94     logd             0.0  18M 
+6111   spindump         0.0  18M 
+1068   provjobd24020476 0.0  18M 
+642    NewsToday2       0.0  18M 
+615    NewsTag          0.0  18M 
+397    com.apple.dock.e 0.0  18M 
+165    loginwindow      0.0  17M 
+471    chronod          0.0  17M 
+625    HomeEnergyWidget 0.0  16M 
+12782  DockFolderViewSe 0.0  16M 
+4918   assistantd       0.0  15M 
+1518   DeviceFS         0.0  15M 
+365    MenuBarAgent     0.0  15M 

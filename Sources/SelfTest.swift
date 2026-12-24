@@ -1072,7 +1072,7 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 if scene == "voicefile" { view?.selfTestVoiceFile { show($0) } }
                 else if scene == "voicewords" { view?.selfTestVoiceWords() }
-                else if scene.hasPrefix("google") { view?.selfTestGoogle(login: scene == "googlelogin", full: scene == "googlefull") }
+                else if ["googleset", "googlelogin", "googlefull"].contains(scene) { view?.selfTestGoogle(login: scene == "googlelogin", full: scene == "googlefull") }
                 else { view?.selfTestVoiceModel(ask: scene == "voiceask") }
             }
             return

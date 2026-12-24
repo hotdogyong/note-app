@@ -408,7 +408,9 @@ final class PetToyBox: NSObject {
         }
         t.center = CGPoint(x: t.center.x + (light.x - t.center.x) * min(dt * 26, 1), y: t.center.y + (light.y - t.center.y) * min(dt * 26, 1))
         for (i, s) in host.sprites.enumerated() {
-            let feet = CGPoint(x: light.x, y: light.y - s.bounds.height * 0.3)
+            // 兩隻一左一右圍著光點，不要疊在一起
+            let aside = host.paired ? body(s).width * s.bounds.width * 0.62 * (i == 0 ? 1 : -1) : 0
+            let feet = CGPoint(x: light.x + aside, y: light.y - s.bounds.height * 0.3)
             let far = hypot(feet.x - s.center.x, feet.y - s.center.y)
             if far < 46 {                                      // 撲到了
                 heading[ObjectIdentifier(s)] = nil

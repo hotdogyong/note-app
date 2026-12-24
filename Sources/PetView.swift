@@ -284,7 +284,15 @@ final class PetSprite: UIView {
     /// 現在有幾顆愛心（自動測試用）
     /// 給自動測試看：現在在做什麼動作、戴著的東西在哪裡
     var testAction: PetAction { walking ?? staying }
-    var testHat: CGRect? { hat.isHidden ? nil : hat.frame }
+    var testHat: CGRect? { hatFrame }
+
+    /// 戴著的東西在畫面上的位置；沒戴是 nil
+    var hatFrame: CGRect? {
+        guard !hat.isHidden, sheet != nil else { return nil }
+        return figure.convert(hat.frame, to: layer).offsetBy(dx: center.x - bounds.midX, dy: center.y - bounds.midY)
+    }
+    /// 連戴著的東西一起算（泡泡不要蓋到帽子）
+    var fullFrame: CGRect { hatFrame.map { bodyFrame.union($0) } ?? bodyFrame }
     var hearts: Int { (layer.sublayers ?? []).filter { $0.animation(forKey: "heart") != nil }.count }
 
     /// 從頭開始播（換圖、App 從背景回來時系統會把動畫拿掉）
@@ -1195,7 +1203,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     /// 泡泡放頭上；上面放不下就放旁邊
     private func put(_ b: PetBubble) {
-        let body = hiding ?? (speaker ?? pet).bodyFrame
+        let body = hiding ?? (speaker ?? pet).fullFrame
         let size = b.bounds.size
         let room = CGRect(x: 4, y: safeAreaInsets.top + 2, width: bounds.width - inset - 8, height: bounds.height - safeAreaInsets.top - 6)
         var center: CGPoint

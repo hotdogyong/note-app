@@ -559,6 +559,11 @@ enum PetSelfTest {
                 pet.greet("測試")
                 await wait(1)
                 out.append("招呼：「\(host.testText)」")
+                if let b = host.testState.bubble?.insetBy(dx: PetBubble.edge, dy: PetBubble.edge), let hat = host.pet.testHat {
+                    out.append("泡泡 \(text(b)) 沒蓋到帽子 \(text(hat))：\(ok(!b.intersects(hat.insetBy(dx: 4, dy: 4))))")
+                } else {
+                    out.append("泡泡或帽子沒有出來：不對")
+                }
             } else {
                 pet.data.leftAt = PetCenter.now() - 1000
                 pet.checkTrip(PetCenter.now())
@@ -620,13 +625,16 @@ enum PetSelfTest {
             let mid = CGPoint(x: host.bounds.midX, y: host.bounds.midY)
             out.append("筆落在畫面上給光點用：\(ok(w.hitTest(host.convert(mid, to: nil), with: nil) is PetLightPad))")
             var turns = 0
+            var stacked = 0
             var last = host.pet.testAction
             for i in 0 ..< 360 {
                 let t = Double(i) / 60
                 host.toys.shine(CGPoint(x: mid.x + 330 * cos(t * 1.1), y: mid.y + 190 * sin(t * 1.7)))
                 await wait(0.016)
                 if host.pet.testAction != last { turns += 1; last = host.pet.testAction }
+                if i > 90, host.pet.bodyFrame.insetBy(dx: 12, dy: 0).intersects(host.buddy.bodyFrame.insetBy(dx: 12, dy: 0)) { stacked += 1 }
             }
+            out.append("兩隻疊在一起的時間：\(stacked * 100 / 270)%：\(ok(stacked < 60))")
             let far = hypot(host.pet.center.x - (host.toys.toy?.center.x ?? 0), host.pet.center.y - (host.toys.toy?.center.y ?? 0))
             out.append("追了 6 秒：離光點 \(Int(far))、換動作 \(turns) 次、撲到 \(host.toys.caught) 次：\(ok(far < 320 && turns < 40))")
             host.toys.shine(CGPoint(x: host.pet.center.x, y: host.pet.center.y + 30))

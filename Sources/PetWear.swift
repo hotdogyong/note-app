@@ -109,7 +109,11 @@ enum PetHatArt {
     static func still(_ sheet: PetSheet, _ action: PetAction, _ frame: Int, wear: PetWear?, width: CGFloat) -> UIImage? {
         guard let figure = sheet.frame(action, frame) else { return nil }
         let size = CGSize(width: width, height: width * PetSheet.cell.height / PetSheet.cell.width)
-        let room = size.height * 0.24
+        // 上面照戴的東西留地方（跳起來那格最高）
+        var room: CGFloat = 0
+        if let w = wear, let hat = PetHat.find(w.hat) {
+            room = max(0, side(hat, w, sheet, width: size.width) / 2 - center(hat, w, sheet, action, frame, in: size).y) + 2
+        }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         return UIGraphicsImageRenderer(size: CGSize(width: size.width, height: size.height + room), format: format).image { _ in

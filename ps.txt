@@ -1,0 +1,46 @@
+{ 87.79 187.07 141.38 }
+%CPU RSS  %CPU    RSS COMM
+50.9 16720  50.9  16720 launchd_sim
+25.9 27280 apsd
+24.4 23040 AuthenticationServicesAgent
+17.1 38656 SimRenderServer
+15.5 15120 logd
+9.7 235552 GeneralMapsWidget
+6.2 153264 com.apple.MapKit.SnapshotService
+5.5 31840 spindump
+5.4 14736 nsurlsessiond
+5.1 67520 assistantd
+4.4 20944 MessagesBlastDoorService
+4.3 92048 homed
+4.1 7408 triald_system
+4.0 38704 trustd
+3.9 37392 tipsd
+3.9 26896 sirittsd
+3.6 9168 triald
+2.6 12800 tccd
+2.5 28304 mobileassetd
+2.4 27264 provjobd4216395105
+2.3 10576 contactsd
+2.3 14944 mds
+2.0 1568 bash
+1.7 393600 SpringBoard
+1.6 17088 deleted
+1.5 20272 securityd
+1.3 12800 linkd
+1.2 55200 siriinferenced
+1.2 8192 cfprefsd
+1.2 9504 modelcatalogd
+1.1 16624 spotlightknowledged.updater
+1.0 43136 diskimagesiod
+1.0 13232 trustd
+0.9 372992 NoteApp
+0.8 11104 com.apple.CoreSimulator.CoreSimulatorService
+0.7 10736 financed
+0.6 20224 launchd
+0.6 16496 trustd
+0.6 2848 notifyd
+0.6 6992 mDNSResponder
+0.6 8016 fseventsd
+0.6 17040 photoanalysisd
+0.6 5488 homeenergyd
+0.6 18224 dasd

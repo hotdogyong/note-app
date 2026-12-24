@@ -901,6 +901,9 @@ enum VoiceWords {
         let before = text.components(separatedBy: "\n")
         let after = before.filter { !gone.contains($0.trimmingCharacters(in: .whitespaces)) }
         text = after.joined(separator: "\n")
+        // 內建的拿掉了：改版時不要又合併回來（v12.17.71）
+        let d = UserDefaults.standard, base = Set(defaults.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) })
+        d.set(Array(Set(d.stringArray(forKey: removedKey) ?? []).union(gone.filter { !$0.isEmpty && base.contains($0) })).sorted(), forKey: removedKey)
         return before.count - after.count
     }
 
@@ -955,6 +958,8 @@ enum VoiceWords {
     }
 
     static func insert(_ item: Item) {
+        // 同一個「聽錯的」只留最後加的那一個，不然前面的會先改掉
+        if let h = item.heard { for old in items() where old.heard == h && old.word != item.word { delete(old) } }
         _ = add([item.line])
         let d = UserDefaults.standard
         d.set((d.stringArray(forKey: removedKey) ?? []).filter { $0 != item.line }, forKey: removedKey)

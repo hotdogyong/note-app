@@ -231,6 +231,8 @@ enum PetSelfTest {
         }
         VoiceWords.insert(VoiceWords.Item(heard: "波函式子", word: "波函數"))
         check("加一個聽錯的，馬上有用", VoiceWords.clean("這是波函式子", math: false) == "這是波函數")
+        VoiceWords.insert(VoiceWords.Item(heard: "波函式子", word: "波函數值"))
+        check("同一個聽錯的再加一次，用新的", VoiceWords.clean("這是波函式子", math: false) == "這是波函數值")
         check("註解還在（Claude 連線看得到）", VoiceWords.text.hasPrefix("# 註解"))
         VoiceWords.text = saved
         for item in [VoiceWords.Item(heard: nil, word: "辛格"), .init(heard: nil, word: "索利斯"), .init(heard: nil, word: "超精細分裂"), .init(heard: "黎曼幾合", word: "黎曼幾何")] { VoiceWords.insert(item) }

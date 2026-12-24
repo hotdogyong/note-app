@@ -53,7 +53,7 @@ final class StudyMusic: ObservableObject {
             player.setQueue(with: Self.query(id))
             player.shuffleMode = StudyCenter.shared.saved.shuffle ? .songs : .off
             player.repeatMode = .all
-            player.prepareToPlay { error in
+            player.prepareToPlay { @Sendable error in          // 系統在別的執行緒叫
                 let problem = error?.localizedDescription
                 Task { @MainActor in StudyMusic.shared.start(mine, song.id, problem) }
             }
@@ -170,7 +170,7 @@ struct StudyMusicPage: View {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(song?.name ?? "不放音樂").foregroundStyle(Color.primary)
-                    if let s = song { Text("\(s.count) 首").font(.caption).foregroundStyle(.secondary) }
+                    if let s = song { Text("\(s.count) 首").font(.caption).foregroundStyle(Color.secondary) }
                 }
                 Spacer()
                 if study.saved.song?.id == song?.id { Image(systemName: "checkmark").fontWeight(.semibold) }

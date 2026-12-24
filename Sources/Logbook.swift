@@ -170,7 +170,7 @@ struct LogbookPanel: View {
             guard !read.isEmpty else { return "這個月還沒有讀書時間" }
             let total = read.reduce(0) { $0 + $1.seconds }
             let goals = read.filter(\.goal).count
-            return "這個月 \(StudyText.long(total))・有念的日子平均 \(StudyText.long(total / Double(read.count)))" + (goals > 0 ? "・達標 \(goals) 天" : "")
+            return "這個月 \(StudyText.long(total))" + (goals > 0 ? "・達標 \(goals) 天" : "") + "\n有念的日子平均 \(StudyText.long(total / Double(read.count)))"
         }
         if mode == "mood" {
             let counts = StudyMood.allCases.map { m in (m, logs.filter { $0.mood == m }.count) }
@@ -212,7 +212,7 @@ struct LogbookPanel: View {
         return VStack(spacing: 2) {
             Text("\(calendar.component(.day, from: day))")
                 .font(.system(size: 17, weight: isToday ? .heavy : .regular))
-                .foregroundStyle(shade > 0.55 ? Color.white : isToday ? orange : (inMonth ? Color.primary : Color.secondary.opacity(0.6)))
+                .foregroundStyle(shade > 0.72 ? Color.white : isToday && shade == 0 ? orange : (inMonth ? Color.primary : Color.secondary.opacity(0.6)))
                 .frame(width: 36, height: 36)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(orange.opacity(shade)))
                 .overlay {

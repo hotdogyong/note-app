@@ -233,6 +233,7 @@ enum PetSelfTest {
             study.testSkip(301)
             await wait(0.8)
             out.append("休息完：「\(host.testText)」，沒有自己開始：\(ok(study.clock == nil && host.testClock == nil))")
+            out.append(await study.testNote())
             // 目標、變熟
             study.saved.goal = 60
             study.start(StudyMode(focus: 50, rest: 10))

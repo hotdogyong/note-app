@@ -150,7 +150,7 @@ struct PetForm: View {
                 Spacer()
                 Text(PetTalk.bondNames[level - 1]).foregroundStyle(.secondary)
             }
-            Text(PetTalk.bondLeft(seconds).map { "再一起念 \(StudyText.long($0)) 會更熟，牠會多說一些話" } ?? "一起念了 \(StudyText.long(seconds))")
+            Text(PetTalk.bondLeft(seconds).map { "再一起念 \(StudyText.long($0))就會更熟，牠會多說一些話" } ?? "一起念了 \(StudyText.long(seconds))")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

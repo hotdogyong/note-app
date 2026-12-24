@@ -362,7 +362,9 @@ final class StudyCenter: NSObject, ObservableObject {
         content.body = text
         if saved.sound { content.sound = .default }
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { _ in }
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { @Sendable error in
+            if let e = error { print("通知排不進去：\(e.localizedDescription)") }    // 系統在別的執行緒叫
+        }
     }
 
     // MARK: 自動測試
@@ -370,6 +372,15 @@ final class StudyCenter: NSObject, ObservableObject {
     func testSkip(_ seconds: Double) {
         Self.shift += seconds
         tick()
+    }
+
+    /// 真的排一個通知（不問權限），看會不會當掉、排進去了沒
+    func testNote() async -> String {
+        note("study-test", after: 600, title: "\(PetCenter.shared.name)：測試", text: PetCenter.shared.line(.focusEnd))
+        try? await Task.sleep(for: .seconds(1))
+        let waiting = await UNUserNotificationCenter.current().pendingNotificationRequests().map(\.identifier)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["study-test"])
+        return "排了通知，等著的有 \(waiting.count) 個"
     }
 
     func testFill(_ made: [String: StudyDay], bond seconds: Double = 0) {
@@ -381,7 +392,9 @@ final class StudyCenter: NSObject, ObservableObject {
 
 extension StudyCenter: UNUserNotificationCenterDelegate {
     /// App 開著的時候時間到：寵物看得到就只響一聲（牠自己會說），看不到才跳橫幅
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        await MainActor.run { PetCenter.shared.visible ? [.sound] : [.banner, .sound] }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let seen = Thread.isMainThread && MainActor.assumeIsolated { PetCenter.shared.visible }
+        completionHandler(seen ? [.sound] : [.banner, .sound])
     }
 }

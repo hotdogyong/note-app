@@ -422,7 +422,7 @@ struct BackupContentsPage: View {
                     }
                     Button { restore.replaceAll() } label: { Label("整份換回這一天的樣子…", systemImage: "arrow.counterclockwise") }
                 } footer: {
-                    Text("會先把每個檔案核對過，再問你一次才換。現在的筆記整份留著，所以 iPad 要多出 \(BackupManager.sizeText(b.total)) 的空間。")
+                    Text("會先把每個檔案核對過，再問你一次才換。讀書時間、寵物、設定也會一起回到那一天。現在的整份留著，所以 iPad 要多出 \(BackupManager.sizeText(b.total)) 的空間。")
                 }
                 Section {
                     ForEach(shown(b)) { book in row(book) }

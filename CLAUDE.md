@@ -77,6 +77,7 @@
 - `tallbox`（v12.17.74：太高的排版舊做法和新做法、貼上很長的內容、滑、開關、調高度、匯出）、`tallbar`（選取時的工具列）。
 - 語音（v12.17.70）：`voicefile`（`ci/voice/*.flac` 餵進去走完整段流程；workflow 會先下載小模型，要手動分批跑：`-f scenes="board voicefile"`）、`voicemodel`（設定裡的模型）、`voiceask`（第一次按麥克風的詢問）、`voicewords`（語音詞庫的畫面）、`voicemath`、`voicepolish`、`voice`。模擬器會跳麥克風權限的詢問、擋住後面的場景，所以測試一律不要真的開麥克風。
 - 寵物（v12.17.71）：`pet`（首頁：站的位置、點得到後面、走路、泡泡）、`petnote`（筆記本：寫到旁邊跑開、走回來、拿一頁複習）、`petpage`（設定頁）、`petnet`（真的從 petdex 下載那幾隻，只印文字）。番茄鐘（v12.17.73）：`petclock`（整輪：暫停、多 5 分鐘、念完、休息、目標、變熟）、`petclocknote`（筆記本裡）、`petlog`／`petmood`（日誌的讀書時間、心情）、`petplay`（丟球、餵點心、猜拳）、`petstudy`（設定頁）、`petmusic`（選歌單的畫面；真的放音樂只能實機測，模擬器沒有音樂資料庫）；v12.17.74：`petaway`（番茄鐘念到一半離開）、`petsong`（選歌單的選單）、`pettone`、`petcut`（提示音、剪一段）、`petduo`（兩隻、丟球折返換幾次動作、對話）、`petgift`、`petxmas`、`pethide`、`petlaser`、`petwear`、`petbag`、`petphoto`、`petchat`、`petdiary`、`petdrag`（首頁拖曳的判斷，叫同一套程式，真的手指只能實機測）、`pettuck`（筆盒縮到角落）；時間用 `StudyCenter.testSkip` 往後撥，不用真的等。**截圖分支是公開的，畫面上只能用 `PetSelfTest.ghost` 畫的小幽靈，不可以出現 petdex 的圖。**
+- 從備份還原（v12.17.75，`RestoreSelfTest.swift`）：`restore`（真的備份 → 改掉、刪掉 → 放回一本、放回白板、壞掉的 zip、整份解開，逐檔比對）；`restoreswap restoredone restoreback`（**要照這個順序放在同一批**：真的關掉 App 重開換上去、再換回來）；`restorepage`、`restorebook`、`restorebusy`（畫面）。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
 ### 4.5 做完一版
@@ -118,6 +119,8 @@
 | `RemoteTools.swift` | 進階工具：批次 batch、實際大小 measure、放圖 images、搜尋 search、打開跳頁 open、手寫辨識 ocr |
 | `HTMLCard.swift` | HTML 卡片（貼上 Claude 回覆的 HTML／SVG）：認 HTML、外殼 CSS、排版拍照、浮動視窗 |
 | `Backup.swift` | 備份到選的資料夾（Google 雲端硬碟）：zip、每天自動、匯出一份 |
+| `Restore.swift`、`RestorePage.swift` | 從備份還原（v12.17.75）：打開備份看有哪幾本（`BackupReader`）、換編號（`Renumber`，複製筆記本也用）、重開時換上去（`RestoreLaunch`）；操作和畫面（`RestoreManager`、`RestorePage`） |
+| `ZipReader.swift`、`RestoreSwap.swift`、`RangeDownload.swift`（只用 Foundation，可在 Mac 上單獨編譯測試） | 讀 zip＋核對 CRC；整份換上去的每一步（換到一半被關掉接得下去、失敗整個退回）；從雲端一段一段下載 |
 | `GoogleDrive.swift` | Google 雲端硬碟直接上傳：登入（PKCE）、背景上傳；編號寫在 `builtInClientID`（不是密碼） |
 | `VoiceInput.swift` | 語音輸入：麥克風、`VoiceFeed`（轉 16 kHz、斷句、排隊）、黑色膠囊、語音詞庫 `VoiceWords`；沒有新模型時走內建辨識 |
 | `VoiceEngine.swift` | 新語音引擎（v12.17.70）：斷句 `VoiceSplitter`（Silero）、`VoiceEngine`（Qwen3-ASR，用 transcribe.cpp 跑）、再聽一次 |
@@ -166,6 +169,9 @@
 - 語音模型用顯示卡跑，App 退到背景時不可以再送工作：`willResignActive` 先 `pause()`，回來再從那一句重聽。顯示卡出過一次錯，那個模型就一直是壞的，要整個重新載入。
 - transcribe.cpp 聽 Qwen3-ASR 時，一句聽到一半不能中斷（`CancellationToken` 只在每次開始前看一次）：畫面不可以等它，按第二次「完成」就先收掉膠囊、用即時字頂著（`VoiceInput.hurry`）。
 - 換麥克風（接耳機）時 `AVAudioEngine` 要整個換新的，不然會拿舊麥克風的格式去裝、直接當掉；而且不可以在 `AVAudioEngineConfigurationChange` 的通知裡面直接拆掉它（官方說會卡死），要換一拍。
+- 整份還原不可以在 App 開著的時候換檔案：寵物、番茄鐘、詞庫的資料在記憶體裡，下次一存就把還原好的蓋掉。一定要在 `MyApp.init` 最前面換，換好才建 `LibraryModel`。
+- 從備份放回一本，頁面、PDF、大綱的編號要全部換新（`Renumber`）：App 用編號找筆跡檔，沿用舊編號會跟現在那一本搶同一個檔案。讀備份裡的 notebook.json 不可以用 `Store.loadNotebook`（會把頁面登記走）。
+- 「Documents/Inbox」是系統的，App 搬不動，整份搬東西時要跳過（`RestoreSwap.skip`）。
 - 語音的詞庫不可以整份給模型：275～300 個詞一次給，一句慢十倍、一般的句子變差；每句只挑用得到的（`VoicePick`）。
 - 這台 Mac 不能編整個 App，但只用 Foundation 的檔案（VoiceText、SpokenMath…）可以用 `swiftc` 編來測；直接編會報 `redefinition of module 'SwiftBridging'`，要用 `-vfsoverlay` 把重複的那個 modulemap 蓋成空的。
 - 首頁拖曳：碰到就換位置會讓資料夾一直從手指底下跑掉（看起來在閃）；一定要停一下才讓開，而且拖曳的狀態不可以放在 `LibraryModel` 的 `@Published`（每變一次整個首頁、側邊欄重畫）。
@@ -174,6 +180,14 @@
 
 ## 7. 目前狀態（2026-12-25）
 
+- **v12.17.75：從備份還原**（使用者 12/25 同意的做法）：
+  - 設定 → 備份 → 從備份還原：雲端上的某一天、備份資料夾裡的、自己選一個 zip。先看裡面有哪幾本（可以搜尋），再決定。
+  - 只拿回一本：放成新的一本「名字（備份 12-24）」，現在的完全不碰。大綱、書籤、捷徑、隨手記、封面照片、HTML 卡片一起；歷史版本不帶。白板裡面的筆記本，現在已經刪掉的一起拿回來，還在的照樣連到現在那一本。
+  - 整份換回去：先全部解到 `Application Support/還原`、每個檔核對過 CRC，問一次，App 自己關掉，再點開時才換。現在的整份搬到「還原前-日期」（不刪、不會自己清掉），設定裡可以換回來或刪掉。筆記放在另外選的資料夾時不支援整份換。
+  - 空間不夠（解開的大小＋300 MB）就不做、先說要多少。下載一段 8 MB，斷線、切到別的 App 會接著抓；熱點先問。
+  - 重裝 App 之後，雲端的「筆記軟體備份」資料夾會先找以前那一個（以前會又建一個，舊的看不到）。
+  - 複製筆記本的換編號抽出來共用。
+  - 實機要測：真的從 Google 下載（從來沒有真的連過）、大的備份要多久、整份換一次再換回來。
 - **v12.17.74 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.74.ipa`**（使用者：寵物提議「1 3 4 其他可以做的全採納」；丟球折返跳針；拿掉 My Logbook；首頁拖曳不順、資料夾放進資料夾一直閃；筆盒三條線點下去縮到最近的角落）：
   - 寵物：兩隻一起出來（設定頁選；筆記本裡預設一隻；輝夜＋彩葉有專屬對話）、離開 40 分鐘以上帶東西回來（42 種，一天最多 3 次，念越久越容易稀有）、圖鑑、每天的日記（晚上 8 點後，日誌「這一天」下面；前幾天沒寫的會補）、節日和考試前後的招呼（含農曆）、雷射筆（這時 Pencil 是光點，15 秒沒動自己結束）、躲貓貓（躲在首頁封面後面，55 秒找不到自己出來）、戴東西（14 種，照熟度解鎖，可以調大小位置）、合照（只要加入照片的權限）、聊天（Apple 智慧，每句開新的 session）。
   - 丟球：一丟出去就先算好整段路，牠們直接跑到會停的地方；撿到停一下再轉身。

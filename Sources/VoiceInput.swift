@@ -5,8 +5,9 @@ import Speech
 import SwiftUI
 
 // VoiceInput.swift（v12.16.0）：語音轉文字（使用者：白板腦力激盪時不讓想法消失、加快輸出；中文夾英文物理術語；不留錄音檔）。
-// 優先用 iPadOS 26 新的 SpeechAnalyzer／SpeechTranscriber（裝置上的新模型，長一點的話也穩，邊講邊出字，講完一句就定稿一句）；
-// 這台 iPad 或語言不支援的話，退回舊的 SFSpeechRecognizer（加了物理術語提示）。
+// v12.17.70（使用者：效果太爛，直接換掉）：下載過新模型的話，麥克風 → VoiceFeed 斷句 → VoiceEngine 一句一句聽（VoiceEngine.swift）；
+// iPad 內建的 SpeechTranscriber 只拿來顯示「邊講邊出來」的字，講完一句就換成新模型聽到的。
+// 還沒下載模型、模型載入失敗的話照舊：SpeechAnalyzer／SpeechTranscriber，再不行退回 SFSpeechRecognizer。
 // 聲音只在記憶體裡轉成文字，不存檔。
 
 @MainActor
@@ -20,6 +21,12 @@ final class VoiceInput {
     /// 狀態文字（下載模型中、哪個引擎）或錯誤
     var onStatus: ((String) -> Void)?
     var onError: ((String) -> Void)?
+    /// 麥克風被打斷（來電、別的 App 用麥克風）、App 退到背景：先停下來
+    var onInterrupted: (() -> Void)?
+
+    /// 開始之前給：附近寫過的字、整本寫過的字。拿來挑「可能會講到的術語」，不會送出 iPad
+    var near = ""
+    var book = ""
 
     private(set) var running = false
     private(set) var engineName = ""
@@ -29,6 +36,16 @@ final class VoiceInput {
     // 新的（iPadOS 26）
     private var analyzer: SpeechAnalyzer?
     private var resultsTask: Task<Void, Never>?
+    // 新模型（v12.17.70）
+    private var feed: VoiceFeed?
+    private var modelTask: Task<Void, Never>?
+    private var previewTask: Task<Void, Never>?
+    private var observers: [NSObjectProtocol] = []
+    private var recent: [String] = []                       // 剛剛講過的術語
+    private var fixed = "", live = "", base = 0, cuts: [Int] = []   // 內建辨識的即時字；base＝已經換成正式文字的長度
+    /// 自動測試：不開麥克風，改餵這幾段聲音
+    var testAudio: [[Float]]?
+    var testModel: String?
     // 舊的
     private var recognizer: SFSpeechRecognizer?
     private var recognitionTask: SFSpeechRecognitionTask?
@@ -53,13 +70,24 @@ final class VoiceInput {
             return
         }
         running = true
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
-        } catch {
-            fail("麥克風開不起來：\(error.localizedDescription)")
-            return
+        let path = testModel ?? VoiceModels.shared.usable.map { VoiceModels.location($0).path }
+        let mode = VoiceGuard.mode
+        let new = path != nil && mode != nil
+        if testAudio == nil {
+            do {
+                let session = AVAudioSession.sharedInstance()
+                // 新模型：讓系統照平常的方式調麥克風音量，離遠一點也聽得清楚
+                try session.setCategory(.record, mode: new ? .default : .measurement, options: [.duckOthers])
+                try session.setActive(true, options: .notifyOthersOnDeactivation)
+            } catch {
+                fail("麥克風開不起來：\(error.localizedDescription)")
+                return
+            }
+        }
+        if let path = path, let mode = mode {
+            if await startModel(path, mode) { return }
+            if !running { return }
+            onStatus?("新模型開不起來，改用內建的辨識")
         }
         if await startAnalyzer() { return }
         if !running { return }                                 // 新的那條路已經回報錯誤了
@@ -73,6 +101,14 @@ final class VoiceInput {
         audio.inputNode.removeTap(onBus: 0)
         audio.stop()
         tapBox?.finish()
+        if let feed = feed {                                // 新模型：講到一半的那句也聽完
+            feed.finish()
+            await modelTask?.value
+            previewTask?.cancel()
+            await analyzer?.cancelAndFinishNow()
+            cleanUp()
+            return
+        }
         if let analyzer = analyzer {
             try? await analyzer.finalizeAndFinishThroughEndOfInput()
         }
@@ -87,6 +123,13 @@ final class VoiceInput {
         tapBox = nil
         recognitionTask = nil
         recognizer = nil
+        if feed != nil { VoiceEngine.shared.release(after: 180) }       // 三分鐘內再講就不用重新載入
+        feed = nil
+        modelTask = nil
+        previewTask = nil
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
+        testAudio = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
@@ -98,12 +141,182 @@ final class VoiceInput {
             tapBox?.finish()
             resultsTask?.cancel()
             recognitionTask?.cancel()
+            feed?.finish()
+            modelTask?.cancel()
+            previewTask?.cancel()
             cleanUp()
         }
         onError?(message)
     }
 
-    // MARK: 新的：SpeechAnalyzer（iPadOS 26）
+    // MARK: 新模型（v12.17.70）
+
+    /// 麥克風馬上開，模型在背景載入：載入中講的話先留著，載好再聽
+    private func startModel(_ path: String, _ mode: VoiceGuard.Mode) async -> Bool {
+        guard let vad = Bundle.main.path(forResource: "silero-vad", ofType: "gguf") else { return false }
+        let made = try? await Task.detached(priority: .userInitiated) {
+            VoiceFeed(try VoiceSplitter(modelPath: vad),
+                      onSpeaking: { on in Task { @MainActor in VoiceInput.shared.speaking(on) } },
+                      onCut: { Task { @MainActor in VoiceInput.shared.cut() } })
+        }.value
+        guard running, let feed = made else { return !running }
+        self.feed = feed
+        (fixed, live, base, cuts, recent) = ("", "", 0, [], [])
+        if let audio = testAudio {
+            for pcm in audio { feed.push(pcm); feed.push([Float](repeating: 0, count: 16000)) }
+        } else {
+            guard openMic(feed) else { return true }
+            watch()
+            previewTask = Task { [weak self] in await self?.startPreview(feed) }
+        }
+        onStatus?("載入語音模型中…可以先講，都會記下來")
+        let words = VoiceWords.modelWords, near = self.near, book = self.book
+        let picking = Task.detached(priority: .userInitiated) { VoicePick(words: words, near: near, book: book) }
+        modelTask = Task { [weak self] in await self?.listen(feed, path, mode, picking) }
+        return true
+    }
+
+    private func openMic(_ feed: VoiceFeed) -> Bool {
+        let input = audio.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0, feed.use(format) else {
+            fail("麥克風現在不能用（可能被通話或別的 App 占用）")
+            return false
+        }
+        input.installTap(onBus: 0, bufferSize: 4096, format: format, block: Self.makeTap(feed))
+        do {
+            audio.prepare()
+            try audio.start()
+        } catch {
+            fail("麥克風開不起來：\(error.localizedDescription)")
+            return false
+        }
+        return true
+    }
+
+    /// 接上耳機、來電、退到背景
+    private func watch() {
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: audio, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                let me = VoiceInput.shared
+                guard me.running, let feed = me.feed else { return }
+                me.audio.inputNode.removeTap(onBus: 0)              // 換了麥克風：用新的格式重開
+                _ = me.openMic(feed)
+            }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+            let kind = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            MainActor.assumeIsolated {
+                if kind == AVAudioSession.InterruptionType.began.rawValue, VoiceInput.shared.running { VoiceInput.shared.onInterrupted?() }
+            }
+        })
+        observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { if VoiceInput.shared.running { VoiceInput.shared.onInterrupted?() } }
+        })
+        // 退到背景就不能用顯示卡：先停，回來再從那一句重新聽
+        observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
+            VoiceEngine.shared.pause()
+        })
+        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            VoiceEngine.shared.resume()
+        })
+        VoiceEngine.shared.resume()
+    }
+
+    /// 一句一句照順序聽
+    private func listen(_ feed: VoiceFeed, _ path: String, _ mode: VoiceGuard.Mode, _ picking: Task<VoicePick, Never>) async {
+        let engine = VoiceEngine.shared
+        let t0 = Date()
+        do {
+            VoiceGuard.begin(mode)
+            let backend = try await engine.load(path, cpu: mode == .cpu)
+            VoiceGuard.ended()
+            engineName = "新模型"
+            VoiceLog.note("載入 \(backend)，\(String(format: "%.1f", Date().timeIntervalSince(t0))) 秒，記憶體 \(Int(PerfLog.footprintMB())) MB")
+        } catch {
+            VoiceGuard.ended()
+            VoiceLog.note("載入失敗：\(error.localizedDescription)")
+            await modelFailed()
+            return
+        }
+        let pick = await picking.value
+        if running { onStatus?("聽寫中　講完一句停一下") }
+        for await clip in feed.clips {
+            onStatus?("整理這一句…")
+            var text = ""
+            do {
+                let h = try await engine.hear(clip, pick: pick, recent: recent)
+                VoiceLog.add(h)
+                text = h.text
+                let said = pick.terms(in: text)
+                recent = Array((said + recent.filter { !said.contains($0) }).prefix(8))
+            } catch VoiceEngineError.stopped {
+                break
+            } catch {
+                VoiceLog.note("這一句聽不出來：\(error.localizedDescription)")
+                text = preview(upTo: cuts.first)                    // 至少留下內建辨識聽到的
+            }
+            let end = cuts.isEmpty ? (fixed + live).count : cuts.removeFirst()
+            base = max(base, end)
+            if !text.isEmpty { onFinal?(text) }
+            onPartial?(preview(upTo: nil))
+            if running { onStatus?("聽寫中　講完一句停一下") }
+        }
+    }
+
+    /// 新模型載入失敗：同一次就換成內建的辨識，不用使用者重按
+    private func modelFailed() async {
+        audio.inputNode.removeTap(onBus: 0)
+        audio.stop()
+        previewTask?.cancel()
+        await analyzer?.cancelAndFinishNow()
+        analyzer = nil
+        feed?.finish()
+        feed = nil
+        guard running else { return }
+        onStatus?("新模型載入失敗，改用內建的辨識")
+        if await startAnalyzer() { return }
+        if running { await startRecognizer() }
+    }
+
+    /// 內建辨識的即時字（只給人看的；還沒裝語音模型就不要）
+    private func startPreview(_ feed: VoiceFeed) async {
+        guard SpeechTranscriber.isAvailable,
+              let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "zh-TW")) else { return }
+        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+        do {
+            if try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) != nil { return }
+            guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return }
+            let analyzer = SpeechAnalyzer(modules: [transcriber])
+            let (stream, builder) = AsyncStream<AnalyzerInput>.makeStream()
+            try await analyzer.start(inputSequence: stream)
+            guard running, self.feed === feed else { builder.finish(); await analyzer.cancelAndFinishNow(); return }
+            self.analyzer = analyzer
+            feed.attach(TapBox(converter: feed.previewConverter(to: format), format: format, builder: builder, request: nil))
+            for try await r in transcriber.results {
+                let s = Self.hant.convert(String(r.text.characters))
+                if r.isFinal { fixed += s; live = "" } else { live = s }
+                onPartial?(preview(upTo: nil))
+            }
+        } catch { }                                                 // 沒有即時字也沒關係
+    }
+
+    private static let hant = HantTable.shared
+
+    private func preview(upTo end: Int?) -> String {
+        let all = fixed + live
+        return String(all.prefix(end ?? all.count).dropFirst(base)).trimmingCharacters(in: CharacterSet(charactersIn: "，。 "))
+    }
+
+    fileprivate func cut() { cuts.append((fixed + live).count) }
+
+    fileprivate func speaking(_ on: Bool) {
+        guard running, on, preview(upTo: nil).isEmpty else { return }
+        onPartial?("…")
+    }
+
+    // MARK: 內建的：SpeechAnalyzer（iPadOS 26）
 
     private func startAnalyzer() async -> Bool {
         guard SpeechTranscriber.isAvailable,
@@ -231,6 +444,10 @@ final class VoiceInput {
         return { buffer, _ in box.feed(buffer) }
     }
 
+    nonisolated private static func makeTap(_ feed: VoiceFeed) -> AVAudioNodeTapBlock {
+        return { buffer, _ in feed.push(buffer) }
+    }
+
     // MARK: 權限
 
     nonisolated static func microphoneAllowed() async -> Bool {
@@ -300,6 +517,121 @@ private final class TapBox: @unchecked Sendable {
         if error == nil, out.frameLength > 0 {
             builder.yield(AnalyzerInput(buffer: out))
         }
+    }
+}
+
+/// 麥克風 → 16 kHz → 斷句 → 一句一句排隊等模型聽（v12.17.70）
+private final class VoiceFeed: @unchecked Sendable {
+    let clips: AsyncStream<VoiceClip>
+    private let out: AsyncStream<VoiceClip>.Continuation
+    private let queue = DispatchQueue(label: "voice.split", qos: .userInitiated)
+    private let splitter: VoiceSplitter                        // 只在 queue 上碰
+    private let onSpeaking: @Sendable (Bool) -> Void
+    private let onCut: @Sendable () -> Void
+    private let lock = NSLock()
+    private var input: AVAudioFormat?
+    private var converter: AVAudioConverter?
+    private var preview: TapBox?
+    private var finished = false
+    private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)
+
+    init(_ splitter: VoiceSplitter, onSpeaking: @escaping @Sendable (Bool) -> Void, onCut: @escaping @Sendable () -> Void) {
+        self.splitter = splitter
+        self.onSpeaking = onSpeaking
+        self.onCut = onCut
+        (clips, out) = AsyncStream<VoiceClip>.makeStream()
+    }
+
+    /// 麥克風的格式（換麥克風會變）
+    func use(_ f: AVAudioFormat) -> Bool {
+        guard let to = format, let c = AVAudioConverter(from: f, to: to) else { return false }
+        lock.lock()
+        if input != nil, input != f { preview?.finish(); preview = nil }        // 即時字的轉檔器是舊格式的，不要了
+        input = f
+        converter = c
+        lock.unlock()
+        return true
+    }
+
+    func previewConverter(to f: AVAudioFormat) -> AVAudioConverter? {
+        lock.lock()
+        defer { lock.unlock() }
+        return input.flatMap { AVAudioConverter(from: $0, to: f) }
+    }
+
+    func attach(_ t: TapBox) {
+        lock.lock()
+        preview = t
+        lock.unlock()
+    }
+
+    /// 音訊的執行緒
+    func push(_ buffer: AVAudioPCMBuffer) {
+        lock.lock()
+        let c = converter, p = preview, done = finished
+        lock.unlock()
+        guard !done else { return }
+        p?.feed(buffer)
+        guard let c = c, let to = format else { return }
+        let room = AVAudioFrameCount(Double(buffer.frameLength) * 16000 / max(buffer.format.sampleRate, 1)) + 1024
+        guard let b = AVAudioPCMBuffer(pcmFormat: to, frameCapacity: room) else { return }
+        let source = OneShot(buffer)
+        var error: NSError?
+        c.convert(to: b, error: &error) { _, status in
+            if let x = source.take() { status.pointee = .haveData; return x }
+            status.pointee = .noDataNow
+            return nil
+        }
+        guard error == nil, b.frameLength > 0, let data = b.floatChannelData?[0] else { return }
+        push(Array(UnsafeBufferPointer(start: data, count: Int(b.frameLength))))
+    }
+
+    func push(_ pcm: [Float]) {
+        queue.async {
+            let before = self.splitter.speaking
+            for clip in (try? self.splitter.feed(pcm)) ?? [] {
+                self.onCut()
+                self.out.yield(clip)
+            }
+            if before != self.splitter.speaking { self.onSpeaking(!before) }
+        }
+    }
+
+    func finish() {
+        lock.lock()
+        let already = finished
+        finished = true
+        let p = preview
+        preview = nil
+        lock.unlock()
+        guard !already else { return }
+        p?.finish()
+        queue.async {
+            for clip in self.splitter.finish() {
+                self.onCut()
+                self.out.yield(clip)
+            }
+            self.out.finish()
+        }
+    }
+}
+
+/// 最近聽寫的紀錄（只在記憶體，最多 30 句；使用者說「聽錯」時，Mac 上的 Claude 用 /perf 看模型到底聽到什麼）
+@MainActor
+enum VoiceLog {
+    private(set) static var items: [[String: Any]] = []
+
+    static func add(_ h: VoiceHeard) {
+        var d: [String: Any] = ["seconds": (h.seconds * 10).rounded() / 10, "ms": h.ms, "first": h.first, "text": h.text]
+        if let s = h.second { d["second"] = s; d["words"] = h.words }
+        append(d)
+    }
+
+    static func note(_ s: String) { append(["note": s]) }
+
+    private static func append(_ d: [String: Any]) {
+        items.append(d)
+        if items.count > 30 { items.removeFirst(items.count - 30) }
     }
 }
 
@@ -498,6 +830,20 @@ enum VoiceWords {
         return list.filter { seen.insert($0).inserted }
     }
 
+    /// 新模型（v12.17.70）拿來改同音字、挑詞的：使用者的詞庫、從筆記學到的（像句子、像標題的不要）、內建常用詞
+    static var modelWords: [String] {
+        let auto = UserDefaults.standard.stringArray(forKey: "voiceAutoTerms") ?? []
+        let skip = Set(auto.filter { !isTerm($0) })
+        return hints.filter { !skip.contains($0) } + VoiceGlossary.words
+    }
+
+    private static let notTerms = ["的", "是", "了", "嗎", "什麼", "如何", "怎麼", "為何", "整理", "重點", "練習", "題目", "例題", "解法", "筆記",
+                                   "章", "節", "今天", "補充", "常見", "錯誤", "比較", "總結", "步驟", "結論", "複習", "考古", "作業"]
+
+    private static func isTerm(_ s: String) -> Bool {
+        (2 ... 8).contains(s.count) && s.allSatisfy { Syllable.isHan($0) } && !notTerms.contains { s.contains($0) }
+    }
+
     /// 定稿的一句：照詞庫改字；句號拿掉（使用者：句子通常不用句號，逗號照留）——句尾的去掉，中間的換成逗號
     static func clean(_ raw: String, math: Bool = true) -> String {
         var t = raw
@@ -520,12 +866,26 @@ struct VoiceWordsSheet: View {
     @AppStorage(VoicePolish.key) private var aiOn = true
     @State private var autoTerms = VoiceLearn.autoTerms
     @State private var showAuto = false
+    @ObservedObject private var models = VoiceModels.shared
     let close: () -> Void
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 10) {
-                Toggle("AI 整理語音（Apple 智慧：拿掉贅字、改口、術語、數學式）", isOn: $aiOn)
+                NavigationLink {
+                    Form { VoiceModelSection() }
+                        .navigationTitle("語音輸入的模型")
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    HStack {
+                        Label("語音輸入的模型", systemImage: "waveform")
+                        Spacer()
+                        Text(models.usable?.title ?? (models.downloading ? "下載中" : "還沒下載")).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+                    }
+                    .font(.callout)
+                }
+                Toggle("Apple 智慧幫忙整理（講錯改口、贅字、比較長的數學式才會用到）", isOn: $aiOn)
                     .font(.callout)
                 if aiOn, let why = VoicePolish.unavailableReason() {
                     Text("現在不能用：\(why)。會改用下面的規則轉換").font(.caption).foregroundStyle(.orange)
@@ -551,7 +911,7 @@ struct VoiceWordsSheet: View {
                     }
                     .frame(maxHeight: 120)
                 }
-                Text("一行一個。只寫一個詞：提醒辨識器這個詞常出現。寫「聽錯的 → 正確的」：辨識出來後自動改掉（最確實）。")
+                Text("一行一個。只寫一個詞：聽起來像這個詞的時候會用它（同音字自動改回來）。寫「聽錯的 → 正確的」：一定會改掉。")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Text("例如：\n標準矩陣\n高斯面\n特徵直 → 特徵值\n標準舉陣 → 標準矩陣")
@@ -586,7 +946,7 @@ struct VoiceWordsSheet: View {
         let sheet = VoiceWordsSheet(close: { holder?.dismiss(animated: true) })
         let vc = UIHostingController(rootView: sheet)
         vc.modalPresentationStyle = .formSheet
-        vc.preferredContentSize = CGSize(width: 520, height: 560)
+        vc.preferredContentSize = CGSize(width: 560, height: 640)
         holder = vc
         Presenter.present(vc)
     }

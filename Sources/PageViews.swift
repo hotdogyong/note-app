@@ -2785,6 +2785,7 @@ enum MemoryTrim {
         MathRenderer.shared.purgeMemory()
         PDFBackgroundRenderer.shared.purge()
         PDFStore.purge()
+        if !VoiceInput.shared.running { VoiceEngine.shared.release() }     // 語音模型很大（v12.17.70）
     }
     static let trimmed = Notification.Name("MemoryTrimmed")
 }

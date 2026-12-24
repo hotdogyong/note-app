@@ -484,6 +484,12 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "語音整理測試")
             case "voicemath":
                 library.openNotebook = library.addNotebook(in: nil, title: "語音數學測試")
+            case "voicefile":
+                // v12.17.70：錄音檔走完整段流程（斷句、新模型、挑詞再聽一次、變成方塊）；模型和聲音在 VOICE_TEST_DIR
+                library.openNotebook = library.addBoard(in: nil, title: "語音實測", width: 100 * 842, height: 100 * 595)
+            case "voicemodel", "voiceask":
+                // v12.17.70：設定裡的語音模型；第一次按麥克風時問要不要下載
+                library.openNotebook = library.addBoard(in: nil, title: "語音模型", width: 100 * 842, height: 100 * 595)
             case "pastehtml":
                 library.openNotebook = library.addNotebook(in: nil, title: "貼上網頁測試")
             case "pastetable":
@@ -1054,6 +1060,13 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 view?.selfTestVoicePolish { show($0) }
+            }
+            return
+        }
+        if ["voicefile", "voicemodel", "voiceask"].contains(scene), view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                if scene == "voicefile" { view?.selfTestVoiceFile { show($0) } } else { view?.selfTestVoiceModel(ask: scene == "voiceask") }
             }
             return
         }

@@ -70,6 +70,7 @@ jobs:
         run: |
           APP=build/Build/Products/Release-iphoneos/NoteApp.app
           test -d "$APP"
+          test -f "$APP/Frameworks/CTranscribe.framework/CTranscribe"      # 語音的動態程式庫沒跟著進來，一打開就會閃退（v12.17.70）
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry NoteApp.ipa Payload

@@ -65,6 +65,14 @@ jobs:
           grep -E "error:" simbuild.log | head -n 40
           tail -n 5 simbuild.log
 
+      - name: Voice model for scene voicefile
+        if: contains(inputs.scenes, 'voicefile')
+        run: |
+          mkdir -p voicetest && cp ci/voice/*.flac voicetest/
+          curl -sL --retry 3 -o voicetest/model.gguf https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF/resolve/a520190e2edf9d0065cfaed69318842addf9d5c6/Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf
+          ls -la voicetest
+          echo "SIMCTL_CHILD_VOICE_TEST_DIR=$PWD/voicetest" >> "$GITHUB_ENV"
+
       - name: Run scenes and take screenshots
         timeout-minutes: 44             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
         run: |
@@ -138,7 +146,7 @@ jobs:
                   sleep 2
                 done; sleep 5 ;;
               # 會印結果的場景（SelfTest.show）：等結果出來（最多再等 150 秒），再等數學式排好
-              tilestore|tiledboard|coverperf|boardcover|widebox|inkhit|inkhitboard|templates|clearall|sidemove|editwrap|cropside|pinchjump|inkheavy|zoom300|pageflip|pdfink|cardperf|bigboard|lod8|lod22|cutmd|imagetext|linklabel|inkmore|imageink|imagescale|imagesnap|imageboard|imagesharp|boardimage|textsplit|video|voicepolish|voicemath|voice|htmlcard|pastehtml|pastetable|selresize|fracmerge|dropfile|dropnote|scroll*|flagcard|undoink|drafts|draftpull|draftfull|mindfold|mathpaste|textedge|invert|placemarks|wintuck|texttidy|linkedit|frametap|linkdrop|chapters|remote|remoteboard|remotefit|remotemarks|filesafe|outlinedrag)
+              tilestore|tiledboard|coverperf|boardcover|widebox|inkhit|inkhitboard|templates|clearall|sidemove|editwrap|cropside|pinchjump|inkheavy|zoom300|pageflip|pdfink|cardperf|bigboard|lod8|lod22|cutmd|imagetext|linklabel|inkmore|imageink|imagescale|imagesnap|imageboard|imagesharp|boardimage|textsplit|video|voicepolish|voicemath|voicefile|voice|htmlcard|pastehtml|pastetable|selresize|fracmerge|dropfile|dropnote|scroll*|flagcard|undoink|drafts|draftpull|draftfull|mindfold|mathpaste|textedge|invert|placemarks|wintuck|texttidy|linkedit|frametap|linkdrop|chapters|remote|remoteboard|remotefit|remotemarks|filesafe|outlinedrag)
                 for i in $(seq 1 75); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 6 ;;
             esac
             stamp "截圖 $scene"

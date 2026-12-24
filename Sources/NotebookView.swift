@@ -2575,6 +2575,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
     private var voiceMode: VoiceMode?
     private var voiceLastBox: UUID?                    // 一句一個方塊：上一句的方塊
+    private var voiceTyped: (box: UUID, end: Int)?     // 打進方塊：剛剛那一句打到哪裡（下一句前面補逗號）
     private lazy var voiceBar = VoiceBar(onDone: { [weak self] in self?.stopVoice() },
                                          onWords: { VoiceWordsSheet.present() })
 
@@ -2601,7 +2602,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private func startVoice(_ mode: VoiceMode) {
         voiceMode = mode
         voiceLastBox = nil
+        voiceTyped = nil
         let voice = VoiceInput.shared
+        VoiceModels.shared.askIfNeeded()                    // 還沒下載新的語音模型：問一次（v12.17.70）
+        (voice.near, voice.book) = voiceContext(mode)
+        voice.onInterrupted = { [weak self] in
+            self?.stopVoice()
+            self?.showMessage("mic.slash", "語音輸入停下來了（離開 App，或麥克風被別的東西用走）")
+        }
         voice.onPartial = { [weak self] text in self?.voiceBar.show(text: text) }
         voice.onFinal = { [weak self] text in self?.voiceFinal(text) }
         voice.onStatus = { [weak self] text in self?.voiceBar.show(status: text) }
@@ -2620,6 +2628,32 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         bringSubviewToFront(voiceBar)
         textBar.setVoice(true)
         Task { await voice.start() }
+    }
+
+    /// 語音用（v12.17.70）：這附近寫過的字、整本寫過的字，拿來挑可能會講到的術語（只在 iPad 上用）
+    private func voiceContext(_ mode: VoiceMode) -> (String, String) {
+        let page: UUID, p: CGPoint
+        switch mode {
+        case .box(let id, let pageID):
+            page = pageID
+            p = model.texts(of: pageID).first { $0.id == id }.map { CGPoint(x: $0.x, y: $0.y) } ?? .zero
+        case .notes(let pageID, let x, let y):
+            page = pageID
+            p = CGPoint(x: x, y: y)
+        }
+        let near = model.texts(of: page).sorted { hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y) }.prefix(30).map(\.text)
+        var book = [model.meta.title] + (model.notebook.outline ?? []).map(\.title)
+        var size = 0
+        outer: for row in model.notebook.rows {
+            for sheet in row.pages {
+                for t in sheet.texts ?? [] {
+                    book.append(t.text)
+                    size += t.text.utf16.count
+                    if size > 60_000 { break outer }
+                }
+            }
+        }
+        return (near.joined(separator: "\n"), book.joined(separator: "\n"))
     }
 
     func stopVoice() {
@@ -2652,17 +2686,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 定稿的一句
     private func voiceFinal(_ raw: String) {
-        // v12.17.16：AI 整理（Apple 智慧）：先放規則整理的字（淡淡的），整理好再換掉；不能用就照規則轉換
-        var aiOn = VoicePolish.enabled
-        if aiOn, let why = VoicePolish.unavailableReason() {
-            aiOn = false
-            if !VoicePolish.warned {
-                VoicePolish.warned = true
-                voiceBar.show(status: "AI 整理不能用（\(why)），改用規則轉換")
-            }
-        }
-        let base = VoiceWords.clean(raw, math: !aiOn)      // 詞庫改字、拿掉句號（v12.16.2）；有 AI 時數學式交給 AI
-        let text = VoicePolish.dropFillers(base)
+        // 詞庫改字、拿掉句號 → 拿掉贅字、處理改口 → 數學式。規則處理不了的才請 Apple 智慧看（v12.17.70；以前每一句都叫它）：
+        // 先放規則整理的字（淡淡的），整理好再換掉
+        let base = VoiceWords.clean(raw, math: false)
+        let text = SpokenMath.convertIfOn(VoicePolish.dropFillers(base))
+        let aiOn = VoicePolish.enabled && VoicePolish.worthIt(text) && VoicePolish.unavailableReason() == nil
         voiceBar.show(text: "")
         guard !text.isEmpty, let mode = voiceMode else { return }
         switch mode {
@@ -2671,10 +2699,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             if activeText !== tv { activate(tv, edit: true) }
             if !tv.textView.isFirstResponder { tv.textView.becomeFirstResponder() }
             let before = tv.textView.text ?? ""
-            let needsSpace = !before.isEmpty && !(before.last?.isWhitespace ?? true) && (text.first?.isASCII ?? false)
-            let start = tv.textView.selectedRange.location + (needsSpace ? 1 : 0)
+            // 接在剛剛講的那句後面：補逗號（以前直接黏在一起）；接在別的字後面、開頭是英文：空一格
+            let at = tv.textView.selectedRange.location
+            let last = at > 0 && at <= (before as NSString).length ? (before as NSString).substring(to: at).last : nil
+            var glue = ""
+            if let c = last, !c.isWhitespace {
+                if let typed = voiceTyped, typed.box == id, typed.end == at, c.isLetter || c.isNumber || "$)）".contains(c) { glue = "，" }
+                else if text.first?.isASCII ?? false { glue = " " }
+            }
+            let start = at + (glue as NSString).length
             let normal = tv.textView.typingAttributes
-            tv.textView.insertText((needsSpace ? " " : "") + text)
+            tv.textView.insertText(glue + text)
+            voiceTyped = (id, start + (text as NSString).length)
             let range = NSRange(location: start, length: (text as NSString).length)
             VoiceLearn.record(box: id, inserted: text, fullText: tv.textView.text ?? "")
             if aiOn, NSMaxRange(range) <= tv.textView.textStorage.length {
@@ -2683,7 +2719,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 Task { [weak self, weak tv] in
                     let polished = await VoicePolish.polish(base)
                     guard let self = self, let tv = tv else { return }
-                    self.voiceReplaceInBox(tv, range: range, old: text, new: polished ?? SpokenMath.convertIfOn(text), normal: normal)
+                    self.voiceReplaceInBox(tv, range: range, old: text, new: polished ?? text, normal: normal)
                 }
             }
         case .notes(let pageID, let x, let y):
@@ -2713,7 +2749,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 let maxW = bounds.width * 0.5 / s
                 Task { [weak self] in
                     let polished = await VoicePolish.polish(base)
-                    self?.voiceReplaceNote(box.id, pageID: pageID, old: text, new: polished ?? SpokenMath.convertIfOn(text), maxWidth: maxW)
+                    self?.voiceReplaceNote(box.id, pageID: pageID, old: text, new: polished ?? text, maxWidth: maxW)
                 }
             }
             let frame = PageRenderer.textFrameRect(box, page: pv.page)
@@ -2752,6 +2788,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if sel.location >= NSMaxRange(range) {
             tvw.selectedRange = NSRange(location: sel.location + delta, length: 0)
         }
+        if let typed = voiceTyped, typed.box == tv.box.id, typed.end >= NSMaxRange(range) { voiceTyped?.end += delta }
         VoiceLearn.replace(box: tv.box.id, old: old, new: new, fullText: tvw.text ?? "")
     }
 
@@ -11167,6 +11204,73 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             out.append("從筆記抽詞：" + t.joined(separator: "、"))
             done(out.joined(separator: "\n"))
         }
+    }
+
+    /// 場景 voicefile（v12.17.70）：不開麥克風，把錄音檔餵進去，走跟真的講話一樣的流程。
+    /// 一次一句一個方塊、一次全部打進同一個方塊
+    func selfTestVoiceFile(_ done: @escaping (String) -> Void) {
+        guard let pv = boardPV, let dir = ProcessInfo.processInfo.environment["VOICE_TEST_DIR"] else { done("沒有 VOICE_TEST_DIR"); return }
+        let base = URL(fileURLWithPath: dir)
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).filter { $0.hasSuffix(".flac") }.sorted()
+        let sounds = names.compactMap { name -> [Float]? in
+            guard let f = try? AVAudioFile(forReading: base.appendingPathComponent(name)),
+                  let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)),
+                  (try? f.read(into: b)) != nil, let d = b.floatChannelData?[0] else { return nil }
+            return Array(UnsafeBufferPointer(start: d, count: Int(b.frameLength)))
+        }
+        // 旁邊先寫一點筆記：跟真的一樣，附近的術語會拿去當提示
+        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
+        let at = pv.convert(CGPoint(x: bounds.width * 0.12, y: bounds.height * 0.42), from: self)
+        var note = TextBox()
+        note.text = "球諧函數（spherical harmonics）：角度的部分"
+        note.x = at.x / s; note.y = at.y / s - 60; note.width = 400; note.fontSize = 18; note.rgba = [1, 1, 1, 1]
+        var texts = model.texts(of: pv.page.id)
+        texts.append(note)
+        model.setTexts(texts, pageID: pv.page.id)
+        pv.syncTexts(texts)
+        Task { [weak self] in
+            guard let self = self else { return }
+            var out = ["錄音 \(sounds.count) 段"]
+            @MainActor func run(_ mode: VoiceMode) async -> Double {
+                let t0 = CACurrentMediaTime()
+                VoiceInput.shared.testAudio = sounds
+                VoiceInput.shared.testModel = base.appendingPathComponent("model.gguf").path
+                self.startVoice(mode)
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                self.stopVoice()
+                while self.voiceMode != nil, CACurrentMediaTime() - t0 < 140 { try? await Task.sleep(nanoseconds: 200_000_000) }
+                return CACurrentMediaTime() - t0
+            }
+            let a = await run(.notes(pageID: pv.page.id, x: at.x / s, y: at.y / s))
+            let boxes = self.model.texts(of: pv.page.id).filter { $0.id != note.id }
+            out.append("一句一個方塊：\(boxes.count) 個，\(String(format: "%.1f", a)) 秒")
+            out += boxes.map { "・" + $0.text }
+            var box = TextBox()
+            box.x = at.x / s + 480; box.y = at.y / s; box.width = 380; box.fixedWidth = 380; box.fontSize = 18; box.rgba = [1, 1, 1, 1]
+            texts = self.model.texts(of: pv.page.id)
+            texts.append(box)
+            self.model.setTexts(texts, pageID: pv.page.id)
+            pv.syncTexts(texts)
+            let b = await run(.box(box.id, pageID: pv.page.id))
+            self.endTextSelection()
+            out.append("打進同一個方塊（\(String(format: "%.1f", b)) 秒）：" + (self.model.texts(of: pv.page.id).first { $0.id == box.id }?.text ?? "不見了"))
+            for i in VoiceLog.items { print("紀錄", i) }
+            done(out.joined(separator: "\n"))
+        }
+    }
+
+    /// 場景 voicemodel、voiceask（v12.17.70）：設定裡的模型那一段、第一次按麥克風時的詢問
+    func selfTestVoiceModel(ask: Bool) {
+        if ask {
+            startVoice(.notes(pageID: boardPV?.page.id ?? UUID(), x: 100, y: 100))
+            return
+        }
+        VoiceModels.shared.fakeForScreenshot()
+        let vc = UIHostingController(rootView: NavigationStack {
+            Form { VoiceModelSection() }.navigationTitle("設定").navigationBarTitleDisplayMode(.inline)
+        })
+        vc.modalPresentationStyle = .formSheet
+        Presenter.present(vc)
     }
 
     /// 場景 voicemath（v12.17.15）：一串假的辨識結果 → VoiceWords.clean（詞庫改字＋數學式轉 LaTeX），結果放進一個方塊排版

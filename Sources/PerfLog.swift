@@ -112,6 +112,7 @@ enum PerfLog {
             }
         ]
         if !drops.isEmpty { out["drops"] = drops }
+        if !VoiceLog.items.isEmpty { out["voice"] = VoiceLog.items }       // 最近聽寫的（v12.17.70）
         out["note"] = "hitches：主執行緒停超過 50 ms 的那幾格；works：那一格裡量到的工作。沒有 works 的卡頓＝沒量到的地方（PencilKit、系統排版、圖片上傳顯示卡…）"
         if clear {
             works = []

@@ -2,9 +2,9 @@ import Foundation
 import FoundationModels
 import UIKit
 
-/// AI 整理語音（v12.17.16；使用者選 Apple 智慧，像 Typeless）：每一句定稿後交給 iPad 內建的模型
-/// 拿掉贅字、處理改口、照詞庫修正術語、口述數學式轉 $…$。不能用（沒開 Apple 智慧、不支援、模型還沒下載）
-/// 或超過 3 秒就退回規則轉換（VoiceWords.clean＋SpokenMath）。全部在 iPad 上跑，不上傳。
+/// AI 整理語音（v12.17.16；使用者選 Apple 智慧，像 Typeless）：交給 iPad 內建的模型拿掉贅字、處理改口、口述數學式轉 $…$。
+/// v12.17.70：新的語音模型本來就聽得準，只有規則處理不了的句子才叫它（worthIt），而且改壞了（術語不見、多出內容）就不用（sane）。
+/// 不能用（沒開 Apple 智慧、不支援、模型還沒下載）或超過 3 秒就照規則的結果。全部在 iPad 上跑，不上傳。
 @Generable
 struct PolishedSentence {
     @Guide(description: "整理好的這一句（繁體中文台灣用語；數學式用 $…$ 包起來）")
@@ -39,26 +39,44 @@ enum VoicePolish {
         }
     }
 
-    static func instructions() -> String {
-        let terms = VoiceWords.hints.prefix(220).joined(separator: "、")
-        let fixes = VoiceWords.fixes.prefix(80).map { "\($0.0)→\($0.1)" }.joined(separator: "、")
-        return """
+    /// 規則處理不了、值得請 Apple 智慧看一下的：還留著改口、贅字，或是有口述數學式卻沒轉成 $…$
+    static func worthIt(_ s: String) -> Bool {
+        if ["不對", "不是，", "說錯", "我是說", "啊不", "那個，", "就是說", "然後然後", "對對"].contains(where: { s.contains($0) }) { return true }
+        guard !s.contains("$") else { return false }
+        let math = ["平方", "次方", "分之", "根號", "除以", "乘以", "積分從", "下標", "偏微分"].filter { s.contains($0) }.count
+        return math >= 2 && s.contains { $0.isASCII && $0.isLetter }
+    }
+
+    /// 改得合不合理：術語、英文字、數字都還在（改口的句子本來就會少掉一段，只看有沒有多出東西）
+    static func sane(from: String, to: String) -> Bool {
+        let old = Set(words(from)), new = Set(words(to))
+        let latex: Set<String> = ["frac", "sqrt", "int", "sum", "partial", "hbar", "infty", "cdot", "times", "left", "right", "sin", "cos", "tan", "exp", "ln", "log",
+                                  "alpha", "beta", "gamma", "delta", "epsilon", "theta", "lambda", "mu", "nu", "pi", "rho", "sigma", "tau", "phi", "psi", "omega", "vec", "dot", "text"]
+        guard new.subtracting(old).subtracting(latex).allSatisfy({ $0.count <= 2 }) else { return false }     // 多出沒講過的英文字
+        let han = { (s: String) in s.filter { Syllable.isHan($0) }.count }
+        if han(to) > han(from) + 2 { return false }
+        let fixing = ["不對", "不是", "說錯", "我是說", "啊不"].contains { from.contains($0) }
+        if fixing { return Double(han(to) + new.count) >= Double(han(from) + old.count) * 0.25 }
+        return old.filter { $0.count > 3 }.isSubset(of: new) && Double(han(to)) >= Double(han(from)) * (to.contains("$") ? 0.2 : 0.7)
+    }
+
+    private static func words(_ s: String) -> [String] {
+        s.lowercased().split(whereSeparator: { !($0.isASCII && $0.isLetter) }).map(String.init)
+    }
+
+    static let instructions = """
         你負責整理語音聽寫的一句話，使用者是物理系學生，在寫物理、數學筆記。
         規則：
-        1. 拿掉贅字和口頭禪（嗯、呃、那個、就是、然後然後、對對對）。
-        2. 處理改口：「三，不對，是四」只留「四」；「先算 x，啊不是，先算 y」只留「先算 y」。
-        3. 術語照下面的詞庫寫；聽錯的照「聽錯→正確」改。
-        4. 口述的數學式改成 LaTeX，用 $…$ 包起來。例：「x 平方加 y 平方」→ $x^2+y^2$；「E 等於 q 除以四 pi epsilon 零 r 平方」→ $E=\\frac{q}{4\\pi\\epsilon_0 r^2}$。不是數學式的中文照留。
-        5. 不要改意思、不要加內容、不要回答問題、不要加句號。用繁體中文台灣用語。
-        詞庫：\(terms)
-        聽錯→正確：\(fixes)
+        1. 拿掉贅字和口頭禪（嗯、呃、那個、就是說、然後然後、對對對）。
+        2. 處理改口：「答案是三，不對，是四」只留「答案是四」；「先算 x，啊不是，先算 y」只留「先算 y」。
+        3. 口述的數學式改成 LaTeX，用 $…$ 包起來。例：「x 平方加 y 平方」→ $x^2+y^2$；「E 等於 q 除以四 pi epsilon 零 r 平方」→ $E=\\frac{q}{4\\pi\\epsilon_0 r^2}$。不是數學式的字照留。
+        4. 其他的字一個都不要改：術語、英文照抄。不要改意思、不要加內容、不要回答問題、不要加句號。用繁體中文台灣用語。
         """
-    }
 
     /// 整理一句；不能用、失敗、超過 3 秒就回 nil（呼叫的人照規則轉換的結果）
     static func polish(_ sentence: String) async -> String? {
         guard enabled, unavailableReason() == nil else { return nil }
-        let rules = instructions()
+        let rules = instructions
         let result: String? = await withTaskGroup(of: String?.self) { group in
             group.addTask {
                 // session 只在這個工作裡建立、用完就丟，不跨 actor 傳
@@ -79,8 +97,8 @@ enum VoicePolish {
             return first
         }
         guard var t = result?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
-        // 太離譜（比原文長很多＝自己加了內容）就不用
-        if t.count > sentence.count * 2 + 24 { return nil }
+        // 太離譜（比原文長很多＝自己加了內容；術語不見了）就不用
+        if t.count > sentence.count * 2 + 24 || !sane(from: sentence, to: t) { return nil }
         while let last = t.last, "。．".contains(last) { t.removeLast() }
         return t
     }

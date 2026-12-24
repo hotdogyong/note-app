@@ -979,8 +979,11 @@ enum SelfTest {
         }
         if scene == "bigboard", view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in
-                view?.selfTestBigBoard { show($0) }
+            Task { @MainActor [weak view] in
+                try? await Task.sleep(for: .seconds(3))
+                guard let first = await view?.selfTestZoomFrames() else { return }
+                print(first)
+                view?.selfTestBigBoard { show(first + "\n" + $0) }
             }
             return
         }

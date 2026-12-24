@@ -11111,6 +11111,26 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return g
     }()
 
+    /// 自動測試（bigboard，v12.17.75）：縮放完一秒內最久的一格（真的畫到螢幕上那一下），來回八次
+    func selfTestZoomFrames() async -> String {
+        var worst: [Int: [Int]] = [50: [], 70: []]
+        for k in 0 ..< 16 {
+            let percent = k % 2 == 0 ? 50 : 70
+            selfTestZoom(percent: CGFloat(percent) / 100)
+            layoutIfNeeded()
+            var last = CACurrentMediaTime(), long = 0.0
+            let end = last + 1
+            while last < end {
+                try? await Task.sleep(for: .milliseconds(4))
+                let now = CACurrentMediaTime()
+                long = max(long, now - last)
+                last = now
+            }
+            worst[percent]?.append(Int(long * 1000))
+        }
+        return "縮放完最久的一格：50% \((worst[50] ?? []).map(String.init).joined(separator: " "))；70% \((worst[70] ?? []).map(String.init).joined(separator: " ")) ms"
+    }
+
     /// 自動測試（bigboard，v12.17.43）：822 個方塊的白板，量縮放放手那一下要多久（舊的做法、新的做法）和捲動
     func selfTestBigBoard(_ done: @escaping (String) -> Void) {
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { done("沒有頁面"); return }
@@ -11149,13 +11169,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let stale = pv.textViews.values.filter { $0.staleScale }.count
         out.append("真的建了輸入框的方塊 \(pv.textViews.values.filter { $0.hasTextView }.count) 個")
         out.append("畫面外先不重排的方塊 \(stale) 個；畫面上的數學式圖 \(imageMB()) MB")
-        print("[開始取樣]")                                    // sim.yml 看到這行就用 sample 看主執行緒在做什麼（v12.17.75）
-        Thread.sleep(forTimeInterval: 2.5)
         _ = zoomTime(0.7)                                     // 字看得清楚的大小（不是灰條）才會真的載入圖
-        // 縮放完、真的畫到螢幕上那一下另外量，不要混進捲動（v12.17.75：以前有時算進捲動的第一格）
-        let drawn = CACurrentMediaTime()
-        CATransaction.flush()
-        out.append(String(format: "縮到 70%% 之後畫上去：%.0f ms", (CACurrentMediaTime() - drawn) * 1000))
         _ = PerfLog.report(clear: true)
         selfTestScroll(seconds: 3, speed: 30) { p in
             let slow = p.frames.filter { $0 > 25 }.count
@@ -11166,7 +11180,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             if let k = p.frames.indices.max(by: { p.frames[$0] < p.frames[$1] }) { out.append("最久的是第 \(k) 格") }
             let missing = pv.textViews.values.filter { !$0.distant && $0.mathImageMissing }.count
             out.append("捲完：附近還沒有圖的方塊 \(missing) 個；數學式圖 \(imageMB()) MB；記憶體 \(Int(PerfLog.footprintMB())) MB")
-            out.append(String(format: "捲動 3 秒：%d 格，超過 25 ms 的 %d 格，最久 %.0f ms", p.frames.count, slow, p.frames.max() ?? 0))
+            out.append(String(format: "捲動 3 秒：%d 格，超過 25 ms 的 %d 格，最久 %.0f ms；第一格（前面縮放完才畫上去的）%.0f ms",
+                              p.frames.count, slow, p.frames.dropFirst().max() ?? 0, p.frames.first ?? 0))
             // v12.17.45（使用者：圖、排版多的時候按上一步很卡）：畫面上放 3000 筆，寫一筆、上一步、重做
             guard let pv = self.pageViews[page.id] else { return done(out.joined(separator: "\n")) }
             let c = pv.canvasWindow.map { CGPoint(x: $0.midX, y: $0.midY) } ?? .zero

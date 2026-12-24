@@ -2679,6 +2679,7 @@ enum Thumbnail {
         let screenScale = UIScreen.main.scale
         let pdf = page.pdf
         let started = CFAbsoluteTimeGetCurrent()
+        let needMath = mathFiles
         let ready: (PageRenderer.CoverAssets, [(String, UIImage)])? = await gate.run {
             if Task.isCancelled { return nil }
             var a = PageRenderer.CoverAssets()
@@ -2702,7 +2703,7 @@ enum Thumbnail {
                 a.ink = ink
             }
             var math: [(String, UIImage)] = []
-            for (key, url) in mathFiles {
+            for (key, url) in needMath {
                 if let data = try? Data(contentsOf: url), let image = UIImage(data: data, scale: screenScale) { math.append((key, image)) }
             }
             return (a, math)

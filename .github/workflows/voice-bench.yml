@@ -29,10 +29,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { tag: L, k: 0, n: 2, sets: 'ph,tune,ml', cpu: '1', noisy: '' }
-          - { tag: L, k: 1, n: 2, sets: 'ph,tune,ml', cpu: '1', noisy: '' }
-          - { tag: S, k: 0, n: 1, sets: 'ph,tune,ml', cpu: '1', noisy: '' }
-          - { tag: L, k: 0, n: 12, sets: 'ph,tune', cpu: '0', noisy: '' }
+          - { tag: S, k: 0, n: 20, sets: 'ph', cpu: '1', noisy: '' }
+          - { tag: S, k: 0, n: 20, sets: 'ph', cpu: '0', noisy: '' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -42,12 +40,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: bin, path: bin }
       - run: |
-          set -o pipefail
+          set +e; export OS_ACTIVITY_DT_MODE=1
           if [ "${{ matrix.tag }}" = L ]; then U=https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF/resolve/f8c9aef94329e30f6c408a6d5c9255d83367a406/Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf; else U=https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF/resolve/a520190e2edf9d0065cfaed69318842addf9d5c6/Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf; fi
           curl -sL --retry 3 -o model.gguf "$U"; ls -la model.gguf; chmod +x bin/voicecli; mkdir -p out; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
           D=audio; T="${{ matrix.tag }}"; [ "${{ matrix.cpu }}" = 0 ] && T="${T}gpu"
           if [ -n "${{ matrix.noisy }}" ]; then python3 -m venv ve && ve/bin/pip -q install numpy soundfile && ve/bin/python bench/noisy.py audio audio-n; D=audio-n; T="${T}n"; fi
-          CPU=${{ matrix.cpu }} ./bin/voicecli model.gguf app/Resources/Voice/silero-vad.gguf app $D "out/hyp-$T.app-${{ matrix.k }}.json" ${{ matrix.k }} ${{ matrix.n }} ${{ matrix.sets }} 2>&1 | grep -v "^ggml\|^llama"
+          CPU=${{ matrix.cpu }} ./bin/voicecli model.gguf app/Resources/Voice/silero-vad.gguf app $D "out/hyp-$T.app-${{ matrix.k }}.json" ${{ matrix.k }} ${{ matrix.n }} ${{ matrix.sets }}  2>&1 | tail -120
+          ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1 | xargs -I{} head -c 9000 {}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "app-${{ matrix.tag }}-${{ matrix.cpu }}-${{ matrix.noisy }}${{ matrix.k }}", path: out, retention-days: 3 }

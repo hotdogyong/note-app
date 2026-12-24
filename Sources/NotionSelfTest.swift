@@ -180,7 +180,7 @@ extension NotebookView {
         list.check(model.texts(of: id).first(where: { $0.id == d.id })?.peek == 2, "上一步 → 變回 2 行")
         // 匯出：右下角放一張
         let area = CGRect(x: origin.x - 16, y: origin.y - 16, width: 3 * 320 - 10, height: 470)
-        let sample = UIImageView(image: PageRenderer.renderCrop(pv.page, crop: area))
+        let sample = UIImageView(image: PageRenderer.renderCrop(model.notebook.rows[0].pages[0], crop: area))
         sample.contentMode = .scaleAspectFit
         sample.layer.borderColor = UIColor.systemOrange.cgColor
         sample.layer.borderWidth = 2

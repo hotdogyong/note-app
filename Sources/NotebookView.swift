@@ -2234,7 +2234,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 新文字的顏色看背景：淺色紙、課本用黑色；深色紙、封面用白色（pdf = true 代表淺色背景）
-    private func defaultTextRGBA(pdf: Bool) -> [Double] {
+    func defaultTextRGBA(pdf: Bool) -> [Double] {
         pdf ? [0, 0, 0, 1] : [1, 1, 1, 1]
     }
 
@@ -3720,7 +3720,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 位置：線接到的那一邊的中點剛好在手指放開的地方（pp，頁面座標）
     /// 設成新方塊預設的模板（v12.17.56；v12.17.57 拉出來、貼上、語音、圖上的字也用）：有就套上去
     @discardableResult
-    private func applyDefaultTemplate(_ box: inout TextBox, page: NotePage) -> Bool {
+    func applyDefaultTemplate(_ box: inout TextBox, page: NotePage) -> Bool {
         guard let t = TextTemplates.defaultTemplate else { return false }
         let auto = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !page.isDarkBackground)
         t.apply(to: &box, scale: pageScaleFactor(page.spec), autoRGBA: auto)
@@ -10131,7 +10131,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         showMessage("arrow.up.left.and.arrow.down.right", "白板加大了（往右、往下各加一倍）")
     }
 
-    private var baseScale: CGFloat {
+    var baseScale: CGFloat {
         let widest = model.notebook.rows.flatMap { $0.pages }.map { $0.spec.width }.max() ?? 595
         return max(0.05, (bounds.width - 2 * margin) / widest)
     }

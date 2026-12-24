@@ -14,7 +14,7 @@ struct NotionRef: Codable, Hashable, Sendable {
     var tags: [String]? = nil            // 其他標籤：方塊最下面一行小字
     var images: Int? = nil               // 原文有幾張圖（這版不帶進來，只寫張數）
     var newer: NotionUpdate? = nil       // 原文改過了，還沒決定要不要換
-    var kept: String? = nil              // 選過「保留我的」的那一版（編輯時間）：同一版不再標
+    var kept: String? = nil              // 選過「保留我的」的那一版內容的指紋：內容再改才會又標
 
     /// 方塊最下面那行小字
     var note: String {

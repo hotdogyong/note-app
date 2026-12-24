@@ -5165,15 +5165,33 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 * Double(sentences.count) + 0.4) { [weak self] in
             guard let self = self else { return }
-            VoiceWords.text = ""
             self.voiceBar.show(text: "那電位的邊界條件呢")
             let texts = self.model.texts(of: pv.page.id)
             let periods = texts.contains { $0.text.contains("。") }
             let rects = texts.compactMap { pv.textViews[$0.id]?.linkRect }.sorted { $0.minY < $1.minY }
             var overlap = false
             for i in 1 ..< max(rects.count, 1) where rects[i].minY < rects[i - 1].maxY { overlap = true }
-            SelfTest.show("假裝講了三句：\(texts.count) 個方塊（應該 3）；" + (overlap ? "有疊到（錯）" : "沒有疊到（對）")
-                          + "；" + (periods ? "還有句號（錯）" : "沒有句號（對）") + "\n第三句：" + (texts.last?.text ?? ""))
+            let notes = "假裝講了三句：\(texts.count) 個方塊（應該 3）；" + (overlap ? "有疊到（錯）" : "沒有疊到（對）")
+                + "；" + (periods ? "還有句號（錯）" : "沒有句號（對）") + "\n第三句：" + (texts.last?.text ?? "")
+            // v12.17.70：同一個方塊連續講三句，中間要補逗號、數學式照樣轉
+            var box = TextBox()
+            box.x = local.x / s; box.y = (rects.map(\.maxY).max() ?? 0) + 60; box.width = 420; box.fontSize = 18; box.rgba = [1, 1, 1, 1]
+            let all = texts + [box]
+            self.model.setTexts(all, pageID: pv.page.id)
+            pv.syncTexts(all)
+            self.voiceTyped = nil
+            self.voiceMode = .box(box.id, pageID: pv.page.id)
+            for (i, sentence) in ["先看邊界條件。", "Boundary condition 要代在r等於a的地方。", "再解特徵直。"].enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 * Double(i)) { [weak self] in self?.voiceFinal(sentence) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { [weak self] in
+                guard let self = self else { return }
+                VoiceWords.text = ""
+                self.endTextSelection()
+                let got = self.model.texts(of: pv.page.id).first { $0.id == box.id }?.text ?? "不見了"
+                let want = "先看邊界條件，Boundary condition 要代在$r = a$的地方，再解特徵值"
+                SelfTest.show(notes + "\n同一個方塊講三句：" + got + (got == want ? "（對）" : "（錯，應該是「\(want)」）"))
+            }
         }
         return "講三句中…"
     }

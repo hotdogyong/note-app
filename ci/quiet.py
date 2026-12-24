@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""模擬器用不到的系統服務（一行印一個名稱），sim.yml 開機時用 --disabledJob 先關掉。
+"""模擬器用不到的系統服務（一行印一個名稱），sim.yml 用 launchctl disable 登記後重開（會記住）。
 GitHub 的 Mac 只有 7 GB 記憶體，剛開機的 iPad 模擬器會同時跑四百多個程式，
 記憶體塞滿、整台停住好幾分鐘（2026-12-24 查到）。
 用法：python3 ci/quiet.py <模擬器編號>

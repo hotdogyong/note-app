@@ -95,16 +95,19 @@ jobs:
                 && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$LB" ) >/dev/null 2>&1
             done ) & LIVE=$!
           # 2026-12-24：機器只有 7 GB 記憶體，編譯留下的程式＋Mac 自己的＋模擬器剛開機的一堆系統服務會塞滿 → 整台停住好幾分鐘。
-          # 用不到的在開機時就不要開（ci/quiet.py 列出來，simctl boot --disabledJob）
+          # simctl boot --disabledJob 收下了但沒有用；開著的時候 launchctl disable 會記住 → 先開一次只登記，關機再開（ci/quiet.py 列出要關的）
           sudo mdutil -a -i off >/dev/null 2>&1
           killall -9 XCBBuildService SWBBuildService SourceKitService ibtoold actool swift-frontend swift-driver >/dev/null 2>&1
           killall -9 "Siri AI" sirittsd siriinferenced assistantd homed WeatherWidget mediaanalysisd photoanalysisd corespotlightd suggestd >/dev/null 2>&1
-          xcrun simctl help boot > shots/boothelp.txt 2>&1
           [ "$SCENES" = "@probe" ] && { bash ci/probe.sh "$U" shots/probe.txt; kill $LIVE; exit 0; }
           python3 ci/quiet.py "$U" > shots/quiet-list.txt 2> shots/quiet.txt
-          JOBS=(); while read -r L; do JOBS+=("--disabledJob=$L"); done < shots/quiet-list.txt
-          stamp "boot（先關掉 ${#JOBS[@]} 個用不到的服務）"
-          lim 240 xcrun simctl boot "$U" "${JOBS[@]}" 2>> shots/quiet.txt || { stamp "不能先關，照平常開"; lim 240 xcrun simctl boot "$U"; }
+          stamp "先開一次，登記 $(wc -l < shots/quiet-list.txt | tr -d ' ') 個不要開的服務"
+          lim 240 xcrun simctl boot "$U"
+          # 清單要在裡面讀：lim 把指令放背景跑，外面接的輸入會變成空的
+          lim 200 bash -c 'xargs -P 8 -I{} xcrun simctl spawn "$0" launchctl disable "system/{}" < shots/quiet-list.txt' "$U" >> shots/quiet.txt 2>&1
+          stamp "登記好了，關機"
+          lim 120 xcrun simctl shutdown "$U"
+          stamp boot; lim 240 xcrun simctl boot "$U"
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
           stamp "開好了：負載 $(sysctl -n vm.loadavg)"
           top -l 1 -o mem -n 45 -stats pid,command,cpu,mem > shots/top-boot.txt 2>&1

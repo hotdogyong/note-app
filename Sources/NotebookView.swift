@@ -6924,6 +6924,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.history.undo()
             let pv2 = self.pageViews[page.id]
             let undone = pv2?.canvas.drawing.strokes.map { $0.renderBounds } ?? []
+            pv2?.flush()                                        // 平常停 0.6 秒才存，測試不等
             print("上一步後筆跡：\(undone.map { "(\(Int($0.midX)),\(Int($0.midY)))" })；原本 \(before.map { "(\(Int($0.midX)),\(Int($0.midY)))" })；存檔 \(Store.loadDrawing(page.id).strokes.map { Int($0.renderBounds.midX) })")
             let imgBack = self.model.images(of: page.id).first.map { abs($0.x - b.x) < 0.5 && abs($0.width - b.width) < 0.5 } ?? false
             out.append("上一步一次：圖回去 \(imgBack ? "是" : "否")、紅線回去 \(undone.count == 3 && abs(undone[0].midX - before[0].midX) < 0.5 ? "是" : "否")")
@@ -8768,6 +8769,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let added = Store.loadDrawing(id).strokes.count
         lines.append("加 50 筆、背景存檔：畫布 \(pv.canvas.drawing.strokes.count) 筆，檔案裡 \(added) 筆")
         history.undo()
+        boardPV?.flush()                                        // 平常是停 0.6 秒才存（v12.17.45 起），測試不等
         Store.finishPendingSaves()
         let undone = Store.loadDrawing(id).strokes.count
         let canvasNow = boardPV?.canvas.drawing.strokes.count ?? -1

@@ -539,6 +539,26 @@ enum NotionScenes {
             zooms.append(String(format: "%.0f%% %.0f ms", percent * 100, time { view.selfTestZoom(percent: percent); view.layoutIfNeeded() }))
         }
         list.note("縮放放手：" + zooms.joined(separator: "、"))
+        let works = (PerfLog.report(clear: false)["works"] as? [[String: Any]] ?? []).prefix(8).map { "\($0["name"] ?? "") \($0["maxMs"] ?? 0) ms" }
+        list.note("最久的：" + works.joined(separator: "、"))
+        // 一個方塊重排一次，時間花在哪裡
+        let near = pv.textViews.values.filter { !$0.distant && !$0.staleScale && $0.box.peek != nil }
+        if let v = near.first(where: { !$0.mathImageMissing }) {
+            let keep = v.onRelayout
+            v.onRelayout = nil
+            func each(_ n: Int, _ work: () -> Void) -> Double { time { for _ in 0 ..< n { work() } } / Double(n) }
+            let b = v.box, page = v.wrapPage, w = MathRenderer.layoutWidth(b, pageWidth: page)
+            let parts: [(String, Double)] = [
+                ("整個方塊重排", each(40) { v.relayout() }),
+                ("短的那份", each(200) { _ = TextPeek.short(b, width: w) }),
+                ("小字列有什麼", each(200) { _ = TextPeek.footer(b, open: false, width: w) }),
+                ("排版的鑰匙", each(100) { _ = MathRenderer.key(MathRenderer.request(for: b, pageWidth: page)) }),
+                ("查大小", each(100) { _ = MathRenderer.shared.size(MathRenderer.request(for: b, pageWidth: page)) }),
+                ("小圖示", each(50) { _ = TextPeek.symbol("n.square", size: 20, color: b.color) })
+            ]
+            v.onRelayout = keep
+            list.note("附近 \(near.count) 個方塊，一個：" + parts.map { $0.0 + String(format: " %.2f ms", $0.1) }.joined(separator: "、"))
+        }
         let frames = await withCheckedContinuation { (c: CheckedContinuation<[Double], Never>) in
             view.selfTestScroll(seconds: 3, speed: 30) { probe in
                 let list = probe.frames

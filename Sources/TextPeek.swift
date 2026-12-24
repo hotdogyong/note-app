@@ -115,9 +115,19 @@ enum TextPeek {
         return nil
     }
 
+    /// 圖示做好留著用：同一個縮放倍數下每個方塊都一樣大，一次縮放只要做幾張（不然一百個方塊要做兩百張）
+    private static var symbols: [String: UIImage] = [:]
     static func symbol(_ name: String, size: CGFloat, color: UIColor, weight: UIImage.SymbolWeight = .semibold) -> UIImage? {
-        UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: max(size, 1), weight: weight))?
+        let point = max((size * 4).rounded() / 4, 1)
+        var c: (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        color.getRed(&c.0, green: &c.1, blue: &c.2, alpha: &c.3)
+        let key = "\(name)|\(point)|\(weight.rawValue)|\(Int(c.0 * 255))|\(Int(c.1 * 255))|\(Int(c.2 * 255))|\(Int(c.3 * 255))"
+        if let known = symbols[key] { return known }
+        let made = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: point, weight: weight))?
             .withTintColor(color, renderingMode: .alwaysOriginal)
+        if symbols.count > 200 { symbols.removeAll() }
+        symbols[key] = made
+        return made
     }
 
     /// 畫小字列（畫面上的 TextFooterView、匯出、縮圖都用這個）。loading：全文還在排，箭頭先變成「…」

@@ -1,0 +1,46 @@
+{ 62.22 175.62 139.02 }
+%CPU RSS  %CPU    RSS COMM
+191.5 662496 NoteApp
+29.6 14496 mds
+14.8 29440 apsd
+11.8 13360  11.8  13360 (diskutil)
+10.1 20160  10.1  20160 launchd_sim
+3.0 4384 diskarbitrationd
+2.6 10736 storagekitd
+2.5 6480 authd
+2.4 17856 launchd
+2.4 27136 provjobd2558528635
+2.3 40144 trustd
+1.5 128624 handwritingd
+1.1 27488 securityd
+1.1 20288 logd
+0.7 43632 diskimagesiod
+0.7 7136 fseventsd
+0.7 11152 cfprefsd
+0.6 7920 locationd
+0.6 11072 com.apple.CoreSimulator.CoreSimulatorService
+0.4 9104 trustd
+0.4 1584 bash
+0.4 1552   0.4   1552 (sed)
+0.3 1520   0.3   1520 (bash)
+0.2 1536   0.2   1536 (sed)
+0.2 7488 configd_sim
+0.2 4112 syspolicyd
+0.2 1536   0.2   1536 (grep)
+0.2 2976 notifyd
+0.2 382912 SpringBoard
+0.2 4976 cfprefsd
+0.1 2240 bash
+0.1 8144 symptomsd
+0.1 37904 Runner.Listener
+0.1 4656 siriactionsd
+0.1 4464 nsurlsessiond
+0.1 38416 SimRenderServer
+0.1 6608 analyticsd
+0.1 6720 mDNSResponder
+0.1 4896 notifyd
+0.1 1568 bash
+0.1 15824 logd
+0.0 17984 RemindersIntentsExtension
+0.0 128960 NewsToday2
+0.0 11792 IntentsExtension

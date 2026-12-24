@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [breeze25, turbo, v3, qwen06, qwen17]
+        model: [turbotw, qwen06tw, qwen17tw]
         k: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4

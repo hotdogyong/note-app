@@ -231,9 +231,12 @@ extension NotebookView {
         setNotionPlaced((model.notebook.notion?.placed ?? []) + ids.filter { !(model.notebook.notion?.placed ?? []).contains($0) })
         history.endUndoGrouping()
         rememberNotion(plan)
-        // 8. 看整批
-        rememberPlace(before: nil)
-        boardShow(center: CGPoint(x: corner.x + total.width / 2, y: corner.y + total.height / 2), zoom: fit(total) / max(baseScale, 0.0001))
+        // 8. 看整批。原本看的地方跑到畫面外才插旗子（還看得到的話，旗子只會擋住東西）
+        let look2 = fit(total)
+        let middle = CGPoint(x: corner.x + total.width / 2, y: corner.y + total.height / 2)
+        let window = CGRect(x: middle.x, y: middle.y, width: 0, height: 0).insetBy(dx: -bounds.width / look2 / 2, dy: -bounds.height / look2 / 2)
+        if !window.contains(CGPoint(x: seen.midX, y: seen.midY)) { rememberPlace(before: nil) }
+        boardShow(center: middle, zoom: look2 / max(baseScale, 0.0001))
         var said = "放了 \(ids.count) 個想法"
         var extra: [String] = []
         if framed { extra.append("\(groups.count) 個區塊") }
@@ -342,6 +345,7 @@ extension NotebookView {
                     let side = NotionLayout.sides(ra, rb)
                     var l = BoxLink(from: from, fromSide: side.from, to: to, toSide: side.to)
                     l.route = 2
+                    l.under = true                             // 從別的方塊底下經過，不會劃過字
                     if named { l.label = f.name }
                     index[Pair(a: r.id, b: target)] = out.count
                     out.append(l)

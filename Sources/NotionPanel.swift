@@ -337,17 +337,14 @@ struct NotionPickSheet: View {
         List {
             if let p = picker.problem { trouble(p) }
             if picker.newerCount > 0 { newsRow }
-            Section {
-                ForEach(picker.shown) { r in
-                    NotionIdeaRow(row: r, mark: picker.mark(r.id), on: picker.picked.contains(r.id), tags: picker.tags(r),
-                                  toggle: { picker.toggle(r.id) }, look: { look(r.id) })
-                }
-            } header: {
-                listHeader
-            } footer: {
-                if picker.cutOff {
-                    Text("Notion 一次最多給 10,000 個，比較舊的沒有列出來。")
-                }
+            ForEach(picker.shown) { r in
+                NotionIdeaRow(row: r, mark: picker.mark(r.id), on: picker.picked.contains(r.id), tags: picker.tags(r),
+                              toggle: { picker.toggle(r.id) }, look: { look(r.id) })
+            }
+            if picker.cutOff {
+                Text("Notion 一次最多給 10,000 個，比較舊的沒有列出來。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .listStyle(.plain)
@@ -356,7 +353,7 @@ struct NotionPickSheet: View {
         .overlay { emptyNote }
         .searchable(text: $picker.search, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜尋標題")
         .autocorrectionDisabled()
-        .safeAreaInset(edge: .top, spacing: 0) { chips }
+        .safeAreaInset(edge: .top, spacing: 0) { top }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
         .animation(.snappy(duration: 0.25), value: busy)
     }
@@ -371,6 +368,24 @@ struct NotionPickSheet: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { host?.showNotionIdea(id) }
     }
 
+    /// 篩選、全選、勾了幾個：固定在上面，捲到哪裡都看得到
+    private var top: some View {
+        VStack(spacing: 0) {
+            chips
+            if !picker.rows.isEmpty || picker.problem == nil {
+                listHeader
+                    .padding(.horizontal, 20)
+                    .padding(.top, picker.tagFields.isEmpty && picker.marks.isEmpty ? 10 : 2)
+                    .padding(.bottom, 10)
+            }
+        }
+        .disabled(busy)
+        .opacity(busy ? 0.45 : 1)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
     private var listHeader: some View {
         HStack(spacing: 14) {
             Button(picker.allPicked ? "全不選" : "全選") { picker.toggleAll() }
@@ -383,8 +398,6 @@ struct NotionPickSheet: View {
             Spacer(minLength: 0)
             if picker.loading { ProgressView().controlSize(.small) }
         }
-        .textCase(nil)
-        .padding(.vertical, 2)
     }
 
     /// 有方塊的原文改過了
@@ -459,7 +472,6 @@ struct NotionPickSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
             }
-            .disabled(busy)
         }
     }
 

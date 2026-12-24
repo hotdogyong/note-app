@@ -978,6 +978,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     private(set) var foldHidden: Set<UUID> = []
     var shownLinkCount: Int { linkLayers.count }             // 自動測試用：畫出來幾條線
+    func shownLinkPath(_ id: UUID) -> CGPath? { linkPaths[id] }    // 自動測試用：這條線真的畫出來的部分（這個視圖的座標）
     /// 要顯示「−」的方塊（選取中的方塊連著的那一整棵樹；NotebookView 設）
     var foldHandles: Set<UUID> = [] {
         didSet { if foldHandles != oldValue { layoutFoldButtons() } }
@@ -1111,10 +1112,21 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             }
         }
         laidLinks = BoxLinkPath.layout(shown, rects: rects, scale: s)
+        // 從方塊底下經過的線（Notion 的關聯）：壓在方塊上的那幾段不畫
+        if shown.contains(where: { $0.under == true }) {
+            let boxes = (textViews.filter { !$0.value.isHidden }.map(\.key) + imageViews.filter { !$0.value.isHidden }.map(\.key))
+                .compactMap { linkEndRect($0)?.applying(CGAffineTransform(scaleX: s, y: s)) }
+            for link in shown where link.under == true {
+                if var one = laidLinks[link.id] {
+                    BoxLinkPath.passUnder(&one, link: link, boxes: boxes, scale: s)
+                    laidLinks[link.id] = one
+                }
+            }
+        }
         var aliveLabels = Set<String>()
         let paper = PaperRenderer.background(page.paperStyle)
         for link in shown {
-            guard let laid = laidLinks[link.id] else { continue }
+            guard let laid = laidLinks[link.id], !laid.path.isEmpty else { continue }     // 整條都在方塊底下：沒有東西可以畫
             let path = laid.path
             for (key, text, rect) in [("\(link.id)", link.label, laid.label), ("\(link.id)-t", link.trunkLabel, laid.trunkLabel)] {
                 guard let text = text, !text.isEmpty, let rect = rect else { continue }
@@ -2569,7 +2581,18 @@ enum PageRenderer {
         ctx.saveGState()
         ctx.setLineJoin(.round)
         ctx.setLineCap(.round)
-        let laid = BoxLinkPath.layout(page.links ?? [], rects: frames, scale: k)
+        var laid = BoxLinkPath.layout(page.links ?? [], rects: frames, scale: k)
+        if (page.links ?? []).contains(where: { $0.under == true }) {      // 從方塊底下經過的線（Notion 的關聯）
+            let all = texts.map { textFrameRect($0, page: page) }
+                + (page.images ?? []).map { $0.isMini ? $0.miniRect : CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+            let boxes = all.map { CGRect(x: rect.minX + $0.minX * k, y: rect.minY + $0.minY * k, width: $0.width * k, height: $0.height * k) }
+            for link in page.links ?? [] where link.under == true {
+                if var one = laid[link.id] {
+                    BoxLinkPath.passUnder(&one, link: link, boxes: boxes, scale: k)
+                    laid[link.id] = one
+                }
+            }
+        }
         for link in page.links ?? [] {
             guard let one = laid[link.id] else { continue }
             ctx.setStrokeColor(BoxLinkPath.color(link).cgColor)

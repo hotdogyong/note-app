@@ -177,16 +177,18 @@ struct NotionSetupSections: View {
                 }
                 .buttonBorderShape(.capsule)
             }
+            let empty = NotionKey.clean(pasted).isEmpty
             Button(action: save) {
                 HStack {
                     Label("存起來並測試", systemImage: "link")
+                        .foregroundStyle(empty ? Color(.tertiaryLabel) : Color.accentColor)
                     if link.busy {
                         Spacer()
                         ProgressView()
                     }
                 }
             }
-            .disabled(link.busy || NotionKey.clean(pasted).isEmpty)
+            .disabled(link.busy || empty)
             if let r = link.report { NotionReport(report: r) }
         } footer: {
             Text("金鑰只存在這台 iPad 的鑰匙圈，不會放進筆記的資料夾、備份，也不會傳到 Notion 以外的地方。Notee 只讀，不會改 Notion 裡的任何東西。")

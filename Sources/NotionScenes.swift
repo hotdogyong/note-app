@@ -12,6 +12,7 @@ import UIKit
 //   notionwork      抓全文的進度
 //   notionerror     抓不到、取消、沒網路、太頻繁、金鑰不對
 //   notionsetup     還沒連上：步驟；notionsettings：設定裡的樣子（連上了）
+//   notiondark      深色外觀的新舊比對（notionwork 也是深色）
 
 @MainActor
 enum NotionScenes {
@@ -31,6 +32,14 @@ enum NotionScenes {
         case "notionerror": await trouble(view, fake, list)
         case "notionsetup": await setup(view, list)
         case "notionsettings": await settings(list)
+        case "notiondark":
+            dark()
+            if await changed(view, fake, list) {
+                await check(view)
+                view.model.notionStatus = nil
+                view.model.notionCompare = NotionCompareRequest(boxes: view.notionWaiting().boxes)
+                await pause(6)
+            }
         default: list.check(false, "沒有這個場景")
         }
         finish(list)
@@ -56,6 +65,11 @@ enum NotionScenes {
     }
 
     // MARK: 共用的
+
+    /// 換成深色外觀
+    private static func dark() {
+        for case let s as UIWindowScene in UIApplication.shared.connectedScenes { s.windows.forEach { $0.overrideUserInterfaceStyle = .dark } }
+    }
 
     private static func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
 
@@ -218,6 +232,34 @@ enum NotionScenes {
         }
     }
 
+    /// 關聯的線從方塊底下經過：畫出來的部分沒有一段壓在方塊上，兩端還是接著方塊
+    private static func crossing(_ view: NotebookView, _ list: CheckList, links: [BoxLink]) {
+        guard let pv = view.boardPV else { return }
+        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
+        let rects = view.remoteMeasured(pv.page.id)
+        var over = 0, points = 0, loose = 0, none = 0
+        for l in links {
+            guard let path = pv.shownLinkPath(l.id) else { none += 1; continue }
+            var spots: [CGPoint] = []
+            path.flattened(threshold: 0.5).applyWithBlock { e in
+                let p = e.pointee.points[0]
+                if e.pointee.type == .addLineToPoint, let last = spots.last {
+                    for k in 1 ... 8 { spots.append(CGPoint(x: last.x + (p.x - last.x) * CGFloat(k) / 8, y: last.y + (p.y - last.y) * CGFloat(k) / 8)) }
+                } else if e.pointee.type == .moveToPoint {
+                    spots.append(p)
+                }
+            }
+            let mine = spots.map { CGPoint(x: $0.x / s, y: $0.y / s) }
+            points += mine.count
+            over += mine.filter { p in rects.values.contains { $0.insetBy(dx: 4, dy: 4).contains(p) } }.count
+            for id in [l.from, l.to] {
+                guard let r = rects[id]?.insetBy(dx: -4, dy: -4) else { continue }
+                if !mine.contains(where: { r.contains($0) }) { loose += 1 }
+            }
+        }
+        list.check(over == 0 && loose == 0 && none == 0 && points > 100, "關聯的線從方塊底下經過（\(links.count) 條，壓到字的 \(over)、沒接到方塊的 \(loose)、沒畫出來的 \(none)）")
+    }
+
     /// 原本的方塊、圖、手寫在哪裡
     private static func things(_ view: NotebookView) -> [CGRect] {
         guard let pv = view.boardPV else { return [] }
@@ -269,6 +311,7 @@ enum NotionScenes {
         list.check(fake.count("/markdown") == 25 && fake.count("/properties/") == 2 && fake.most <= 4, "只抓勾的 \(fake.count("/markdown")) 篇、同時最多 \(fake.most) 個")
         list.check(before.texts.allSatisfy { after.texts.contains($0) } && before.images == after.images && before.strokes == after.strokes, "原本的東西都沒動")
         await tidy(view, list, new: new, frames: after.frames, old: old)
+        crossing(view, list, links: after.links)
         // 區塊裡的方塊：點箭頭是展開，不是選到整個區塊（整批都看得到時箭頭太小、不接觸控，所以先放大）
         if let b = box("q4", view) { view.boardShow(center: CGPoint(x: b.x + 140, y: b.y + 90), zoom: view.boardZoom100) }
         _ = await NotionSelfTest.wait(10) { box("q4", view).flatMap { view.boardPV?.textViews[$0.id]?.footerNow?.arrow } == 1 }
@@ -484,9 +527,10 @@ enum NotionScenes {
     }
 
     private static func work(_ view: NotebookView, _ fake: NotionFake, _ list: CheckList) async {
+        dark()
         guard let p = await open(view, list) else { return }
         p.toggleAll()
-        fake.delay = 3
+        fake.delay = 4
         p.place()
         let moving = await NotionSelfTest.wait(20) { (p.work?.part ?? 0) > 0 }
         list.check(moving, "進度：" + (p.work?.text ?? "沒有"))

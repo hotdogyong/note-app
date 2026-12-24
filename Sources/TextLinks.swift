@@ -28,6 +28,7 @@ struct BoxLink: Codable, Hashable, Identifiable {
     var label: String? = nil
     var trunkLabel: String? = nil
     var labelFontSize: Double? = nil   // 線上字的大小（v12.17.24；nil＝13）
+    var under: Bool? = nil             // 從別的方塊底下經過（Notion 帶進來的關聯線）：壓在方塊上的那幾段不畫，字不會被劃到
 
     var labelPoint: CGFloat { CGFloat(labelFontSize ?? Double(BoxLinkPath.labelFontSize)) }
 }
@@ -165,6 +166,68 @@ enum TextBoxStyle {
             shape.lineWidth = 2 * scale
             shape.stroke()
         }
+    }
+}
+
+@MainActor
+extension BoxLinkPath {
+    /// 算過的留著（頁面座標）：方塊沒動就不用重算，縮放時直接放大縮小
+    private static var underCache: [Int: CGPath] = [:]
+
+    /// 從方塊底下經過的線（BoxLink.under）：壓在方塊上的那幾段拿掉，看起來像方塊蓋在線上面；線上的字移到空的地方。
+    /// boxes：全部方塊、圖片的框，跟 laid 同一個座標；s：放大幾倍
+    static func passUnder(_ laid: inout LaidLink, link: BoxLink, boxes: [CGRect], scale s: CGFloat) {
+        guard link.under == true, s > 0, let a = laid.points.first, let b = laid.points.last else { return }
+        let area = laid.path.boundingBoxOfPath.insetBy(dx: -s, dy: -s)
+        let near = boxes.filter { $0.intersects(area) }
+        guard !near.isEmpty else { return }
+        if let r = laid.label { laid.label = clearSpot(r.size, along: laid.points, boxes: near) ?? r }
+        if let r = laid.trunkLabel { laid.trunkLabel = clearSpot(r.size, along: laid.points, boxes: near) ?? r }
+        var h = Hasher()
+        for v in [a.x, a.y, b.x, b.y] { h.combine(Int((v / s * 4).rounded())) }
+        for r in [area] + near { for v in [r.minX, r.minY, r.width, r.height] { h.combine(Int((v / s * 4).rounded())) } }
+        for v in [link.fromSide, link.toSide, link.route ?? 0, link.arrow ?? 0] { h.combine(v) }
+        let key = h.finalize()
+        var grow = CGAffineTransform(scaleX: s, y: s)
+        if let known = underCache[key] {
+            laid.path = known.copy(using: &grow) ?? laid.path
+            return
+        }
+        var shrink = CGAffineTransform(scaleX: 1 / s, y: 1 / s)
+        guard let line = laid.path.copy(using: &shrink) else { return }
+        let holes = CGMutablePath()
+        for r in near {
+            // 線的兩端剛好在框上：往裡面縮一點，頭尾才不會被拿掉
+            let q = CGRect(x: r.minX / s, y: r.minY / s, width: r.width / s, height: r.height / s).insetBy(dx: 1.5, dy: 1.5)
+            if q.width > 0, q.height > 0 { holes.addRect(q) }
+        }
+        let shown = holes.isEmpty ? line : line.lineSubtracting(holes, using: .winding)
+        if underCache.count > 3000 { underCache.removeAll() }
+        underCache[key] = shown
+        laid.path = shown.copy(using: &grow) ?? laid.path
+    }
+
+    /// 線上的字放哪裡：順著線找最不會壓到方塊的地方，一樣好就靠中間
+    private static func clearSpot(_ size: CGSize, along pts: [CGPoint], boxes: [CGRect]) -> CGRect? {
+        guard pts.count >= 2 else { return nil }
+        var best: (cost: CGFloat, rect: CGRect)?
+        let last = CGFloat(pts.count - 1)
+        for i in 1 ..< pts.count {
+            for k in 0 ..< 4 {
+                let t = CGFloat(k) / 4
+                let p = CGPoint(x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t)
+                let r = CGRect(x: p.x - size.width / 2, y: p.y - size.height / 2, width: size.width, height: size.height)
+                var hit: CGFloat = 0
+                for q in boxes {
+                    let o = q.intersection(r)
+                    if !o.isNull { hit += o.width * o.height }
+                }
+                let away = abs((CGFloat(i - 1) + t) / last - 0.5)
+                let cost = hit / max(size.width * size.height, 1) * 4 + away
+                if best == nil || cost < best!.cost { best = (cost, r) }
+            }
+        }
+        return best?.rect
     }
 }
 

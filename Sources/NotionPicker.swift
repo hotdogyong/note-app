@@ -55,7 +55,12 @@ final class NotionPicker: ObservableObject {
     @Published private(set) var cutOff = false               // 超過 Notion 一次能給的 10,000 個，後面的沒拿到
     @Published private(set) var problem: String?
     @Published private(set) var keyRefused = false           // 金鑰不對：要重新貼
-    @Published private(set) var work: Work?                  // 抓全文、排版的進度
+    /// 抓全文、排版的進度。做的時候螢幕不要自己關掉（關了 App 就停在一半）
+    @Published private(set) var work: Work? {
+        didSet {
+            if (work == nil) != (oldValue == nil) { UIApplication.shared.isIdleTimerDisabled = work != nil }
+        }
+    }
     @Published private(set) var misses: [Miss] = []
     @Published var asking = false                            // 有抓不到的：問要不要先放其他的
     @Published private(set) var finished: String?            // 放好了，要跟使用者說的話
@@ -439,8 +444,7 @@ final class NotionPicker: ObservableObject {
     private func fetch(_ list: [NotionRow]) {
         guard work == nil, !list.isEmpty, let client = link.client() else { return }
         chosen = list
-        misses = []
-        problem = nil
+        problem = nil                                        // misses 先不清：提示正在關掉，清了會閃一下「有 0 個」
         checker?.cancel()                                    // 讓路給要放的
         let need = list.filter { !ready($0) }
         let relations = links ? fields.filter { $0.kind == .relation }.map(\.id) : []
@@ -454,7 +458,7 @@ final class NotionPicker: ObservableObject {
                         await self?.keep(card)
                         return nil
                     } catch let e as NotionError where !e.stopsAll {
-                        return Miss(row: row, why: e.text)
+                        return Miss(row: row, why: e == .notShared ? "已經刪掉，或沒有分享給這個連線" : e.text)
                     }
                 }.compactMap { $0 }
                 guard !Task.isCancelled else { return }

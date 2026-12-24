@@ -2886,6 +2886,55 @@ enum ImageDisplay {
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
     }
 
+    /// 匯入的圖（相簿、「檔案」、拖進來、Claude 放的）：直接讀成長邊最多 maxSide 像素、轉正的圖（在背景叫；v12.17.69）
+    nonisolated static func importable(_ data: Data, maxSide: Int) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int else {
+            return UIImage(data: data).map { downscaled($0, maxSide: CGFloat(maxSide)) }
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceShouldCache: false,
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxSide
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return UIImage(data: data).map { downscaled($0, maxSide: CGFloat(maxSide)) }
+        }
+        let image = UIImage(cgImage: cg)
+        // 照片沒有透明就存成 JPEG；縮過的截圖（PNG）照舊存成 PNG，字的邊緣不會糊
+        let type = (CGImageSourceGetType(source) as String?) ?? ""
+        let clear = (props[kCGImagePropertyHasAlpha] as? Bool ?? false) || (type == "public.png" && max(w, h) > maxSide)
+        return clear == hasAlpha(image) ? image : redraw(image, size: image.size, opaque: !clear)
+    }
+
+    nonisolated static func hasAlpha(_ image: UIImage) -> Bool {
+        switch image.cgImage?.alphaInfo {
+        case CGImageAlphaInfo.none?, .noneSkipFirst?, .noneSkipLast?: return false
+        default: return true
+        }
+    }
+
+    /// 長邊超過 maxSide 像素就等比例縮小（順便把照片的方向轉正）。
+    /// v12.17.69：照片縮小後維持沒有透明。以前縮過的一律變成「有透明」、存成 PNG，一張照片八、九 MB（JPEG 約十分之一）
+    nonisolated static func downscaled(_ image: UIImage, maxSide: CGFloat, lossless: Bool = false) -> UIImage {
+        let w = image.size.width * image.scale
+        let h = image.size.height * image.scale
+        let longest = max(w, h)
+        guard longest > maxSide, longest > 0 else { return image }
+        let k = maxSide / longest
+        return redraw(image, size: CGSize(width: max(1, floor(w * k)), height: max(1, floor(h * k))), opaque: !lossless && !hasAlpha(image))
+    }
+
+    private nonisolated static func redraw(_ image: UIImage, size: CGSize, opaque: Bool) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = opaque
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+    }
+
     /// 用 ImageIO 直接讀成縮小、已解碼的圖（不會先把整張大圖讀進記憶體）
     nonisolated static func decode(_ url: URL, maxPixel: Int) -> UIImage? {
         if let fresh = Store.waitingImage(url.lastPathComponent) { return shrink(fresh, maxPixel: maxPixel) }   // 還沒寫進檔案（v12.17.69）

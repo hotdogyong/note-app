@@ -5770,47 +5770,82 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         model.insertRequest = kind
     }
 
-    /// 相簿、相機、檔案選到的圖片：太大的先縮小（長邊最多 2400 像素），貼在剛剛長按的位置
-    func insertPickedImage(_ image: UIImage) {
-        pasteImage(Self.downscaled(image, maxSide: 2400), at: insertLocation)
+    /// 選到的圖從哪裡來：相簿給的資料、「檔案」裡的檔、相機拍的
+    enum PickedSource: Sendable {
+        case data(Data)
+        case file(URL)
+        case image(UIImage)
+
+        /// 讀成最長 2400 像素、轉正的圖（在背景叫）
+        nonisolated func load() -> UIImage? {
+            switch self {
+            case .data(let data): return ImageDisplay.importable(data, maxSide: 2400)
+            case .image(let image): return ImageDisplay.downscaled(image, maxSide: 2400)
+            case .file(let url):
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                guard let data = try? Data(contentsOf: url) else { return nil }
+                return ImageDisplay.importable(data, maxSide: 2400)
+            }
+        }
     }
 
-    /// 一次匯入很多張（v12.10）：白板上排成格狀（一列最多 4 張），筆記本裡一張一張稍微錯開
-    func insertPickedImages(_ images: [UIImage]) {
-        guard !images.isEmpty else {
+    /// 匯入選到的圖（一張或很多張；v12.10）：白板上排成格狀（一列最多 4 張），筆記本裡一張一張稍微錯開。
+    /// v12.17.69：解開、縮小、存檔都在背景一張一張做，都好了再一次放上去（一樣是一步復原）。
+    /// 以前都在主執行緒：一次選 40 張照片，畫面會停好幾秒
+    func insertPicked(_ sources: [PickedSource], unreadable: Int = 0) {
+        guard !sources.isEmpty else {
             showMessage("exclamationmark.triangle", "沒有讀到圖片")
             return
         }
-        let base = insertLocation ?? CGPoint(x: bounds.midX, y: bounds.midY)
-        let columns = min(images.count, 4)
-        for (i, image) in images.enumerated() {
-            var p = base
-            if isBoard {
-                // 一張最大 10 × 10 格（v12.11.1），每張之間留 2 格
-                let step = PaperRenderer.gridUnit * 12 * scale
-                p.x += (CGFloat(i % columns) - CGFloat(columns - 1) / 2) * step
-                p.y += CGFloat(i / columns) * step
-            } else {
-                p.x += CGFloat(i) * 36
-                p.y += CGFloat(i) * 36
-            }
-            pasteImage(Self.downscaled(image, maxSide: 2400), at: p)
+        let one = sources.count + unreadable == 1
+        let spot = insertLocation ?? (one && !isBoard ? nil : CGPoint(x: bounds.midX, y: bounds.midY))
+        guard let pv = pasteTarget(spot) else { return }
+        // 位置先換成頁面座標：背景在讀的時候捲走、縮放了，也會放在選的那個地方
+        let pageID = pv.page.id
+        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
+        let base = spot.map { vp -> CGPoint in
+            let local = pv.convert(vp, from: self)
+            return CGPoint(x: local.x / s, y: local.y / s)
         }
-        showMessage("photo.on.rectangle", "已匯入 \(images.count) 張")
+        if sources.count > 3 { showMessage("photo.on.rectangle", "正在讀 \(sources.count) 張圖…") }
+        Task { @MainActor [weak self] in
+            var ready: [(file: String, size: CGSize)] = []
+            for source in sources {
+                let made = await Task.detached(priority: .userInitiated) { () -> (file: String, size: CGSize)? in
+                    autoreleasepool {
+                        guard let image = source.load(), let file = Store.saveImage(image, pageID: pageID) else { return nil }
+                        return (file, image.size)
+                    }
+                }.value
+                if let made = made { ready.append(made) }
+            }
+            // 相機是蓋滿整個畫面的，完全收起來之前這個畫面暫時不在視窗上：等它回來（最多 3 秒）
+            for _ in 0 ..< 60 where self?.window == nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+            guard let self = self, self.window != nil, self.model.page(pageID) != nil else {
+                Store.tell("剛剛選的圖沒有放進去", "圖還沒讀完就離開了那一本，請回去再選一次。")
+                return
+            }
+            self.placePicked(ready, pageID: pageID, base: base, step: self.isBoard ? PaperRenderer.gridUnit * 12 : 36 / s,
+                             failed: sources.count - ready.count + unreadable)
+        }
     }
 
-    /// 長邊超過 maxSide 像素就等比例縮小（順便把照片的方向轉正）
-    static func downscaled(_ image: UIImage, maxSide: CGFloat) -> UIImage {
-        let w = image.size.width * image.scale
-        let h = image.size.height * image.scale
-        let longest = max(w, h)
-        guard longest > maxSide, longest > 0 else { return image }
-        let k = maxSide / longest
-        let size = CGSize(width: floor(w * k), height: floor(h * k))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            image.draw(in: CGRect(origin: CGPoint.zero, size: size))
+    private func placePicked(_ ready: [(file: String, size: CGSize)], pageID: UUID, base: CGPoint?, step: CGFloat, failed: Int) {
+        let columns = max(min(ready.count, 4), 1)
+        for (i, item) in ready.enumerated() {
+            var center = base
+            if let b = base {
+                // 白板：一張最大 10 × 10 格（v12.11.1），每張之間留 2 格
+                center = isBoard ? CGPoint(x: b.x + (CGFloat(i % columns) - CGFloat(columns - 1) / 2) * step, y: b.y + CGFloat(i / columns) * step)
+                                 : CGPoint(x: b.x + CGFloat(i) * step, y: b.y + CGFloat(i) * step)
+            }
+            placeImage(file: item.file, size: item.size, pageID: pageID, center: center)
+        }
+        if failed > 0 {
+            showMessage("exclamationmark.triangle", ready.isEmpty ? "讀不出來（不是圖片，或檔案壞了）" : "放了 \(ready.count) 張，有 \(failed) 張讀不出來")
+        } else if ready.count > 1 {
+            showMessage("photo.on.rectangle", "已匯入 \(ready.count) 張")
         }
     }
 
@@ -7462,6 +7497,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func pasteImage(_ image: UIImage, at viewPoint: CGPoint?, url: String? = nil) {
         var viewPoint = viewPoint
         if viewPoint == nil, isBoard { viewPoint = CGPoint(x: bounds.midX, y: bounds.midY) }   // 白板：沒指定位置就貼在畫面中間
+        guard let pv = pasteTarget(viewPoint), let file = Store.saveImage(image, pageID: pv.page.id) else { return }
+        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
+        let center = viewPoint.map { vp -> CGPoint in
+            let local = pv.convert(vp, from: self)
+            return CGPoint(x: local.x / s, y: local.y / s)
+        }
+        placeImage(file: file, size: image.size, pageID: pv.page.id, center: center, url: url)
+    }
+
+    /// 要貼在哪一頁：那個位置底下的頁，沒有就是目前這一頁
+    private func pasteTarget(_ viewPoint: CGPoint?) -> NotePageView? {
         var target: NotePageView?
         if let vp = viewPoint {
             target = pageViews.values.first(where: { $0.bounds.contains($0.convert(vp, from: self)) })
@@ -7473,17 +7519,21 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 target = pageViews[rv.pages[rv.currentIndex].id]
             }
         }
-        guard let pv = target else { return }
-        let id = pv.page.id
-        guard let file = Store.saveImage(image, pageID: id) else { return }
-        let pw = pv.page.spec.width
-        let ph = pv.page.spec.height
-        var w = max(image.size.width, 1)
-        var h = max(image.size.height, 1)
+        return target
+    }
+
+    /// 存好的圖放到頁面上並選取它。center：圖的中心（頁面座標）；沒給就放在這一頁的上方中間
+    private func placeImage(file: String, size: CGSize, pageID id: UUID, center: CGPoint?, url: String? = nil) {
+        let pv = pageViews[id]
+        guard let spec = pv?.page.spec ?? model.page(id)?.spec else { return }
+        let pw = spec.width
+        let ph = spec.height
+        var w = max(size.width, 1)
+        var h = max(size.height, 1)
         // 太大會縮到頁寬、頁高的八成。
         // 白板（v12.11.1，使用者要求）：貼上來差不多 6 × 10 格（橫的圖 10 × 6），之後自己再拉大小；本來就比較小的圖不放大。
         // 以前是最多 480 × 640 點，每張圖貼上來大小差很多
-        let flat = pv.page.spec.flat == true
+        let flat = spec.flat == true
         let unit = PaperRenderer.gridUnit
         let boardW: CGFloat = (w >= h ? 10 : 6) * unit
         let boardH: CGFloat = (w >= h ? 6 : 10) * unit
@@ -7497,26 +7547,28 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         box.height = h
         box.url = url
         if url != nil {                                        // 影片卡片：白板 8 格寬、筆記本 220 點寬
-            let cw: CGFloat = flat ? 8 * unit : 220 * pageScaleFactor(pv.page.spec)
+            let cw: CGFloat = flat ? 8 * unit : 220 * pageScaleFactor(spec)
             h = h * cw / w
             w = cw
             box.width = w
             box.height = h
         }
-        if let vp = viewPoint {
-            let s = pv.bounds.width / max(pw, 1)
-            let local = pv.convert(vp, from: self)
-            box.x = local.x / s - w / 2
-            box.y = local.y / s - h / 2
+        if let c = center {
+            box.x = c.x - w / 2
+            box.y = c.y - h / 2
         } else {
             box.x = (pw - w) / 2
-            box.y = 40 * pageScaleFactor(pv.page.spec)
+            box.y = 40 * pageScaleFactor(spec)
         }
         box.x = min(max(box.x, 0), max(pw - w, 0))
         box.y = min(max(box.y, 0), max(ph - h, 0))
         endTextSelection()
         dismissShapeEditor()
         let before = model.images(of: id)
+        guard let pv = pv else {                               // 那一頁已經捲走、拆掉了：只改資料（可以復原）
+            setImagesRecorded(before + [box], pageID: id)
+            return
+        }
         model.setImages(before + [box], pageID: id)
         pv.syncImages(model.images(of: id))
         imageSnapshot = (id, before)
@@ -8595,18 +8647,71 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
-    /// 自動測試（boardimage 場景）：一次貼三張圖（橫的、直的、很小的），回報每一張在白板上佔幾格
-    func selfTestImages() -> String {
+    /// 自動測試（boardimage 場景）：一次貼三張圖（橫的、直的、很小的），回報每一張在白板上佔幾格；
+    /// 再一次放 12 張 1200 萬像素的照片，量主執行緒停多久、存成什麼格式（v12.17.69）
+    func selfTestImages() async -> String {
         guard let pv = boardPV else { return "沒有白板" }
-        insertPickedImages([SelfTest.testImage(1600, 900, UIColor.systemTeal),
-                            SelfTest.testImage(900, 1600, UIColor.systemOrange),
-                            SelfTest.testImage(100, 60, UIColor.systemPink)])
+        let id = pv.page.id
+        func wait(_ count: Int) async -> Bool {
+            for _ in 0 ..< 300 where model.images(of: id).count < count { try? await Task.sleep(nanoseconds: 100_000_000) }
+            return model.images(of: id).count == count
+        }
+        insertPicked([.image(SelfTest.testImage(1600, 900, UIColor.systemTeal)),
+                      .image(SelfTest.testImage(900, 1600, UIColor.systemOrange)),
+                      .image(SelfTest.testImage(100, 60, UIColor.systemPink))])
+        var ok = await wait(3)
         let unit = PaperRenderer.gridUnit
         var lines: [String] = []
-        for box in model.images(of: pv.page.id) {
+        for box in model.images(of: id) {
             lines.append(String(format: "寬 %.1f 格 × 高 %.1f 格", Double(box.width / unit), Double(box.height / unit)))
         }
         lines.append("（應該是：橫的 10.0 × 5.6、直的 5.6 × 10.0、小的 5.0 × 3.0 不放大）")
+        // 照片（JPEG）、大張截圖（PNG、沒有透明）、有透明的 PNG
+        let made = await Task.detached { SelfTest.photoSamples() }.value
+        insertLocation = CGPoint(x: bounds.midX, y: bounds.midY)
+        _ = PerfLog.report(clear: true)
+        let t = CACurrentMediaTime()
+        insertPicked(Array(repeating: NotebookView.PickedSource.data(made.photo), count: 12) + [.data(made.shot), .data(made.clear)])
+        let call = (CACurrentMediaTime() - t) * 1000
+        ok = await wait(17) && ok
+        let all = CACurrentMediaTime() - t
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        let hitches = (PerfLog.report(clear: false)["hitches"] as? [[String: Any]] ?? []).compactMap { $0["ms"] as? Int }
+        Store.finishPendingSaves()
+        func info(_ box: ImageBox) -> String {
+            let url = Store.imagesDir(id).appendingPathComponent(box.file)
+            let bytes = (try? Data(contentsOf: url))?.count ?? 0
+            let size = Store.loadImage(box.file, pageID: id)?.size ?? .zero
+            return "\(url.pathExtension) \(Int(size.width))×\(Int(size.height)) \(bytes / 1024) KB"
+        }
+        let boxes = model.images(of: id)
+        lines.append(String(format: "一次放 14 張大圖：呼叫 %.1f ms、全部放好 %.1f 秒；主執行緒停超過 50 ms 的 %d 次，最久 %d ms",
+                            call, all, hitches.count, hitches.max() ?? 0))
+        if boxes.count == 17 {
+            lines.append("照片：\(info(boxes[3]))（應該是 jpg 2400×1800）")
+            lines.append("大張截圖：\(info(boxes[15]))（應該是 png 2400×1600）")
+            lines.append("有透明的：\(info(boxes[16]))（應該是 png）")
+            ok = ok && info(boxes[3]).hasPrefix("jpg 2400×1800") && info(boxes[15]).hasPrefix("png 2400×1600") && info(boxes[16]).hasPrefix("png")
+        } else {
+            lines.append("張數不對：\(boxes.count)（應該 17）")
+        }
+        endImageSelection()
+        history.undo()
+        let left = model.images(of: id).count
+        lines.append("按一次上一步：剩 \(left) 張（應該 3）")
+        history.redo()
+        ok = ok && left == 3 && model.images(of: id).count == 17
+        lines.append(ok ? "放圖：全部正確" : "放圖：有不對的")
+        // 以前的做法：主執行緒解開、縮小、編碼
+        let t2 = CACurrentMediaTime()
+        let old = UIImage(data: made.photo).map { image -> Data? in
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: CGSize(width: 2400, height: 1800), format: format).image { _ in
+                image.draw(in: CGRect(x: 0, y: 0, width: 2400, height: 1800))
+            }.pngData()
+        }
+        lines.append(String(format: "以前：一張照片在主執行緒 %.0f ms、存成 %d KB", (CACurrentMediaTime() - t2) * 1000, ((old ?? nil)?.count ?? 0) / 1024))
         return lines.joined(separator: "\n")
     }
 
@@ -11527,39 +11632,30 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         guard let first = metas.first, let pid = Store.loadNotebook(first.id).rows.first?.pages.first?.id else { return done("沒有筆記本") }
         model.openCard(first.id)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            guard let self = self else { return }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
             let made = SelfTest.modelsMade
             // 換跳去的地方 20 次＝外面那層重畫 20 次（跟拖視窗一樣會重跑視窗裡那本的 init）
-            func again(_ n: Int) {
-                guard n > 0 else {
-                    out.append("視窗重畫 20 次，整本多讀了 \(SelfTest.modelsMade - made) 次（應該 0；以前每次都讀）")
-                    _ = PerfLog.report(clear: true)
-                    let t = CACurrentMediaTime()
-                    UserDefaults.standard.removeObject(forKey: "cardCoverRevision." + (self.boardPV?.page.id.uuidString ?? ""))
-                    self.refreshCardCovers()
-                    let call = (CACurrentMediaTime() - t) * 1000
-                    let drawn = self.cardCoversDrawn
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
-                        guard let self = self else { return }
-                        let r = PerfLog.report(clear: false)
-                        let hitches = (r["hitches"] as? [[String: Any]] ?? []).compactMap { $0["ms"] as? Int }
-                        out.append(String(format: "重畫 %d 張封面：呼叫 %.1f ms、畫了 %d 張；這段時間主執行緒停超過 50 ms 的 %d 次，最久 %d ms",
-                                          metas.count, call, self.cardCoversDrawn - drawn, hitches.count, hitches.max() ?? 0))
-                        let before = self.cardCoversDrawn
-                        self.refreshCardCovers()               // 再開一次：沒改過的不用畫
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                            guard let self = self else { return }
-                            out.append("再打開一次白板：又畫了 \(self.cardCoversDrawn - before) 張（應該 0）")
-                            done(out.joined(separator: "\n"))
-                        }
-                    }
-                    return
-                }
+            for n in 0 ..< 20 {
                 self.model.openCard(first.id, jumpTo: (pid, CGRect(x: 60, y: 60 + CGFloat(n), width: 200, height: 80)))
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { again(n - 1) }
+                try? await Task.sleep(nanoseconds: 80_000_000)
             }
-            again(20)
+            out.append("視窗重畫 20 次，整本多讀了 \(SelfTest.modelsMade - made) 次（應該 0；以前每次都讀）")
+            _ = PerfLog.report(clear: true)
+            UserDefaults.standard.removeObject(forKey: "cardCoverRevision." + (self.boardPV?.page.id.uuidString ?? ""))
+            let drawn = self.cardCoversDrawn
+            let t = CACurrentMediaTime()
+            self.refreshCardCovers()
+            let call = (CACurrentMediaTime() - t) * 1000
+            try? await Task.sleep(nanoseconds: 9_000_000_000)
+            let hitches = (PerfLog.report(clear: false)["hitches"] as? [[String: Any]] ?? []).compactMap { $0["ms"] as? Int }
+            out.append(String(format: "重畫 %d 張封面：呼叫 %.1f ms、畫了 %d 張；這段時間主執行緒停超過 50 ms 的 %d 次，最久 %d ms",
+                              metas.count, call, self.cardCoversDrawn - drawn, hitches.count, hitches.max() ?? 0))
+            let before = self.cardCoversDrawn
+            self.refreshCardCovers()                           // 再開一次：沒改過的不用畫
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            out.append("再打開一次白板：又畫了 \(self.cardCoversDrawn - before) 張（應該 0）")
+            done(out.joined(separator: "\n"))
         }
     }
 
@@ -14635,13 +14731,15 @@ extension NotebookView: UIDropInteractionDelegate {
                     }
                 }
             } else if provider.canLoadObject(ofClass: UIImage.self) {
+                let png = provider.registeredTypeIdentifiers.contains { UTType($0)?.conforms(to: .png) == true }
                 provider.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
-                    let image = object as? UIImage
+                    // 縮小在這裡做（不是主執行緒；v12.17.69）
+                    let image = (object as? UIImage).map { ImageDisplay.downscaled($0, maxSide: 2400, lossless: png) }
                     DispatchQueue.main.async {
                         MainActor.assumeIsolated {
                             guard let self = self else { return }
                             if let image = image {
-                                self.pasteImage(Self.downscaled(image, maxSide: 2400), at: p)
+                                self.pasteImage(image, at: p)
                             } else {
                                 self.showMessage("exclamationmark.triangle", "這張圖讀不進來")
                             }

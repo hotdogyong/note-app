@@ -1443,8 +1443,37 @@ enum SelfTest {
         let images = scene == "boardimage"
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
             guard let view = view else { return }
-            show(images ? view.selfTestImages() : view.selfTestTiles())
+            if images {
+                Task { @MainActor in show(await view.selfTestImages()) }
+            } else {
+                show(view.selfTestTiles())
+            }
         }
+    }
+
+    /// 放圖的測試用：像照片的 JPEG（1200 萬像素、有細節）、大張截圖（PNG、沒有透明）、有透明的 PNG（v12.17.69）
+    nonisolated static func photoSamples() -> (photo: Data, shot: Data, clear: Data) {
+        func draw(_ w: CGFloat, _ h: CGFloat, opaque: Bool, noisy: Bool) -> UIImage {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = opaque
+            return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format).image { ctx in
+                if opaque {
+                    UIColor.white.setFill()
+                    ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                }
+                var seed: UInt64 = 7
+                for i in 0 ..< (noisy ? 6000 : 60) {
+                    seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                    let x = CGFloat(seed >> 40 & 0xFFFF) / 65535 * w, y = CGFloat(seed >> 20 & 0xFFFF) / 65535 * h
+                    UIColor(hue: CGFloat(i % 97) / 97, saturation: 0.6, brightness: 0.8, alpha: 1).setFill()
+                    ctx.fill(CGRect(x: x, y: y, width: w / 40, height: h / 60))
+                }
+            }
+        }
+        return (draw(4000, 3000, opaque: true, noisy: true).jpegData(compressionQuality: 0.92) ?? Data(),
+                draw(3000, 2000, opaque: true, noisy: false).pngData() ?? Data(),
+                draw(1200, 800, opaque: false, noisy: false).pngData() ?? Data())
     }
 
     /// 一張純色的測試圖，上面寫著尺寸

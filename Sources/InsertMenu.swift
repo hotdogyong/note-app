@@ -328,7 +328,7 @@ struct InsertPickers: ViewModifier {
             .fullScreenCover(isPresented: showing(InsertKind.camera)) {
                 CameraPicker { image in
                     model.insertRequest = nil
-                    if let image = image { model.documentView?.insertPickedImage(image) }
+                    if let image = image { model.documentView?.insertPicked([.image(image)]) }
                 }
                 .ignoresSafeArea()
             }
@@ -353,13 +353,12 @@ struct InsertPickers: ViewModifier {
 
     private func loadPhotos(_ items: [PhotosPickerItem]) {
         Task { @MainActor in
-            var images: [UIImage] = []
+            var sources: [NotebookView.PickedSource] = []
             for item in items {
-                let data = try? await item.loadTransferable(type: Data.self)
-                if let data = data, let image = UIImage(data: data) { images.append(image) }
+                if let data = try? await item.loadTransferable(type: Data.self) { sources.append(.data(data)) }
             }
             photoItems = []
-            model.documentView?.insertPickedImages(images)
+            model.documentView?.insertPicked(sources, unreadable: items.count - sources.count)
         }
     }
 
@@ -374,13 +373,7 @@ struct InsertPickers: ViewModifier {
             if !documents.isEmpty { importDocuments(documents) }
             if urls.isEmpty { return }
         }
-        var images: [UIImage] = []
-        for url in urls {
-            let accessing = url.startAccessingSecurityScopedResource()
-            if let data = try? Data(contentsOf: url), let image = UIImage(data: data) { images.append(image) }
-            if accessing { url.stopAccessingSecurityScopedResource() }
-        }
-        model.documentView?.insertPickedImages(images)
+        model.documentView?.insertPicked(urls.map { .file($0) })
     }
 
     /// 相簿選到的照片：讀成圖片後貼上
@@ -388,8 +381,8 @@ struct InsertPickers: ViewModifier {
         Task { @MainActor in
             let data = try? await item.loadTransferable(type: Data.self)
             photoItem = nil
-            if let data = data, let image = UIImage(data: data) {
-                model.documentView?.insertPickedImage(image)
+            if let data = data {
+                model.documentView?.insertPicked([.data(data)])
             } else {
                 model.documentView?.showMessage("exclamationmark.triangle", "這張照片讀不出來")
             }
@@ -406,15 +399,7 @@ struct InsertPickers: ViewModifier {
             importDocuments([url])
             return
         }
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer {
-            if accessing { url.stopAccessingSecurityScopedResource() }
-        }
-        if let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
-            model.documentView?.insertPickedImage(image)
-        } else {
-            model.documentView?.showMessage("exclamationmark.triangle", "這個檔案不是圖片，或讀不出來")
-        }
+        model.documentView?.insertPicked([.file(url)])
     }
 }
 

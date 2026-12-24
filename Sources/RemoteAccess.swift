@@ -404,7 +404,7 @@ enum RemoteAPI {
             case ("POST", 3) where parts[0] == "notebooks" && parts[2] == "batch":
                 return .json(try await batch(parts[1], body))
             case ("POST", 3) where parts[0] == "notebooks" && parts[2] == "images":
-                return .json(try addImage(parts[1], body))
+                return .json(try await addImage(parts[1], body))
             case ("POST", 3) where parts[0] == "notebooks" && parts[2] == "html":      // HTML 卡片（v12.17.66）
                 return .json(try await addHTML(parts[1], body))
             case ("GET", 2) where parts[0] == "html":

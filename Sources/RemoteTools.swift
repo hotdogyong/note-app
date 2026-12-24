@@ -262,14 +262,15 @@ extension RemoteAPI {
     // MARK: 圖片
 
     /// POST /notebooks/{id}/images：{page, data（base64 的 PNG／JPEG）, x, y, width, height, above}
-    static func addImage(_ key: String, _ body: [String: Any]) throws -> [String: Any] {
-        var t = try target(key)
+    static func addImage(_ key: String, _ body: [String: Any]) async throws -> [String: Any] {
         guard var b64 = body["data"] as? String else { throw RemoteError(400, "要有 data（base64 的圖）") }
         if let comma = b64.firstIndex(of: ","), b64.hasPrefix("data:") { b64 = String(b64[b64.index(after: comma)...]) }
-        guard let raw = Data(base64Encoded: b64, options: .ignoreUnknownCharacters), var image = UIImage(data: raw) else {
-            throw RemoteError(400, "看不懂這張圖（要 PNG 或 JPEG）")
-        }
-        image = downscaled(image, maxSide: 2400)                // 存檔空間有限：太大的先縮
+        // 解開、縮小（存檔空間有限，最長 2400 像素）在背景做，不卡住正在寫的畫面（v12.17.69）；做完才拿筆記本現在的內容
+        let text = b64
+        guard let image = await Task.detached(priority: .userInitiated, operation: { () -> UIImage? in
+            Data(base64Encoded: text, options: .ignoreUnknownCharacters).flatMap { ImageDisplay.importable($0, maxSide: 2400) }
+        }).value else { throw RemoteError(400, "看不懂這張圖（要 PNG 或 JPEG）") }
+        var t = try target(key)
         let loc = try page(body["page"], in: t)
         let page = t.data.rows[loc.row].pages[loc.index]
         let k = pageScaleFactor(page.spec)
@@ -346,18 +347,6 @@ extension RemoteAPI {
                message: old == nil ? "放了 1 張 HTML 卡片" : "換了 1 張 HTML 卡片")
         return ["page": loc.row + 1, "id": box.id.uuidString, "html": id, "title": HTMLCard.title(source),
                 "x": round1(box.x), "y": round1(box.y), "w": round1(box.width), "h": round1(box.height)]
-    }
-
-    static func downscaled(_ image: UIImage, maxSide: CGFloat) -> UIImage {
-        let side = max(image.size.width, image.size.height) * image.scale
-        guard side > maxSide else { return image }
-        let k = maxSide / side
-        let size = CGSize(width: image.size.width * image.scale * k, height: image.size.height * image.scale * k)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }
     }
 
     // MARK: 搜尋

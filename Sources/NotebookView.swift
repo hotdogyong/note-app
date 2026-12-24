@@ -4994,9 +4994,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func selfTestTall(bar: Bool) async -> [String] {
         func ok(_ b: Bool) -> String { b ? "對" : "不對" }
         var out: [String] = []
-        // 自己編的長內容（排好約 2300 點高）
+        // 自己編的長內容（排好約 2750 點高＝11000 像素：一定要超過 8192，才重現得出「只剩框」）
         var parts = ["# 測試用的長回覆", "先講結論：這一段是自動測試產生的。"]
-        for i in 1 ... 16 {
+        for i in 1 ... 22 {
             parts.append("**▍第 \(i) 小節**")
             parts.append("一般的說明文字，中間有 $a_{\(i)}^2+b^2=c^2$ 這種行內的式子。")
             parts.append("$$\\int_0^{\(i)}x^{\(i)}\\,dx=\\frac{\(i)^{\(i + 1)}}{\(i + 1)}\\tag{\(i)}$$")

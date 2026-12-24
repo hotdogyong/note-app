@@ -1692,8 +1692,8 @@ struct WidthFavorites: View {
                     .font(.callout)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(list.indices, id: \.self) { i in
-                            chip(list[i])
+                        ForEach(Array(list.enumerated()), id: \.offset) { item in     // 不用編號去拿：刪掉最後一個的那一刻不會超出範圍
+                            chip(item.element)
                         }
                         if !hasCurrent {
                             Button {

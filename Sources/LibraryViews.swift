@@ -1355,7 +1355,11 @@ struct DataLocationSheet: View {
 
     private func moveBackToApp() {
         library.objectWillChange.send()
-        _ = Store.copyAll(from: Store.dir, to: Store.appDir)
+        // v12.17.69：以前沒看有沒有複製成功，空間不夠也照樣換回來，看起來像筆記不見了
+        guard Store.copyAll(from: Store.dir, to: Store.appDir) else {
+            message = "有些檔案沒有複製成功（空間不夠？），資料位置沒有改變。"
+            return
+        }
         Store.useFolder(nil)
         library.reload()
         message = "已經改回 App 內部，資料也複製回來了。原本那個資料夾裡的檔案還在。"

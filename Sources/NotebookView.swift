@@ -13338,7 +13338,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 if partial {
                     let frac = CGRect(x: (inter.minX - frame.minX) / frame.width, y: (inter.minY - frame.minY) / frame.height,
                                       width: inter.width / frame.width, height: inter.height / frame.height)
-                    guard let piece = Self.cropImage(image, fraction: frac),
+                    guard let piece = Self.cropImage(image, fraction: frac, photo: box.file.hasSuffix(".jpg")),
                           let file = Store.saveImage(piece, pageID: newID) else { continue }
                     copy.file = file
                     copy.x = inter.minX
@@ -13365,13 +13365,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 剪出圖的一部分（fraction：0～1，照圖的方向；v12.17.51）
-    static func cropImage(_ image: UIImage, fraction f: CGRect) -> UIImage? {
+    static func cropImage(_ image: UIImage, fraction f: CGRect, photo: Bool = false) -> UIImage? {
         let size = image.size
         let out = CGSize(width: max(1, (f.width * size.width).rounded()), height: max(1, (f.height * size.height).rounded()))
         guard out.width >= 1, out.height >= 1 else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale
-        format.opaque = false
+        format.opaque = photo                                  // 照片（jpg）裁剪後還是照片（v12.17.69）
         return UIGraphicsImageRenderer(size: out, format: format).image { _ in
             image.draw(in: CGRect(x: -f.minX * size.width, y: -f.minY * size.height, width: size.width, height: size.height))
         }

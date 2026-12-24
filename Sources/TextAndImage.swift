@@ -378,7 +378,7 @@ final class ImageEditorView: UIView, EdgeDragging {
         let size = CGSize(width: max(image.size.width * r.width, 1), height: max(image.size.height * r.height, 1))
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale
-        format.opaque = false
+        format.opaque = box.file.hasSuffix(".jpg")             // 照片裁剪後還是照片：不要變成有透明的 PNG（大十倍；v12.17.69）
         let cropped = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             image.draw(at: CGPoint(x: -image.size.width * r.minX, y: -image.size.height * r.minY))
         }

@@ -1479,7 +1479,8 @@ enum Store {
         finishPendingSaves()
         let fm = FileManager.default
         var ok = true
-        let items = (try? fm.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)) ?? []
+        // 讀不到來源（資料夾不見了、沒有權限）：以前當成「沒有東西要複製」＝成功，換過去就變成空的（v12.17.69）
+        guard let items = try? fm.contentsOfDirectory(at: source, includingPropertiesForKeys: nil) else { return false }
         for item in items {
             let dest = target.appendingPathComponent(item.lastPathComponent)
             // v12.17.69：先複製到旁邊，好了才換掉舊的（以前先刪再複製，空間滿的話兩份都沒有）

@@ -1,0 +1,57 @@
+Processes: 605 total, 5 running, 107 stuck, 493 sleeping, 2071 threads 
+2026/12/24 20:34:47
+Load Avg: 206.08, 232.07, 152.06 
+CPU usage: 44.94% user, 53.37% sys, 1.68% idle 
+SharedLibs: 84M resident, 14M data, 16M linkedit.
+MemRegions: 55828 total, 183M resident, 42M private, 418M shared.
+PhysMem: 6603M used (4749M wired, 768M compressor), 554M unused.
+VM: 273T vsize, 57G framework vsize, 8847(0) swapins, 83304(0) swapouts.
+Networks: packets: 361134/494M in, 33164/6472K out.
+Disks: 661514/20G read, 221381/8216M written.
+
+PID    COMMAND          %CPU MEM  
+11504  SimRenderServer  0.0  4490M
+11542  SimMetalHost     0.0  183M 
+11544  SimMetalHost     0.0  158M 
+1053   Runner.Worker    0.0  86M  
+11600  SpringBoard      0.0  85M  
+1041   Runner.Listener  0.0  74M  
+166    WindowServer     0.0  58M  
+1396   diskimagesiod    0.0  48M  
+4604   Siri AI          0.0  48M  
+234    syspolicyd       0.0  31M  
+11801  NewsToday2       0.0  31M  
+123    mds              0.0  28M  
+429    Finder           0.0  26M  
+427    ControlCenter    0.0  26M  
+11675  WidgetRenderer_D 0.0  24M  
+277    softwareupdated  0.0  24M  
+11678  Spotlight        0.0  24M  
+11648  PosterBoard      0.0  23M  
+11605  backboardd       0.0  23M  
+1391   diskimagesiod    0.0  22M  
+11676  MercuryPosterExt 0.0  22M  
+1418   diskimagesiod    0.0  22M  
+4607   corespotlightd   0.0  22M  
+1404   diskimagesiod    0.0  22M  
+11691  CalendarWidgetEx 0.0  22M  
+1      launchd          0.0  21M  
+426    Dock             0.0  20M  
+11736  RemindersWidgetE 0.0  19M  
+11637  chronod          0.0  18M  
+1036   provjobd25585286 0.0  17M  
+163    loginwindow      0.0  17M  
+94     logd             0.0  17M  
+444    com.apple.dock.e 0.0  16M  
+11674  DockFolderViewSe 0.0  15M  
+1487   DeviceFS         0.0  15M  
+11638  InputUI          0.0  15M  
+377    chronod          0.0  15M  
+319    MenuBarAgent     0.0  15M  
+11639  callservicesd    0.0  15M  
+473    TextInputMenuAge 0.0  14M  
+11725  EmojiPosterExten 0.0  14M  
+1445   CoreDeviceServic 0.0  14M  
+5634   spindump         0.0  14M  
+366    callservicesd    0.0  14M  
+408    AccessibilityUIS 0.0  13M  

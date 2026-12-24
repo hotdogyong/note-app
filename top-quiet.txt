@@ -1,0 +1,57 @@
+Processes: 660 total, 129 running, 22 stuck, 509 sleeping, 2260 threads 
+2026/12/24 18:56:38
+Load Avg: 240.00, 240.55, 151.05 
+CPU usage: 43.40% user, 56.59% sys, 0.0% idle 
+SharedLibs: 72M resident, 19M data, 17M linkedit.
+MemRegions: 67333 total, 420M resident, 122M private, 663M shared.
+PhysMem: 6849M used (3059M wired, 980M compressor), 308M unused.
+VM: 298T vsize, 57G framework vsize, 10582(0) swapins, 70548(0) swapouts.
+Networks: packets: 339517/462M in, 31167/6391K out.
+Disks: 658272/19G read, 223096/8023M written.
+
+PID    COMMAND          %CPU MEM  
+9909   SimRenderServer  0.0  3252M
+9979   SimMetalHost     0.0  632M 
+1059   Runner.Worker    0.0  90M  
+10012  SpringBoard      0.0  87M  
+9981   SimMetalHost     0.0  80M  
+1057   Runner.Listener  0.0  80M  
+166    WindowServer     0.0  57M  
+1399   diskimagesiod    0.0  48M  
+4198   Siri AI          0.0  47M  
+223    syspolicyd       0.0  32M  
+10198  NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+399    Finder           0.0  27M  
+397    ControlCenter    0.0  26M  
+11326  PridePosterExten 0.0  25M  
+1418   diskimagesiod    0.0  24M  
+11469  PridePosterExten 0.0  24M  
+10114  Spotlight        0.0  24M  
+10073  PosterBoard      0.0  24M  
+11378  Unity2025Poster  0.0  23M  
+11463  Unity2025Poster  0.0  23M  
+10104  WidgetRenderer_D 0.0  23M  
+274    softwareupdated  0.0  23M  
+1393   diskimagesiod    0.0  22M  
+10110  MercuryPosterExt 0.0  22M  
+10145  CalendarWidgetEx 0.0  22M  
+1407   diskimagesiod    0.0  22M  
+10017  backboardd       0.0  22M  
+11358  GradientPosterEx 0.0  21M  
+1      launchd          0.0  21M  
+11362  EmojiPosterExten 0.0  21M  
+11336  EmojiPosterExten 0.0  21M  
+11323  GradientPosterEx 0.0  21M  
+11369  EmojiPosterExten 0.0  20M  
+396    Dock             0.0  20M  
+11333  GradientPosterEx 0.0  20M  
+11343  KaleidoscopePost 0.0  20M  
+11365  KaleidoscopePost 0.0  20M  
+11341  KaleidoscopePost 0.0  20M  
+11626  MercuryPosterExt 0.0  20M  
+11389  ExtragalacticPos 0.0  19M  
+11628  MercuryPosterExt 0.0  19M  
+10210  RemindersWidgetE 0.0  19M  
+11472  ExtragalacticPos 0.0  19M  
+10065  chronod          0.0  18M  

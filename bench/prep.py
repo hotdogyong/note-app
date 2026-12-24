@@ -32,7 +32,7 @@ for k, (text, terms) in enumerate(l.rstrip('\n').split('|') for l in open('bench
     wav(f'bench/ph/ph{k:02d}.flac', f'{out}/ph{k:02d}.wav')
     items.append(dict(id=f'ph{k:02d}', set='ph', ref=text, terms=terms.split('、')))
 # 新考題（v12.17.70）：tune＝調設定用、math＝口述數學式、final＝最後才用來驗收（平常不跑）
-for s in ('tune', 'math', 'final'):
+for s in ('tune', 'math', 'final', 'trap'):
     for k, l in enumerate(l for l in open(f'bench/{s}.txt') if l.strip()):
         text, terms = l.rstrip('\n').split('|')
         wav(f'bench/say/{s}{k:02d}.flac', f'{out}/{s}{k:02d}.wav')

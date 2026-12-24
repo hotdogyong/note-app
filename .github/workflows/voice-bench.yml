@@ -29,9 +29,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { tag: L, k: 0, n: 2, sets: 'ph,tune,final', cpu: '1', noisy: '' }
-          - { tag: L, k: 1, n: 2, sets: 'ph,tune,final', cpu: '1', noisy: '' }
-          - { tag: S, k: 0, n: 1, sets: 'ph,tune,final', cpu: '1', noisy: '' }
+          - { tag: L, k: 0, n: 2, sets: 'ph,tune,final,trap', cpu: '1', noisy: '' }
+          - { tag: L, k: 1, n: 2, sets: 'ph,tune,final,trap', cpu: '1', noisy: '' }
+          - { tag: S, k: 0, n: 1, sets: 'ph,tune,final,trap', cpu: '1', noisy: '' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

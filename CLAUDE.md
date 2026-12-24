@@ -65,8 +65,9 @@
 
 ### 4.4 模擬器截圖（自動測試）
 
-- 場景清單：`ci/scenes.txt`，一行一個。**第一個是暖機，截圖常常不準，放 `board` 當第一個。** 每個場景跑 20 秒。
-- **分批同時跑**（不用推 main）：`gh workflow run sim.yml --ref wip/12.x.y -f batch=a -f scenes="board inkheavy"`，每批一台機器；結果在 `ci-shots-<批>`，邊跑邊傳的在 `ci-live-<批>`。批次名稱只能用小寫英文、數字。一批大約 10～12 個場景。
+- 場景清單：`ci/scenes.txt`，一行一個。**第一個是暖機，截圖常常不準，放 `board` 當第一個。** App 的主執行緒真的跑了 16 秒會印「畫面好了」才截圖；有結果文字的場景（清單在 sim.yml）等到 `[場景結果]`。新加會印結果的場景要把名字加進 sim.yml 那個清單。
+- **分批同時跑**（不用推 main）：`gh workflow run sim.yml --ref wip/12.x.y -f batch=a -f scenes="board inkheavy"`，每批一台機器；結果在 `ci-shots-<批>`，邊跑邊傳的在 `ci-live-<批>`。批次名稱只能用小寫英文、數字；`-f device="iPad (A16)"` 可以選哪一種 iPad。一批放 5～6 個場景，最多 5 台同時跑。
+- **雲端機器很慢的原因**（2026-12-24 查到）：只有 7 GB 記憶體，模擬器剛開機時一堆系統服務把它塞滿，負載 300～500、整台停住好幾分鐘。sim.yml 先開一次模擬器、用 `launchctl disable` 登記 149 個用不到的服務（`ci/quiet.py` 列的），關機再開：正在跑的從 130 幾個變 48 個（`simctl boot --disabledJob`、開機前自己寫設定檔都沒有用）。看 `progress.txt`、`services.txt`、`top-quiet.txt`。`crash-AppIntentsLiveEntityService-*`、`crash-intelligencetasksd-*` 是模擬器系統服務的，不是我們的 App。
 - 場景的文字結果看 `<場景>.launch.txt`（`SelfTest.show` 會把整段印出來），不用從截圖認字；有 `crash-*.txt` 就是閃退了。
 - 截圖在 `ci-shots` 分支：`git fetch origin ci-shots`，再用 `git show origin/ci-shots:<場景>.jpg > /tmp/<場景>.jpg` 拿出來看（要看圖就讀那個檔）。`status.txt` 寫是哪個 commit 的。
 - 場景的程式在 `Sources/SelfTest.swift`：`run()` 依場景名稱建好筆記本或白板，`notebookOpened(view)` 打開後做事；`SelfTest.show(text)` 會在畫面上顯示一段結果文字（截圖看得到）。`SelfTest.sceneDone` 防止浮動視窗裡的筆記本又觸發一次。
@@ -142,18 +143,25 @@
 - 排好的圖（數學式、Markdown）不可以每個方塊都整張留著：白板 800 多個方塊會吃 4 GB 閃退（v12.17.66）。只要大小就用 `MathRenderer.size`，要圖用 `load(level:)`，離畫面遠的放掉。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
-## 7. 目前狀態（2026-12-22）
+## 7. 目前狀態（2026-12-24）
 
-- **v12.17.69 做到一半（2026-12-24，還沒編譯、還沒 commit，版本號還是 12.17.68；改動都在工作區）**。使用者要：筆跡多、圖多時的效能；整個 App 檢查有沒有要修的；白板最多放大 300%。
-  - 程式已改（只過了本機語法檢查，型別錯誤要靠 CI）：300%（`maxZoom`）；一次改很多筆（`StrokeBatch.swift`）；PDF 頁有螢光筆才分兩層；存檔、圖片、每日歷史版本丟背景；讀不出來的檔案改名留著、不蓋掉；搬資料夾、搬頁、複製失敗就整個不改並提示；頁面分幾格建（`updateLoadedPages`、`buildNextPage`、`Store.preloadDrawing`）；旁頁拖到別列時頁面視圖跟著搬（`rebuild`）。
-  - 還沒做：選很多筆時的選取框輪廓（`SelectionEditorView.outline`）、便利貼匯出時每個都重讀整頁筆跡（`stickyExpanded`）、首頁存檔失敗的提示和 `willTerminate` 存檔（ContentView）、`Store.settingsPrefixes` 補較新的設定、其他檔案還沒檢查（LibraryViews、TextAndImage、PenBox、Remote*、GoogleDrive、Video、Voice*、Drafts 等）、自動測試場景、編譯和截圖、安裝檔。
+- **v12.17.69 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.69.ipa`**（使用者：筆跡多、圖多時的效能；整個 App 檢查有沒有要修的；白板最多放大到 300%）：
+  - 白板最多 300%（`NotebookView.maxZoom`）。
+  - 筆跡多：一次改很多筆（刪、移、換色、複製、搬區塊、套索）整頁筆跡只讀一次、只寫一次（`StrokeBatch.swift`）；選很多筆的外框改成畫格子再描邊（`SelectionOutline.swift`）；PDF 頁有螢光筆才分兩層（`NotePageView.hasInkOverlay`）；寫每一筆時的圖形校正、分數線延長不再重讀整頁。
+  - 圖多：照片匯入在背景讀、縮小，沒有透明的存 JPEG（以前一律 PNG，檔案大十倍）；系統做不出縮圖時自己縮（`ImageDisplay.decode`）；卡片封面在背景畫、沒改過的不重畫（`cardCoverRevision`）；拖浮動視窗時不再一直重讀整本。
+  - 翻頁：看得到的頁先建，附近的分幾格建（`updateLoadedPages`、`buildNextPage`、`Store.preloadDrawing`）；PDF 背景畫可以取消。
+  - 存檔安全：讀不出來的檔案改名留在旁邊（`讀不出來-時間-原檔名`），不會被當成空白、接著被蓋掉；首頁清單多一份 `library-備份.json`；離開前景時跟系統要時間寫完；搬頁、搬資料夾、複製、最近刪除只要有一步存不進去就整個不改並跳提示；背景做完的事不會寫回已經關掉的筆記本（`stillOpen()`）。
+  - 其他修掉的：分冊存檔會弄掉大綱層級、圖釘；Claude 加方塊時蓋掉使用者那幾秒的修改；手勢被系統打斷（跳通知、手掌）卡在半路；語音準備中按完成又打開麥克風；內建模板每次打開編號都變（設成預設會失效）；主頁位置不對的列搬頁時整列不見；旁頁拖到別列時整頁重建；好幾張圖一起拖進白板會疊到；隨手記全開時最上面露白條。
+  - 量到的（雲端模擬器，前 → 後）：8000 筆的白板圈 194 筆，從畫布拿掉 6.5 秒 → 39 ms、移動每格最慢 0.2 ms、上一步 57 ms、複製 58 ms、刪除 41 ms、搬區塊（258 筆）36 ms；120 頁快速翻頁超過 50 ms 的格數 11 → 5；PDF 頁主執行緒 24.6 → 0.4 ms；165 張截圖的白板逛一圈 1305 MB → 136 MB（縮回 30% 92 MB）；一次放 14 張大照片 2.9 秒、主執行緒最久停 196 ms，一張 3973 KB → 1185 KB；首頁封面主執行緒 370 → 16 ms。
+  - 實機要測：iEM、微積分、griffiths 打開多久（讀 `/perf` 跟 v12.17.65、66 的數字比）；筆跡很多的白板選取、拖、上一步；很快地翻頁；放到 300% 字和圖清不清楚；PDF 頁用螢光筆畫過黑色手寫會不會蓋住；一次放很多張照片、好幾張一起拖進白板；隨手記全開；拖筆盒；語音輸入按完成；把內建模板設成預設後重開 App 還在不在。
+  - 還知道、這版沒改：`ImageTextCache`、`ImageGlyphCache` 沒有上限（都很小）；`restoreSnapshot` 遇到分區儲存的頁中途失敗不是整個還原；在筆記本裡切換筆盒會清掉那一本自己的筆（v12.3 的設計）。
 - **v12.17.68 已編譯、安裝檔在 `../安裝檔/NoteApp-v12.17.68.ipa`；App 顯示名稱改成 Notee**（bundle id、資料位置、備份檔名、連線名稱都沒改）：
   - 拖 HTML 進白板（v12.17.67 起）：內容、檔案、附帶的純文字都讀回來再判斷（`receiveDroppedWeb`、`placeDroppedWeb`）。使用者 iPad 上「讀不進來」的原因仍是推測（Mac 拖檔案多附檔名的純文字 → 走文件匯入、不收 .html）；再失敗讀 `/perf` 的 `drops`（最近 10 次的型別、大小、錯誤）。
   - 白板貼上整則夾著 ```html／svg 的回覆 → `HTMLCard.split` 拆成 Markdown 方塊＋HTML 卡片往下排（`pasteMixed`，一步復原）。使用者沒有明確要這個，是我先加的。
   - HTML 排版逾時會重試（`HTMLCardRenderer.snapshot` → `attempt`，10／12／8 秒，第三次 `offlinePage` 擋掉外面的函式庫）；以前第一次網頁啟動太慢就放棄，卡片不出現或整段變原始碼。貼整則回覆等數學式排好最多 25 秒（以前 8 秒，卡片會疊到上面的框）。
   - 場景 textpaste、htmldrop、pastemix（第三次不等函式庫，少了靠函式庫的數學式）、htmlcard、home、pastehtml、dropfile 全部通過、截圖看過。實機還沒測：從 Mac 拖 .html、貼整則回覆。
   - 模擬器：機器剛開機負載 500 多、常整台停住（不是 App；`SelfTest.startHeartbeat` 的心跳可以分辨）。sim.yml 會等負載降下來，邊跑邊把紀錄推到 `ci-live` 分支（progress.txt、*.launch.txt、截圖、當機報告），沒跑完也看得到。
-- **雛形分支（沒有合併到 main，使用者要才合）**：`proto/mac-app`（Mac Catalyst，macOS 14 以上、Intel 可，release `proto-mac`，說明 `docs/mac-app.md`、同步的選項 `docs/mac-sync.md`）、`proto/cards`（概念卡，一張卡一篇 md）、`proto/desktop-web`（瀏覽器版，停了）。
+- **雛形分支（沒有合併到 main，使用者要才合）**：`proto/notion`（從 Notion 匯入到白板，做到一半，見「還沒做」）、`proto/mac-app`（Mac Catalyst，macOS 14 以上、Intel 可，release `proto-mac`，說明 `docs/mac-app.md`、同步的選項 `docs/mac-sync.md`）、`proto/cards`（概念卡，一張卡一篇 md）、`proto/desktop-web`（瀏覽器版，停了）。
 - **v12.17.66 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.66.ipa`**（使用者：白板可以貼上 Claude 對話回覆的 HTML；不影響功能的效能都優化一遍；12/22 13:26 開 iEM 閃退的 .ips）：
   - 閃退原因：每個數學式／Markdown 方塊都整張留著 4 倍大的圖，Image IO 4.4 GB。現在 `MathRenderer` 只記大小（`數學式快取/大小.json`），圖在背景照螢幕需要的清楚度讀（`load(level:)`，一次 3 張），離畫面遠的放掉（`TextBoxView.releaseMathImage`、`NotePageView.refreshStaleTexts`）；PNG 壓縮、寫檔、清快取改背景；記憶體警告時清快取（`MemoryTrim.warned`）。
   - 打開白板只排附近的方塊（`distant`、`laidDistant`），UITextView、8 個控制點用到才建；縮放中從外面進來的方塊補內容（`fillTextsWhilePinching`）。數學式排版失敗、逾時會自己重試（31 秒後，最多 3 次）。
@@ -393,6 +401,7 @@
 - 等 CI 的注意事項：`gh run list`／`gh run watch` 的狀態不可靠（會比工作本身先顯示 completed）。一律以 `ci-results`、`ci-shots` 的 `status.txt` 的 commit 等於這次 commit 為準。sim 的 concurrency 會取消前一次，所以上一版截圖沒出來前不要推。
 - 實機要測（v12.16.4）：白板縮放、點兩下新增恢復；手掌碰到不跳圓盤；大綱長按拖曳順不順、會不會跟往左右滑打架；右上角選框。（v12.16.3 的：白板上那兩段數學式重開後排不排得出來、大綱往左／往右滑。）（v12.16.2 的：語音點兩下＋麥克風打進方塊、詞庫、手掌防誤觸會不會擋到正常操作、圖片拖到旁頁、文字方塊收進頁邊、拉角不跳圓盤。）（v12.16.1 的：抽屜跟手拉出、左邊那條往右收回順不順；兩邊交替寫字會不會搶筆；「−」好不好點；旗子；白板的旗子；首頁右緣滑出日誌。）v12.16.0 已測過：恢復 App 可以、跳回記號好用、抽屜標題列沒問題。
 - 還沒做／待確認：
+  - **從 Notion 匯入到白板：在分支 `proto/notion` 做**（資料夾 `.claude/worktrees/notion`）（使用者 2026-12-24：規劃「照這樣做」、「先做分支版」）。自己的 bundle id、自己的安裝檔 `../安裝檔/Notee-Notion雛形-N.ipa`；**使用者開口才合併到 main**。規格、Notion 官方限制、怎麼設定、合併時要略過哪些 commit，寫在那個分支的 `docs/notion-import.md`。金鑰只存 iPad 鑰匙圈，不寫進 repo。先不做：自動雙向同步、送回 Notion、Obsidian。
   - 隨手記之後可能要：看別本的隨手記、紙張樣式選擇、抽屜預設寬度。
   - 日誌右上角的鈴鐺（提醒）沒做。
   - 浮動視窗開著時卡片顯示「正以浮窗模式打開」、心智圖交叉線、Markdown 鍵盤編輯。

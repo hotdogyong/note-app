@@ -56,7 +56,6 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Build for simulator
-        if: ${{ inputs.scenes != '@probe' }}
         run: |
           set +e
           xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Debug -sdk iphonesimulator \
@@ -99,7 +98,6 @@ jobs:
           sudo mdutil -a -i off >/dev/null 2>&1
           killall -9 XCBBuildService SWBBuildService SourceKitService ibtoold actool swift-frontend swift-driver >/dev/null 2>&1
           killall -9 "Siri AI" sirittsd siriinferenced assistantd homed WeatherWidget mediaanalysisd photoanalysisd corespotlightd suggestd >/dev/null 2>&1
-          [ "$SCENES" = "@probe" ] && { bash ci/probe.sh "$U" shots/probe.txt; kill $LIVE; exit 0; }
           python3 ci/quiet.py "$U" > shots/quiet-list.txt 2> shots/quiet.txt
           stamp "先開一次，登記 $(wc -l < shots/quiet-list.txt | tr -d ' ') 個不要開的服務"
           lim 240 xcrun simctl boot "$U"

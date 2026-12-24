@@ -6,7 +6,7 @@ final = len(sys.argv) > 9
 allitems = [i for i in json.load(open(f'{d}/items.json')) if (i['set'] == 'final') == final]
 items = allitems[k::n]
 app = [l.strip() for l in open('bench/terms.txt') if l.strip()] + [l.strip() for l in open('bench/english.txt') if l.strip()]
-try: picked = json.load(open('bench/picked.json'))          # App 自己挑的詞（Swift 算好的）
+try: picked = json.load(open(f'bench/picked-{tag}.json'))          # App 自己挑的詞（Swift 算好的）
 except Exception: picked = {}
 def vocab(i, size, relevant):
     r = random.Random(i['id']); rel = list(i['terms']) if relevant else []
@@ -31,6 +31,7 @@ with transcribe_cpp.Model(hf_hub_download(repo, fn)) as m:
                 if 'p' in base: kw['vocabulary'] = picked.get(i['id'], [])
                 if 'c' in base: kw['prompt'] = '以下是物理系學生的筆記聽寫，中文夾英文術語。'
                 if 'v' in base and not i['terms']: continue
+                if 'p' in base and not picked.get(i['id']): continue
                 t = time.time(); r = s.run(x, **kw); T.setdefault(c, []).append(time.time() - t)
                 res.setdefault(f'{tag}.{c}', {})[i['id']] = r.text
 for a, b in T.items(): print(tag, a, '平均', round(sum(b) / len(b), 2), '秒，', len(b), '句')

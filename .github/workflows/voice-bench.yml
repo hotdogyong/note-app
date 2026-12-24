@@ -22,14 +22,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 0, n: 8, conds: 'c,cv,zcv,cvn,cn' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 1, n: 8, conds: 'c,cv,zcv,cvn,cn' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 2, n: 8, conds: 'c,cv,zcv,cvn,cn' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 3, n: 8, conds: 'c,cv,zcv,cvn,cn' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 4, n: 8, conds: 'c,cv,zcv,cvn,cn' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 5, n: 8, conds: 'c,cv,zcv,cvn,cn' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 6, n: 8, conds: 'c,cv,zcv,cvn,cn' }
-          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 7, n: 8, conds: 'c,cv,zcv,cvn,cn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 0, n: 2, conds: 'p' }
+          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 1, n: 2, conds: 'p' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 0, n: 4, conds: 'p' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 1, n: 4, conds: 'p' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 2, n: 4, conds: 'p' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 3, n: 4, conds: 'p' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

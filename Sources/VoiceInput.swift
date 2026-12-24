@@ -835,25 +835,27 @@ enum VoiceWords {
         }
     }
 
-    /// 給辨識器的提示：內建的物理詞＋詞庫裡的詞＋改正後的詞
+    /// 給辨識器的提示：內建的物理詞＋詞庫裡的詞＋改正後的詞＋從筆記自動學到的（VoiceLearn）
     static var hints: [String] {
+        var seen = Set<String>()
+        return (own + (UserDefaults.standard.stringArray(forKey: "voiceAutoTerms") ?? [])).filter { seen.insert($0).inserted }
+    }
+
+    /// 內建的英文術語、使用者詞庫裡的詞、改正後的詞
+    private static var own: [String] {
         var list = VoiceInput.terms
         for line in lines() where !["→", "->", "＝", "="].contains(where: { line.contains($0) }) {
             list.append(contentsOf: line.components(separatedBy: CharacterSet(charactersIn: "、,，")).map {
                 $0.trimmingCharacters(in: .whitespaces)
             }.filter { !$0.isEmpty })
         }
-        list.append(contentsOf: fixes.map { $0.1 }.filter { !$0.isEmpty })
-        list.append(contentsOf: UserDefaults.standard.stringArray(forKey: "voiceAutoTerms") ?? [])   // 從筆記自動學到的（VoiceLearn）
-        var seen = Set<String>()
-        return list.filter { seen.insert($0).inserted }
+        return list + fixes.map { $0.1 }.filter { !$0.isEmpty }
     }
 
     /// 新模型（v12.17.70）拿來改同音字、挑詞的：使用者的詞庫、從筆記學到的（像句子、像標題的不要）、內建常用詞
     static var modelWords: [String] {
         let auto = UserDefaults.standard.stringArray(forKey: "voiceAutoTerms") ?? []
-        let skip = Set(auto.filter { !isTerm($0) })
-        return hints.filter { !skip.contains($0) } + VoiceGlossary.words
+        return own + auto.filter(isTerm) + VoiceGlossary.words
     }
 
     private static let notTerms = ["的", "是", "了", "嗎", "什麼", "如何", "怎麼", "為何", "整理", "重點", "練習", "題目", "例題", "解法", "筆記",

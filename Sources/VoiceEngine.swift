@@ -55,6 +55,7 @@ final class VoiceSplitter: @unchecked Sendable {
     private var start = 0
     private var voiced = 0, silent = 0, onset = 0
     private var probs: [Float] = []
+    private var peak: Float = 0
 
     init(modelPath: String, pause seconds: Double = 0.75) throws {
         vad = try Model(path: modelPath, options: ModelOptions(backend: .cpu)).vadSession(threads: 1)
@@ -64,7 +65,10 @@ final class VoiceSplitter: @unchecked Sendable {
     func feed(_ pcm: [Float]) throws -> [VoiceClip] {
         guard !pcm.isEmpty else { return [] }
         buffer.append(contentsOf: pcm)
-        return try vad.streamFeed(pcm).probs.compactMap { step($0) }
+        // 離得遠、講得小聲：放大再給它判斷（量到音量是平常的 2% 時，不放大會漏掉一半）。只有判斷用放大的，模型聽原本的
+        peak = max(pcm.reduce(0) { max($0, abs($1)) }, peak * pow(0.5, Float(pcm.count) / 48000))      // 每 3 秒減半
+        let gain = min(max(0.3 / max(peak, 0.0001), 1), 20)
+        return try vad.streamFeed(gain > 1.01 ? pcm.map { $0 * gain } : pcm).probs.compactMap { step($0) }
     }
 
     /// 不再有聲音了：講到一半的也算一句

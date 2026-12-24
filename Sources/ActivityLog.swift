@@ -83,10 +83,7 @@ enum ActivityLog {
     private static func load() {
         guard !loaded else { return }
         loaded = true
-        if let data = try? Data(contentsOf: url),
-           let saved = try? JSONDecoder().decode(Days.self, from: data) {
-            days = saved
-        }
+        if let saved = Store.decodeKeeping(Days.self, url) { days = saved }   // 讀不出來的檔會留著，不會被蓋掉（v12.17.69）
     }
 
     /// 改了之後 3 秒才寫檔（連續寫字時不會一直存）
@@ -103,9 +100,6 @@ enum ActivityLog {
     static func saveNow() {
         guard loaded, dirty else { return }
         dirty = false
-        Store.ensureDir(Store.systemDir)
-        if let data = try? JSONEncoder().encode(days) {
-            try? data.write(to: url, options: .atomic)
-        }
+        Store.encodeLater(days, to: url)                        // v12.17.69：編碼、寫檔在背景；寫不進去會警告、再試
     }
 }

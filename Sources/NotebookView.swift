@@ -58,6 +58,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private(set) var zoom: CGFloat = 1
     private var focusRow = 0
     private var sharedInPageX: CGFloat = 0     // 放大時，各列主頁共用的水平位置
+    private var rowSpans: [(top: CGFloat, bottom: CGFloat)] = []   // 每一列的上下緣（v12.17.69：幾百頁的書捲動時不用一列一列找）
     private var lastWidth: CGFloat = 0
     private var pendingTopAdd = false
     private var pendingBottomAdd = false
@@ -1009,9 +1010,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return s100 / max(baseScale, 0.0001)
     }
 
-    /// 白板：5%～200%（以白板的 100% 為準；使用者說放到 200% 就夠了）；筆記本：35%～400%
+    /// 白板：5%～300%（以白板的 100% 為準；v12.17.69 使用者：200% 太少，要到 300%）；筆記本：35%～400%
     var minZoom: CGFloat { isBoard ? boardZoom100 * 0.05 : 0.35 }
-    var maxZoom: CGFloat { isBoard ? boardZoom100 * 2 : 4 }
+    var maxZoom: CGFloat { isBoard ? boardZoom100 * 3 : 4 }
 
     /// 白板現在的百分比（之後左下角要顯示）
     var boardPercent: CGFloat { (boardPinching ? pinchLastZoom : zoom) / max(boardZoom100, 0.0001) }
@@ -1177,8 +1178,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pencilInteraction.delegate = self
         addInteraction(pencilInteraction)
 
-        NotificationCenter.default.addObserver(self, selector: #selector(flushAll),
+        NotificationCenter.default.addObserver(self, selector: #selector(leavingForeground),
                                                name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(drawingRecovered(_:)),
+                                               name: Store.drawingRecovered, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(memoryTrimmed), name: MemoryTrim.trimmed, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardFrameChanged(_:)),
                                                name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
@@ -1262,14 +1265,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         reveal(pageID: pageID, pageRect: Self.changedRect(current, drawing))   // 跳回改動的地方
         if reselect {
-            // 回來的那幾筆重新選起來
-            let old = Set(current.strokes.map { Self.rectKey($0.renderBounds) })
-            let back = drawing.strokes.indices.filter { !old.contains(Self.rectKey(drawing.strokes[$0].renderBounds)) }
-            guard !back.isEmpty else { return }
-            let single = back.count == 1 && isHighlighter(drawing.strokes[back[0]])
+            // 回來的那幾筆重新選起來。v12.17.69：以前迴圈裡每一筆都把整頁的筆跡重新轉一次（筆數的平方），
+            // 幾千筆的白板搬完東西按上一步要等好幾秒
+            let old = Set(current.strokes.map { StrokeRectKey($0) })
+            let now = drawing.strokes
+            let back = now.indices.filter { !old.contains(StrokeRectKey(now[$0])) }
+            guard let last = back.last else { return }
+            let single = back.count == 1 && isHighlighter(now[back[0]])
             let select: () -> Bool = { [weak self] in
                 guard let self = self, let pv = self.pageViews[pageID],
-                      back.allSatisfy({ pv.canvas.drawing.strokes.indices.contains($0) }) else { return false }
+                      pv.canvas.drawing.strokes.count > last else { return false }
                 self.showSelection(on: pv, indices: back, allowLine: single)
                 return true
             }
@@ -1281,16 +1286,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 兩個狀態之間有變動的筆跡範圍（頁面座標）
     private static func changedRect(_ a: PKDrawing, _ b: PKDrawing) -> CGRect {
-        // v12.17.45：以前兩邊逐一比（幾千筆就是幾百萬次比較），改成查表
-        let ka = Set(a.strokes.map { rectKey($0.renderBounds) })
-        let kb = Set(b.strokes.map { rectKey($0.renderBounds) })
+        // v12.17.45：以前兩邊逐一比（幾千筆就是幾百萬次比較），改成查表；v12.17.69：兩邊的筆跡各拿一次
+        let ra = a.strokes.map { $0.renderBounds }
+        let rb = b.strokes.map { $0.renderBounds }
+        let ka = Set(ra.map { StrokeRectKey($0) })
+        let kb = Set(rb.map { StrokeRectKey($0) })
         var u = CGRect.null
-        for s in a.strokes where !kb.contains(rectKey(s.renderBounds)) { u = u.union(s.renderBounds) }
-        for s in b.strokes where !ka.contains(rectKey(s.renderBounds)) { u = u.union(s.renderBounds) }
+        for r in ra where !kb.contains(StrokeRectKey(r)) { u = u.union(r) }
+        for r in rb where !ka.contains(StrokeRectKey(r)) { u = u.union(r) }
         return u
     }
-
-    private static func rectKey(_ r: CGRect) -> [CGFloat] { [r.minX, r.minY, r.width, r.height] }
 
     static let surfaceTapped = Notification.Name("NotebookViewSurfaceTapped")
 
@@ -1436,7 +1441,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil { refocus() }
+        if window != nil {
+            refocus()
+            if !waitingPages.isEmpty { startPageBuilder() }
+        }
         // 筆記本關掉：放在最上層的影片視窗也一起關（v12.17.22）
         if window == nil, let panel = videoPanel, panel.superview !== self { panel.close() }
         if window == nil { htmlPanel?.close() }
@@ -1840,19 +1848,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let movedStrokes = strokes.map {
             PKStroke(ink: $0.ink, path: $0.path, transform: $0.transform.concatenating(t), mask: $0.mask)
         }
-        var srcDrawing = editor.fullDrawing ?? src.canvas.drawing
+        let srcDrawing = (editor.fullDrawing ?? src.canvas.drawing).removingStrokes(editor.indices)
         editor.endMovePreview(restore: false)
-        for i in editor.indices.sorted(by: >) where srcDrawing.strokes.indices.contains(i) {
-            srcDrawing.strokes.remove(at: i)
-        }
-        var dstDrawing = dst.canvas.drawing
         var newIndices: [Int] = []
         let markers = movedStrokes.filter { isHighlighter($0) }
         let others = movedStrokes.filter { !isHighlighter($0) }
-        dstDrawing.strokes.insert(contentsOf: markers, at: 0)                  // 螢光筆放最下面
+        let inkBelow = markers + dst.canvas.drawing.strokes                    // 螢光筆放最下面
         newIndices.append(contentsOf: 0..<markers.count)
-        let start = dstDrawing.strokes.count
-        dstDrawing.strokes.append(contentsOf: others)
+        let start = inkBelow.count
+        let dstDrawing = dst.canvas.drawing.withStrokes(inkBelow + others)
         newIndices.append(contentsOf: start..<(start + others.count))
         // 圖片：換算成目標頁的座標（位置、大小都照比例），從來源頁拿掉、加到目標頁
         let movedImages = pickedImages.map { (box: ImageBox) -> ImageBox in
@@ -2791,14 +2795,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private func trimUnderDrawer(_ pv: NotePageView, countBefore: Int) -> Bool {
         guard Drafts.parentDoc === self, let edge = Drafts.edgeX, window != nil else { return false }
         var drawing = pv.canvas.drawing
-        guard drawing.strokes.count > countBefore else { return false }
+        let all = drawing.strokes
+        guard all.count > countBefore else { return false }
         let canvas = pv.canvas
         let z = max(canvas.zoomScale, 0.0001)
         // 交界（螢幕座標）換成頁面座標的 x
         let edgeX = canvas.convert(CGPoint(x: edge, y: 0), from: nil).x / z
         var changed = false
         var kept: [PKStroke] = []
-        for stroke in drawing.strokes[countBefore...] {
+        for stroke in all[countBefore...] {
             let path = stroke.path
             var cut: Int?
             for i in 0 ..< path.count where path[i].location.applying(stroke.transform).x > edgeX {
@@ -2817,8 +2822,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             kept.append(piece)
         }
         guard changed else { return false }
-        drawing.strokes.removeSubrange(countBefore...)
-        drawing.strokes.append(contentsOf: kept)
+        drawing.strokes = Array(all[..<countBefore]) + kept
         pv.replaceSilently(drawing, updateBaseline: true)
         return true
     }
@@ -5503,13 +5507,22 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 分冊：大本在別的地方改過，照範圍重新拿那一段、重排
-    func reloadChapter() {
+    /// saveFirst：false＝大本剛寫進新的內容，這邊只把筆跡寫完，不要拿這一段舊的去蓋（v12.17.69）
+    func reloadChapter(saveFirst: Bool = true) {
         guard model.chapter != nil else { return }
-        flushAll()
+        if saveFirst { flushAll() } else { for pv in pageViews.values { pv.flush() } }
         model.reloadFromDisk()
         history.removeAllActions()
         rebuild()
         layoutDocument()
+    }
+
+    /// 正在打的字、選取中的東西先收好（存進這一本）
+    func settle() {
+        endTextSelection()
+        dismissShapeEditor()
+        endImageSelection()
+        deselectLink()
     }
 
     /// 自動測試：直接改某一頁的文字方塊
@@ -5552,13 +5565,24 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
               let meta = Store.libraryCache.notebooks.first(where: { $0.id == link }) else { return }
         images[i].chapter = ref
         images[i].previewPage = nil
-        let image = CardCover.image(for: meta, caption: images[i].caption ?? Chapters.caption(meta, ref), chapter: ref)
-        Store.overwriteImage(image, file: images[i].file, pageID: id)
         if imageEditor != nil { endImageSelection() }
         model.setImages(images, pageID: id)
         pv.syncImages(images)
-        pv.imageViews[card]?.image = image
+        Task { @MainActor [weak self] in await self?.redrawCard(card, meta: meta) }
     }
+
+    /// 重畫一張卡片的封面（v12.17.69：背景畫好再換上去）；畫的時候又翻頁、改名、刪掉了就不要這張
+    private func redrawCard(_ card: UUID, meta: NotebookMeta) async {
+        guard let id = boardPV?.page.id, let box = model.images(of: id).first(where: { $0.id == card }) else { return }
+        let title = box.chapter.map { Chapters.caption(meta, $0) } ?? meta.title
+        guard let image = await CardCover.make(for: meta, caption: box.caption ?? title, previewPage: box.previewPage, chapter: box.chapter),
+              let pv = boardPV, pv.page.id == id, let now = model.images(of: id).first(where: { $0.id == card }),
+              now.previewPage == box.previewPage, now.caption == box.caption, now.chapter == box.chapter, now.file == box.file else { return }
+        Store.overwriteImage(image, file: now.file, pageID: id)
+        pv.imageViews[card]?.image = image
+        cardCoversDrawn += 1
+    }
+    private(set) var cardCoversDrawn = 0                 // 重畫了幾張（場景用）
 
     /// 打開白板之後：每張卡片的封面重畫一次（筆記本在別的地方改過、或卡片是舊版做的沒有左上角的按鈕）。
     /// 一張一張慢慢做，不要卡住畫面
@@ -5576,12 +5600,29 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             pv.syncImages(images)
             showMessage("rectangle.portrait.on.rectangle.portrait", "有 \(restored) 張被縮成小圖的卡片，已經放回原本的大小")
         }
-        let links = Set(model.images(of: pv.page.id).compactMap { $0.link })
-        for (i, link) in links.enumerated() {
-            guard let meta = Store.libraryCache.notebooks.first(where: { $0.id == link && $0.deletedAt == nil }) else { continue }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(i) * 0.15) { [weak self] in
-                self?.updateCards(for: meta, caption: nil)
+        // v12.17.69：一張一張在背景畫；上次畫好之後那一本沒再改過的不用畫（以前每次打開白板全部重畫，都在主執行緒）
+        let board = pv.page.id
+        let cards = model.images(of: board).filter { $0.link != nil }
+        guard !cards.isEmpty else { return }
+        let dir = Store.imagesDir(board)
+        let revisionKey = "cardCoverRevision." + board.uuidString
+        let sameLook = UserDefaults.standard.integer(forKey: revisionKey) == CardCover.revision
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            for card in cards {
+                guard let self = self, self.window != nil else { return }        // 白板關掉了：剩下的下次再說
+                guard let link = card.link,
+                      let meta = Store.libraryCache.notebooks.first(where: { $0.id == link && $0.deletedAt == nil }) else { continue }
+                if sameLook {
+                    let url = dir.appendingPathComponent(card.file)
+                    let drawn = await Task.detached(priority: .utility) {
+                        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+                    }.value
+                    if let drawn = drawn, drawn >= meta.modified { continue }
+                }
+                await self.redrawCard(card.id, meta: meta)
             }
+            UserDefaults.standard.set(CardCover.revision, forKey: revisionKey)
         }
     }
 
@@ -5599,7 +5640,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         var changed = box
         switch index {
-        case 1: changed.previewPage = box.previewPage == nil ? CardCover.lastPageIndex(meta, chapter: box.chapter) : nil
+        case 1: changed.previewPage = box.previewPage == nil ? CardCover.lastPageIndex(CardCover.data(meta, box.chapter)) : nil
         case 2: changed.previewPage = max((box.previewPage ?? 0) - 1, 0)
         default: changed.previewPage = min((box.previewPage ?? 0) + 1, max(CardCover.pageCount(meta, chapter: box.chapter) - 1, 0))
         }
@@ -5608,13 +5649,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var images = model.images(of: id)
         guard let i = images.firstIndex(where: { $0.id == box.id }) else { return }
         images[i] = changed
-        let image = CardCover.image(for: meta, caption: changed.caption ?? meta.title, previewPage: changed.previewPage, chapter: changed.chapter)
-        Store.overwriteImage(image, file: changed.file, pageID: id)
         model.setImages(images, pageID: id)
         pv.syncImages(images)
-        pv.imageViews[changed.id]?.image = image
         imageEditor?.update(changed)
         imageSnapshot = (id, images)                     // 預覽、翻頁不算一步復原
+        Task { @MainActor [weak self] in await self?.redrawCard(changed.id, meta: meta) }
     }
 
     /// 選取中的卡片：改卡片下面顯示的名稱（不會改到筆記本的檔名）
@@ -5702,19 +5741,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard isBoard, let pv = boardPV else { return }
         let id = pv.page.id
         var images = model.images(of: id)
-        var touched = false
-        for i in images.indices where images[i].link == meta.id {
-            if let caption = caption, only == nil || only == images[i].id { images[i].caption = caption }
-            let image = CardCover.image(for: meta, caption: images[i].caption ?? meta.title, previewPage: images[i].previewPage,
-                                        chapter: images[i].chapter)
-            Store.overwriteImage(image, file: images[i].file, pageID: id)
-            pv.imageViews[images[i].id]?.image = image
-            touched = true
+        let mine = images.indices.filter { images[$0].link == meta.id }
+        guard !mine.isEmpty else { return }
+        if let caption = caption {
+            for i in mine where only == nil || only == images[i].id { images[i].caption = caption }
+            if imageEditor != nil { endImageSelection() }
+            model.setImages(images, pageID: id)
+            pv.syncImages(images)
         }
-        guard touched, caption != nil else { return }
-        if imageEditor != nil { endImageSelection() }
-        model.setImages(images, pageID: id)
-        pv.syncImages(images)
+        let cards = mine.map { images[$0].id }
+        Task { @MainActor [weak self] in
+            for card in cards { await self?.redrawCard(card, meta: meta) }
+        }
     }
 
     private func requestInsert(_ kind: InsertKind) {
@@ -5910,9 +5948,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             if !newImages.isEmpty { setImagesRecorded(model.images(of: pageID) + newImages, pageID: pageID) }
             if !newTexts.isEmpty { setTextsRecorded(model.texts(of: pageID) + newTexts, pageID: pageID) }
         }
-        var updated = pv.canvas.drawing
-        let first = updated.strokes.count
-        updated.strokes.append(contentsOf: copies)
+        let updated = pv.canvas.drawing.addingStrokes(copies)
+        let first = copies.isEmpty ? 0 : updated.strokes.count - copies.count
         if !copies.isEmpty { ShapeSnapper.setDrawing(updated, on: pv.canvas) }
         if !newImages.isEmpty || !newTexts.isEmpty { history.endUndoGrouping() }
         if anchor == nil {                                  // 從選單連續貼上會一直往右下錯開
@@ -7297,9 +7334,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let full = pv.canvas.drawing
         let found = inkIndices(in: r, of: full)
         guard !found.indices.isEmpty else { return nil }
-        var d = full
-        for i in found.indices.sorted(by: >) { d.strokes.remove(at: i) }
-        pv.replaceSilently(d, updateBaseline: true)
+        pv.replaceSilently(full.removingStrokes(found.indices), updateBaseline: true)
         return full
     }
 
@@ -7316,8 +7351,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if !commit {
             if inkPreview == nil {
                 let full = pv.canvas.drawing
-                guard ink.indices.allSatisfy({ full.strokes.indices.contains($0) }) else { inkOnImage = nil; return }
-                let d = PKDrawing(strokes: ink.indices.map { full.strokes[$0] })
+                let (hidden, taken) = full.takingStrokes(ink.indices)     // v12.17.69：以前每一筆都把整頁重轉一次
+                guard taken.count == ink.indices.count else { inkOnImage = nil; return }
+                let d = PKDrawing(strokes: taken)
                 let rect = ink.rect.insetBy(dx: -2, dy: -2)
                 let base = s * (window?.screen.scale ?? 2) * max(zoom, 1)
                 // 最長邊不超過 4096 像素（v12.17.33：以前白板放大時倍數變 93、圖寬 16384 超過顯示卡上限，App 直接被關掉）
@@ -7325,8 +7361,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 if SelfTest.scene != nil { print("筆跡預覽：範圍 \(rect)、倍數 \(scale)") }
                 var image = UIImage()
                 UITraitCollection(userInterfaceStyle: .light).performAsCurrent { image = d.image(from: rect, scale: scale) }
-                var hidden = full
-                for i in ink.indices.sorted(by: >) { hidden.strokes.remove(at: i) }
                 inkBase = full
                 if inkUndo == nil { inkUndo = (ink.pageID, full) }
                 pv.replaceSilently(hidden, updateBaseline: false)
@@ -7345,11 +7379,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         guard let base = inkBase else { inkOnImage = nil; return }
-        var updated = base
-        for i in ink.indices where updated.strokes.indices.contains(i) {
-            updated.strokes[i].transform = updated.strokes[i].transform.concatenating(t)
-        }
-        pv.replaceSilently(updated, updateBaseline: true)
+        pv.replaceSilently(base.movingStrokes(ink.indices, by: t), updateBaseline: true)
         let preview = inkPreview
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { preview?.removeFromSuperview() }   // 畫布畫好之前先蓋著，不閃
         inkPreview = nil
@@ -7762,18 +7792,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 有打開筆記本的那天，第一次打開時存一份（等於上一次用完的樣子）；內容沒變就不存
+    /// v12.17.69：在背景做（以前打開時在主執行緒把整本的筆跡檔讀一遍、再一個一個複製，每天第一次打開會停住）
     private func dailySnapshotIfNeeded() {
-        let id = model.meta.id
-        if let last = Store.snapshots(id).first(where: { !$0.manual }), Calendar.current.isDateInToday(last.date) { return }
-        if sameAsLatest(addReason: nil) { return }
-        Store.makeSnapshot(model.wholeNotebook, id: id, manual: false, reason: "每日自動")
+        guard !Store.snapshotCheckedToday(model.meta.id) else { return }
+        Store.dailySnapshotLater(model.wholeNotebook, id: model.meta.id)
     }
 
     /// 內容跟最新一份歷史版本一樣：不重複存。addReason 有值時，在那一份（自動保存）的原因後面補上這次的原因
     private func sameAsLatest(addReason: String?) -> Bool {
         let id = model.meta.id
         guard let latest = Store.snapshots(id).first, let saved = latest.fingerprint,
-              saved == Store.fingerprint(model.wholeNotebook) else { return false }
+              saved == Store.fingerprint(model.wholeNotebook, id: id) else { return false }
         if let reason = addReason, !latest.manual, !latest.reason.contains(reason) {
             var updated = latest
             updated.reason += "、" + reason
@@ -7784,7 +7813,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     func manualSnapshot() {
         flushAll()
-        Store.makeSnapshot(model.wholeNotebook, id: model.meta.id, manual: true, reason: "手動保存")
+        guard Store.makeSnapshot(model.wholeNotebook, id: model.meta.id, manual: true, reason: "手動保存") != nil else {
+            showMessage("exclamationmark.triangle", "沒有保存成功（iPad 空間不夠？）")
+            return
+        }
         showMessage("clock.arrow.circlepath", "已保存目前版本")
     }
 
@@ -7796,11 +7828,25 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         dismissShapeEditor()
         hideTapeDelete()
         flushAll()
-        overviewCache = nil                                    // 白板縮放時墊的低解析度圖：內容整個換了
         let id = model.meta.id
+        // 分冊（v12.17.69）：歷史版本存的是整本。那個版本裡沒有這一章就不要恢復（會連大本一起換掉，這個視窗又沒東西可以看）
+        if let ref = model.chapter {
+            guard let old = Store.snapshotNotebook(snapshot, notebook: id), Chapters.subset(old, ref) != nil else {
+                showMessage("exclamationmark.triangle", "那個版本裡沒有這一章，請到整本裡恢復")
+                return
+            }
+        }
         // 先不清舊的自動保存：要恢復的那一份可能剛好是最舊的
-        let backupInfo: SnapshotInfo? = backup
-            ? Store.makeSnapshot(model.notebook, id: id, manual: false, reason: "恢復前", trim: false) : nil
+        // v12.17.69：存的是整本（分冊以前只存到這一章）；存不起來就不恢復，免得現在的樣子回不去
+        var backupInfo: SnapshotInfo?
+        if backup {
+            backupInfo = Store.makeSnapshot(model.wholeNotebook, id: id, manual: false, reason: "恢復前", trim: false)
+            guard backupInfo != nil else {
+                showMessage("exclamationmark.triangle", "空間不夠，沒辦法先留一份現在的樣子，所以沒有恢復")
+                return
+            }
+        }
+        overviewCache = nil                                    // 白板縮放時墊的低解析度圖：內容整個換了
         // 不存檔地拿掉所有頁面（不然會把現在的筆跡寫回去）
         for (_, pv) in pageViews {
             pv.discard()
@@ -7808,12 +7854,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             pv.removeFromSuperview()
         }
         pageViews = [:]
-        guard let data = Store.restoreSnapshot(snapshot, notebook: id) else {
+        guard let whole = Store.restoreSnapshot(snapshot, notebook: id) else {
             rebuild()
-            showMessage("exclamationmark.triangle", "恢復失敗")
+            updateLoadedPages()
+            showMessage("exclamationmark.triangle", "恢復失敗，現在的內容沒有動")
             return
         }
-        model.notebook = data
+        if model.chapter != nil { model.reloadFromDisk() } else { model.notebook = whole }   // 分冊：只拿這一章（v12.17.69）
+        let data = model.notebook
         history.removeAllActions()
         model.canUndo = false
         model.canRedo = false
@@ -7918,6 +7966,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // MARK: 上次看到的位置
 
     private var positionRestored = false     // 回到上次位置之前，不記錄目前頁（避免先被第一頁蓋掉）
+    var isReady: Bool { positionRestored }   // 打開好了（Claude 連線叫 iPad 打開某本、再跳到某處時要等；v12.17.69）
     private var savedLastPage: UUID?
 
     private func restoreLastPosition() {
@@ -8270,6 +8319,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
               rv.ranges.indices.contains(rv.currentIndex) else { return }
         let r = rv.ranges[rv.currentIndex]
         rv.contentOffset.x = (r.lo + r.hi) / 2
+        if rv.currentIndex == rv.mainIndex { sharedInPageX = rv.contentOffset.x - r.lo }   // 其他列跟著置中（v12.17.69）
         outer.contentOffset.y = clampOuterY(rv.frame.midY - outer.bounds.height / 2)
     }
 
@@ -8887,6 +8937,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let r = rv.ranges[loc.page]
             rv.currentIndex = loc.page
             rv.contentOffset.x = min(max(pf.minX + q.x * s - rv.bounds.width / 2, r.lo), r.hi)
+            if loc.page == rv.mainIndex { sharedInPageX = rv.contentOffset.x - r.lo }   // 其他列跟著對齊這裡（v12.17.69）
+            zoomVerticalAnchor = nil
             outer.contentOffset.y = clampOuterY(rv.frame.minY + pf.minY + q.y * s - outer.bounds.height / 2)
             rowPageChanged(rv)
         }
@@ -9290,12 +9342,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let dx = f.x - stash.originX
             let dy = f.y - stash.originY
             let move = CGAffineTransform(translationX: dx, y: dy)
+            let saved = try? PKDrawing(data: stash.drawing)
+            if saved == nil, !stash.drawing.isEmpty {             // v12.17.69：以前讀不出來也照樣展開，裡面的筆跡就跟著不見
+                showMessage("exclamationmark.triangle", "區塊裡的筆跡讀不出來，先不展開（東西還收在區塊裡）")
+                return
+            }
             history.beginUndoGrouping()
-            if let saved = try? PKDrawing(data: stash.drawing), !saved.strokes.isEmpty {
-                var d = pv.canvas.drawing
-                for st in saved.strokes {
-                    d.strokes.append(PKStroke(ink: st.ink, path: st.path, transform: st.transform.concatenating(move), mask: st.mask))
-                }
+            if let inside = saved?.strokes, !inside.isEmpty {
+                let d = pv.canvas.drawing.addingStrokes(inside.map { $0.moved(by: move) })
                 recordingSelection { pv.setDrawingRecorded(d) }
             }
             if !stash.images.isEmpty {
@@ -9338,13 +9392,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         } else {
             // 收合
             let m = members(of: f)
-            let all = pv.canvas.drawing
-            var kept = all
-            var taken: [PKStroke] = []
-            for i in m.strokes.sorted(by: >) where kept.strokes.indices.contains(i) {
-                taken.insert(kept.strokes[i], at: 0)
-                kept.strokes.remove(at: i)
-            }
+            let (kept, taken) = pv.canvas.drawing.takingStrokes(m.strokes)
             let images = model.images(of: pageID)
             let texts = model.texts(of: pageID)
             var stash = FrameStash(originX: f.x, originY: f.y, drawing: PKDrawing(strokes: taken).dataRepresentation())
@@ -9690,8 +9738,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let m = members(of: f)
         history.beginUndoGrouping()
         if !m.strokes.isEmpty {
-            var d = pv.canvas.drawing
-            for i in m.strokes.sorted(by: >) where d.strokes.indices.contains(i) { d.strokes.remove(at: i) }
+            let d = pv.canvas.drawing.removingStrokes(m.strokes)
             recordingSelection { pv.setDrawingRecorded(d) }
         }
         if !m.images.isEmpty { setImagesRecorded(model.images(of: pv.page.id).filter { !m.images.contains($0.id) }, pageID: pv.page.id) }
@@ -9753,9 +9800,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             shot?.alpha = 0.92
             let original = pv.canvas.drawing
             // 原本的東西先藏起來
-            var hidden = original
-            for i in m.strokes.sorted(by: >) where hidden.strokes.indices.contains(i) { hidden.strokes.remove(at: i) }
-            if !m.strokes.isEmpty { pv.replaceSilently(hidden, updateBaseline: false) }
+            if !m.strokes.isEmpty { pv.replaceSilently(original.removingStrokes(m.strokes), updateBaseline: false) }
             for id in m.images { pv.imageViews[id]?.isHidden = true }
             for id in m.texts { pv.textViews[id]?.isHidden = true }
             pv.setHiddenMarks(m.frames.union(m.pins))
@@ -9798,11 +9843,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let move = CGAffineTransform(translationX: delta.x, y: delta.y)
         history.beginUndoGrouping()
         if !d.members.strokes.isEmpty {
-            var drawing = d.original
-            for i in d.members.strokes where drawing.strokes.indices.contains(i) {
-                let st = drawing.strokes[i]
-                drawing.strokes[i] = PKStroke(ink: st.ink, path: st.path, transform: st.transform.concatenating(move), mask: st.mask)
-            }
+            let drawing = d.original.movingStrokes(d.members.strokes, by: move)
             recordingSelection { pv.setDrawingRecorded(drawing, undoTo: d.original) }
         }
         if !d.members.images.isEmpty {
@@ -9947,14 +9988,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let s = scale
         let viewWidth = bounds.width
         var y = topInset
+        var spans: [(top: CGFloat, bottom: CGFloat)] = []
         for row in model.notebook.rows {
             guard let rv = rowViews[row.id] else { continue }
             let h = (row.pages.map { $0.spec.height }.max() ?? 842) * s
+            spans.append((y, y + h))
             rv.frame = CGRect(x: 0, y: y, width: viewWidth, height: h)
             rv.mainIndex = row.mainIndex
             rv.layoutPages(scale: s, margin: margin)
             y += h + rowGap
         }
+        rowSpans = spans.count == model.notebook.rows.count ? spans : []      // 下面改 contentSize 會觸發捲動，要先放好
         let contentHeight = y - rowGap + topInset
         container.frame = CGRect(x: 0, y: 0, width: viewWidth, height: contentHeight)
         outer.contentSize = CGSize(width: viewWidth, height: contentHeight)
@@ -9985,7 +10029,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 container.addSubview(rv)
             }
             rv.pages = row.pages
-            for page in row.pages { livePages.insert(page.id) }
+            for page in row.pages {
+                livePages.insert(page.id)
+                // 旁頁搬到別列（概覽裡拖）：頁面視圖也要搬過去，不然還留在原本那一列上（v12.17.69）
+                if let pv = pageViews[page.id], pv.superview !== rv { rv.addSubview(pv) }
+            }
             if !row.pages.indices.contains(rv.currentIndex) { rv.currentIndex = row.mainIndex }
         }
         for (id, rv) in rowViews where !liveRows.contains(id) {
@@ -10018,7 +10066,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pv.refreshTapeStates()
         pageViews[page.id] = pv
         rv.addSubview(pv)
-        pv.canvas.tool = scaledTool(lastTool, for: page)
+        pv.applyTool(scaledTool(lastTool, for: page))
         pv.canvas.drawingGestureRecognizer.isEnabled = canvasDrawingAllowed && !readOnly
         if pagesInverted { pv.setInverted(true) }
         if textSelectMode { attachTextLayer(pv) }
@@ -10037,41 +10085,167 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if activeText?.pageID == id { endTextSelection() }      // 正在輸入的那一頁要釋放：先結束文字方塊
         if shapeEditor?.pageView === pv { dismissShapeEditor() }
         pv.flush()
+        pv.cancelBackground()
         toolPicker.removeObserver(pv.canvas)
         pv.removeFromSuperview()
         pageViews[id] = nil
     }
 
-    /// 只保留畫面上下各一個畫面範圍內的頁面；一本幾百頁的 PDF 也不會一次全部載入
+    /// 上下緣碰到 lo～hi 的那幾列（二分搜尋；沒有排版資料時才一列一列看）
+    private func rows(from lo: CGFloat, to hi: CGFloat) -> Range<Int> {
+        let spans = rowSpans
+        guard spans.count == model.notebook.rows.count, !spans.isEmpty else {
+            let hit = model.notebook.rows.indices.filter { i in
+                guard let f = rowViews[model.notebook.rows[i].id]?.frame else { return false }
+                return f.maxY >= lo && f.minY <= hi
+            }
+            guard let a = hit.first, let b = hit.last else { return 0..<0 }
+            return a..<(b + 1)
+        }
+        var a = 0, b = spans.count                              // 第一列「下緣 >= lo」
+        while a < b {
+            let m = (a + b) / 2
+            if spans[m].bottom >= lo { b = m } else { a = m + 1 }
+        }
+        var end = a
+        while end < spans.count, spans[end].top <= hi { end += 1 }
+        return a..<end
+    }
+
+    /// 只保留畫面上下各一個畫面範圍內的頁面；一本幾百頁的 PDF 也不會一次全部載入。
+    /// v12.17.69（使用者：筆跡、圖片多的時候要順）：看得到的馬上建；上下一個畫面裡還看不到的排隊、一格建一頁
+    /// （以前一列有幾張旁頁就在捲動的那一格一次全建，那一格就頓住；打開筆記本時也要等附近的頁全部建完才看得到）
     private func updateLoadedPages() {
         guard bounds.width > 0, !isPinching else { return }
         let h = max(outer.bounds.height, 1)
-        let band = CGRect(x: 0, y: outer.contentOffset.y - h, width: bounds.width, height: h * 3)
-        let s = scale
-        for row in model.notebook.rows {
-            guard let rv = rowViews[row.id] else { continue }
-            if rv.frame.intersects(band) {
-                for (i, page) in row.pages.enumerated() where pageViews[page.id] == nil {
-                    let t0 = CACurrentMediaTime()
-                    let pv = makePageView(page, in: rv)
-                    if rv.pageFrames.indices.contains(i) { pv.frame = rv.pageFrames[i] }
-                    PerfLog.measure("頁面重排") { pv.apply(scale: s) }
-                    let t1 = CACurrentMediaTime()
-                    pv.refreshBackground()
-                    if scrollProbe != nil {
-                        scrollProbe?.make.append((t1 - t0) * 1000)
-                        scrollProbe?.pdf.append((CACurrentMediaTime() - t1) * 1000)
-                    }
-                    if isBoard { DispatchQueue.main.async { [weak self] in self?.updateBoardWindow(force: true) } }
-                }
-            } else {
-                for page in row.pages where pageViews[page.id] != nil {
-                    if shapeEditor?.pageView?.page.id == page.id { continue }   // 正在拖的選取框所在的頁先留著
-                    unloadPageView(page.id)
-                }
+        let top = outer.contentOffset.y
+        // 1. 離太遠的拆掉（多留四分之一個畫面：在邊界來回捲不會一直拆了又建）
+        for (id, pv) in Array(pageViews) {
+            guard let rv = pv.superview as? PageRowView else { continue }
+            if rv.frame.maxY >= top - h * 1.25, rv.frame.minY <= top + h * 2.25 { continue }
+            if shapeEditor?.pageView === pv { continue }        // 正在拖的選取框所在的頁先留著
+            unloadPageView(id)
+        }
+        // 2. 看得到的馬上建，其他的排隊（近的在前面；同一列的旁頁排在各列目前那一頁後面）
+        var later: [(cost: CGFloat, item: WaitingPage)] = []
+        let list = model.notebook.rows
+        for r in rows(from: top - h, to: top + h * 2) {
+            guard let rv = rowViews[list[r].id] else { continue }
+            let pages = list[r].pages
+            let gap = max(0, rv.frame.minY - (top + h), top - rv.frame.maxY)
+            // 畫面外的、剛跳過來的列：主頁的左右位置跟其他列對齊
+            if gap > 0 || !pages.contains(where: { pageViews[$0.id] != nil }) { alignRow(rv) }
+            guard pages.contains(where: { pageViews[$0.id] == nil }) else { continue }
+            buildVisiblePages(in: rv, pages: pages)
+            for (i, page) in pages.enumerated() where pageViews[page.id] == nil {
+                let aside = abs(i - rv.currentIndex)
+                later.append((gap + CGFloat(aside) * h, WaitingPage(row: list[r].id, page: page.id, aside: aside > 0)))
             }
         }
+        waitingPages = later.sorted { $0.cost < $1.cost }.map { $0.item }
+        preloadWaiting()
+        if waitingPages.isEmpty { stopPageBuilder() } else { startPageBuilder() }
     }
+
+    /// 排在前面的幾頁，筆跡先在背景讀（每一頁只要求一次；捲走的放掉）
+    private func preloadWaiting() {
+        let all = Set(waitingPages.map { $0.page })
+        if !preloadAsked.isSubset(of: all) {
+            preloadAsked.formIntersection(all)
+            Store.keepPreloaded(all)
+        }
+        for w in waitingPages.prefix(6) where preloadAsked.insert(w.page).inserted { Store.preloadDrawing(w.page) }
+    }
+
+    /// 這一列看得到的頁還沒建的話馬上建
+    private func buildVisiblePages(in rv: PageRowView, pages: [NotePage]) {
+        let top = outer.contentOffset.y
+        let rowSeen = rv.frame.maxY >= top - 40 && rv.frame.minY <= top + outer.bounds.height + 40
+        guard isBoard || rowSeen else { return }
+        let left = rv.contentOffset.x - 40
+        let right = rv.contentOffset.x + rv.bounds.width + 40
+        for (i, page) in pages.enumerated() where pageViews[page.id] == nil {
+            guard isBoard || (rv.pageFrames.indices.contains(i) && rv.pageFrames[i].maxX >= left && rv.pageFrames[i].minX <= right) else { continue }
+            buildPage(page, index: i, in: rv)
+        }
+    }
+
+    private func buildPage(_ page: NotePage, index i: Int, in rv: PageRowView) {
+        let t0 = CACurrentMediaTime()
+        let pv = makePageView(page, in: rv)
+        if rv.pageFrames.indices.contains(i) { pv.frame = rv.pageFrames[i] }
+        PerfLog.measure("頁面重排") { pv.apply(scale: scale) }
+        let t1 = CACurrentMediaTime()
+        pv.refreshBackground()
+        PerfLog.note("建一頁", ms: (t1 - t0) * 1000)
+        if scrollProbe != nil {
+            scrollProbe?.make.append((t1 - t0) * 1000)
+            scrollProbe?.pdf.append((CACurrentMediaTime() - t1) * 1000)
+        }
+        if isBoard { DispatchQueue.main.async { [weak self] in self?.updateBoardWindow(force: true) } }
+    }
+
+    /// 這一列要開始顯示了：主頁的水平位置對齊其他列（v12.17.69：以前左右滑的每一格都把整本幾百列一起移動）
+    private func alignRow(_ rv: PageRowView) {
+        guard positionRestored, !isBoard, rv.currentIndex == rv.mainIndex, !rv.ranges.isEmpty,
+              !rv.isTracking, !rv.isDecelerating else { return }
+        let x = rv.offsetFor(rv.mainIndex, inPage: sharedInPageX)
+        if abs(rv.contentOffset.x - x) > 0.5 { rv.contentOffset.x = x }
+    }
+
+    /// 一列左右移動了（手指拖、動畫、程式設的都會來）：露出來的旁頁馬上建
+    func rowOffsetChanged(_ rv: PageRowView) {
+        guard positionRestored, !isBoard, !isPinching, !waitingPages.isEmpty,
+              waitingPages.contains(where: { $0.row == rv.rowID }),
+              let row = model.notebook.rows.first(where: { $0.id == rv.rowID }) else { return }
+        buildVisiblePages(in: rv, pages: row.pages)            // 一定拿資料裡最新的（rv.pages 是上次排版時的，字和圖可能是舊的）
+    }
+
+    // MARK: 排隊建頁（v12.17.69）
+
+    private struct WaitingPage {
+        let row: UUID
+        let page: UUID
+        let aside: Bool                // 旁頁（現在這一列停在別張）：捲動停下來才建
+    }
+    private var waitingPages: [WaitingPage] = []
+    private var preloadAsked = Set<UUID>()
+    private var pageBuilder: CADisplayLink?
+
+    private func startPageBuilder() {
+        guard pageBuilder == nil, window != nil else { return }
+        let link = CADisplayLink(target: PageBuilderTarget(self), selector: #selector(PageBuilderTarget.tick(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 60, preferred: 30)
+        link.add(to: .main, forMode: .common)
+        pageBuilder = link
+    }
+
+    private func stopPageBuilder() {
+        pageBuilder?.invalidate()
+        pageBuilder = nil
+    }
+
+    /// 一次只建一頁；Pencil 正在寫、正在縮放就先等
+    fileprivate func buildNextPage() {
+        waitingPages.removeAll { pageViews[$0.page] != nil }
+        guard !waitingPages.isEmpty, window != nil else { return stopPageBuilder() }
+        guard !isPinching, !pencilBusy, zoomAnimLink == nil else { return }
+        let moving = outer.isDragging || outer.isDecelerating
+        for (k, w) in waitingPages.enumerated() {
+            if moving, w.aside { continue }                    // 捲動中先不管旁頁
+            if Store.isPreloading(w.page) { continue }         // 筆跡還在背景讀：先建別頁
+            waitingPages.remove(at: k)
+            if let rv = rowViews[w.row], let row = model.notebook.rows.first(where: { $0.id == w.row }),
+               let i = row.pages.firstIndex(where: { $0.id == w.page }) {
+                buildPage(row.pages[i], index: i, in: rv)
+            }
+            preloadWaiting()
+            return
+        }
+    }
+
+    /// 自動測試：還有幾頁在排隊
+    var waitingPageCount: Int { waitingPages.count }
 
     // MARK: 自動測試：捲動順不順（v12.17.36，場景 scroll716）
 
@@ -10129,8 +10303,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let centerY = outer.contentOffset.y + outer.bounds.height / 2
         var best = 0
         var bestDistance = CGFloat.greatestFiniteMagnitude
-        for (i, row) in rows.enumerated() {
-            guard let f = rowViews[row.id]?.frame else { continue }
+        // 只看中間附近的幾列（v12.17.69）；附近沒有（捲到最外面）才全部看
+        var near = self.rows(from: centerY - rowGap - 1, to: centerY + rowGap + 1)
+        if near.isEmpty { near = 0..<rows.count }
+        for i in near {
+            guard let f = rowViews[rows[i].id]?.frame else { continue }
             let d = centerY < f.minY ? f.minY - centerY : max(0, centerY - f.maxY)
             if d < bestDistance {
                 bestDistance = d
@@ -10178,7 +10355,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let x = rv.contentOffset.x
         guard r.hi > r.lo, x >= r.lo, x <= r.hi else { return }
         sharedInPageX = x - r.lo
-        for other in rowViews.values where other !== rv && other.currentIndex == other.mainIndex && !other.ranges.isEmpty {
+        // v12.17.69：只移動附近的列；其他的等捲過去、要建頁的時候再對齊（alignRow）
+        let h = outer.bounds.height
+        for i in rows(from: outer.contentOffset.y - h, to: outer.contentOffset.y + h * 2) {
+            guard let other = rowViews[model.notebook.rows[i].id], other !== rv,
+                  other.currentIndex == other.mainIndex, !other.ranges.isEmpty else { continue }
             other.contentOffset.x = other.offsetFor(other.mainIndex, inPage: sharedInPageX)
         }
     }
@@ -10372,12 +10553,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         var drawing = pageViews[pageID]?.canvas.drawing ?? Store.loadDrawing(pageID)
         var changed = false
-        for i in drawing.strokes.indices {
-            if let c = swapped(drawing.strokes[i].ink.color) {
-                drawing.strokes[i].ink = PKInk(drawing.strokes[i].ink.inkType, color: c)
+        var strokes = drawing.strokes                          // v12.17.69：只拿一次、只寫回一次
+        for i in strokes.indices {
+            let ink = strokes[i].ink
+            if let c = swapped(ink.color) {
+                strokes[i].ink = PKInk(ink.inkType, color: c)
                 changed = true
             }
         }
+        if changed { drawing.strokes = strokes }
         if changed {
             if let pv = pageViews[pageID] { pv.replaceSilently(drawing, updateBaseline: true) }
             Store.saveDrawing(drawing, pageID: pageID)
@@ -10417,9 +10601,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func jump(toRow r: Int, page p: Int) {
         let rows = model.notebook.rows
         guard rows.indices.contains(r), let rv = rowViews[rows[r].id], rv.ranges.indices.contains(p) else { return }
-        scrollToRow(r, animated: false)
-        rv.currentIndex = p
+        rv.currentIndex = p                                    // 先左右、再上下（v12.17.69）：不會先建一張馬上要離開的主頁
         rv.contentOffset.x = rv.offsetFor(p, inPage: p == rv.mainIndex ? sharedInPageX : 0)
+        scrollToRow(r, animated: false)
         publishFocus()
     }
 
@@ -11596,12 +11780,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         PerfLog.measure("圖片換清楚度") { for pv in pageViews.values { pv.refreshImageResolution() } }      // v12.17.16：放大後圖片重新解碼得更清楚
         updatePageZoomHUD()
         isPinching = false
+        // v12.17.69：共用的水平位置照手指下那一列（以前是隨便一列）；要在建新進來的頁之前算好，那些頁才會對齊
+        let rows = model.notebook.rows
+        let ids = [zoomVerticalAnchor?.0, rows.indices.contains(focusRow) ? rows[focusRow].id : nil].compactMap { $0 }
+        func atMain(_ rv: PageRowView) -> Bool { rv.currentIndex == rv.mainIndex && rv.ranges.indices.contains(rv.mainIndex) }
+        if let rv = ids.compactMap({ rowViews[$0] }).first(where: atMain) ?? rowViews.values.first(where: atMain) {
+            sharedInPageX = rv.contentOffset.x - rv.ranges[rv.mainIndex].lo
+        }
         updateLoadedPages()
         updateBoardWindow(force: true)
         for pv in pageViews.values { pv.refreshBackground() }
-        if let rv = rowViews.values.first(where: { $0.currentIndex == $0.mainIndex && !$0.ranges.isEmpty }) {
-            sharedInPageX = rv.contentOffset.x - rv.ranges[rv.mainIndex].lo
-        }
         updateFocus()
     }
 
@@ -11999,8 +12187,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard !isBoard, !readOnly, model.chapter == nil else { return }
         flushAll()
         // 不用 autoSnapshot：它 2 分鐘內同一個原因只存一次，連清兩次第二次會沒存到
-        if !sameAsLatest(addReason: "清除所有頁面前") {
-            _ = Store.makeSnapshot(model.wholeNotebook, id: model.meta.id, manual: false, reason: "清除所有頁面前")
+        if !sameAsLatest(addReason: "清除所有頁面前"),
+           Store.makeSnapshot(model.wholeNotebook, id: model.meta.id, manual: false, reason: "清除所有頁面前") == nil {
+            showMessage("exclamationmark.triangle", "空間不夠，沒辦法先留一份，所以沒有清除")
+            return
         }
         trashIfWorthKeeping(model.notebook.rows)
         let before = model.notebook
@@ -12134,11 +12324,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         flushAll()
         var outRows: [PageRow] = []
         var count = 0
-        for original in model.notebook.rows {
+        for stored in model.notebook.rows {
+            let original = stored.withValidMain
             let picked = original.pages.filter { selected.contains($0.id) }
             if picked.isEmpty { continue }
             count += picked.count
-            guard original.pages.indices.contains(original.mainIndex) else { continue }
             let mainID = original.pages[original.mainIndex].id
             if picked.count == original.pages.count {
                 outRows.append(original)
@@ -12150,7 +12340,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 for page in picked { outRows.append(PageRow(pages: [page], mainIndex: 0)) }
             }
         }
-        guard !outRows.isEmpty, Store.transferRows(outRows, to: targetID, at: at) else { return 0 }
+        guard !outRows.isEmpty else { return 0 }
+        guard Store.transferRows(outRows, to: targetID, at: at) else {
+            showMessage("exclamationmark.triangle", "沒有複製過去：檔案存不進去（iPad 空間不夠？）")
+            return 0
+        }
         return count
     }
 
@@ -12223,14 +12417,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var remaining: [PageRow] = []
         var changedRows: [UUID] = []
         var movedIDs: [UUID] = []
-        for original in model.notebook.rows {
+        for stored in model.notebook.rows {
+            let original = stored.withValidMain                 // 主頁的位置不對的列以前會整列不見（v12.17.69）
             let moving = original.pages.filter { selected.contains($0.id) }
             if moving.isEmpty {
                 remaining.append(original)
                 continue
             }
             movedIDs.append(contentsOf: moving.map { $0.id })
-            guard original.pages.indices.contains(original.mainIndex) else { continue }
             let mainID = original.pages[original.mainIndex].id
             if moving.count == original.pages.count {
                 outRows.append(original)                                   // 整列都搬
@@ -12261,7 +12455,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             changedRows.append(row.id)
             remaining.append(row)
         }
-        guard Store.transferRows(outRows, to: targetID, at: at) else { return 0 }
+        guard Store.transferRows(outRows, to: targetID, at: at) else {
+            showMessage("exclamationmark.triangle", "沒有移過去：檔案存不進去（iPad 空間不夠？）。這一本的頁都還在")
+            return 0
+        }
 
         if remaining.isEmpty { remaining.append(PageRow()) }
         let movedSet = Set(movedIDs)
@@ -12288,16 +12485,32 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return movedIDs.count
     }
 
+    /// 還沒存的都交出去存。v12.17.69：只排進背景，不等寫完（以前打開清單、離開筆記本都要停在這裡等，
+    /// 筆跡多的白板一次好幾秒）。要直接碰檔案的（歷史版本、搬頁、備份…）在 Store 裡自己會先等寫完
     @objc func flushAll() {
         for pv in pageViews.values { pv.flush() }
         if positionRestored, isBoard { saveBoardView() }       // 白板：記住現在的位置和縮放
         Store.backupSettings()                                 // 設定在資料位置留一份備份（v12.4）
-        Store.finishPendingSaves()                             // 背景的筆跡存檔等它做完（v12.10.1）
         ActivityLog.saveNow()                                  // 修改紀錄（v12.9.5）
         if positionRestored, model.notebook.lastPage != savedLastPage {
             savedLastPage = model.notebook.lastPage
             model.save()                                   // 上次看到的位置
         }
+    }
+
+    /// App 要離開前景：存檔排好之後跟系統要時間，在背景寫完（v12.17.69）
+    @objc private func leavingForeground() {
+        flushAll()
+        Store.finishSavesInBackground()
+    }
+
+    /// 剛剛讀不出來的筆跡檔讀到了（v12.17.69）：放回畫布，這段時間新寫的接在上面
+    @objc private func drawingRecovered(_ note: Notification) {
+        guard let id = note.userInfo?["page"] as? UUID, let old = note.userInfo?["drawing"] as? DrawingBox,
+              let pv = pageViews[id] else { return }
+        pv.replaceSilently(old.drawing.combined(with: pv.canvas.drawing), updateBaseline: true)
+        overviewCache = nil
+        showMessage("checkmark.circle", "剛剛讀不出來的筆跡，現在讀到了")
     }
 
     /// 螢光筆放開：有停住過就拉直，然後移到最下面
@@ -12315,8 +12528,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             sendMarkerToBack(on: pv, countBefore: countBefore)
             return
         }
-        var drawing = pv.canvas.drawing
-        guard drawing.strokes.count == countBefore + 1, let last = drawing.strokes.last,
+        let drawing = pv.canvas.drawing
+        let all = drawing.strokes
+        guard all.count == countBefore + 1, let last = all.last,
               isHighlighter(last) else { return }
         // 停住之後如果又繼續拉，以放開時整筆的頭尾為準
         var a = line.a
@@ -12338,22 +12552,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             // 開發環境不夠新：不重建筆畫點，只把整筆轉正、拉到兩端對齊（粗細一定一樣，但保留些微彎曲）
             fixed = ShapeSnapper.align(last, from: a, to: b)
         }
-        drawing.strokes.removeLast()
-        drawing.strokes.insert(stampedHighlighter(fixed), at: 0)   // 放到所有筆跡下面，蓋上螢光筆記號
-        pv.replaceSilently(drawing, updateBaseline: true)       // 復原：直接回到畫這筆之前
+        // 放到所有筆跡下面，蓋上螢光筆記號。復原：直接回到畫這筆之前
+        pv.replaceSilently(drawing.withStrokes([stampedHighlighter(fixed)] + all.dropLast()), updateBaseline: true, inkSame: true)
         if snapOn(.markerEditor) { showSelection(on: pv, indices: [0], allowLine: true) }
     }
 
     /// 螢光筆畫完：把它移到這一頁所有筆跡的最下面，才不會蓋住字（GoodNotes 使用者一直想要的做法）
     func sendMarkerToBack(on pv: NotePageView?, countBefore: Int) {
         guard let pv = pv, shapeEditor?.pageView !== pv else { return }
-        var drawing = pv.canvas.drawing
-        guard drawing.strokes.count == countBefore + 1,
-              let last = drawing.strokes.last, isHighlighter(last) else { return }
-        drawing.strokes.removeLast()
-        drawing.strokes.insert(stampedHighlighter(last), at: 0)       // 蓋上螢光筆記號（重開也認得出來）
-        // 只是換順序：不另外登記，復原時直接回到畫這筆之前
-        pv.replaceSilently(drawing, updateBaseline: true)
+        let drawing = pv.canvas.drawing
+        let all = drawing.strokes
+        guard all.count == countBefore + 1, let last = all.last, isHighlighter(last) else { return }
+        // 蓋上螢光筆記號（重開也認得出來）。只是換順序：不另外登記，復原時直接回到畫這筆之前
+        pv.replaceSilently(drawing.withStrokes([stampedHighlighter(last)] + all.dropLast()), updateBaseline: true, inkSame: true)
     }
 
     // MARK: 截圖（左上角剪刀）
@@ -13414,7 +13625,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         polygon.close()                                 // 頭尾自動接起來
         var hits: [Int] = []
-        for (i, stroke) in pv.canvas.drawing.strokes.enumerated() {
+        let strokesNow = pv.canvas.drawing.strokes
+        let lassoArea = polygon.bounds.insetBy(dx: -1, dy: -1)
+        for (i, stroke) in strokesNow.enumerated() {
+            // v12.17.69：外框碰不到套索的直接跳過。以前整頁每一筆都一點一點檢查有沒有在圈裡，
+            // 白板幾千筆、只圈幾個字也要等
+            guard stroke.renderBounds.intersects(lassoArea) else { continue }
             let isMarker = isHighlighter(stroke)
             if isMarker && !settings.lassoHighlighter { continue }
             if !isMarker && !settings.lassoHandwriting { continue }
@@ -13452,7 +13668,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             activate(view, edit: false)                                  // 只圈到一個文字方塊：用文字方塊自己的選取
             return
         }
-        let strokesNow = pv.canvas.drawing.strokes
         let single = pickedImages.isEmpty && pickedTexts.isEmpty && hits.count == 1
             && strokesNow.indices.contains(hits[0]) && isHighlighter(strokesNow[hits[0]])
         showSelection(on: pv, indices: hits, allowLine: single, images: pickedImages,   // 單獨一條螢光筆：預設兩端點
@@ -13505,8 +13720,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             adaptiveLight = pair.light
             adaptiveDark = pair.dark
         }
+        var later = 0.0
         for pv in pageViews.values {
-            pv.canvas.tool = scaledTool(tool, for: pv.page)
+            // 看得到的頁馬上換；畫面外的錯開一點（PDF 頁拿起螢光筆要多開一層，一次全開會頓一下）
+            let visible = pv.convert(pv.bounds, to: self).intersects(bounds)
+            if !visible { later += 0.06 }
+            pv.applyTool(scaledTool(tool, for: pv.page), delay: visible ? 0 : later)
             pv.syncStickyInk()
         }
     }
@@ -13791,7 +14010,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         let pagePoint = CGPoint(x: local.x / s, y: local.y / s)
         guard let index = StrokeHitTest.index(at: pagePoint, in: pv.canvas.drawing, tolerance: 14 / s),
-              index < countBefore, isHighlighter(pv.canvas.drawing.strokes[index]) else { return false }  // 只有螢光筆
+              index < countBefore, case let now = pv.canvas.drawing.strokes, now.indices.contains(index),
+              isHighlighter(now[index]) else { return false }  // 只有螢光筆
         let canvas = pv.canvas
         canvas.drawingGestureRecognizer.isEnabled = false
         canvas.drawingGestureRecognizer.isEnabled = true
@@ -13875,14 +14095,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if pending != nil { markerGuide.path = nil }
         let dash = PenBoxModel.shared.currentDash
         let drawing = pv.canvas.drawing
-        guard drawing.strokes.count == countBefore + 1, let drawn = drawing.strokes.last,
+        let all = drawing.strokes                                   // v12.17.69：每寫一筆都會來這裡，整頁的筆跡只拿一次
+        guard all.count == countBefore + 1, let drawn = all.last,
               !isHighlighter(drawn) else { return }
         // v12.17.7（使用者：分數線畫不夠長，延長要能直接接上）：接在一條直線的端點、方向一樣的短直線 → 兩條併成一條
-        if dash == 0, snapOn(.shapes), let merged = Self.mergedLine(drawn, in: drawing, before: countBefore) {
-            var joined = drawing
-            joined.strokes.removeLast()
-            joined.strokes[merged.index] = merged.stroke
-            ShapeSnapper.setDrawing(joined, on: pv.canvas)       // 一步：雙指點一下回到兩條分開的樣子
+        if dash == 0, snapOn(.shapes), let merged = Self.mergedLine(drawn, in: all, before: countBefore) {
+            var joined = Array(all.dropLast())
+            joined[merged.index] = merged.stroke
+            ShapeSnapper.setDrawing(drawing.withStrokes(joined), on: pv.canvas)       // 一步：雙指點一下回到兩條分開的樣子
             return
         }
         var points: [CGPoint]?
@@ -13903,22 +14123,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             guard dash != 0 else { return }
             let pieces = DashMaker.dashed(drawn, style: dash)
             guard pieces.count > 1 else { return }
-            var cut = drawing
-            cut.strokes.removeLast()
-            cut.strokes.append(contentsOf: pieces)
-            pv.replaceSilently(cut, updateBaseline: true)
+            pv.replaceSilently(drawing.withStrokes(all.dropLast() + pieces), updateBaseline: true)
             return
         }
         // 標準圖形的每一點都照「真正畫出來的這一筆」的數值，粗細一定跟這支筆一樣
         let shapeStroke = ShapeSnapper.makeStroke(points: shape, ink: drawn.ink, template: drawn, width: 4)
         let pieces: [PKStroke] = dash == 0 ? [shapeStroke] : DashMaker.dashed(shapeStroke, style: dash)
-        var snapped = drawing
-        snapped.strokes.removeLast()
-        snapped.strokes.append(contentsOf: pieces)
-        ShapeSnapper.setDrawing(snapped, on: pv.canvas)          // 登記一步：雙指點一下會回到手畫的線
+        ShapeSnapper.setDrawing(drawing.withStrokes(all.dropLast() + pieces), on: pv.canvas)   // 登記一步：雙指點一下會回到手畫的線
         // 直線通常畫完就繼續寫，圖形才需要調整：兩種各自有開關（v12.1）
         if snapOn(isLine ? SnapSettings.Item.lineEditor : SnapSettings.Item.shapeEditor) {
-            showSelection(on: pv, indices: Array(countBefore..<snapped.strokes.count), allowLine: pieces.count == 1)
+            showSelection(on: pv, indices: Array(countBefore..<(countBefore + pieces.count)), allowLine: pieces.count == 1)
         }
     }
 
@@ -13971,7 +14185,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 剛畫的這一筆能不能接到某一條直線的延長線上：回傳那一條的位置和併好的整條（頁面座標）。
     /// 條件：剛畫的是直線、顏色一樣、兩端都在那條直線的延長線附近、碰到（或很接近）它的端點、真的往外延伸
-    static func mergedLine(_ drawn: PKStroke, in drawing: PKDrawing, before count: Int) -> (index: Int, stroke: PKStroke)? {
+    static func mergedLine(_ drawn: PKStroke, in strokes: [PKStroke], before count: Int) -> (index: Int, stroke: PKStroke)? {
         guard count > 0, let (p, q) = straightEnds(drawn, minLength: 4) else { return nil }
         // v12.17.9（使用者：寫「得」左邊的彳，兩撇被當成接筆併成一條）：只併接近水平的線（分數線），
         // 兩條都要在水平 ±6° 以內；斜的、直的筆畫一律不併
@@ -13983,9 +14197,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             guard o.count == color.count else { return false }
             return zip(o, color).allSatisfy { abs($0 - $1) < 0.12 }
         }
-        for i in stride(from: count - 1, through: max(0, count - 120), by: -1) {
-            let old = drawing.strokes[i]
-            guard !isHighlighter(old), old.ink.inkType == drawn.ink.inkType, sameColor(old.ink.color),
+        // v12.17.69：以前這一圈每次都把整頁的筆跡重新拿一次（最多 120 次），寫中文每一個橫畫都會跑，筆跡多就頓一下。
+        // 現在整頁只拿一次，而且離得遠的（外框沒碰到）直接跳過，不用一點一點量
+        let near = drawn.renderBounds.insetBy(dx: -30, dy: -30)
+        for i in stride(from: min(count, strokes.count) - 1, through: max(0, count - 120), by: -1) {
+            let old = strokes[i]
+            guard old.renderBounds.intersects(near),
+                  !isHighlighter(old), old.ink.inkType == drawn.ink.inkType, sameColor(old.ink.color),
                   let (a, b) = straightEnds(old, minLength: 10) else { continue }
             let len = hypot(b.x - a.x, b.y - a.y)
             let ux = (b.x - a.x) / len, uy = (b.y - a.y) / len
@@ -14295,6 +14513,17 @@ extension NotebookView: UIDropInteractionDelegate {
     }
 }
 
+
+/// CADisplayLink 會一直抓著它的 target：隔一層，筆記本關掉才放得掉（v12.17.69）
+@MainActor
+private final class PageBuilderTarget: NSObject {
+    private weak var view: NotebookView?
+    init(_ view: NotebookView) { self.view = view }
+
+    @objc func tick(_ link: CADisplayLink) {
+        if let view = view { view.buildNextPage() } else { link.invalidate() }
+    }
+}
 
 /// PKDrawing 交給背景畫圖用（只讀，不會被改）
 struct DrawingBox: @unchecked Sendable {

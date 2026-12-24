@@ -31,8 +31,9 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
     private var pendingAdd = 0          // -1 = 左邊新增，+1 = 右邊新增
     private var startedAtLeftEnd = false
     private var startedAtRightEnd = false
-    private let leftPull = PullIndicator(text: "新增旁頁", width: 100)
-    private let rightPull = PullIndicator(text: "新增旁頁", width: 100)
+    // 拉動新增旁頁的圓圈：真的在拉才建（v12.17.69；以前每一列先建兩個，716 頁的書一打開就先建 1432 個）
+    private var leftPull: PullIndicator?
+    private var rightPull: PullIndicator?
 
     init(rowID: UUID, host: NotebookView) {
         self.rowID = rowID
@@ -48,8 +49,26 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         delaysContentTouches = false
         clipsToBounds = false
         panGestureRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
-        addSubview(leftPull)
-        addSubview(rightPull)
+    }
+
+    /// 更新拉動的圓圈；沒在拉、也還沒建過就什麼都不做
+    private func showPull(left: Bool, progress: CGFloat) {
+        if let have = left ? leftPull : rightPull {
+            have.progress = progress
+            return
+        }
+        guard progress > 0 else { return }
+        let pull = PullIndicator(text: "新增旁頁", width: 100)
+        if left { leftPull = pull } else { rightPull = pull }
+        addSubview(pull)
+        placePulls()
+        pull.progress = progress
+    }
+
+    private func placePulls() {
+        let midY = bounds.height / 2
+        if let f = ranges.first { leftPull?.center = CGPoint(x: f.lo - 50, y: midY) }
+        if let l = ranges.last { rightPull?.center = CGPoint(x: l.hi + bounds.width + 50, y: midY) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -99,9 +118,7 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         let leftInset = max(0, -(ranges.first?.lo ?? 0))
         let rightInset = max(0, (ranges.last?.hi ?? 0) + viewWidth - contentSize.width)
         contentInset = UIEdgeInsets(top: 0, left: leftInset, bottom: 0, right: rightInset)
-        let midY = bounds.height / 2
-        if let f = ranges.first { leftPull.center = CGPoint(x: f.lo - 50, y: midY) }
-        if let l = ranges.last { rightPull.center = CGPoint(x: l.hi + viewWidth + 50, y: midY) }
+        placePulls()
     }
 
     func offsetFor(_ index: Int, inPage: CGFloat) -> CGFloat {
@@ -125,8 +142,9 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard let first = ranges.first, let last = ranges.last, let host = host else { return }
         let x = contentOffset.x
-        leftPull.progress = (isTracking && startedAtLeftEnd) ? (first.lo - x) / host.pullThreshold : 0
-        rightPull.progress = (isTracking && startedAtRightEnd) ? (x - last.hi) / host.pullThreshold : 0
+        showPull(left: true, progress: (isTracking && startedAtLeftEnd) ? (first.lo - x) / host.pullThreshold : 0)
+        showPull(left: false, progress: (isTracking && startedAtRightEnd) ? (x - last.hi) / host.pullThreshold : 0)
+        host.rowOffsetChanged(self)
         if isDragging || isDecelerating { host.rowDidScroll(self) }
     }
 
@@ -274,8 +292,15 @@ final class NoteCanvas: PKCanvasView {
 final class NotePageView: UIView, PKCanvasViewDelegate {
     private(set) var page: NotePage
     private(set) var canvas = NoteCanvas()
-    // PDF 頁：手寫（螢光筆以外）再畫一次在最上層、正常顯示，課本的字不會疊在你的字上面
+    // PDF 頁有螢光筆的時候分兩層：下面那層用「相乘」疊在課本上（黑字不會被蓋淡），
+    // 手寫（螢光筆以外）再畫一次在最上層、正常顯示，課本的字不會疊在你的字上面。
+    // v12.17.69：沒有螢光筆的頁不用分（一張畫布、正常顯示，看起來一樣）。以前每張 PDF 頁都開兩張畫布，
+    // 而且每寫一筆就把上面那層整張換掉，翻頁、寫字都要多花一倍
     private var inkOverlay: PKCanvasView?
+    private var layered = false                        // 現在有沒有分兩層（沒分的時候上面那層藏著、不更新）
+    private var syncedCount = 0                        // 上次對齊上面那層時，整頁有幾筆
+    private var markerTool = false                     // 現在拿的是螢光筆
+    private var inkUnchanged = false                   // 這次換掉的筆跡只動到螢光筆（移到最下面）：上面那層不用重畫
     weak var host: NotebookView?
     private let grid = GridView()
     private let pdfView = UIImageView()
@@ -283,7 +308,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     private var saveTask: Task<Void, Never>?
     private var dirty = false
     private(set) var strokeCountAtBegin = 0
-    private(set) var committedDrawing = PKDrawing()   // 上一次登記復原時的筆跡
+    private(set) var committedDrawing = PKDrawing() { didSet { committedCount = nil } }   // 上一次登記復原時的筆跡
+    private var committedCount: Int?                   // 上面那份有幾筆（數一次要把整頁的筆跡轉一遍，記起來不重數）
     private var silent = false
     private var toolActive = false                     // 筆正在紙上（一次擦好幾筆也只算一步）
     private var changedDuringTool = false
@@ -328,21 +354,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         committedDrawing = canvas.drawing
         canvas.delegate = self
         addSubview(canvas)
-        if page.pdf != nil {
-            let overlay = PKCanvasView()
-            overlay.isUserInteractionEnabled = false
-            overlay.backgroundColor = .clear
-            overlay.isOpaque = false
-            overlay.overrideUserInterfaceStyle = .light
-            overlay.isScrollEnabled = false
-            overlay.showsVerticalScrollIndicator = false
-            overlay.showsHorizontalScrollIndicator = false
-            overlay.contentInsetAdjustmentBehavior = .never
-            overlay.drawingGestureRecognizer.isEnabled = false
-            addSubview(overlay)
-            inkOverlay = overlay
-            syncOverlay()
-        }
+        syncOverlay()                                // PDF 頁有螢光筆才會分兩層
         syncImages(page.images ?? [])
         clipView.isUserInteractionEnabled = false
         addSubview(clipView)                         // 剪去白板的範圍（v12.15.1）：灰色虛線框（v12.15.3：每個框自己的顏色）
@@ -1520,13 +1532,21 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             return
         }
         let token = UUID()
+        cancelBackground()                                     // 上一次要的大小還在排隊：不用畫了
         pdfRenderToken = token
-        PDFBackgroundRenderer.shared.render(url: Store.pdfURL(pdf.file), ref: pdf, aspect: aspect, pixelWidth: px) { [weak self] image in
-            guard let self = self, self.pdfRenderToken == token, let image = image else { return }
-            self.pdfView.image = image
+        PDFBackgroundRenderer.shared.render(url: Store.pdfURL(pdf.file), ref: pdf, aspect: aspect, pixelWidth: px, ticket: token) { [weak self] image in
+            guard let self = self, self.pdfRenderToken == token else { return }
+            self.pdfRenderToken = nil
+            if let image = image { self.pdfView.image = image }
         }
     }
     private var pdfRenderToken: UUID?
+
+    /// 還在排隊的 PDF 背景不用畫了（頁面要拆掉、換了大小；v12.17.69）
+    func cancelBackground() {
+        if let old = pdfRenderToken { PDFBackgroundRenderer.shared.cancel(old) }
+        pdfRenderToken = nil
+    }
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         host?.pencilActivity(down: true)               // 手掌防誤觸（v12.16.2）
@@ -1536,14 +1556,18 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         // 上一次下筆如果沒收到「放開」（手勢被中斷：長按螢光筆選取、換畫布、畫到一半被其他手勢搶走…），
         // toolActive 會一直是 true，那時寫的筆跡只記成「下筆中的變化」、沒有登記復原，
         // 結果跟下一筆合成同一步，上一步就連它一起退掉。開始下一筆之前，沒登記到的變化先自己登記一步
-        let unrecorded = changedDuringTool || canvasView.drawing.strokes.count != committedDrawing.strokes.count
+        // v12.17.69：下筆這一刻只數一次（以前整頁的筆跡來回轉三遍，筆跡多的頁下筆會慢半拍）
+        let now = canvasView.drawing
+        let count = now.strokes.count
+        let unrecorded = changedDuringTool || count != (committedCount ?? committedDrawing.strokes.count)
         if unrecorded && !silent {
             host?.recordUndo(pageID: page.id, old: committedDrawing)
-            committedDrawing = canvasView.drawing
+            committedDrawing = now
         }
+        if !(unrecorded && silent) { committedCount = count }
         changedDuringTool = false
-        inkBase = canvasView.tool is PKInkingTool ? canvasView.drawing : nil
-        strokeCountAtBegin = canvasView.drawing.strokes.count
+        inkBase = canvasView.tool is PKInkingTool ? now : nil
+        strokeCountAtBegin = count
         toolUses += 1
         toolActive = true
         changedDuringTool = false
@@ -1570,42 +1594,106 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         }
     }
 
-    /// 筆跡一變就登記一步復原（不管是寫字、擦掉，還是選取框、變形、貼上造成的）
-    /// 最上層只放手寫（不含螢光筆）
-    private func syncOverlay() {
-        guard let overlay = inkOverlay else { return }
-        overlay.drawing = PKDrawing(strokes: canvas.drawing.strokes.filter { !isHighlighter($0) })
+    /// 換筆：PDF 頁拿起螢光筆，先分成兩層（寫的當下黑字就不會被蓋淡）；放下螢光筆、頁上也沒有螢光筆的筆跡就合回一層。
+    /// delay：畫面外的頁晚一點再分（一次開好幾張畫布會頓一下）
+    func applyTool(_ tool: PKTool, delay: Double = 0) {
+        canvas.tool = tool
+        guard page.pdf != nil else { return }
+        let marker = (tool as? PKInkingTool).map { isHighlighterInk($0.inkType, $0.color) } ?? false
+        guard marker != markerTool else { return }
+        markerTool = marker
+        guard marker || layered else { return }
+        if delay <= 0 {
+            syncOverlay()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.syncOverlay() }
+        }
     }
 
-    /// 一筆的身分：位置、點數、下筆時間（PKStroke 不能直接比）
-    private static func strokeKey(_ stroke: PKStroke) -> String {
-        let b = stroke.renderBounds
-        return "\(b.minX),\(b.minY),\(b.width),\(b.height),\(stroke.path.count),\(stroke.path.creationDate.timeIntervalSince1970)"
+    /// 最上層只放手寫（不含螢光筆）。appended：剛用筆寫完一筆（其他筆都沒變），只補那一筆，不用整層重畫
+    private func syncOverlay(strokes given: [PKStroke]? = nil, appended: Bool = false) {
+        guard page.pdf != nil else { return }
+        if appended, !layered { return }                   // 沒分層、寫的又不是螢光筆：不用分
+        let strokes = given ?? canvas.drawing.strokes
+        if appended, layered, let overlay = inkOverlay, strokes.count == syncedCount + 1, let last = strokes.last {
+            syncedCount = strokes.count
+            guard !isHighlighter(last) else { return }     // 多的是螢光筆：上面那層不變
+            overlay.drawing = overlay.drawing.appending(PKDrawing(strokes: [last]))
+            return
+        }
+        let ink = strokes.filter { !isHighlighter($0) }
+        syncedCount = strokes.count
+        guard markerTool || ink.count < strokes.count else {
+            setLayered(false)                              // 沒有螢光筆：一張畫布正常顯示就好
+            return
+        }
+        setLayered(true)
+        inkOverlay?.drawing = PKDrawing(strokes: ink)
     }
+
+    private func setLayered(_ on: Bool) {
+        guard layered != on else { return }
+        layered = on
+        let overlay = inkOverlay ?? (on ? makeOverlay() : nil)
+        overlay?.isHidden = !on
+        if !on { overlay?.drawing = PKDrawing() }
+        canvas.layer.compositingFilter = on ? "multiplyBlendMode" : nil
+    }
+
+    private func makeOverlay() -> PKCanvasView {
+        let overlay = PKCanvasView()
+        overlay.isUserInteractionEnabled = false
+        overlay.backgroundColor = .clear
+        overlay.isOpaque = false
+        overlay.overrideUserInterfaceStyle = .light
+        overlay.isScrollEnabled = false
+        overlay.showsVerticalScrollIndicator = false
+        overlay.showsHorizontalScrollIndicator = false
+        overlay.contentInsetAdjustmentBehavior = .never
+        overlay.drawingGestureRecognizer.isEnabled = false
+        insertSubview(overlay, aboveSubview: canvas)           // 圖片（放在筆跡上面的）、文字方塊都在它上面，順序不變
+        inkOverlay = overlay
+        let s = bounds.width / max(page.spec.width, 1)
+        if s > 0 { placeCanvas(overlay, in: canvas.frame, full: bounds, scale: s) }
+        return overlay
+    }
+
+    /// 自動測試：這一頁現在是不是分兩層
+    var hasInkOverlay: Bool { layered }
+    var overlayStrokeCount: Int { inkOverlay?.drawing.strokes.count ?? 0 }
 
     /// v12.15.7（使用者：寫下一筆，之前寫好的筆跡會不見，按上一步也救不回來）：
     /// 用筆寫字只會「多」筆跡，不會少。寫完這一筆如果畫布上比開始寫時少了舊的筆跡，就把少掉的放回去
-    private func restoreDroppedStrokes(_ canvasView: PKCanvasView) {
-        guard let base = inkBase, canvasView.tool is PKInkingTool else { return }
-        let now = canvasView.drawing
-        guard now.strokes.count < base.strokes.count + 1 else { return }
-        let nowKeys = Set(now.strokes.map(Self.strokeKey))
-        let missing = base.strokes.filter { !nowKeys.contains(Self.strokeKey($0)) }
-        guard !missing.isEmpty else { return }
-        let baseKeys = Set(base.strokes.map(Self.strokeKey))
-        var fixed = base
-        fixed.strokes.append(contentsOf: now.strokes.filter { !baseKeys.contains(Self.strokeKey($0)) })
+    private func restoreDroppedStrokes(_ canvasView: PKCanvasView, now: [PKStroke]) -> Bool {
+        guard let base = inkBase, canvasView.tool is PKInkingTool else { return false }
+        // 開始寫的時候有幾筆已經數過了（strokeCountAtBegin），平常寫字在這裡就結束，不用把整頁再轉一次
+        guard now.count < strokeCountAtBegin + 1 else { return false }
+        let old = base.strokes
+        let nowKeys = Set(now.map { StrokeKey($0) })
+        let missing = old.filter { !nowKeys.contains(StrokeKey($0)) }
+        guard !missing.isEmpty else { return false }
+        let oldKeys = Set(old.map { StrokeKey($0) })
+        let fixed = base.withStrokes(old + now.filter { !oldKeys.contains(StrokeKey($0)) })
         silent = true
         canvasView.drawing = fixed
         silent = false
-        syncOverlay()
         host?.showMessage("bandage", "剛剛有 \(missing.count) 筆舊的筆跡被吃掉，已經補回來了")
+        return true
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         if toolActive && !silent { host?.pencilActivity(down: nil) }   // 程式自己改筆跡（白板載入）不算 Pencil 在寫
-        if !silent { restoreDroppedStrokes(canvasView) }
-        syncOverlay()
+        // v12.17.69：寫一筆只把整頁的筆跡轉一次（以前要轉兩、三次，PDF 頁還要把上面那層整張換掉）
+        var count: Int?
+        if !silent, canvasView.tool is PKInkingTool {
+            let strokes = canvasView.drawing.strokes
+            if !restoreDroppedStrokes(canvasView, now: strokes) {
+                syncOverlay(strokes: strokes, appended: strokes.count > syncedCount)
+                count = strokes.count
+            }
+        } else if silent ? !inkUnchanged : layered {               // 橡皮擦：沒分層的頁不會擦出螢光筆，不用管
+            syncOverlay()
+        }
         scheduleSave()
         guard !silent else { return }
         if toolActive {
@@ -1616,6 +1704,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             if canvasView.tool is PKInkingTool {
                 host?.recordUndo(pageID: page.id, old: committedDrawing)
                 committedDrawing = canvasView.drawing
+                committedCount = count
                 return
             }
             changedDuringTool = true
@@ -1623,6 +1712,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         }
         host?.recordUndo(pageID: page.id, old: committedDrawing)
         committedDrawing = canvasView.drawing
+        committedCount = count
     }
 
     // 選取框可能超出頁面：超出的部分也要能點
@@ -1644,8 +1734,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         c.showsHorizontalScrollIndicator = false
         c.bouncesZoom = false
         c.contentInsetAdjustmentBehavior = .never
-        if page.pdf != nil {
-            // PDF 頁：筆跡用「相乘」疊在課本上，螢光筆底下的黑字不會被蓋淡
+        if layered {
+            // PDF 頁有螢光筆：筆跡用「相乘」疊在課本上，螢光筆底下的黑字不會被蓋淡（手寫再畫一次在上面那層）
             c.layer.compositingFilter = "multiplyBlendMode"
         }
     }
@@ -1695,10 +1785,13 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     /// 換掉筆跡但不登記復原（拖曳中途、整理順序、復原本身）。
-    /// updateBaseline = true：之後的復原以這個狀態為準
-    func replaceSilently(_ drawing: PKDrawing, updateBaseline: Bool) {
+    /// updateBaseline = true：之後的復原以這個狀態為準。
+    /// inkSame = true：只動到螢光筆（換順序、拉直），手寫的筆跡完全沒變（PDF 頁上面那層就不用重畫）
+    func replaceSilently(_ drawing: PKDrawing, updateBaseline: Bool, inkSame: Bool = false) {
         silent = true
+        inkUnchanged = inkSame && layered
         canvas.drawing = drawing
+        inkUnchanged = false
         silent = false
         if updateBaseline {
             committedDrawing = drawing
@@ -1706,12 +1799,13 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         }
     }
 
-    // 停筆 0.6 秒後自動存檔
+    // 停筆 0.6 秒後自動存檔；上次存很久的頁（幾萬筆的白板）等久一點，最多 4 秒（v12.17.69）
     private func scheduleSave() {
         dirty = true
         saveTask?.cancel()
+        let wait = UInt64(Store.saveDelay(page.id) * 1_000_000_000)
         saveTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 600_000_000)
+            try? await Task.sleep(nanoseconds: wait)
             guard !Task.isCancelled else { return }
             self?.flush()
         }
@@ -1727,6 +1821,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     func discard() {
         saveTask?.cancel()
+        cancelBackground()
         dirty = false
     }
 }
@@ -2092,9 +2187,16 @@ final class PDFBackgroundRenderer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "pdf.render", qos: .userInitiated)
     private var docs: [URL: PDFDocument] = [:]             // 只在 queue 裡用
     private let cache = NSCache<NSString, UIImage>()
+    /// 排隊中、還有頁面在等的（v12.17.69）：快速翻過去的頁已經拆掉了，輪到時就不用畫，後面真的要看的才不會等很久
+    private let waiting = LockedMap<UUID, Bool>()
 
     init() { cache.totalCostLimit = 180 * 1024 * 1024 }
-    func purge() { cache.removeAllObjects() }
+    /// 記憶體不夠：畫好的圖和打開的 PDF 都放掉（PDF 自己也會越畫越吃記憶體），要用再打開
+    func purge() {
+        cache.removeAllObjects()
+        queue.async { [self] in docs = [:] }
+    }
+    func cancel(_ ticket: UUID) { waiting[ticket] = nil }
 
     /// 寬度取整到 128 像素，縮放一點點不用重畫
     static func bucket(_ w: CGFloat) -> CGFloat { max(128, (w / 128).rounded(.up) * 128) }
@@ -2103,22 +2205,31 @@ final class PDFBackgroundRenderer: @unchecked Sendable {
 
     func cached(_ ref: PDFRef, pixelWidth: CGFloat) -> UIImage? { cache.object(forKey: key(ref, pixelWidth)) }
 
-    func render(url: URL, ref: PDFRef, aspect: CGFloat, pixelWidth: CGFloat,
+    /// ticket：這次要畫的編號，不要了就 cancel
+    func render(url: URL, ref: PDFRef, aspect: CGFloat, pixelWidth: CGFloat, ticket: UUID,
                 done: @escaping @MainActor @Sendable (UIImage?) -> Void) {
         let k = key(ref, pixelWidth)
+        waiting[ticket] = true
         queue.async { [self] in
-            var image = cache.object(forKey: k)
-            if image == nil {
+            guard waiting.take(ticket) != nil else { return }
+            let result: UIImage? = autoreleasepool {
+                if let have = cache.object(forKey: k) { return have }
                 let doc = docs[url] ?? PDFDocument(url: url)
                 if let d = doc { docs[url] = d }
-                if let page = doc?.page(at: ref.index) {
-                    let size = CGSize(width: pixelWidth, height: pixelWidth * aspect)
-                    image = page.thumbnail(of: size, for: .mediaBox)
-                    if let i = image { cache.setObject(i, forKey: k, cost: Int(size.width * size.height * 4)) }
-                }
+                guard let page = doc?.page(at: ref.index) else { return nil }
+                let size = CGSize(width: pixelWidth, height: pixelWidth * aspect)
+                let image = page.thumbnail(of: size, for: .mediaBox)
+                cache.setObject(image, forKey: k, cost: Int(size.width * size.height * 4))
+                return image
             }
-            let result = image
             Task { @MainActor in done(result) }
+        }
+    }
+
+    /// 等畫好再繼續（縮圖用；v12.17.69）
+    func image(url: URL, ref: PDFRef, aspect: CGFloat, pixelWidth: CGFloat) async -> UIImage? {
+        await withCheckedContinuation { next in
+            render(url: url, ref: ref, aspect: aspect, pixelWidth: pixelWidth, ticket: UUID()) { next.resume(returning: $0) }
         }
     }
 }
@@ -2165,6 +2276,7 @@ enum PageRenderer {
     struct CoverAssets: @unchecked Sendable {
         var images: [String: UIImage] = [:]
         var ink: UIImage?
+        var pdf: UIImage?                // 課本那一頁（v12.17.69；以前只有這個還在主執行緒畫）
         var skipTexts = false            // 超大的白板：文字方塊小到看不見，不畫（以前 800 多個方塊每個都量字）
     }
     static var coverAssets: CoverAssets?
@@ -2195,7 +2307,13 @@ enum PageRenderer {
     static func draw(_ page: NotePage, in cg: CGContext, rect: CGRect, inkScale: CGFloat,
                      drawing override: PKDrawing? = nil, region: CGRect? = nil) {
         if let pdf = page.pdf {
-            PDFStore.draw(pdf, in: cg, rect: rect, pixelWidth: page.spec.width * inkScale)
+            if let assets = coverAssets {
+                UIColor.white.setFill()
+                cg.fill(rect)
+                assets.pdf?.draw(in: rect)
+            } else {
+                PDFStore.draw(pdf, in: cg, rect: rect, pixelWidth: page.spec.width * inkScale)
+            }
         } else {
             PaperRenderer.draw(page.paperStyle, cover: page.cover, in: rect, pageWidth: page.spec.width)
         }
@@ -2310,6 +2428,28 @@ enum PageRenderer {
     /// 匯出、縮圖時便利貼要不要展開（v12.15.12，使用者：看會不會擋到其他字，不會擋到就展開）：
     /// 展開的範圍碰到課本上的字、筆跡、其他文字方塊或圖片，就畫成小圖示
     static func stickyExpanded(_ t: TextBox, page: NotePage) -> Bool {
+        if let known = stickyMemo?[t.id] { return known }
+        let open = stickyFits(t, page: page)
+        stickyMemo?[t.id] = open
+        return open
+    }
+
+    /// 畫一頁的文字方塊時，每張便利貼展不展開只算一次（v12.17.69；以前畫一次要算 4 次，每次都重讀整頁的筆跡、
+    /// 重看整頁 PDF 的每個字：筆跡多的頁匯出、出縮圖很慢）
+    private static var stickyMemo: [UUID: Bool]?
+
+    /// 這一頁每一筆的範圍：同一段程式裡只讀一次，做完就丟
+    private static var inkRectsNow: [UUID: [CGRect]] = [:]
+
+    private static func inkRects(_ pageID: UUID) -> [CGRect] {
+        if let known = inkRectsNow[pageID] { return known }
+        let rects = Store.loadDrawing(pageID).strokes.map { $0.renderBounds }
+        if inkRectsNow.isEmpty { DispatchQueue.main.async { inkRectsNow = [:] } }
+        inkRectsNow[pageID] = rects
+        return rects
+    }
+
+    private static func stickyFits(_ t: TextBox, page: NotePage) -> Bool {
         let f = stickyFullRect(t, page: page)
         for o in page.texts ?? [] where o.id != t.id && o.sticky != true {
             if textFrameRect(o, page: page).intersects(f) { return false }
@@ -2318,7 +2458,7 @@ enum PageRenderer {
             let r = b.isMini ? b.miniRect : CGRect(x: b.x, y: b.y, width: b.width, height: b.height)
             if r.intersects(f) { return false }
         }
-        if Store.loadDrawing(page.id).strokes.contains(where: { $0.renderBounds.intersects(f) }) { return false }
+        if inkRects(page.id).contains(where: { $0.intersects(f) }) { return false }
         if let ref = page.pdf, let pdf = PDFStore.page(ref) {
             let box = pdf.bounds(for: .cropBox)
             let sx = box.width / max(page.spec.width, 1)
@@ -2402,11 +2542,16 @@ enum PageRenderer {
               let ctx = UIGraphicsGetCurrentContext() else { return }
         let k = rect.width / max(page.spec.width, 1)
         var frames: [UUID: CGRect] = [:]
-        for t in texts where t.fill != nil || (page.links ?? []).contains(where: { $0.from == t.id || $0.to == t.id }) {
+        var linked: Set<UUID> = []                             // 有連線的方塊、圖片（v12.17.69：不用每個都把連線找一遍）
+        for link in page.links ?? [] {
+            linked.insert(link.from)
+            linked.insert(link.to)
+        }
+        for t in texts where t.fill != nil || linked.contains(t.id) {
             let f = textFrameRect(t, page: page)
             frames[t.id] = CGRect(x: rect.minX + f.minX * k, y: rect.minY + f.minY * k, width: f.width * k, height: f.height * k)
         }
-        for b in page.images ?? [] where (page.links ?? []).contains(where: { $0.from == b.id || $0.to == b.id }) {
+        for b in page.images ?? [] where linked.contains(b.id) {
             let f = b.isMini ? b.miniRect : CGRect(x: b.x, y: b.y, width: b.width, height: b.height)
             frames[b.id] = CGRect(x: rect.minX + f.minX * k, y: rect.minY + f.minY * k, width: f.width * k, height: f.height * k)
         }
@@ -2459,6 +2604,9 @@ enum PageRenderer {
     static func drawTexts(_ fullPage: NotePage, rect: CGRect) {
         let page = MindFold.visible(fullPage)                  // 心智圖收起來的分支不畫（v12.16.0）
         let k = rect.width / max(page.spec.width, 1)
+        let memoBefore = stickyMemo
+        stickyMemo = [:]
+        defer { stickyMemo = memoBefore }
         drawTextStyles(page, rect: rect)
         for t in page.texts ?? [] where t.sticky == true && stickyExpanded(t, page: page) {
             // 便利貼上的手寫（v12.15.12）
@@ -2501,8 +2649,13 @@ enum PageRenderer {
 
 @MainActor
 enum Thumbnail {
-    /// 首頁封面（v12.17.48）：讀檔、畫筆跡、解碼圖片都在背景做，主執行緒只貼圖（幾毫秒）
-    static func cover(for page: NotePage, width: CGFloat) async -> UIImage {
+    /// 同時最多準備兩張（圖片很大時一起解碼會吃很多記憶體）
+    private static let gate = DecodeGate(limit: 2)
+
+    /// 縮圖（v12.17.48 首頁封面；v12.17.69 起概覽、縮略圖面板、選位置、歷史版本、白板卡片都用這個，以前那些在主執行緒
+    /// 一張一張整頁畫，筆跡、圖片多的本子捲一下停一下）：讀檔、畫筆跡、解碼圖片、PDF 都在背景做，主執行緒只貼圖（幾毫秒）。
+    /// load：筆跡從哪裡讀（歷史版本讀它自己的）。等的時候格子捲走了（工作取消）就不畫，回傳 nil
+    static func make(for page: NotePage, width: CGFloat, load: (@Sendable () -> PKDrawing)? = nil) async -> UIImage? {
         let k = width / max(page.spec.width, 1)
         let inkScale = k * 2
         let skipTexts = k * 16 < 1.2                         // 一般字級畫出來不到 1 像素多：白板封面
@@ -2519,16 +2672,22 @@ enum Thumbnail {
         let spec = page.spec
         let boxes = (page.images ?? []).map { ($0.file, $0.isMini ? ImageBox.miniSide : max($0.width, $0.height)) }
         let screenScale = UIScreen.main.scale
+        let pdf = page.pdf
         let started = CFAbsoluteTimeGetCurrent()
-        let assets = await Task.detached(priority: .userInitiated) { () -> (PageRenderer.CoverAssets, [(String, UIImage)]) in
+        let ready: (PageRenderer.CoverAssets, [(String, UIImage)])? = await gate.run {
+            if Task.isCancelled { return nil }
             var a = PageRenderer.CoverAssets()
             a.skipTexts = skipTexts
+            if let ref = pdf {
+                a.pdf = await PDFBackgroundRenderer.shared.image(url: Store.pdfURL(ref.file), ref: ref,
+                                                                 aspect: spec.height / max(spec.width, 1), pixelWidth: width * 2)
+            }
             let dir = Store.imagesDir(pageID)
             for (file, side) in boxes where a.images[file] == nil {
                 let need = max(64, Int(side * k * 3))
                 if let image = ImageDisplay.decode(dir.appendingPathComponent(file), maxPixel: min(need, 1024)) { a.images[file] = image }
             }
-            let drawing = Store.loadDrawing(pageID)
+            let drawing = load?() ?? Store.loadDrawing(pageID)
             if !drawing.strokes.isEmpty {
                 let full = CGRect(x: 0, y: 0, width: spec.width, height: spec.height)
                 var ink = UIImage()
@@ -2542,13 +2701,14 @@ enum Thumbnail {
                 if let data = try? Data(contentsOf: url), let image = UIImage(data: data, scale: screenScale) { math.append((key, image)) }
             }
             return (a, math)
-        }.value
+        }
+        guard let assets = ready else { return nil }
         for (key, image) in assets.1 { MathRenderer.shared.remember(key, image) }
         let mainStart = CFAbsoluteTimeGetCurrent()
         PageRenderer.coverAssets = assets.0
         defer { PageRenderer.coverAssets = nil }
         let image = Self.image(for: page, width: width)
-        PerfLog.note("封面", ms: (CFAbsoluteTimeGetCurrent() - mainStart) * 1000,
+        PerfLog.note("縮圖", ms: (CFAbsoluteTimeGetCurrent() - mainStart) * 1000,
                      detail: "背景 \(Int((mainStart - started) * 1000)) ms")
         return image
     }
@@ -2557,6 +2717,8 @@ enum Thumbnail {
         let size = CGSize(width: width, height: width * page.spec.height / max(page.spec.width, 1))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
+        format.opaque = true                     // 頁面一定有底色
+        format.preferredRange = .standard        // 一個點 4 位元組就夠（iPad 的螢幕預設會用 8）
         return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
             PageRenderer.draw(page, in: ctx.cgContext, rect: CGRect(origin: .zero, size: size),
                               inkScale: width / max(page.spec.width, 1) * 2, drawing: drawing)
@@ -2603,7 +2765,7 @@ actor DecodeGate {
 @MainActor
 enum MemoryTrim {
     static func enteredBackground() {
-        Store.finishPendingSaves()
+        Store.finishSavesInBackground()                // v12.17.69：不讓主執行緒等（筆跡多的白板要好幾秒），跟系統要時間在背景寫完
         warned()
         NotificationCenter.default.post(name: trimmed, object: nil)
     }
@@ -2620,6 +2782,8 @@ enum MemoryTrim {
 
 enum ImageDisplay {
     static func purge() { cache.removeAllObjects() }
+    /// 同一個檔名換了內容（白板卡片的封面）：各種大小的舊圖都不要了（v12.17.69；以前縮放之後會變回舊的封面）
+    static func forget(_ file: String) { for level in levels { cache.removeObject(forKey: "\(file)@\(level)" as NSString) } }
     nonisolated(unsafe) private static let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
         c.totalCostLimit = 160 * 1024 * 1024
@@ -2691,6 +2855,10 @@ enum ImageDisplay {
 
     /// 讀成總像素不超過 maxPixels 的圖（給 Vision 用；v12.17.44）
     nonisolated static func decodeLimited(_ url: URL, maxPixels: CGFloat) -> CGImage? {
+        if let fresh = Store.waitingImage(url.lastPathComponent), let cg = fresh.cgImage {   // 還沒寫進檔案（v12.17.69）
+            let k = min(1, sqrt(maxPixels / CGFloat(max(cg.width * cg.height, 1))))
+            return shrink(fresh, maxPixel: Int(CGFloat(max(cg.width, cg.height)) * k))?.cgImage
+        }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let w = props[kCGImagePropertyPixelWidth] as? CGFloat, let h = props[kCGImagePropertyPixelHeight] as? CGFloat,
@@ -2699,8 +2867,22 @@ enum ImageDisplay {
         return decode(url, maxPixel: Int(max(w, h) * k))?.cgImage
     }
 
+    /// 記憶體裡的圖縮小（照圖的方向畫正；v12.17.69）
+    nonisolated static func shrink(_ image: UIImage, maxPixel: Int) -> UIImage? {
+        let w = image.size.width * image.scale, h = image.size.height * image.scale
+        guard w >= 1, h >= 1 else { return nil }
+        let k = min(1, CGFloat(max(maxPixel, 1)) / max(w, h))
+        if k >= 1, image.imageOrientation == .up { return image.preparingForDisplay() ?? image }
+        let size = CGSize(width: max(1, (w * k).rounded()), height: max(1, (h * k).rounded()))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+    }
+
     /// 用 ImageIO 直接讀成縮小、已解碼的圖（不會先把整張大圖讀進記憶體）
     nonisolated static func decode(_ url: URL, maxPixel: Int) -> UIImage? {
+        if let fresh = Store.waitingImage(url.lastPathComponent) { return shrink(fresh, maxPixel: maxPixel) }   // 還沒寫進檔案（v12.17.69）
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceShouldCache: false,

@@ -218,9 +218,20 @@ struct RemoteResponse: Sendable {
     var body: Data
 
     static func json(_ object: Any, status: Int = 200) -> RemoteResponse {
-        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]))
-            ?? Data("{}".utf8)
+        // v12.17.69：裡面有壞掉的數字（NaN、無限大）時系統會直接讓 App 當掉，先換成 0
+        let safe = JSONSerialization.isValidJSONObject(object) ? object : clean(object)
+        let data = JSONSerialization.isValidJSONObject(safe)
+            ? (try? JSONSerialization.data(withJSONObject: safe, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
+            : Data("{}".utf8)
         return RemoteResponse(status: status, contentType: "application/json; charset=utf-8", body: data)
+    }
+
+    private static func clean(_ value: Any) -> Any {
+        if let d = value as? [String: Any] { return d.mapValues(clean) }
+        if let a = value as? [Any] { return a.map(clean) }
+        if let n = value as? Double, !n.isFinite { return 0 }
+        if let n = value as? CGFloat, !n.isFinite { return 0 }
+        return value
     }
 
     static func error(_ status: Int, _ message: String) -> RemoteResponse {
@@ -232,6 +243,7 @@ final class RemoteConnection: @unchecked Sendable {
     private let conn: NWConnection
     private let queue: DispatchQueue
     private var buffer = Data()
+    private var finished = false                    // 請求收完了（只在 queue 裡用）
     private static let maxSize = 30_000_000
 
     init(_ conn: NWConnection, queue: DispatchQueue) {
@@ -241,10 +253,21 @@ final class RemoteConnection: @unchecked Sendable {
 
     func start() {
         conn.stateUpdateHandler = { [self] state in
-            if case .failed = state { conn.cancel() }
+            switch state {
+            case .failed: conn.cancel()
+            case .cancelled:                             // 放圖的請求有好幾 MB：關掉就放掉，不要互相抓著（v12.17.69）
+                finished = true
+                buffer = Data()
+                conn.stateUpdateHandler = nil
+            default: break
+            }
         }
         conn.start(queue: queue)
         receive()
+        queue.asyncAfter(deadline: .now() + 60) { [weak self] in       // 連上來卻一直不送完：不要永遠掛著（v12.17.69）
+            guard let self = self, !self.finished else { return }
+            self.conn.cancel()
+        }
     }
 
     private func receive() {
@@ -256,6 +279,7 @@ final class RemoteConnection: @unchecked Sendable {
             }
             switch parse() {
             case .some(.some(let request)):
+                finished = true
                 Task { @MainActor in
                     let response = await RemoteAPI.handle(request)
                     self.send(response)
@@ -288,6 +312,7 @@ final class RemoteConnection: @unchecked Sendable {
             headers[key] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
         }
         let length = Int(headers["content-length"] ?? "0") ?? 0
+        guard length >= 0 else { return .some(nil) }              // v12.17.69：負的長度會讓 App 當掉
         let bodyStart = end.upperBound
         guard buffer.endIndex - bodyStart >= length else { return nil }
         let body = buffer.subdata(in: bodyStart ..< bodyStart + length)
@@ -358,6 +383,9 @@ enum RemoteAPI {
         }
         do {
             let body = r.body.isEmpty ? [:] : ((try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any] ?? [:])
+            if r.method != "GET" {                       // 分冊視窗裡正在打的字先收好，才不會跟等一下的修改互相蓋掉（v12.17.69）
+                for v in NotebookView.openViews.allObjects where v.model.chapter != nil && v.window != nil { v.settle() }
+            }
             switch (r.method, parts.count) {
             case ("GET", 1) where parts[0] == "notebooks":
                 return .json(listNotebooks())
@@ -448,6 +476,27 @@ enum RemoteAPI {
 
     private static var liveNotebooks: [NotebookMeta] {
         Store.libraryCache.notebooks.filter { $0.deletedAt == nil && $0.draftOf == nil }
+    }
+
+    /// 沒有整本打開的，直接寫進檔案。正以分冊打開著的那一段重新拿一次，不然分冊下次存檔會把剛剛改的蓋回舊的（v12.17.69）
+    static func store(_ data: NotebookData, id: UUID) {
+        Store.saveNotebook(data, id: id)
+        for v in NotebookView.openViews.allObjects where v.model.meta.id == id && v.model.chapter != nil {
+            v.reloadChapter(saveFirst: false)
+        }
+    }
+
+    /// 剛叫 iPad 打開：等畫面排好、回到上次的位置再做（大白板要好幾秒；以前固定等 1.3 秒，來不及就沒跳；v12.17.69）
+    static func whenReady(_ id: UUID, _ work: @escaping @MainActor (NotebookView) -> Void) {
+        Task { @MainActor in
+            for _ in 0 ..< 100 {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                guard let v = openView(id), v.window != nil, v.isReady else { continue }
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                work(v)
+                return
+            }
+        }
     }
 
     static func openView(_ id: UUID) -> NotebookView? {
@@ -995,7 +1044,7 @@ enum RemoteAPI {
                     data.rows[r].pages[i].modified = Date()
                 }
             }
-            Store.saveNotebook(data, id: t.meta.id)
+            store(data, id: t.meta.id)
             ActivityLog.touch(pageID: pageID)
             t.data = data
         }
@@ -1073,20 +1122,27 @@ enum RemoteAPI {
             // 沒寫 y 的下一個方塊接在這個下面；寫了 x、y 的不影響自動排的位置
             if d["x"] == nil && d["y"] == nil { cursor.y = f.maxY + gap }
         }
+        // 排數學式等了幾秒：這段時間使用者可能在這頁寫過、搬過東西，重新拿一次，只把新的接上去
+        // （v12.17.69；以前拿一開始讀到的那份整個蓋回去，那幾秒的修改會不見）
+        t = try target(key)
+        let now = try Self.page(page.id.uuidString, in: t)
+        page = t.data.rows[now.row].pages[now.index]
+        texts = (page.texts ?? []) + created.map { $0.1 }
+        page.texts = texts
         var links = page.links ?? []
         if let ls = body["links"] as? [[String: Any]] {
             links += try makeLinks(ls, keys: keys, page: page)
         }
-        let grown = commit(&t, row: loc.row, index: loc.index, texts: texts, links: links, focus: union,
+        let grown = commit(&t, row: now.row, index: now.index, texts: texts, links: links, focus: union,
                            message: "加了 \(created.count) 個文字方塊")
-        let saved = t.data.rows[loc.row].pages[loc.index]
+        let saved = t.data.rows[now.row].pages[now.index]
         let sizes = await measuredAfterChange(t, page: saved, only: Set(created.map { $0.1.id }))
         let boxes: [[String: Any]] = created.map { key, box in
             var d = boxDict(box, page: saved, measured: sizes[box.id])
             if let key = key { d["key"] = key }
             return d
         }
-        return ["page": loc.row + 1, "pageID": saved.id.uuidString, "boxes": boxes, "framesGrown": grown,
+        return ["page": now.row + 1, "pageID": saved.id.uuidString, "boxes": boxes, "framesGrown": grown,
                 "overflow": union.maxY > saved.spec.height,
                 "note": "x、y、w、h 都是外框；measured＝true 是實際大小（畫面上量到，或排版網頁排好數學式算的）"]
     }
@@ -1407,7 +1463,7 @@ enum RemoteAPI {
         } else {
             var data = Store.loadNotebook(t.meta.id)
             data.rows.insert(contentsOf: newRows, at: min(at, data.rows.count))
-            Store.saveNotebook(data, id: t.meta.id)
+            store(data, id: t.meta.id)
             for row in newRows { ActivityLog.touch(pageID: row.pages[0].id) }
         }
         library?.touchNotebook(t.meta.id)
@@ -1428,7 +1484,7 @@ enum RemoteAPI {
         } else {
             var data = Store.loadNotebook(t.meta.id)
             data.outline = (data.outline ?? []) + [item]
-            Store.saveNotebook(data, id: t.meta.id)
+            store(data, id: t.meta.id)
         }
         RemoteAccess.shared.note("「\(t.meta.title)」大綱加了「\(title)」")
         return ["id": item.id.uuidString]
@@ -1478,7 +1534,7 @@ enum RemoteAPI {
             var outline = data.outline ?? []
             try edit(&outline)
             data.outline = outline
-            Store.saveNotebook(data, id: t.meta.id)
+            store(data, id: t.meta.id)
         }
         RemoteAccess.shared.note("「\(t.meta.title)」改了大綱")
         return ["id": id.uuidString]
@@ -1498,7 +1554,7 @@ enum RemoteAPI {
         } else {
             var data = Store.loadNotebook(t.meta.id)
             data.outline?.removeAll { doomed.contains($0.id) }
-            Store.saveNotebook(data, id: t.meta.id)
+            store(data, id: t.meta.id)
         }
         RemoteAccess.shared.note("「\(t.meta.title)」刪了 \(doomed.count) 項大綱")
         return ["deleted": doomed.count]
@@ -1552,7 +1608,7 @@ enum RemoteAPI {
                     data.rows[r].pages[i].modified = Date()
                 }
             }
-            Store.saveNotebook(data, id: t.meta.id)
+            store(data, id: t.meta.id)
         }
         library?.touchNotebook(t.meta.id)
         RemoteAccess.shared.note("「\(t.meta.title)」第 \(loc.row + 1) 頁換成\(PaperStyle.patternNames[paper.pattern])／\(PaperStyle.colorNames[paper.color])")

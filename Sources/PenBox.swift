@@ -698,7 +698,8 @@ final class PenBoxModel: ObservableObject {
 struct PenBoxView: View {
     @ObservedObject var box: PenBoxModel
     let containerSize: CGSize
-    @State private var dragOffset: CGSize = .zero
+    @GestureState private var dragOffset: CGSize = .zero   // v12.17.69：拖到一半被系統打斷會自己歸位（以前筆盒會停在半路）
+    @GestureState private var holdingPen = false
     @State private var editing: PenSelection?
     @State private var showSwitcher = false
     @State private var movingPen: UUID?            // 長按拖曳中的那支筆（v12.1）
@@ -725,6 +726,11 @@ struct PenBoxView: View {
                 fullBox
             }
         }
+        .onChange(of: holdingPen) { _, on in
+            guard !on, movingPen != nil else { return }     // 沒有正常放開（被系統打斷）：筆縮回來、順序存起來
+            movingPen = nil
+            box.save()
+        }
         .onChange(of: box.settingsRequest) { _, _ in
             if box.minimized { box.minimized = false }
             editing = box.selection                    // Pencil 點兩下：打開目前這支筆的設定
@@ -733,9 +739,8 @@ struct PenBoxView: View {
 
     private var dragToDock: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .named("penbox"))
-            .onChanged { value in dragOffset = value.translation }
+            .updating($dragOffset) { value, state, _ in state = value.translation }
             .onEnded { value in
-                dragOffset = .zero
                 box.drop(at: value.location, in: containerSize)
             }
     }
@@ -917,6 +922,9 @@ struct PenBoxView: View {
     private func penMoveGesture(_ id: UUID) -> some Gesture {
         LongPressGesture(minimumDuration: 0.35)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("penbox")))
+            .updating($holdingPen) { value, state, _ in
+                if case .second(true, _) = value { state = true }
+            }
             .onChanged { value in
                 guard case .second(true, let drag) = value else { return }
                 if movingPen != id {

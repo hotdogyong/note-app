@@ -13,6 +13,7 @@ enum SelfTest {
     static var scene: String? { UserDefaults.standard.string(forKey: "selftest") }
 
     static weak var library: LibraryModel?
+    static var modelsMade = 0                    // 筆記本的資料讀了幾次（拖浮動視窗時不可以一直重讀；v12.17.69）
     static var sceneDone = false
 
     /// 自動測試用的心跳：每 4 秒從背景問一次主執行緒，分得出是閃退（心跳也沒了）還是主執行緒卡住（一直印沒回應）
@@ -612,7 +613,7 @@ enum SelfTest {
                     let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
                     let report = PerfLog.report(clear: false)
                     let works = (report["works"] as? [[String: Any]] ?? [])
-                        .filter { ($0["name"] as? String ?? "").hasPrefix("封面") }
+                        .filter { ($0["name"] as? String ?? "").hasPrefix("縮圖") }
                         .map { "\($0["name"] ?? "")：\($0["count"] ?? 0) 次，最久 \($0["maxMs"] ?? 0) ms" }
                     if let data = try? Data(contentsOf: url), let shot = UIImage(data: data),
                        let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow {
@@ -772,14 +773,16 @@ enum SelfTest {
                     // 概覽縮圖快取：第一次畫、第二次（拖曳時重畫畫面）各多久
                     let store = OverviewThumbStore()
                     let pages = view?.model.notebook.rows.flatMap(\.pages) ?? []
-                    let t0 = CACurrentMediaTime()
-                    for page in pages { _ = store.image(page, width: 110) }
-                    let t1 = CACurrentMediaTime()
-                    for page in pages { _ = store.image(page, width: 110) }
-                    let t2 = CACurrentMediaTime()
-                    show("概覽：旁頁拖到別列（v12.17.53）\n" + text
-                         + String(format: "\n縮圖 %d 張：第一次 %.1f ms、再一次 %.2f ms（實際畫了 %d 張）",
-                                  pages.count, (t1 - t0) * 1000, (t2 - t1) * 1000, store.renders))
+                    Task { @MainActor in
+                        let t0 = CACurrentMediaTime()
+                        for page in pages { _ = await store.make(page, width: 110) }
+                        let t1 = CACurrentMediaTime()
+                        for page in pages { _ = await store.make(page, width: 110) }
+                        let t2 = CACurrentMediaTime()
+                        show("概覽：旁頁拖到別列（v12.17.53）\n" + text
+                             + String(format: "\n縮圖 %d 張：第一次 %.1f ms、再一次 %.2f ms（實際畫了 %d 張）",
+                                      pages.count, (t1 - t0) * 1000, (t2 - t1) * 1000, store.renders))
+                    }
                 }
             }
             return

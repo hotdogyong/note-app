@@ -1157,6 +1157,15 @@ final class NotebookModel: ObservableObject {
         save()
     }
 
+    /// 每一頁在第幾列、第幾張，一次算好（v12.17.69：大綱幾百項、課本幾百頁時，不要每一項都從頭找一遍）
+    func pageLocations() -> [UUID: (row: Int, page: Int)] {
+        var map: [UUID: (row: Int, page: Int)] = [:]
+        for (r, row) in notebook.rows.enumerated() {
+            for (p, page) in row.pages.enumerated() where map[page.id] == nil { map[page.id] = (r, p) }
+        }
+        return map
+    }
+
     /// 某一頁在第幾列、列裡的第幾張
     func location(of pageID: UUID) -> (row: Int, page: Int)? {
         for (r, row) in notebook.rows.enumerated() {
@@ -1209,8 +1218,9 @@ final class NotebookModel: ObservableObject {
     /// 照頁碼排好的大綱（同一層照頁碼，同一頁照原本的先後）
     private func outlinePageOrder() -> [OutlineItem] {
         let items = notebook.outline ?? []
+        let places = pageLocations()
         let keys = items.indices.map { i -> (Int, Int, Int) in
-            let loc = location(of: items[i].pageID)
+            let loc = places[items[i].pageID]
             return (loc?.row ?? Int.max, loc?.page ?? 0, i)
         }
         return items.indices.sorted { keys[$0] < keys[$1] }.map { items[$0] }
@@ -1531,7 +1541,20 @@ struct NotebookEditorView: View {
     init(meta: NotebookMeta, onClose: (() -> Void)? = nil, embedded: Bool = false,
          chapter: ChapterRef? = nil, chapterCard: UUID? = nil,
          windowActions: BoardWindowActions? = nil, jump: WindowJump? = nil) {
+        // v12.17.69：NotebookModel 一建立就會把整本從檔案讀出來。以前寫在這裡，外面每重畫一次就讀一次
+        // （拖白板的浮動視窗、拉隨手記時每一格都讀一次）→ 包進 StateObject 裡，只有第一次才真的建
+        _model = StateObject(wrappedValue: Self.makeModel(meta: meta, embedded: embedded, chapter: chapter,
+                                                          chapterCard: chapterCard, windowActions: windowActions))
+        self.onClose = onClose
+        self.embedded = embedded
+        self.windowActions = windowActions
+        self.jump = jump
+    }
+
+    private static func makeModel(meta: NotebookMeta, embedded: Bool, chapter: ChapterRef?, chapterCard: UUID?,
+                                  windowActions: BoardWindowActions?) -> NotebookModel {
         let made = NotebookModel(meta: meta, chapter: chapter)
+        SelfTest.modelsMade += 1
         made.embedded = embedded
         if let card = chapterCard {
             // 分冊的範圍改了（v12.17.36）：白板上那張卡片跟著記、封面重畫
@@ -1550,11 +1573,7 @@ struct NotebookEditorView: View {
             }
             made.revealOnBoard = { [weak made] id in reveal(id, made?.windowFrame ?? CGRect.zero) }
         }
-        _model = StateObject(wrappedValue: made)
-        self.onClose = onClose
-        self.embedded = embedded
-        self.windowActions = windowActions
-        self.jump = jump
+        return made
     }
 
     /// 分頁下面那一排工具（v12.8.4，以前在系統的工具列裡）
@@ -2493,17 +2512,11 @@ struct NotebookEditorView: View {
 
 // MARK: - 左邊的面板：縮略圖、書籤、大綱
 
-/// 面板裡的縮圖快取（每次打開面板重新產生，所以會是最新的筆跡）
+/// 大綱每一列在螢幕上的位置（v12.17.69）。不是 @State：捲動時每一列的位置每一格都在變，
+/// 以前記在 @State 裡，每變一次整個面板就重算一次（幾百項的課本目錄捲起來會頓）
 @MainActor
-final class ThumbStore: ObservableObject {
-    private var cache: [UUID: UIImage] = [:]
-
-    func image(for page: NotePage, width: CGFloat) -> UIImage {
-        if let image = cache[page.id] { return image }
-        let image = Thumbnail.image(for: page, width: width)
-        cache[page.id] = image
-        return image
-    }
+final class OutlineFrames {
+    var rows: [UUID: CGRect] = [:]
 }
 
 /// 大綱面板上的一列（我的大綱；v12.11.0）
@@ -2718,12 +2731,12 @@ struct NotePanel: View {
     var onMove: (UUID) -> Void = { _ in }          // 移到其他筆記本（這一頁）
     @State private var dropRow: UUID?              // 縮略圖拖曳排列：正停在哪一頁上
     @State private var tab = 0
-    @StateObject private var thumbs = ThumbStore()
+    @StateObject private var thumbs = OverviewThumbStore()   // 每次打開面板重新產生，所以會是最新的筆跡
     @State private var pdfOutline: [PDFOutlineEntry] = []
     @State private var pdfFolded: Set<UUID> = []      // PDF 目錄收合起來的項目（v12.11.0；只記到面板關掉）
     @State private var openOutline: UUID?             // 往左滑開、露出按鈕的那一項
     @State private var outlineDrag: OutlineDrag?      // 大綱正在拖的那一項（v12.16.4）
-    @State private var outlineFrames: [UUID: CGRect] = [:]   // 每一列在螢幕上的位置
+    @State private var outlineFrames = OutlineFrames()       // 每一列在螢幕上的位置
     @State private var outlineListFrame = CGRect.zero
     @State private var pendingDelete: (row: Int, page: Int)?
     @State private var showDelete = false
@@ -2764,7 +2777,8 @@ struct NotePanel: View {
         .onAppear {
             pdfOutline = PDFOutlineReader.entries(for: model.notebook)
             // v12.16.2（使用者：大綱不用分自帶的還是我的）：PDF 的目錄第一次就整份併進大綱，照頁碼排在一起，只有一個列表
-            if model.notebook.pdfOutlineImported != true, !pdfOutline.isEmpty, SelfTest.scene != "pdfoutline" {
+            // 分冊（只有一段）不併：整本的目錄在建分冊之前就併好了，在這裡再併一次大本會多一份（v12.17.69）
+            if model.chapter == nil, model.notebook.pdfOutlineImported != true, !pdfOutline.isEmpty, SelfTest.scene != "pdfoutline" {
                 _ = model.importPDFOutline(pdfOutline, folded: [])
             }
             if SelfTest.scene == "outline" {                     // 自動測試：直接看大綱，第一項滑開
@@ -2786,7 +2800,7 @@ struct NotePanel: View {
                         SelfTest.show("大綱：" + text + "\n（應該：第一章 / 　1.2 / 　　沒有下一層 / 　1.1 / 　　1.1.1 / 第二章）")
                         if let e = lines.first(where: { $0.item.title.hasPrefix("第二章") }),
                            let target = lines.first(where: { $0.item.title.hasPrefix("1.1 ") }),
-                           let f = outlineFrames[target.id] {
+                           let f = outlineFrames.rows[target.id] {
                             outlineDrag = OutlineDrag(id: e.id, title: e.item.title, depth: e.depth, startX: f.midX,
                                                       location: CGPoint(x: f.midX, y: f.midY), target: nil)
                             updateOutlineDrag(CGPoint(x: f.midX, y: f.midY), lines: lines)
@@ -2884,9 +2898,7 @@ struct NotePanel: View {
                 model.documentView?.navigate(toRow: r, page: p)
                 if closeAfter { close() }
             } label: {
-                Image(uiImage: thumbs.image(for: page, width: 140))
-                    .resizable()
-                    .scaledToFit()
+                OverviewThumb(page: page, width: 140, store: thumbs, fixed: false)
                     .overlay(alignment: .bottomLeading) {
                         // 這一頁有幾張旁頁
                         if sideCount > 0 {
@@ -3129,7 +3141,7 @@ struct NotePanel: View {
                         model.toggleOutline(line.id)
                     }
                     .opacity(moving.contains(line.id) ? 0.3 : 1)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { outlineFrames[line.id] = $0 }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { outlineFrames.rows[line.id] = $0 }
                     // v12.17.2：改用系統的長按（以前 SwiftUI 的長按＋拖曳會把列表的捲動吃掉，長的大綱滑不下去）
                     .gesture(OutlineLongPress { state, p in outlinePress(state, p, line: line, lines: mine) })
                     .outlineListRow()
@@ -3250,7 +3262,7 @@ struct NotePanel: View {
         switch state {
         case .began:
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            let f = outlineFrames[line.id] ?? .zero
+            let f = outlineFrames.rows[line.id] ?? .zero
             outlineDrag = OutlineDrag(id: line.id, title: line.item.title, depth: line.depth, startX: nil,
                                       location: CGPoint(x: f.midX, y: f.midY), target: nil)
             updateOutlineDrag(p, lines: lines)
@@ -3278,7 +3290,7 @@ struct NotePanel: View {
         let moving = model.outlineDescendants(drag.id).union([drag.id])
         let order = lines.filter { !moving.contains($0.id) }
         let visible = order.indices.filter { i in
-            guard let f = outlineFrames[order[i].id] else { return false }
+            guard let f = outlineFrames.rows[order[i].id] else { return false }
             return f.intersects(outlineListFrame)
         }
         guard let firstVisible = visible.first, let lastVisible = visible.last else {
@@ -3287,9 +3299,9 @@ struct NotePanel: View {
         var aIdx: Int?
         var bIdx: Int?
         if let i = visible.first(where: { i in
-            guard let f = outlineFrames[order[i].id] else { return false }
+            guard let f = outlineFrames.rows[order[i].id] else { return false }
             return p.y >= f.minY - 3 && p.y <= f.maxY + 3
-        }), let f = outlineFrames[order[i].id] {
+        }), let f = outlineFrames.rows[order[i].id] {
             let rel = (p.y - f.minY) / max(f.height, 1)
             if rel > 0.28 && rel < 0.72 { return .into(order[i].id) }
             if rel <= 0.28 {
@@ -3299,7 +3311,7 @@ struct NotePanel: View {
                 aIdx = i
                 bIdx = i + 1 < order.count ? i + 1 : nil
             }
-        } else if let f = outlineFrames[order[firstVisible].id], p.y < f.minY {
+        } else if let f = outlineFrames.rows[order[firstVisible].id], p.y < f.minY {
             aIdx = firstVisible > 0 ? firstVisible - 1 : nil
             bIdx = firstVisible
         } else {
@@ -3324,8 +3336,8 @@ struct NotePanel: View {
                 parent = (depth == 0 || k < 0) ? nil : order[k].item.parentID
             }
         }
-        let fa = a.flatMap { outlineFrames[$0.id] }
-        let fb = b.flatMap { outlineFrames[$0.id] }
+        let fa = a.flatMap { outlineFrames.rows[$0.id] }
+        let fb = b.flatMap { outlineFrames.rows[$0.id] }
         let y: CGFloat
         if let fa = fa, let fb = fb { y = (fa.maxY + fb.minY) / 2 } else { y = fa?.maxY ?? fb?.minY ?? p.y }
         return .between(parent: parent, before: before, lineY: y, depth: depth)
@@ -3349,7 +3361,7 @@ struct NotePanel: View {
     private func outlineAutoScroll(_ lines: [OutlineLine], proxy: ScrollViewProxy) {
         guard let drag = outlineDrag else { return }
         let p = drag.location
-        let visible = lines.indices.filter { i in outlineFrames[lines[i].id].map { $0.intersects(outlineListFrame) } ?? false }
+        let visible = lines.indices.filter { i in outlineFrames.rows[lines[i].id].map { $0.intersects(outlineListFrame) } ?? false }
         if p.y < outlineListFrame.minY + 50, let v = visible.first, v > 0 {
             withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(lines[v - 1].id, anchor: .top) }
         } else if p.y > outlineListFrame.maxY - 50, let w = visible.last, w + 1 < lines.count {
@@ -3363,7 +3375,7 @@ struct NotePanel: View {
         if let drag = outlineDrag {
             let o = outlineListFrame.origin
             ZStack(alignment: .topLeading) {
-                if case .into(let id)? = drag.target, let f = outlineFrames[id] {
+                if case .into(let id)? = drag.target, let f = outlineFrames.rows[id] {
                     RoundedRectangle(cornerRadius: 10)
                         .fill(Color.accentColor.opacity(0.14))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.accentColor, lineWidth: 2.5))
@@ -3487,8 +3499,9 @@ struct NotePanel: View {
     /// 我的大綱排成一層一層（v12.11.0）：同一層照頁面先後；收合的不列出底下的
     private func outlineTree() -> [OutlineLine] {
         var located: [(item: OutlineItem, row: Int, page: Int, order: Int)] = []
+        let places = model.pageLocations()
         for (i, item) in (model.notebook.outline ?? []).enumerated() {
-            guard let loc = model.location(of: item.pageID) else { continue }
+            guard let loc = places[item.pageID] else { continue }
             located.append((item, loc.row, loc.page, i))
         }
         let ids = Set(located.map { $0.item.id })
@@ -3519,8 +3532,9 @@ struct NotePanel: View {
     /// PDF 自帶的目錄：收合的項目底下不列出來
     private func pdfLines() -> [PDFOutlineLine] {
         var list: [(entry: PDFOutlineEntry, row: Int, page: Int)] = []
+        let places = model.pageLocations()
         for entry in pdfOutline {
-            guard let loc = model.location(of: entry.pageID) else { continue }
+            guard let loc = places[entry.pageID] else { continue }
             list.append((entry, loc.row, loc.page))
         }
         var out: [PDFOutlineLine] = []

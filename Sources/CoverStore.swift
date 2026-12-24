@@ -79,7 +79,7 @@ enum CoverStore {
     static func load(_ url: URL) async -> UIImage? {
         await Task.detached(priority: .userInitiated) { () -> ImageBoxSendable? in
             guard let data = try? Data(contentsOf: url), let image = UIImage(data: data, scale: 2) else { return nil }
-            return ImageBoxSendable(image: image)
+            return ImageBoxSendable(image: image.preparingForDisplay() ?? image)   // 解碼也在背景（v12.17.69；捲首頁時不頓）
         }.value?.image
     }
 

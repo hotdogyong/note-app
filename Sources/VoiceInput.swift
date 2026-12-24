@@ -144,8 +144,16 @@ final class VoiceInput {
         try? await analyzer.setContext(context)
         do {
             try await analyzer.start(inputSequence: stream)
+            guard running else {                             // 還在準備就按了完成：麥克風不要再打開（v12.17.69）
+                builder.finish()
+                return true
+            }
             let input = audio.inputNode
             let micFormat = input.outputFormat(forBus: 0)
+            guard micFormat.sampleRate > 0, micFormat.channelCount > 0 else {   // 麥克風被占用時裝上去會直接當掉（v12.17.69）
+                fail("麥克風現在不能用（可能被通話或別的 App 占用）")
+                return true
+            }
             let box = TapBox(converter: AVAudioConverter(from: micFormat, to: format), format: format, builder: builder, request: nil)
             tapBox = box
             input.installTap(onBus: 0, bufferSize: 4096, format: micFormat, block: Self.makeTap(box))
@@ -167,6 +175,7 @@ final class VoiceInput {
             fail("沒有語音辨識權限。請到「設定 → 筆記 → 語音辨識」打開")
             return
         }
+        guard running else { return }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-TW")), recognizer.isAvailable else {
             fail("這台 iPad 現在不能用中文語音辨識")
             return
@@ -178,6 +187,10 @@ final class VoiceInput {
         request.contextualStrings = VoiceWords.hints
         let input = audio.inputNode
         let micFormat = input.outputFormat(forBus: 0)
+        guard micFormat.sampleRate > 0, micFormat.channelCount > 0 else {
+            fail("麥克風現在不能用（可能被通話或別的 App 占用）")
+            return
+        }
         let box = TapBox(converter: nil, format: micFormat, builder: nil, request: request)
         tapBox = box
         recognitionTask = recognizer.recognitionTask(with: request, resultHandler: Self.makeHandler(self))
@@ -522,7 +535,12 @@ struct VoiceWordsSheet: View {
                 HStack {
                     Button(showAuto ? "收起" : "從筆記自動學到的詞：\(autoTerms.count) 個") { showAuto.toggle() }
                     Spacer()
-                    Button("重新掃描") { VoiceLearn.scanNow(); autoTerms = VoiceLearn.autoTerms }
+                    Button("重新掃描") {
+                        Task { @MainActor in
+                            await VoiceLearn.scanNow()
+                            autoTerms = VoiceLearn.autoTerms
+                        }
+                    }
                     Button("清掉", role: .destructive) { VoiceLearn.clearAuto(); autoTerms = [] }
                 }
                 .font(.callout)

@@ -79,6 +79,8 @@ struct BoardWindow: Identifiable, Equatable {
 enum CardCover {
     static let width: CGFloat = 240
     static let captionHeight: CGFloat = 52
+    /// 卡片的樣子改版就加一（打開白板時全部重畫一次；平常只重畫改過的那幾本；v12.17.69）
+    static let revision = 1
 
     /// 每一列的主頁（卡片上預覽翻頁用的頁）
     static func mainPages(_ data: NotebookData) -> [NotePage] {
@@ -99,25 +101,49 @@ enum CardCover {
     }
 
     /// 上次看到第幾頁（開始預覽時從這一頁看起）
-    static func lastPageIndex(_ meta: NotebookMeta, chapter: ChapterRef? = nil) -> Int {
-        let data = data(meta, chapter)
+    static func lastPageIndex(_ data: NotebookData) -> Int {
         guard let last = data.lastPage else { return 0 }
         return data.rows.firstIndex(where: { row in row.pages.contains(where: { $0.id == last }) }) ?? 0
     }
 
-    /// previewPage：在卡片上預覽第幾頁（從 0 開始）；nil：封面（第一頁）
+    /// 卡片上要畫的那一頁（白板沒有）；previewPage：在卡片上預覽第幾頁（從 0 開始），nil：封面（第一頁）
+    private static func shownPage(_ data: NotebookData, _ pages: [NotePage], _ previewPage: Int?) -> NotePage? {
+        guard data.board != true else { return nil }
+        if let k = previewPage, pages.indices.contains(k) { return pages[k] }
+        return pages.first
+    }
+
+    /// 當場畫（剛放上卡片時要用圖的大小）
     static func image(for meta: NotebookMeta, caption: String, previewPage: Int? = nil, chapter: ChapterRef? = nil) -> UIImage {
         let data = data(meta, chapter)
+        let shown = shownPage(data, mainPages(data), previewPage)
+        return compose(data, caption: caption, previewPage: previewPage, thumb: shown.map { Thumbnail.image(for: $0, width: width) })
+    }
+
+    /// 在背景準備（v12.17.69）：讀那一本、筆跡、圖片、PDF 都不在主執行緒。以前打開白板之後，板上每張卡片都在主執行緒
+    /// 把那本整本讀一次、第一頁整頁畫一次，一張停一下。工作取消了回傳 nil
+    static func make(for meta: NotebookMeta, caption: String, previewPage: Int? = nil, chapter: ChapterRef? = nil) async -> UIImage? {
+        let id = meta.id
+        let data = await Task.detached(priority: .userInitiated) { () -> NotebookDataBox in
+            let full = Store.peekNotebook(id)
+            return NotebookDataBox(data: chapter.flatMap { Chapters.subset(full, $0) } ?? full)
+        }.value.data
+        Store.register(data, id: id)
+        var thumb: UIImage?
+        if let page = shownPage(data, mainPages(data), previewPage) {
+            thumb = await Thumbnail.make(for: page, width: width)
+            if thumb == nil { return nil }
+        }
+        return compose(data, caption: caption, previewPage: previewPage, thumb: thumb)
+    }
+
+    private static func compose(_ data: NotebookData, caption: String, previewPage: Int?, thumb: UIImage?) -> UIImage {
         let pages = mainPages(data)
         let isBoard = data.board == true
         var coverHeight = width * 842 / 595
         if let first = pages.first, !isBoard {
             // 太長的頁（Markdown 頁會往下長）只取上面一段
             coverHeight = min(width * first.spec.height / max(first.spec.width, 1), width * 1.5)
-        }
-        var shown: NotePage?
-        if !isBoard {
-            if let k = previewPage, pages.indices.contains(k) { shown = pages[k] } else { shown = pages.first }
         }
         let size = CGSize(width: width, height: coverHeight + captionHeight)
         let format = UIGraphicsImageRendererFormat()
@@ -129,8 +155,7 @@ enum CardCover {
             UIColor(white: 0.27, alpha: 1).setFill()                   // 標題那一條比白板的底色亮一點
             ctx.fill(full)
             let coverRect = CGRect(x: 0, y: 0, width: width, height: coverHeight)
-            if let page = shown {
-                let thumb = Thumbnail.image(for: page, width: width)
+            if let thumb = thumb {
                 ctx.cgContext.saveGState()
                 ctx.cgContext.clip(to: coverRect)
                 let h = width * thumb.size.height / max(thumb.size.width, 1)
@@ -293,6 +318,7 @@ struct BoardWindowView: View {
     @GestureState private var moveBy: CGSize = .zero
     @GestureState private var growBy: CGSize = .zero
     @State private var splitStart: CGFloat?
+    @GestureState private var splitting = false    // 拉到一半被系統打斷也會自己歸零（v12.17.69）
     @State private var showMenu = false
     @State private var shown = false               // 打開時彈出來、關掉時縮回去
 
@@ -449,6 +475,7 @@ struct BoardWindowView: View {
         .offset(x: 26, y: -60)
         .gesture(
             DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .updating($splitting) { _, state, _ in state = true }
                 .onChanged { value in
                     let start = splitStart ?? window.split
                     if splitStart == nil { splitStart = start }
@@ -459,6 +486,7 @@ struct BoardWindowView: View {
                 }
                 .onEnded { _ in splitStart = nil }
         )
+        .onChange(of: splitting) { _, on in if !on { splitStart = nil } }
     }
 
     /// 最上面那一條：中間三個點的小把手。點一下：選單；按住拖：移動視窗

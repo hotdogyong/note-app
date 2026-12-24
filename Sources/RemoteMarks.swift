@@ -177,7 +177,7 @@ extension RemoteAPI {
             if !newGroups.isEmpty { stored.pinGroups = (stored.pinGroups ?? []) + newGroups }
             stored.pins = pins
             stored.frames = t.isBoard ? frames : stored.frames
-            Store.saveNotebook(stored, id: t.meta.id)
+            store(stored, id: t.meta.id)
         }
         RemoteAccess.shared.note("「\(t.meta.title)」改了圖釘、區塊")
         var result: [String: Any] = ["addedPins": added["pins"] ?? [], "addedFrames": added["frames"] ?? []]
@@ -264,19 +264,14 @@ extension RemoteAPI {
         let id = t.meta.id
         let front = frontView()?.model.meta.id == id
         if !front { library.openNotebook = library.notebook(id) ?? t.meta }
-        let go: @MainActor () -> Void = {
-            guard let view = RemoteAPI.openView(id) else { return }
+        let go: @MainActor (NotebookView) -> Void = { view in
             if let p = pinID { view.jumpToPin(p) }
             if let f = frameID { view.jumpToFrame(f) }
         }
-        if front {
-            go()
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { MainActor.assumeIsolated { go() } }
-        }
+        if front, let view = openView(id) { go(view) } else { whenReady(id, go) }
         RemoteAccess.shared.note("跳到「\(name)」")
         var result: [String: Any] = ["jumped": name, "notebook": t.meta.title]
-        if !front { result["note"] = "剛打開，過 1～2 秒再讀 current" }
+        if !front { result["note"] = "剛打開，過幾秒再讀 current（大白板要久一點）" }
         return result
     }
 }

@@ -206,6 +206,7 @@ struct PageChoicePicker: View {
                 }
             }
         }
+        .onAppear { PagePositionCell.cache.removeAllObjects() }     // 上次打開之後可能寫過字（v12.17.69）
         .navigationTitle("跳到「\(title)」的哪一頁？")
         .navigationBarTitleDisplayMode(.inline)
         .presentationSizing(.page)

@@ -205,23 +205,34 @@ enum VoiceLearn {
     /// 一天最多一次（App 進背景時）
     static func scanIfDue() {
         if let last = UserDefaults.standard.object(forKey: autoDateKey) as? Date, Date().timeIntervalSince(last) < 20 * 3600 { return }
-        scanNow()
+        let hold = BackgroundHold("語音術語")
+        Task { @MainActor in
+            await scanNow()
+            hold.end()
+        }
     }
 
+    /// v12.17.69：讀檔、找詞都在背景。以前每天第一次離開 App 時，在主執行緒把每一本都讀一遍（筆記本多的時候要好幾秒，
+    /// 系統會覺得 App 沒反應、直接關掉）
     @discardableResult
-    static func scanNow() -> Int {
-        var found: [String] = []
-        var seen = Set<String>()
-        for meta in Store.libraryCache.notebooks where meta.deletedAt == nil {
-            let data = Store.loadNotebook(meta.id)
-            for row in data.rows {
-                for page in row.pages {
-                    for t in page.texts ?? [] {
-                        for term in terms(in: t.text) where seen.insert(term).inserted { found.append(term) }
+    static func scanNow() async -> Int {
+        let ids = Store.libraryCache.notebooks.filter { $0.deletedAt == nil }.map(\.id)
+        let found = await Task.detached(priority: .utility) { () -> [String] in
+            var found: [String] = []
+            var seen = Set<String>()
+            for id in ids {
+                autoreleasepool {
+                    for row in Store.peekNotebook(id).rows {
+                        for page in row.pages {
+                            for t in page.texts ?? [] {
+                                for term in terms(in: t.text) where seen.insert(term).inserted { found.append(term) }
+                            }
+                        }
                     }
                 }
             }
-        }
+            return found
+        }.value
         let mine = Set(VoiceWords.hints)
         autoTerms = Array(found.filter { !mine.contains($0) }.prefix(400))
         UserDefaults.standard.set(Date(), forKey: autoDateKey)
@@ -229,10 +240,13 @@ enum VoiceLearn {
     }
 
     /// 一段文字裡的術語：「中文（英文）」的中文、Markdown 標題（# ～ ###，去掉符號、括號裡的英文）
-    static func terms(in text: String) -> [String] {
+    private nonisolated static let bilingual =
+        try? NSRegularExpression(pattern: "([\\p{Han}]{2,10})\\s*[（(]\\s*[A-Za-z][A-Za-z0-9 '\\-]{1,40}[）)]")
+
+    nonisolated static func terms(in text: String) -> [String] {
         var out: [String] = []
         let ns = text as NSString
-        if let re = try? NSRegularExpression(pattern: "([\\p{Han}]{2,10})\\s*[（(]\\s*[A-Za-z][A-Za-z0-9 '\\-]{1,40}[）)]") {
+        if let re = bilingual {
             for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
                 out.append(ns.substring(with: m.range(at: 1)))
             }

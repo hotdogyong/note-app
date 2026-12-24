@@ -93,8 +93,15 @@ extension BoardTiles {
 
     /// 讀一個格子檔；讀不出來回傳 nil
     static func loadFile(_ url: URL) -> [PKStroke]? {
-        guard let data = try? Data(contentsOf: url), let drawing = try? PKDrawing(data: data) else { return nil }
-        return drawing.strokes
+        for attempt in 0..<3 {
+            // v12.17.69：一時讀不到（檔案開太多、記憶體不夠）的再試幾次，不要馬上當成壞掉
+            if let data = try? Data(contentsOf: url) {
+                guard let drawing = try? PKDrawing(data: data) else { return nil }
+                return drawing.strokes
+            }
+            if attempt < 2 { usleep(30_000) }
+        }
+        return nil
     }
 
     // MARK: 指紋
@@ -212,16 +219,22 @@ extension BoardTiles {
         let loaded = box.all
         var parts: [[PKStroke]] = []
         var sigs: [TileKey: UInt64] = [:]
+        var lost = 0
         for (i, key) in tileKeys.enumerated() {
             if let strokes = loaded[i] {
                 parts.append(strokes)
                 if !strokes.isEmpty { sigs[key] = signature(strokes) }
             } else if remember {
-                // 讀不出來的格子：改個名字留著（不會被之後的存檔蓋掉或刪掉）
-                let bad = folder.appendingPathComponent("讀不出來-" + key.fileName)
-                try? FileManager.default.removeItem(at: bad)
+                // 讀不出來的格子：改個名字留著（不會被之後的存檔蓋掉或刪掉）。
+                // v12.17.69：名字加時間，以前留著的不會被這次的蓋掉；跟使用者說一聲（以前不吭聲，那一塊的筆跡就不見）
+                lost += 1
+                let stamp = Int(Date().timeIntervalSince1970)
+                let bad = folder.appendingPathComponent("讀不出來-\(stamp)-" + key.fileName)
                 try? FileManager.default.moveItem(at: folder.appendingPathComponent(key.fileName), to: bad)
             }
+        }
+        if lost > 0 {
+            Store.tell("白板有 \(lost) 塊的筆跡讀不出來", "那幾塊先顯示空白，原本的檔案改名留著、沒有刪。可以到「⋯ → 恢復歷史版本」找回來。")
         }
         if remember { signatures[folder.path] = sigs }
         return PKDrawing(strokes: merge(parts))
@@ -262,6 +275,7 @@ extension BoardTiles {
             try Data(list.utf8).write(to: folder.appendingPathComponent(commitName), options: .atomic)
         } catch {
             for url in staged { try? fm.removeItem(at: url) }
+            Store.reportWriteFailure(error)                    // v12.17.69：以前格子存不進去沒有警告
             return nil
         }
         guard applyCommit(folder) else { return nil }
@@ -426,10 +440,12 @@ extension BoardTiles {
     }
 
     /// 一頁的格子檔複製給另一頁（複製筆記本、把頁面移到別本）
-    static func copy(from old: UUID, to new: UUID) {
-        guard isTiled(old) else { return }
-        copyFolder(from: dir(old), to: dir(new))
+    @discardableResult
+    static func copy(from old: UUID, to new: UUID) -> Bool {
+        guard isTiled(old) else { return true }
+        let ok = copyFolder(from: dir(old), to: dir(new))
         forget(new)
+        return ok
     }
 
     /// 這一頁的格子檔整個換成 source 那一份（恢復歷史版本）。先複製到旁邊，都好了才換上去
@@ -465,10 +481,9 @@ extension BoardTiles {
     }
 
     /// 每一格的檔名和內容（算歷史版本的指紋用）
-    static func allData(_ pageID: UUID) -> [(name: String, data: Data)] {
+    static func allData(folder: URL) -> [(name: String, data: Data)] {
         io.lock()
         defer { io.unlock() }
-        let folder = dir(pageID)
         recover(folder)
         var out: [(name: String, data: Data)] = []
         for key in keys(in: folder) {

@@ -10,6 +10,76 @@ import WebKit
 // Store.swift：Store：所有檔案讀寫、路徑、資料位置、歷史版本、圖片檔
 // （筆記 App 的一部分；版本號與檔案清單在 ContentView.swift 開頭）
 
+/// 上鎖的字典（v12.17.69）：主執行緒和背景都會碰的小資料用。一般的字典兩邊同時碰會當掉
+final class LockedMap<Key: Hashable, Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var map: [Key: Value] = [:]
+
+    subscript(key: Key) -> Value? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return map[key]
+        }
+        set {
+            lock.lock()
+            map[key] = newValue
+            lock.unlock()
+        }
+    }
+
+    /// 拿走（拿到之後裡面就沒有了）
+    func take(_ key: Key) -> Value? {
+        lock.lock()
+        defer { lock.unlock() }
+        return map.removeValue(forKey: key)
+    }
+
+    /// 只留這幾個
+    func keep(_ keys: Set<Key>) {
+        lock.lock()
+        map = map.filter { keys.contains($0.key) }
+        lock.unlock()
+    }
+
+    /// 一次登記很多個（幾百頁的課本不要一頁鎖一次）
+    func set(_ keys: [Key], to value: Value) {
+        lock.lock()
+        for key in keys { map[key] = value }
+        lock.unlock()
+    }
+
+    func removeAll() {
+        lock.lock()
+        map = [:]
+        lock.unlock()
+    }
+
+    var all: [Key: Value] {
+        lock.lock()
+        defer { lock.unlock() }
+        return map
+    }
+}
+
+/// 跟系統要一點時間，App 進背景之後把事情做完（v12.17.69）
+@MainActor
+final class BackgroundHold {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+
 // MARK: - 2. 存檔與讀檔（全部放在 App 的文件資料夾）
 
 /// 存檔：照 App 裡的資料夾擺
@@ -28,11 +98,17 @@ enum Store {
     static let systemFolderName = "_App資料"
     static var systemDir: URL { dir.appendingPathComponent(systemFolderName, isDirectory: true) }
 
+    // v12.17.69：下面三樣主執行緒會改、背景（首頁封面、存檔、匯出）會讀，兩邊同時碰會當掉 → 都上鎖
     /// 目前的首頁資料（算資料夾路徑用）
-    nonisolated(unsafe) static var libraryCache = LibraryData()
+    static var libraryCache: LibraryData {
+        get { libraryLock.lock(); defer { libraryLock.unlock() }; return libraryStored }
+        set { libraryLock.lock(); libraryStored = newValue; libraryLock.unlock() }
+    }
+    private static let libraryLock = NSLock()
+    nonisolated(unsafe) private static var libraryStored = LibraryData()
     /// 哪一頁、哪個 PDF 屬於哪一本筆記本（讀筆記本時登記）
-    nonisolated(unsafe) static var pageOwner: [UUID: UUID] = [:]
-    nonisolated(unsafe) static var pdfOwner: [String: UUID] = [:]
+    static let pageOwner = LockedMap<UUID, UUID>()
+    static let pdfOwner = LockedMap<String, UUID>()
 
     // MARK: 共用
 
@@ -45,7 +121,11 @@ enum Store {
     static let settingsPrefixes = ["penBox", "penOwn.", "penSel.", "snap", "boardView.", "textDefault",
                                    "notebookBackdrop", "sideExportOrder", "quickNotebookID",
                                    "lassoOwn.", "boardLock.", "notebookZoomPreset", "tabsCollapsed", "openTabs",   // v12.9 加的
-                                   "lastSideExport."]                                                              // v12.9.2
+                                   "lastSideExport.",                                                              // v12.9.2
+                                   // v12.17.69：後來加的設定以前都沒備份到（語音詞庫、圖片吸附、隨手記寬度…）
+                                   "voice", "imageSnap", "linkLabelRecent", "draftOpenFull", "draftWidth", "placeFlagsShown",
+                                   "splitAutoLink", "videoTime.", "pageInverted.", "boardRightToolsHidden", "boardLeftToolsHidden",
+                                   "removedClipImages"]
 
     /// 設定最後一次存到資料夾的時間（v12.9）：資料夾裡的比較新（例如重裝、換裝置）才讀回來
     static let settingsStampKey = "settingsSavedAt"
@@ -62,13 +142,27 @@ enum Store {
             if settingsPrefixes.contains(where: { key.hasPrefix($0) }) { out[key] = value }
         }
         guard !out.isEmpty else { return }
+        // v12.17.69：打開面板、離開筆記本都會叫到這裡，以前每次都在主執行緒寫檔。現在沒變就不寫，要寫也丟到背景
+        let url = settingsBackupURL
+        let same = settingsSaved.map { $0.url == url && $0.values.isEqual(out as NSDictionary) } ?? false
+        guard !same else { return }
+        settingsSaved = (url, out as NSDictionary)
         let now = Date().timeIntervalSince1970
         out[settingsStampKey] = now
-        ensureDir(dir.appendingPathComponent(systemFolderName, isDirectory: true))
-        if (out as NSDictionary).write(to: settingsBackupURL, atomically: true) {
-            UserDefaults.standard.set(now, forKey: settingsStampKey)
+        let box = SettingsBox(values: out as NSDictionary)
+        saveQueue.async {
+            ensureDir(url.deletingLastPathComponent())
+            if box.values.write(to: url, atomically: true) {
+                UserDefaults.standard.set(now, forKey: settingsStampKey)
+            } else {
+                DispatchQueue.main.async { settingsSaved = nil }       // 沒寫進去：下次再存一次，不要當作存過了
+            }
         }
     }
+
+    private struct SettingsBox: @unchecked Sendable { let values: NSDictionary }
+    /// 上次存進檔案的設定（只有主執行緒會碰）
+    nonisolated(unsafe) private static var settingsSaved: (url: URL, values: NSDictionary)?
 
     /// v12.9：設定以資料夾裡的為準。資料夾裡的比這台的新（剛重裝、設定被清掉、在別台改過），就讀回來。回傳有沒有讀回東西
     static func restoreSettingsIfNeeded() -> Bool {
@@ -91,12 +185,25 @@ enum Store {
     }
 
     static func encode<T: Encodable>(_ value: T, to url: URL) {
-        guard let data = try? JSONEncoder().encode(value) else { return }
         ensureDir(url.deletingLastPathComponent())
         do {
-            try data.write(to: url, options: .atomic)
+            try json(value).write(to: url, options: .atomic)
         } catch {
             reportWriteFailure(error)                          // v12.15.8：以前存不進去也不吭聲
+        }
+    }
+
+    /// 轉成 JSON（v12.17.69）。裡面有一個數字壞掉（除以 0 變成無限大、NaN）JSONEncoder 會整份不給，
+    /// 那一本之後就再也存不進去 → 壞的數字當成 0，其他的照存
+    static func json<T: Encodable>(_ value: T) throws -> Data {
+        do {
+            return try JSONEncoder().encode(value)
+        } catch EncodingError.invalidValue {
+            let mark = "NaN-9F2C41D7"
+            let encoder = JSONEncoder()
+            encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: mark, negativeInfinity: mark, nan: mark)
+            let text = String(decoding: try encoder.encode(value), as: UTF8.self)
+            return Data(text.replacingOccurrences(of: "\"\(mark)\"", with: "0").utf8)
         }
     }
 
@@ -143,10 +250,14 @@ enum Store {
             if let n = m.dirName { used.insert(n) }
         }
         used.insert(systemFolderName)
+        // v12.17.69：磁碟上已經有同名的資料夾（以前沒刪乾淨的、使用者自己在「檔案」App 建的）也要避開，
+        // 不然新的筆記本會寫進別人的資料夾、把那邊的 notebook.json 蓋掉。自己現在用的名字不算
+        let own = library.folders.first { $0.id == id }?.dirName ?? library.notebooks.first { $0.id == id }?.dirName
+        let place = folderPath(parent)
         let base = sanitize(title)
         var name = base
         var k = 2
-        while used.contains(name) {
+        while used.contains(name) || (name != own && exists(place.appendingPathComponent(name))) {
             name = "\(base) \(k)"
             k += 1
         }
@@ -185,8 +296,31 @@ enum Store {
     static var libraryURL: URL { systemDir.appendingPathComponent("library.json") }
     static var legacyLibraryURL: URL { dir.appendingPathComponent("library.json") }
 
+    /// 上次成功讀到的清單留一份（v12.17.69）
+    static var libraryBackupURL: URL { systemDir.appendingPathComponent("library-備份.json") }
+
+    /// v12.17.69：以前 library.json 讀不出來就當成「什麼都沒有」，首頁全空、接著一存就把原本的蓋掉。
+    /// 現在每次成功讀到都留一份備份；讀不出來就用備份，壞的那個改名留著
     static func loadLibrary() -> LibraryData {
-        let lib = decode(LibraryData.self, libraryURL) ?? decode(LibraryData.self, legacyLibraryURL) ?? LibraryData()
+        var found: LibraryData?
+        var bad: [URL] = []
+        for url in [libraryURL, legacyLibraryURL] {
+            guard let data = contents(of: url, tries: 12) else { continue }   // 沒有這個檔
+            if !data.isEmpty, let lib = try? JSONDecoder().decode(LibraryData.self, from: data) {
+                found = lib
+                if url == libraryURL { try? data.write(to: libraryBackupURL, options: .atomic) }
+                break
+            }
+            markUnreadable(url)
+            bad.append(url)
+        }
+        if found == nil, let saved = decode(LibraryData.self, libraryBackupURL) { found = saved }
+        for url in bad where keepAside(url) {
+            tell("首頁的清單讀不出來", found == nil
+                 ? "清單檔壞了，也沒有備份。筆記的檔案都還在「我的 iPad／筆記軟體」裡，先不要刪 App，跟 Claude 說一聲。"
+                 : "已經改用上次打開時的備份，清單可能少了最近新增的筆記本（檔案都還在）。壞掉的清單改名留在 _App資料 裡。")
+        }
+        let lib = found ?? LibraryData()
         libraryCache = lib
         return lib
     }
@@ -202,12 +336,16 @@ enum Store {
     static func legacyNotebookURL(_ id: UUID) -> URL { dir.appendingPathComponent("notebook-\(id.uuidString).json") }
 
     static func register(_ notebook: NotebookData, id: UUID) {
+        var pages: [UUID] = []
+        var pdfs = Set<String>()
         for row in notebook.rows {
             for page in row.pages {
-                pageOwner[page.id] = id
-                if let pdf = page.pdf { pdfOwner[pdf.file] = id }
+                pages.append(page.id)
+                if let pdf = page.pdf { pdfs.insert(pdf.file) }
             }
         }
+        pageOwner.set(pages, to: id)
+        pdfOwner.set(Array(pdfs), to: id)
     }
 
     static func loadNotebook(_ id: UUID) -> NotebookData {
@@ -216,14 +354,35 @@ enum Store {
         return data
     }
 
-    /// 讀筆記本但不登記頁面（背景執行緒可以用；還在排隊存的那一份比檔案新）
+    /// 讀筆記本但不登記頁面（背景執行緒可以用；還在排隊存的那一份比檔案新）。
+    /// v12.17.69：以前檔案在、但讀不出來，會當成一本空白的，接著一存就把整本蓋掉。
+    /// 現在先用最近一份歷史版本的頁面結構頂著（筆跡是一頁一個檔，都還在），壞的檔在存檔前改名留著
     static func peekNotebook(_ id: UUID) -> NotebookData {
         saveLock.lock()
         let waiting = pendingNotebooks[id]?.data
         saveLock.unlock()
         if let waiting = waiting { return waiting }
-        return decode(NotebookData.self, notebookURL(id)) ?? decode(NotebookData.self, legacyNotebookURL(id))
-            ?? NotebookData()
+        var bad: URL?
+        for url in [notebookURL(id), legacyNotebookURL(id)] {
+            guard let data = contents(of: url), !data.isEmpty else { continue }
+            if let notebook = try? JSONDecoder().decode(NotebookData.self, from: data) {
+                clearUnreadable(url)
+                return notebook
+            }
+            bad = bad ?? url
+        }
+        if bad == nil, unreadableReason(notebookURL(id)) != nil { bad = notebookURL(id) }
+        guard let url = bad else { return NotebookData() }
+        markUnreadable(url)
+        let name = libraryCache.notebooks.first { $0.id == id }?.title ?? "這本筆記本"
+        for snap in snapshots(id) {
+            let saved = historyDir(id).appendingPathComponent(snap.id).appendingPathComponent("notebook.json")
+            guard let notebook = decode(NotebookData.self, saved) else { continue }
+            tell("「\(name)」的頁面清單讀不出來", "先用最近一份歷史版本（\(snap.displayTitle)）的頁面。手寫的筆跡都還在；那之後新增的頁、打的字可能看不到。壞掉的檔案會改名留著，不會被蓋掉。")
+            return notebook
+        }
+        tell("「\(name)」的頁面清單讀不出來", "也沒有歷史版本可以用，所以先顯示空白。原本的檔案會改名留著，不會被蓋掉；先不要刪這本，跟 Claude 說一聲。")
+        return NotebookData()
     }
 
     /// v12.17.46（使用者：最近什麼都卡卡的）：以前每改一個方塊、拖一張圖，都在主執行緒把整本 JSON 編碼、寫檔
@@ -249,9 +408,9 @@ enum Store {
         guard let job = job else { return }
         var ok = true
         do {
-            let data = try JSONEncoder().encode(job.data)
+            let data = try json(job.data)
             ensureDir(job.url.deletingLastPathComponent())
-            try data.write(to: job.url, options: .atomic)
+            if keepAside(job.url) { try data.write(to: job.url, options: .atomic) } else { ok = false }
         } catch {
             ok = false
             reportWriteFailure(error)
@@ -261,7 +420,7 @@ enum Store {
         if ok, !newer { pendingNotebooks[id] = nil }
         saveLock.unlock()
         if !ok {
-            saveQueue.asyncAfter(deadline: .now() + 15) { writePendingNotebook(id) }   // 存不進去（空間滿）：留著記憶體這份，過一下再試
+            retryLater("notebook-" + id.uuidString) { writePendingNotebook(id) }       // 存不進去（空間滿）：留著記憶體這份，過一下再試
         } else if newer {
             saveQueue.asyncAfter(deadline: .now() + 0.3) { writePendingNotebook(id) }  // 寫的時候又改了：再寫一次
         }
@@ -284,78 +443,351 @@ enum Store {
         let waiting = pendingSaves[pageID]?.drawing            // 還在排隊存檔的那一份比檔案新
         saveLock.unlock()
         if let waiting = waiting { return waiting }
+        if let early = preloaded.take(pageID), early.stamp == FileStamp(drawingURL(pageID)) { return early.drawing }   // 背景先讀好的（v12.17.69）
         if BoardTiles.isTiled(pageID) { return BoardTiles.loadAll(pageID) }   // 分區儲存的頁（v12.11.0）：所有格子合起來
         // 新位置找不到就找舊位置（整理到一半出問題也讀得到）
         for url in [drawingURL(pageID), legacyDrawingURL(pageID)] {
-            if let data = try? Data(contentsOf: url), let drawing = try? PKDrawing(data: data) { return drawing }
+            switch readDrawing(url) {
+            case .missing: continue
+            case .value(let drawing):
+                clearUnreadable(url)
+                return drawing
+            case .unreadable:
+                // v12.17.69：以前這裡當成空白頁，接著一寫字就把原本的檔蓋掉
+                if markUnreadable(url) { retryDrawing(pageID, url, tries: 3) }
+                return PKDrawing()
+            }
         }
         return PKDrawing()
     }
 
+    // MARK: 筆跡先在背景讀好（v12.17.69）
+    // 翻頁時下一頁的筆跡先在背景解開，輪到要建那一頁就不用在主執行緒讀。
+    // 用之前比對檔案（修改時間、大小、編號）：讀好之後檔案又變了（存檔、恢復版本、刪除）就不用這份，重新讀
+
+    private struct FileStamp: Equatable {
+        let seconds: Int, nanos: Int, size: Int64, inode: UInt64
+
+        init?(_ url: URL) {
+            var info = stat()
+            guard stat(url.path, &info) == 0 else { return nil }
+            seconds = info.st_mtimespec.tv_sec
+            nanos = info.st_mtimespec.tv_nsec
+            size = Int64(info.st_size)
+            inode = UInt64(info.st_ino)
+        }
+    }
+
+    private static let preloaded = LockedMap<UUID, (drawing: PKDrawing, stamp: FileStamp)>()
+    private static let preloading = LockedMap<UUID, Bool>()
+    private static let preloadQueue = DispatchQueue(label: "note.drawing.preload", qos: .userInitiated)
+
+    static func preloadDrawing(_ pageID: UUID) {
+        guard preloaded[pageID] == nil, preloading[pageID] == nil else { return }
+        saveLock.lock()
+        let waiting = pendingSaves[pageID] != nil              // 還沒寫進檔案的本來就在記憶體裡
+        saveLock.unlock()
+        guard !waiting, !BoardTiles.isTiled(pageID) else { return }
+        let url = drawingURL(pageID)
+        preloading[pageID] = true
+        preloadQueue.async {
+            defer { preloading[pageID] = nil }
+            autoreleasepool {
+                guard let stamp = FileStamp(url), let data = try? Data(contentsOf: url), !data.isEmpty,
+                      let drawing = try? PKDrawing(data: data), FileStamp(url) == stamp else { return }   // 讀不到的交給 loadDrawing 處理
+                preloaded[pageID] = (drawing, stamp)
+            }
+        }
+    }
+
+    static func isPreloading(_ pageID: UUID) -> Bool { preloading[pageID] != nil }
+    /// 捲走了、不會用到的先讀好的筆跡放掉
+    static func keepPreloaded(_ pages: Set<UUID>) { preloaded.keep(pages) }
+
+    // MARK: 讀不出來的檔案（v12.17.69）
+    // 檔案在、但是讀取或解碼失敗（一時開太多檔、記憶體不夠，或真的壞掉）。以前一律當成空白，之後一存檔就把原本的蓋掉。
+    // 現在：1. 記下來、過一下自己再讀，讀到了就放回畫面；2. 要存這個檔之前再讀一次，讀得到就跟新寫的合在一起；
+    //      3. 還是讀不出來，就把原本的改名留在旁邊（讀不出來-時間-原檔名）再寫新的，絕對不蓋掉；4. 跳提示，請使用者去歷史版本恢復
+
+    private enum DrawingRead { case missing, unreadable, value(PKDrawing) }
+
+    /// 檔案內容；沒有這個檔回傳 nil，在但是讀不到（重試過）回傳空的 Data 並記下原因
+    private static func contents(of url: URL, tries: Int = 3) -> Data? {
+        for attempt in 1...max(tries, 1) {
+            do { return try Data(contentsOf: url) } catch {
+                guard exists(url) else { return nil }
+                if attempt == tries { noteUnreadable(url, error.localizedDescription) } else { usleep(20_000) }
+            }
+        }
+        return Data()
+    }
+
+    private static func readDrawing(_ url: URL) -> DrawingRead {
+        guard let data = contents(of: url) else { return .missing }
+        if data.isEmpty { return unreadableReason(url) == nil ? .missing : .unreadable }   // 真的是 0 位元組＝沒寫過
+        if let drawing = try? PKDrawing(data: data) { return .value(drawing) }
+        noteUnreadable(url, "解不開（\(data.count) 位元組）")
+        return .unreadable
+    }
+
+    /// 讀不出來的檔案（路徑 → 原因）
+    private static let unreadable = LockedMap<String, String>()
+    /// 已經跟使用者說過的
+    private static let unreadableTold = LockedMap<String, Bool>()
+
+    private static func noteUnreadable(_ url: URL, _ why: String) { unreadable[url.path] = why }
+    static func unreadableReason(_ url: URL) -> String? { unreadable[url.path] }
+    private static func clearUnreadable(_ url: URL) {
+        guard unreadable[url.path] != nil else { return }
+        unreadable[url.path] = nil
+        unreadableTold[url.path] = nil
+    }
+
+    /// 記下「這個檔讀不出來」；第一次才回傳 true
+    @discardableResult
+    private static func markUnreadable(_ url: URL) -> Bool {
+        if unreadable[url.path] == nil { unreadable[url.path] = "解不開" }
+        guard unreadableTold[url.path] == nil else { return false }
+        unreadableTold[url.path] = true
+        return true
+    }
+
+    /// 要寫這個檔之前呼叫：它是讀不出來的那種，就改名留在旁邊。改不了名回傳 false（這次先不要寫）
+    private static func keepAside(_ url: URL) -> Bool {
+        guard unreadable[url.path] != nil else { return true }
+        guard exists(url) else { clearUnreadable(url); return true }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let name = "讀不出來-\(formatter.string(from: Date()))-\(url.lastPathComponent)"
+        do {
+            try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name))
+            clearUnreadable(url)
+            return true
+        } catch {
+            reportWriteFailure(error)
+            return false
+        }
+    }
+
+    /// 筆跡檔讀不出來：過一下再讀（1、4、10 秒後）。讀到了就通知畫面把筆跡放回去；都讀不到就跳提示
+    private static func retryDrawing(_ pageID: UUID, _ url: URL, tries: Int) {
+        let wait: Double = tries == 3 ? 1 : (tries == 2 ? 3 : 6)
+        saveQueue.asyncAfter(deadline: .now() + wait) {
+            guard unreadableReason(url) != nil else { return }       // 存檔時已經讀到、或已經改名留著了
+            if case .value(let old) = readDrawing(url) {
+                clearUnreadable(url)
+                announceRecovered(pageID, old)
+            } else if tries > 1 {
+                retryDrawing(pageID, url, tries: tries - 1)
+            } else {
+                tell("有一頁的筆跡讀不出來", "這一頁先顯示空白，原本的筆跡檔還在，不會被蓋掉（會改名留著）。可以到「⋯ → 恢復歷史版本」找回這一頁。")
+            }
+        }
+    }
+
+    /// 剛剛讀不出來的筆跡讀到了（object：DrawingBox；userInfo["page"]：頁面編號）：NotebookView 把它放回畫布
+    static let drawingRecovered = Notification.Name("StoreDrawingRecovered")
+    private static func announceRecovered(_ pageID: UUID, _ old: PKDrawing) {
+        let box = DrawingBox(drawing: old)
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: drawingRecovered, object: nil, userInfo: ["page": pageID, "drawing": box])
+        }
+    }
+
+    /// 要讓使用者知道的事：跳一個視窗（同樣的話這次開 App 只說一次）
+    static func tell(_ title: String, _ message: String) {
+        guard told[title] == nil else { return }
+        told[title] = message
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 800_000_000)    // 剛開 App 時畫面還沒好，等一下
+            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "知道了", style: .default))
+            Presenter.present(alert)
+        }
+    }
+    /// 這次開 App 說過的（自動測試也用它看有沒有提示）
+    static let told = LockedMap<String, String>()
+
+    // MARK: 存檔排隊
+
     // 存檔都排進同一條佇列（v12.10.1）。使用者實測：白板 1 萬筆整份存一次要 4.9 秒，以前每次停筆都在主執行緒存，畫面就卡住。
     // 筆跡多的頁改成丟到背景存（saveDrawingLater）；同一頁只留最新的一份；還沒寫進檔案的，loadDrawing 會先拿記憶體裡這一份
-    private static let saveQueue = DispatchQueue(label: "note.drawing.save", qos: .utility)
+    private static let saveQueue: DispatchQueue = {
+        let q = DispatchQueue(label: "note.drawing.save", qos: .utility)
+        q.setSpecific(key: onSaveQueue, value: true)
+        return q
+    }()
+    nonisolated(unsafe) private static let onSaveQueue = DispatchSpecificKey<Bool>()
     private static let saveLock = NSLock()
-    nonisolated(unsafe) private static var pendingSaves: [UUID: (generation: Int, drawing: PKDrawing)] = [:]
+    nonisolated(unsafe) private static var pendingSaves: [UUID: (generation: Int, drawing: PKDrawing, url: URL)] = [:]
     nonisolated(unsafe) private static var saveGeneration = 0
+    /// 每一頁上次寫檔花幾秒（筆跡很多的頁停筆後晚一點再存，不要一停筆就整份重寫）
+    private static let saveCost = LockedMap<UUID, Double>()
+
+    /// 停筆多久之後存檔：平常 0.6 秒；上次存很久的頁（幾萬筆的白板）等久一點，最多 4 秒
+    static func saveDelay(_ pageID: UUID) -> Double {
+        min(4, max(0.6, (saveCost[pageID] ?? 0) * 2))
+    }
 
     private static func queueSave(_ drawing: PKDrawing, pageID: UUID) {
+        let url = drawingURL(pageID)
         saveLock.lock()
         saveGeneration += 1
-        pendingSaves[pageID] = (saveGeneration, drawing)
+        pendingSaves[pageID] = (saveGeneration, drawing, url)
         saveLock.unlock()
     }
 
-    private static func writePending(_ pageID: UUID, to url: URL) {
+    private static func writePending(_ pageID: UUID) {
         saveLock.lock()
         let job = pendingSaves[pageID]
         saveLock.unlock()
         guard let job = job else { return }
-        let tiles = BoardTiles.dir(forDrawing: url)
-        var ok = true
-        if BoardTiles.isFolder(tiles) {
-            ok = BoardTiles.writeChanged(job.drawing, folder: tiles) != nil   // 分區儲存的頁（v12.11.0）：只寫有變的格子
-        } else {
-            ensureDir(url.deletingLastPathComponent())
-            do {
-                try job.drawing.dataRepresentation().write(to: url, options: .atomic)
-            } catch {
-                ok = false
-                reportWriteFailure(error)
-            }
-        }
-        guard ok else {
+        let started = CFAbsoluteTimeGetCurrent()
+        guard writeDrawing(job.drawing, pageID: pageID, to: job.url) else {
             // v12.15.8：沒存進去就留著記憶體裡這一份（loadDrawing 先拿它，重新載入頁面不會變回舊的），過一下再試
-            saveQueue.asyncAfter(deadline: .now() + 15) { writePending(pageID, to: url) }
+            retryLater("page-" + pageID.uuidString) { writePending(pageID) }
             return
         }
+        saveCost[pageID] = CFAbsoluteTimeGetCurrent() - started
         saveLock.lock()
         if pendingSaves[pageID]?.generation == job.generation { pendingSaves[pageID] = nil }   // 寫的這段時間沒有更新的才拿掉
         saveLock.unlock()
     }
 
+    private static func writeDrawing(_ drawing: PKDrawing, pageID: UUID, to url: URL) -> Bool {
+        let tiles = BoardTiles.dir(forDrawing: url)
+        if BoardTiles.isFolder(tiles) {
+            return BoardTiles.writeChanged(drawing, folder: tiles) != nil   // 分區儲存的頁（v12.11.0）：只寫有變的格子
+        }
+        var all = drawing
+        if unreadableReason(url) != nil {
+            if case .value(let old) = readDrawing(url) {       // 現在讀得到了：舊的筆跡跟這段時間新寫的合在一起
+                clearUnreadable(url)
+                all = old.combined(with: drawing)
+                announceRecovered(pageID, old)
+            } else if !keepAside(url) {
+                return false
+            }
+        }
+        ensureDir(url.deletingLastPathComponent())
+        do {
+            try all.dataRepresentation().write(to: url, options: .atomic)
+            return true
+        } catch {
+            reportWriteFailure(error)
+            return false
+        }
+    }
+
+    /// 存不進去的過 15 秒再試；同一個東西只排一次
+    nonisolated(unsafe) private static var retrying: Set<String> = []
+    private static func retryLater(_ key: String, _ work: @escaping @Sendable () -> Void) {
+        saveLock.lock()
+        let first = retrying.insert(key).inserted
+        saveLock.unlock()
+        guard first else { return }
+        saveQueue.asyncAfter(deadline: .now() + 15) {
+            saveLock.lock()
+            retrying.remove(key)
+            saveLock.unlock()
+            work()
+        }
+    }
+
     /// 馬上存好才回來（頁面不大、或一定要立刻寫進檔案的時候）
     static func saveDrawing(_ drawing: PKDrawing, pageID: UUID) {
-        let url = drawingURL(pageID)
         queueSave(drawing, pageID: pageID)
-        saveQueue.sync { writePending(pageID, to: url) }
+        onQueue { writePending(pageID) }
     }
 
     /// 丟到背景存（筆跡很多的頁）；要確定都寫完用 finishPendingSaves()
     static func saveDrawingLater(_ drawing: PKDrawing, pageID: UUID) {
-        let url = drawingURL(pageID)
         queueSave(drawing, pageID: pageID)
-        saveQueue.async { writePending(pageID, to: url) }
+        saveQueue.async { writePending(pageID) }
     }
 
-    /// 等背景的存檔都做完（離開筆記本、App 進背景、要複製筆跡檔之前）
+    /// 在存檔佇列裡做，做完才回來（已經在佇列裡就直接做，不會卡死）
+    private static func onQueue(_ work: () -> Void) {
+        if DispatchQueue.getSpecific(key: onSaveQueue) == true { work() } else { saveQueue.sync(execute: work) }
+    }
+
+    /// 等背景的存檔都做完。v12.17.69：要直接碰檔案的（搬資料夾、複製、歷史版本、備份）自己會先叫這個；
+    /// 平常離開筆記本、開面板不用等，loadDrawing／loadNotebook／loadImage 都會先拿還沒寫完的那一份
     static func finishPendingSaves() {
-        saveQueue.sync {
-            saveLock.lock()
-            let ids = Array(pendingNotebooks.keys)
-            saveLock.unlock()
-            for id in ids { writePendingNotebook(id) }
+        onQueue { writeAllPending() }
+    }
+
+    private static func writeAllPending() {
+        saveLock.lock()
+        let images = Array(pendingImages.keys)
+        let pages = Array(pendingSaves.keys)
+        let notebooks = Array(pendingNotebooks.keys)
+        let files = Array(pendingFiles.keys)
+        saveLock.unlock()
+        for name in images { writePendingImage(name) }
+        for id in pages { writePending(id) }
+        for id in notebooks { writePendingNotebook(id) }
+        for path in files { writePendingFile(path) }
+    }
+
+    /// App 要離開前景（v12.17.69）：主執行緒不等（以前筆跡多的白板會停幾秒，切換 App 時卡住），
+    /// 跟系統要時間，在背景把排隊中的寫完
+    @MainActor
+    static func finishSavesInBackground() {
+        let hold = BackgroundHold("存檔")
+        saveQueue.async(qos: .userInitiated, flags: .enforceQoS) {
+            writeAllPending()
+            Task { @MainActor in hold.end() }
         }
+    }
+
+    /// 還沒寫進檔案的有幾樣（自動測試、/perf 用）
+    static var waitingCount: Int {
+        saveLock.lock()
+        defer { saveLock.unlock() }
+        return pendingSaves.count + pendingNotebooks.count + pendingImages.count + pendingFiles.count
+    }
+
+    // MARK: 小檔（修改紀錄）
+
+    /// 編碼、寫檔都丟到背景；同一個檔只寫最新的一份；寫不進去會跳警告、過一下再試（v12.17.69）
+    static func encodeLater<T: Encodable & Sendable>(_ value: T, to url: URL) {
+        saveLock.lock()
+        saveGeneration += 1
+        pendingFiles[url.path] = (saveGeneration, url, { try json(value) })
+        saveLock.unlock()
+        let path = url.path
+        saveQueue.async { writePendingFile(path) }
+    }
+
+    nonisolated(unsafe) private static var pendingFiles: [String: (generation: Int, url: URL, make: @Sendable () throws -> Data)] = [:]
+
+    private static func writePendingFile(_ path: String) {
+        saveLock.lock()
+        let job = pendingFiles[path]
+        saveLock.unlock()
+        guard let job = job else { return }
+        do {
+            let data = try job.make()
+            ensureDir(job.url.deletingLastPathComponent())
+            guard keepAside(job.url) else { return retryLater(path) { writePendingFile(path) } }
+            try data.write(to: job.url, options: .atomic)
+        } catch {
+            reportWriteFailure(error)
+            return retryLater(path) { writePendingFile(path) }
+        }
+        saveLock.lock()
+        if pendingFiles[path]?.generation == job.generation { pendingFiles[path] = nil }
+        saveLock.unlock()
+    }
+
+    /// 讀一個小檔（JSON）。在、但讀不出來：先給 nil，之後要存的時候會把原本的改名留著、不蓋掉
+    static func decodeKeeping<T: Decodable>(_ type: T.Type, _ url: URL) -> T? {
+        guard let data = contents(of: url), !data.isEmpty else { return nil }
+        if let value = try? JSONDecoder().decode(type, from: data) { return value }
+        noteUnreadable(url, "解不開")
+        return nil
     }
 
     // MARK: 歷史版本
@@ -363,15 +795,51 @@ enum Store {
 
     static let autoSnapshotLimit = 10
 
+    /// 存歷史版本、算指紋要用到的東西（v12.17.69）。檔案的位置先在主執行緒算好，之後可以整個丟到背景做
+    struct SnapshotPlan: @unchecked Sendable {
+        let id: UUID
+        let notebook: NotebookData
+        let history: URL
+        /// 每一頁：編號、筆跡檔可能在的位置（新的、舊的）
+        let pages: [(id: UUID, files: [URL])]
+    }
+
+    static func snapshotPlan(_ notebook: NotebookData, id: UUID) -> SnapshotPlan {
+        var folders: [UUID: URL] = [:]                         // 同一本的資料夾只算一次（幾百頁的課本）
+        var pages: [(id: UUID, files: [URL])] = []
+        for row in notebook.rows {
+            for page in row.pages {
+                let name = "page-\(page.id.uuidString).drawing"
+                var files = [legacyDrawingURL(page.id)]
+                if let owner = pageOwner[page.id] {
+                    let folder = folders[owner] ?? notebookDir(owner).appendingPathComponent("筆跡", isDirectory: true)
+                    folders[owner] = folder
+                    files.insert(folder.appendingPathComponent(name), at: 0)
+                }
+                pages.append((page.id, files))
+            }
+        }
+        return SnapshotPlan(id: id, notebook: notebook, history: historyDir(id), pages: pages)
+    }
+
     /// 內容的指紋（頁面結構＋每一頁的筆跡）；「上次看到第幾頁」不算，翻頁不會讓內容變成不一樣
-    static func fingerprint(_ notebook: NotebookData) -> String {
-        var copy = notebook
+    static func fingerprint(_ notebook: NotebookData, id: UUID) -> String {
+        finishPendingSaves()
+        return fingerprint(snapshotPlan(notebook, id: id))
+    }
+
+    private static func fingerprint(_ plan: SnapshotPlan) -> String {
+        var copy = plan.notebook
         copy.lastPage = nil
         var hash: UInt64 = 0xcbf29ce484222325                 // FNV-1a：每次執行結果都一樣
         func mix(_ data: Data) {
-            for byte in data {
-                hash ^= UInt64(byte)
-                hash = hash &* 0x100000001b3
+            data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+                var h = hash
+                for byte in raw {
+                    h ^= UInt64(byte)
+                    h = h &* 0x100000001b3
+                }
+                hash = h
             }
         }
         // v12.11.0：欄位照字母順序輸出。沒指定的話同樣的內容兩次輸出的欄位順序可能不同，
@@ -379,17 +847,17 @@ enum Store {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         if let json = try? encoder.encode(copy) { mix(json) }
-        for row in copy.rows {
-            for page in row.pages {
+        for page in plan.pages {
+            autoreleasepool {
                 mix(Data(page.id.uuidString.utf8))
-                if BoardTiles.isTiled(page.id) {               // 分區儲存的頁：每一格的檔名和內容
-                    for tile in BoardTiles.allData(page.id) {
+                if let tiles = page.files.first.map({ BoardTiles.dir(forDrawing: $0) }), BoardTiles.isFolder(tiles) {
+                    for tile in BoardTiles.allData(folder: tiles) {   // 分區儲存的頁：每一格的檔名和內容
                         mix(Data(tile.name.utf8))
                         mix(tile.data)
                     }
-                    continue
+                    return
                 }
-                for url in [drawingURL(page.id), legacyDrawingURL(page.id)] {
+                for url in page.files {
                     if let data = try? Data(contentsOf: url) {
                         mix(data)
                         break
@@ -404,8 +872,10 @@ enum Store {
         notebookDir(id).appendingPathComponent("歷史版本", isDirectory: true)
     }
 
-    static func snapshots(_ id: UUID) -> [SnapshotInfo] {
-        let folders = (try? FileManager.default.contentsOfDirectory(at: historyDir(id), includingPropertiesForKeys: nil)) ?? []
+    static func snapshots(_ id: UUID) -> [SnapshotInfo] { snapshots(in: historyDir(id)) }
+
+    private static func snapshots(in history: URL) -> [SnapshotInfo] {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: history, includingPropertiesForKeys: nil)) ?? []
         var list: [SnapshotInfo] = []
         for folder in folders {
             if var info = decode(SnapshotInfo.self, folder.appendingPathComponent("info.json")) {
@@ -416,47 +886,84 @@ enum Store {
         return list.sorted { (a: SnapshotInfo, b: SnapshotInfo) -> Bool in a.date > b.date }
     }
 
+    /// 存一份歷史版本。v12.17.69：哪一頁沒複製成功（空間滿）就整份不要，回傳 nil；以前會留一份缺頁的，恢復時那幾頁變空白
     @discardableResult
     static func makeSnapshot(_ notebook: NotebookData, id: UUID, manual: Bool, reason: String,
                              trim: Bool = true) -> SnapshotInfo? {
+        finishPendingSaves()                                   // 還在排隊的筆跡先寫進檔案
+        return makeSnapshot(snapshotPlan(notebook, id: id), manual: manual, reason: reason, trim: trim, print: nil)
+    }
+
+    private static func makeSnapshot(_ plan: SnapshotPlan, manual: Bool, reason: String, trim: Bool,
+                                     print known: String?) -> SnapshotInfo? {
         let fm = FileManager.default
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HHmmss"
         let now = Date()
         var name = formatter.string(from: now) + (manual ? " 手動" : " 自動")
-        if exists(historyDir(id).appendingPathComponent(name)) { name += " \(UUID().uuidString.prefix(4))" }
-        let folder = historyDir(id).appendingPathComponent(name, isDirectory: true)
+        if exists(plan.history.appendingPathComponent(name)) { name += " \(UUID().uuidString.prefix(4))" }
+        let folder = plan.history.appendingPathComponent(name, isDirectory: true)
         let drawings = folder.appendingPathComponent("筆跡", isDirectory: true)
-        ensureDir(drawings)
-        var pages = 0
-        for row in notebook.rows {
-            for page in row.pages {
-                pages += 1
-                if BoardTiles.isTiled(page.id) {               // 分區儲存的頁：整個格子資料夾複製一份
-                    BoardTiles.copyFolder(from: BoardTiles.dir(page.id),
-                                          to: drawings.appendingPathComponent("page-\(page.id.uuidString).tiles"))
+        do {
+            try fm.createDirectory(at: drawings, withIntermediateDirectories: true)
+            for page in plan.pages {
+                let file = "page-\(page.id.uuidString)"
+                if let tiles = page.files.first.map({ BoardTiles.dir(forDrawing: $0) }), BoardTiles.isFolder(tiles) {
+                    // 分區儲存的頁：整個格子資料夾複製一份
+                    guard BoardTiles.copyFolder(from: tiles, to: drawings.appendingPathComponent(file + ".tiles")) else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
                     continue
                 }
-                for src in [drawingURL(page.id), legacyDrawingURL(page.id)] where exists(src) {
-                    try? fm.copyItem(at: src, to: drawings.appendingPathComponent("page-\(page.id.uuidString).drawing"))
+                for src in page.files where exists(src) {
+                    try fm.copyItem(at: src, to: drawings.appendingPathComponent(file + ".drawing"))
                     break
                 }
             }
+            try json(plan.notebook).write(to: folder.appendingPathComponent("notebook.json"), options: .atomic)
+            var info = SnapshotInfo(id: name, date: now, manual: manual, reason: reason, pageCount: plan.pages.count)
+            info.fingerprint = known ?? fingerprint(plan)
+            try JSONEncoder().encode(info).write(to: folder.appendingPathComponent("info.json"), options: .atomic)
+            if !manual && trim { trimAutoSnapshots(in: plan.history, protecting: nil) }
+            return info
+        } catch {
+            try? fm.removeItem(at: folder)                     // 沒存完整的那一份（剛剛自己做的）
+            reportWriteFailure(error)
+            return nil
         }
-        encode(notebook, to: folder.appendingPathComponent("notebook.json"))
-        var info = SnapshotInfo(id: name, date: now, manual: manual, reason: reason, pageCount: pages)
-        info.fingerprint = fingerprint(notebook)
-        encode(info, to: folder.appendingPathComponent("info.json"))
-        if !manual && trim { trimAutoSnapshots(id) }
-        return info
+    }
+
+    /// 每天第一次打開那一本時存一份（等於上一次用完的樣子）；內容沒變就不存。
+    /// v12.17.69：整個丟到背景。以前打開時在主執行緒把整本的筆跡檔讀一遍算指紋、再一個一個複製，大本會停住。
+    /// 排在存檔的佇列裡：打開之後才寫的字，要等這一份做完才會寫進檔案，存到的一定是打開時的樣子
+    static func dailySnapshotLater(_ notebook: NotebookData, id: UUID) {
+        let plan = snapshotPlan(notebook, id: id)
+        snapshotChecked[id] = Calendar.current.startOfDay(for: Date())
+        saveQueue.async {
+            let list = snapshots(in: plan.history)
+            if let last = list.first(where: { !$0.manual }), Calendar.current.isDateInToday(last.date) { return }
+            let now = fingerprint(plan)
+            if let latest = list.first, latest.fingerprint == now { return }
+            _ = makeSnapshot(plan, manual: false, reason: "每日自動", trim: true, print: now)
+        }
+    }
+
+    private static let snapshotChecked = LockedMap<UUID, Date>()
+    /// 這一本今天（這次開 App 之後）已經看過要不要存了
+    static func snapshotCheckedToday(_ id: UUID) -> Bool {
+        snapshotChecked[id].map { Calendar.current.isDateInToday($0) } ?? false
     }
 
     /// 自動保存最多留 10 份，舊的刪掉（手動保存不動）；protecting：這一份不刪
     static func trimAutoSnapshots(_ id: UUID, protecting: String? = nil) {
-        let autos = snapshots(id).filter { !$0.manual && $0.id != protecting }
+        trimAutoSnapshots(in: historyDir(id), protecting: protecting)
+    }
+
+    private static func trimAutoSnapshots(in history: URL, protecting: String?) {
+        let autos = snapshots(in: history).filter { !$0.manual && $0.id != protecting }
         for old in autos.dropFirst(autoSnapshotLimit) {
-            try? FileManager.default.removeItem(at: historyDir(id).appendingPathComponent(old.id))
+            try? FileManager.default.removeItem(at: history.appendingPathComponent(old.id))
         }
     }
 
@@ -486,60 +993,111 @@ enum Store {
         try? FileManager.default.removeItem(at: historyDir(id).appendingPathComponent(snapshot.id))
     }
 
-    /// 把歷史版本的頁面結構和筆跡放回去，回傳讀出來的筆記本
+    /// 把歷史版本的頁面結構和筆跡放回去，回傳讀出來的筆記本。
+    /// v12.17.69：先把每一頁要換的檔案準備在旁邊，全部好了才一次換上去；哪一頁失敗（空間滿、讀不出來）就整個不換，
+    /// 現在的筆跡原封不動（以前是先刪再複製，中途失敗那幾頁就不見）
     static func restoreSnapshot(_ snapshot: SnapshotInfo, notebook id: UUID) -> NotebookData? {
+        finishPendingSaves()
         let fm = FileManager.default
         let folder = historyDir(id).appendingPathComponent(snapshot.id)
         guard let data = decode(NotebookData.self, folder.appendingPathComponent("notebook.json")) else { return nil }
         register(data, id: id)
         let saved = folder.appendingPathComponent("筆跡", isDirectory: true)
-        for row in data.rows {
-            for page in row.pages {
-                let dst = drawingURL(page.id)
-                ensureDir(dst.deletingLastPathComponent())
-                let src = saved.appendingPathComponent("page-\(page.id.uuidString).drawing")
-                // 分區儲存（v12.11.0）：這一頁現在用哪一種存法，恢復之後還是那一種
-                let srcTiles = BoardTiles.dir(forDrawing: src)
-                let snapTiled = BoardTiles.isFolder(srcTiles)
-                if BoardTiles.isTiled(page.id) {
-                    if snapTiled {
-                        BoardTiles.replaceFolder(page.id, with: srcTiles)
-                    } else {
-                        var old = PKDrawing()                  // 那個版本是單一檔（或空白）：內容換成它，拆成格子存
-                        if let data = try? Data(contentsOf: src), let drawing = try? PKDrawing(data: data) { old = drawing }
-                        BoardTiles.forget(page.id)
-                        BoardTiles.writeChanged(old, folder: BoardTiles.dir(page.id))
+        var ready: [(temp: URL?, target: URL)] = []            // temp 沒有值：那時候是空白的頁
+        var tiled: [(page: UUID, folder: URL?, drawing: PKDrawing)] = []
+        func giveUp() -> NotebookData? {
+            for item in ready { if let temp = item.temp { try? fm.removeItem(at: temp) } }
+            return nil
+        }
+        for page in data.rows.flatMap({ $0.pages }) {
+            let target = drawingURL(page.id)
+            ensureDir(target.deletingLastPathComponent())
+            let src = saved.appendingPathComponent("page-\(page.id.uuidString).drawing")
+            // 分區儲存（v12.11.0）：這一頁現在用哪一種存法，恢復之後還是那一種
+            let srcTiles = BoardTiles.dir(forDrawing: src)
+            let snapTiled = BoardTiles.isFolder(srcTiles)
+            if BoardTiles.isTiled(page.id) {
+                if snapTiled {
+                    tiled.append((page.id, srcTiles, PKDrawing()))
+                } else {                                        // 那個版本是單一檔（或空白）：內容換成它，拆成格子存
+                    switch readDrawing(src) {
+                    case .missing: tiled.append((page.id, nil, PKDrawing()))
+                    case .value(let old): tiled.append((page.id, nil, old))
+                    case .unreadable: return giveUp()
                     }
-                    continue
                 }
-                if snapTiled {                                  // 那個版本是分區的、現在是單一檔：合起來寫回單一檔
-                    let drawing = BoardTiles.loadAll(folder: srcTiles, remember: false)
-                    try? drawing.dataRepresentation().write(to: dst, options: .atomic)
-                    continue
+                continue
+            }
+            guard snapTiled || exists(src) else {
+                ready.append((nil, target))
+                continue
+            }
+            let temp = target.appendingPathExtension("restore")
+            try? fm.removeItem(at: temp)
+            do {
+                if snapTiled {                                  // 那個版本是分區的、現在是單一檔：合起來寫成單一檔
+                    try BoardTiles.loadAll(folder: srcTiles, remember: false).dataRepresentation().write(to: temp)
+                } else {
+                    try fm.copyItem(at: src, to: temp)
                 }
-                try? fm.removeItem(at: dst)                    // 那時候是空白的頁：清掉現在的筆跡
-                if exists(src) { try? fm.copyItem(at: src, to: dst) }
+                ready.append((temp, target))
+            } catch {
+                ready.append((temp, target))
+                reportWriteFailure(error)
+                return giveUp()
+            }
+        }
+        for item in tiled {
+            if let source = item.folder {
+                guard BoardTiles.replaceFolder(item.page, with: source) else { return giveUp() }
+            } else {
+                BoardTiles.forget(item.page)
+                guard BoardTiles.writeChanged(item.drawing, folder: BoardTiles.dir(item.page)) != nil else { return giveUp() }
+            }
+        }
+        onQueue {
+            for page in data.rows.flatMap({ $0.pages }) { dropPending(page.id) }   // 沒存進去、還在等重試的：不要之後又蓋回來
+            for item in ready {
+                _ = keepAside(item.target)                     // 現在這個是讀不出來的檔：改名留著
+                if let temp = item.temp {
+                    if rename(temp.path, item.target.path) != 0 { reportWriteFailure(CocoaError(.fileWriteUnknown)) }
+                } else {
+                    try? fm.removeItem(at: item.target)        // 那時候是空白的頁：清掉現在的筆跡
+                }
             }
         }
         saveNotebook(data, id: id)
         return data
     }
 
-    static func deleteDrawing(_ pageID: UUID) {
-        BoardTiles.remove(pageID)                               // 分區儲存的格子檔（v12.11.0）
-        try? FileManager.default.removeItem(at: drawingURL(pageID))
-        try? FileManager.default.removeItem(at: legacyDrawingURL(pageID))
+    private static func dropPending(_ pageID: UUID) {
+        saveLock.lock()
+        pendingSaves[pageID] = nil
+        saveLock.unlock()
     }
 
-    /// 一頁的筆跡檔複製給另一頁（複製筆記本、把頁面移到別本）。分區儲存的頁：格子資料夾也一起複製
-    static func copyDrawingFiles(from old: UUID, to new: UUID) {
+    static func deleteDrawing(_ pageID: UUID) {
+        let files = [drawingURL(pageID), legacyDrawingURL(pageID)]
+        onQueue {
+            dropPending(pageID)                                 // 還在排隊的也不要再寫出來（v12.17.69）
+            BoardTiles.remove(pageID)                           // 分區儲存的格子檔（v12.11.0）
+            for url in files { try? FileManager.default.removeItem(at: url) }
+        }
+    }
+
+    /// 一頁的筆跡檔複製給另一頁（複製筆記本、把頁面移到別本）。分區儲存的頁：格子資料夾也一起複製。
+    /// 沒複製成功回傳 false（v12.17.69；以前不吭聲，移到別本之後那一頁變空白、原本的又刪掉了）
+    static func copyDrawingFiles(from old: UUID, to new: UUID) -> Bool {
         for src in [drawingURL(old), legacyDrawingURL(old)] where exists(src) {
             let dst = drawingURL(new)
             ensureDir(dst.deletingLastPathComponent())
-            try? FileManager.default.copyItem(at: src, to: dst)
+            do { try FileManager.default.copyItem(at: src, to: dst) } catch {
+                reportWriteFailure(error)
+                return false
+            }
             break
         }
-        BoardTiles.copy(from: old, to: new)
+        return !BoardTiles.isTiled(old) || BoardTiles.copy(from: old, to: new)
     }
 
     // MARK: 圖片
@@ -553,32 +1111,82 @@ enum Store {
         return notebookDir(owner).appendingPathComponent("圖片", isDirectory: true)
     }
 
-    /// 存一張圖片到那一頁所屬筆記本的「圖片」資料夾，回傳檔名
+    /// 存一張圖片到那一頁所屬筆記本的「圖片」資料夾，回傳檔名。
+    /// v12.17.69：編碼和寫檔丟到背景（一張照片在主執行緒編碼要好幾百毫秒，一次放很多張畫面會停住）；
+    /// 還沒寫好之前要讀的都先拿記憶體這一份（loadImage、waitingImage）
     static func saveImage(_ image: UIImage, pageID: UUID) -> String? {
         var hasAlpha = false
         if let info = image.cgImage?.alphaInfo {
             hasAlpha = !(info == .none || info == .noneSkipFirst || info == .noneSkipLast)
         }
         let name = "img-\(UUID().uuidString)" + (hasAlpha ? ".png" : ".jpg")
-        let data: Data? = hasAlpha ? image.pngData() : image.jpegData(compressionQuality: 0.9)
-        guard let bytes = data else { return nil }
-        let folder = imagesDir(pageID)
-        ensureDir(folder)
-        do { try bytes.write(to: folder.appendingPathComponent(name), options: .atomic) } catch { return nil }
-        imageCache[name] = image
+        let url = imagesDir(pageID).appendingPathComponent(name)
+        guard image.cgImage != nil else {                       // 特殊格式（不是一般的點陣圖）：當場編碼，編不了就算了
+            guard let bytes = image.jpegData(compressionQuality: 0.9) else { return nil }
+            ensureDir(url.deletingLastPathComponent())
+            do { try bytes.write(to: url, options: .atomic) } catch {
+                reportWriteFailure(error)
+                return nil
+            }
+            imageCache[name] = image
+            return name
+        }
+        queueImage(image, name: name, url: url)
         return name
     }
 
     /// 同一個檔名換成新的圖（白板卡片的封面更新；v12.12.0）
     static func overwriteImage(_ image: UIImage, file: String, pageID: UUID) {
-        let data: Data? = file.hasSuffix(".png") ? image.pngData() : image.jpegData(compressionQuality: 0.9)
-        guard let bytes = data else { return }
-        try? bytes.write(to: imagesDir(pageID).appendingPathComponent(file), options: .atomic)
-        imageCache[file] = image
+        ImageDisplay.forget(file)
+        queueImage(image, name: file, url: imagesDir(pageID).appendingPathComponent(file))
+    }
+
+    nonisolated(unsafe) private static var pendingImages: [String: (generation: Int, image: UIImage, url: URL, bytes: Int)] = [:]
+
+    private static func queueImage(_ image: UIImage, name: String, url: URL) {
+        let bytes = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+        saveLock.lock()
+        saveGeneration += 1
+        pendingImages[name] = (saveGeneration, image, url, bytes)
+        let waiting = pendingImages.values.reduce(0) { $0 + $1.bytes }
+        saveLock.unlock()
+        imageCache[name] = image
+        // 一次放很多張：還沒寫好的原圖都要留在記憶體，超過 160 MB 就等前面的寫完再繼續
+        if waiting > 160 * 1_048_576 { finishPendingSaves() } else { saveQueue.async { writePendingImage(name) } }
+    }
+
+    private static func writePendingImage(_ name: String) {
+        saveLock.lock()
+        let job = pendingImages[name]
+        saveLock.unlock()
+        guard let job = job else { return }
+        let ok: Bool = autoreleasepool {
+            let data: Data? = name.hasSuffix(".png") ? job.image.pngData() : job.image.jpegData(compressionQuality: 0.9)
+            guard let bytes = data else { return false }
+            ensureDir(job.url.deletingLastPathComponent())
+            do {
+                try bytes.write(to: job.url, options: .atomic)
+                return true
+            } catch {
+                reportWriteFailure(error)
+                return false
+            }
+        }
+        guard ok else { return retryLater(name) { writePendingImage(name) } }
+        saveLock.lock()
+        if pendingImages[name]?.generation == job.generation { pendingImages[name] = nil }
+        saveLock.unlock()
+    }
+
+    /// 還沒寫進檔案的圖（背景要讀檔的先問這裡）
+    static func waitingImage(_ file: String) -> UIImage? {
+        saveLock.lock()
+        defer { saveLock.unlock() }
+        return pendingImages[file]?.image
     }
 
     static func loadImage(_ file: String, pageID: UUID) -> UIImage? {
-        if let image = imageCache[file] { return image }
+        if let image = imageCache[file] ?? waitingImage(file) { return image }
         let url = imagesDir(pageID).appendingPathComponent(file)
         guard let image = UIImage(contentsOfFile: url.path) else { return nil }
         imageCache[file] = image
@@ -612,15 +1220,24 @@ enum Store {
     }
 
     /// 把幾列頁面複製到另一本筆記本的最後面（移出頁面用；原本那本自己再刪掉）。
-    /// 每一頁換新的編號；筆跡、圖片跟著複製；PDF 只取用到的那幾頁另存成一個小 PDF（不會把整本課本複製過去）
+    /// 每一頁換新的編號；筆跡、圖片跟著複製；PDF 只取用到的那幾頁另存成一個小 PDF（不會把整本課本複製過去）。
+    /// at：插在目的地第幾列前面（v12.15.10，使用者：400 多頁不要都放最後面）；nil＝最後面。
+    /// v12.17.69：筆跡、圖片、PDF 有一樣沒複製成功（空間滿）就整個不做、回傳 false；
+    /// 以前永遠回傳 true，呼叫的地方接著把原本的頁刪掉，那幾頁就不見了
     @discardableResult
-    /// at：插在目的地第幾列前面（v12.15.10，使用者：400 多頁不要都放最後面）；nil＝最後面
     static func transferRows(_ rows: [PageRow], to target: UUID, at: Int? = nil) -> Bool {
+        finishPendingSaves()                                   // 還在排隊的先寫進檔案，才複製得到最新的
         let fm = FileManager.default
         var added: [PageRow] = []
         var dest = loadNotebook(target)
         let targetDir = notebookDir(target)
         ensureDir(targetDir)
+        var made: [URL] = []                                   // 這次做出來的檔案：中途失敗就收掉
+        func giveUp(_ error: Error) -> Bool {
+            for url in made { try? fm.removeItem(at: url) }
+            reportWriteFailure(error)
+            return false
+        }
 
         // PDF：每個來源檔只取用到的頁
         var needed: [String: Set<Int>] = [:]
@@ -634,6 +1251,8 @@ enum Store {
             let indices = indexSet.sorted()
             let newName = "pdf-\(UUID().uuidString).pdf"
             let src = pdfURL(file)
+            guard exists(src) else { continue }                // 原本就找不到這個 PDF：頁面照抄，不要因此不能搬
+            let newURL = targetDir.appendingPathComponent(newName)
             if let document = PDFDocument(url: src) {
                 let out = PDFDocument()
                 var map: [Int: Int] = [:]
@@ -643,19 +1262,21 @@ enum Store {
                         map[i] = out.pageCount - 1
                     }
                 }
-                if out.pageCount > 0, out.write(to: targetDir.appendingPathComponent(newName)) {
+                if out.pageCount == indices.count, out.write(to: newURL) {
                     pdfOwner[newName] = target
                     pdfMap[file] = (newName, map)
+                    made.append(newURL)
                     continue
                 }
+                try? fm.removeItem(at: newURL)                 // 寫到一半的
             }
             // 取頁失敗：整個檔案複製過去，頁碼不變
-            if exists(src), (try? fm.copyItem(at: src, to: targetDir.appendingPathComponent(newName))) != nil {
-                pdfOwner[newName] = target
-                var same: [Int: Int] = [:]
-                for i in indices { same[i] = i }
-                pdfMap[file] = (newName, same)
-            }
+            do { try fm.copyItem(at: src, to: newURL) } catch { return giveUp(error) }
+            made.append(newURL)
+            pdfOwner[newName] = target
+            var same: [Int: Int] = [:]
+            for i in indices { same[i] = i }
+            pdfMap[file] = (newName, same)
         }
 
         for original in rows {
@@ -666,20 +1287,20 @@ enum Store {
                 let new = UUID()
                 row.pages[p].id = new
                 pageOwner[new] = target                          // 先登記，筆跡、圖片才會放進目的地的資料夾
-                if let pdf = row.pages[p].pdf {
-                    if let m = pdfMap[pdf.file], let ni = m.index[pdf.index] {
-                        row.pages[p].pdf = PDFRef(file: m.file, index: ni)
-                    } else {
-                        row.pages[p].pdf = nil                   // PDF 找不到：變成一般的紙
-                    }
+                if let pdf = row.pages[p].pdf, let m = pdfMap[pdf.file], let ni = m.index[pdf.index] {
+                    row.pages[p].pdf = PDFRef(file: m.file, index: ni)
                 }
-                copyDrawingFiles(from: old, to: new)
+                made.append(drawingURL(new))
+                made.append(BoardTiles.dir(new))
+                guard copyDrawingFiles(from: old, to: new) else { return giveUp(CocoaError(.fileWriteUnknown)) }
                 for image in row.pages[p].images ?? [] {
                     let src = imagesDir(old).appendingPathComponent(image.file)
                     let folder = imagesDir(new)
                     ensureDir(folder)
                     let dst = folder.appendingPathComponent(image.file)
-                    if exists(src) && !exists(dst) { try? fm.copyItem(at: src, to: dst) }
+                    guard exists(src) && !exists(dst) else { continue }
+                    do { try fm.copyItem(at: src, to: dst) } catch { return giveUp(error) }
+                    made.append(dst)
                 }
             }
             added.append(row)
@@ -695,10 +1316,14 @@ enum Store {
 
     static func deleteNotebook(_ id: UUID) {
         finishPendingSaves()
+        let notebook = loadNotebook(id)
+        let folder = notebookDir(id).path + "/"
         saveLock.lock()
         pendingNotebooks[id] = nil
+        // 沒存進去、還在等重試的也不要了，不然之後會把刪掉的資料夾又寫出來（v12.17.69）
+        for (page, job) in pendingSaves where job.url.path.hasPrefix(folder) { pendingSaves[page] = nil }
+        for (name, job) in pendingImages where job.url.path.hasPrefix(folder) { pendingImages[name] = nil }
         saveLock.unlock()
-        let notebook = loadNotebook(id)
         for row in notebook.rows {
             for page in row.pages {
                 try? FileManager.default.removeItem(at: legacyDrawingURL(page.id))
@@ -709,13 +1334,48 @@ enum Store {
         try? FileManager.default.removeItem(at: notebookDir(id))
     }
 
-    /// 改名或搬動後：把舊的資料夾搬到新的位置
-    static func moveDirectory(from old: URL, to new: URL) {
-        guard old.standardizedFileURL != new.standardizedFileURL else { return }
+    /// 改名或搬動後：把舊的資料夾搬到新的位置。搬不動回傳 false（v12.17.69；以前不吭聲，
+    /// 首頁的清單卻已經指到新的位置，那一本打開就是空白的）
+    @discardableResult
+    static func moveDirectory(from old: URL, to new: URL) -> Bool {
+        guard old.standardizedFileURL != new.standardizedFileURL else { return true }
         finishPendingSaves()                                   // 排隊中的存檔先寫進舊位置，再整個搬走
-        guard exists(old) else { return }
+        guard exists(old) else { return true }                 // 還沒有東西可以搬（剛建好的空資料夾）
+        let fm = FileManager.default
         ensureDir(new.deletingLastPathComponent())
-        try? FileManager.default.moveItem(at: old, to: new)
+        if exists(new) {
+            // 那裡已經有同名的（以前沒刪乾淨的、使用者自己建的）：改個名字放旁邊，不蓋掉也不刪
+            var k = 2
+            var aside = new
+            repeat {
+                aside = new.deletingLastPathComponent().appendingPathComponent("\(new.lastPathComponent)（舊的 \(k)）", isDirectory: true)
+                k += 1
+            } while exists(aside)
+            do { try fm.moveItem(at: new, to: aside) } catch {
+                reportWriteFailure(error)
+                return false
+            }
+        }
+        do { try fm.moveItem(at: old, to: new) } catch {
+            reportWriteFailure(error)
+            return false
+        }
+        repath(from: old, to: new)
+        return true
+    }
+
+    /// 還沒寫進檔案的（空間滿、在等重試）記的是舊的位置：跟著改成新的，不然會寫進重新冒出來的舊資料夾（v12.17.69）
+    private static func repath(from old: URL, to new: URL) {
+        let head = old.path + "/"
+        func moved(_ url: URL) -> URL? {
+            guard url.path.hasPrefix(head) else { return nil }
+            return new.appendingPathComponent(String(url.path.dropFirst(head.count)))
+        }
+        saveLock.lock()
+        for (id, job) in pendingSaves { if let url = moved(job.url) { pendingSaves[id]?.url = url } }
+        for (id, job) in pendingNotebooks { if let url = moved(job.url) { pendingNotebooks[id]?.url = url } }
+        for (name, job) in pendingImages { if let url = moved(job.url) { pendingImages[name]?.url = url } }
+        saveLock.unlock()
     }
 
     // MARK: 舊版（全部檔案擺在一起）整理成新版
@@ -821,8 +1481,17 @@ enum Store {
         let items = (try? fm.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)) ?? []
         for item in items {
             let dest = target.appendingPathComponent(item.lastPathComponent)
-            if exists(dest) { try? fm.removeItem(at: dest) }
-            do { try fm.copyItem(at: item, to: dest) } catch { ok = false }
+            // v12.17.69：先複製到旁邊，好了才換掉舊的（以前先刪再複製，空間滿的話兩份都沒有）
+            let temp = target.appendingPathComponent("." + UUID().uuidString)
+            do {
+                try fm.copyItem(at: item, to: temp)
+                if exists(dest) { try fm.removeItem(at: dest) }
+                try fm.moveItem(at: temp, to: dest)
+            } catch {
+                ok = false
+                try? fm.removeItem(at: temp)
+                reportWriteFailure(error)
+            }
         }
         return ok
     }
@@ -840,8 +1509,9 @@ enum Store {
             customDir = nil
             UserDefaults.standard.removeObject(forKey: bookmarkKey)
         }
-        pageOwner = [:]
-        pdfOwner = [:]
+        pageOwner.removeAll()
+        pdfOwner.removeAll()
+        settingsSaved = nil
         BoardTiles.resetMemory()                                // 分區儲存記在記憶體裡的指紋（v12.11.0）
     }
 }

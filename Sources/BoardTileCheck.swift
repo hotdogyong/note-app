@@ -195,10 +195,10 @@ enum BoardTileCheck {
         var row = PageRow()
         row.pages = [page]
         let notebook = NotebookData(rows: [row])
-        let print1 = Store.fingerprint(notebook)
-        let print2 = Store.fingerprint(notebook)
+        let print1 = Store.fingerprint(notebook, id: notebookID)
+        let print2 = Store.fingerprint(notebook, id: notebookID)
         check(print1 == print2, "同樣的內容連算兩次指紋：\(print1 == print2 ? "一樣" : "不一樣")")
-        let bytesBefore = BoardTiles.allData(pageID)
+        let bytesBefore = BoardTiles.allData(folder: BoardTiles.dir(pageID))
         let info = Store.makeSnapshot(notebook, id: notebookID, manual: true, reason: "測試")
         let inSnapshot = info.map { Store.snapshotDrawing($0, notebook: notebookID, pageID: pageID).strokes.count } ?? -1
         check(inSnapshot == expected, "歷史版本存一份：裡面 \(inSnapshot) 筆")
@@ -209,8 +209,8 @@ enum BoardTileCheck {
         var sameBytes = false
         if let info = info, Store.restoreSnapshot(info, notebook: notebookID) != nil {
             restored = Store.loadDrawing(pageID).strokes.count
-            sameFingerprint = Store.fingerprint(notebook) == info.fingerprint
-            let bytesAfter = BoardTiles.allData(pageID)
+            sameFingerprint = Store.fingerprint(notebook, id: notebookID) == info.fingerprint
+            let bytesAfter = BoardTiles.allData(folder: BoardTiles.dir(pageID))
             sameBytes = bytesAfter.count == bytesBefore.count
                 && !zip(bytesAfter, bytesBefore).contains { $0.name != $1.name || $0.data != $1.data }
         }
@@ -245,7 +245,7 @@ enum BoardTileCheck {
               "分區的頁恢復單一檔時存的版本：\(mixed2) 筆，還是分區")
 
         // 14、15. 複製給另一頁、刪掉
-        Store.copyDrawingFiles(from: pageID, to: copyID)
+        _ = Store.copyDrawingFiles(from: pageID, to: copyID)
         let copied = Store.loadDrawing(copyID).strokes.count
         check(copied == expected && BoardTiles.isTiled(copyID), "複製給另一頁：\(copied) 筆，也是分區")
         Store.deleteDrawing(copyID)

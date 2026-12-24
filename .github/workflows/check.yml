@@ -1,0 +1,38 @@
+name: check
+
+# 暫時分支 wip/** 用：只編譯（模擬器、Debug），錯誤放到分支 ci-wip-errors。main 不會跑這個
+on:
+  push:
+    branches: ['wip/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: check-compile
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: |
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          xcodegen generate
+      - name: Build
+        run: |
+          set +e
+          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild ONLY_ACTIVE_ARCH=YES ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          echo "status=$?" > /tmp/status
+          mkdir -p /tmp/ci
+          grep -E "error:|warning:.*(will never be executed|never mutated|never used|data race|Sendable)" build.log | sed "s#$GITHUB_WORKSPACE/##g" | awk '!seen[$0]++' > /tmp/ci/errors.txt
+          tail -n 30 build.log > /tmp/ci/tail.txt
+          echo "commit=$GITHUB_SHA $(cat /tmp/status) run=$GITHUB_RUN_ID time=$(date -u +%FT%TZ)" > /tmp/ci/status.txt
+          cd /tmp/ci && git init -q -b ci-wip-errors && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "check $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-wip-errors

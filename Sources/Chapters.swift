@@ -36,37 +36,49 @@ struct ChapterEntry: Identifiable, Hashable {
 @MainActor
 enum Chapters {
     /// 這一頁在第幾列
-    static func row(of pageID: UUID, in data: NotebookData) -> Int? {
+    nonisolated static func row(of pageID: UUID, in data: NotebookData) -> Int? {
         data.rows.firstIndex { $0.pages.contains { $0.id == pageID } }
     }
 
-    /// 大綱項的層數（最外層 0）
-    static func depth(_ item: OutlineItem, in items: [OutlineItem]) -> Int {
-        var d = 0
-        var parent = item.parentID
-        var seen = Set<UUID>()
-        while let p = parent, !seen.contains(p), let up = items.first(where: { $0.id == p }) {
-            seen.insert(p)
-            d += 1
-            parent = up.parentID
+    /// 大綱每一項在第幾列、第幾層（v12.17.69：一次算好。以前每一項都把整份大綱、整本的頁重找一遍，
+    /// 幾百項的課本目錄選章時會停住）
+    struct Table {
+        var rows: [UUID: Int] = [:]        // 頁面 → 第幾列
+        var depths: [UUID: Int] = [:]      // 大綱項 → 第幾層
+
+        init(_ data: NotebookData) {
+            for (n, r) in data.rows.enumerated() { for p in r.pages { rows[p.id] = n } }
+            let items = data.outline ?? []
+            var parents: [UUID: UUID] = [:]
+            for item in items { if let p = item.parentID { parents[item.id] = p } }
+            let known = Set(items.map(\.id))
+            for item in items {
+                var d = 0
+                var seen = Set<UUID>()
+                var up = parents[item.id]
+                while let p = up, known.contains(p), seen.insert(p).inserted {
+                    d += 1
+                    up = parents[p]
+                }
+                depths[item.id] = d
+            }
         }
-        return d
     }
 
     /// 照大綱算一項的範圍：這項的頁 → 下一個同層或更外層的項的前一頁
-    static func outlineRange(_ item: OutlineItem, in data: NotebookData) -> ClosedRange<Int>? {
-        let items = data.outline ?? []
-        guard let start = row(of: item.pageID, in: data) else { return nil }
-        let d = depth(item, in: items)
+    nonisolated static func outlineRange(_ item: OutlineItem, in data: NotebookData, table: Table? = nil) -> ClosedRange<Int>? {
+        let t = table ?? Table(data)
+        guard let start = t.rows[item.pageID] else { return nil }
+        let d = t.depths[item.id] ?? 0
         var next = data.rows.count
-        for other in items where other.id != item.id && depth(other, in: items) <= d {
-            if let r = row(of: other.pageID, in: data), r > start, r < next { next = r }
+        for other in data.outline ?? [] where other.id != item.id && (t.depths[other.id] ?? 0) <= d {
+            if let r = t.rows[other.pageID], r > start, r < next { next = r }
         }
         return start ... max(start, next - 1)
     }
 
     /// 分冊現在的範圍（列的索引），已經算進前後的偏移
-    static func range(_ ref: ChapterRef, in data: NotebookData) -> ClosedRange<Int>? {
+    nonisolated static func range(_ ref: ChapterRef, in data: NotebookData) -> ClosedRange<Int>? {
         guard !data.rows.isEmpty else { return nil }
         var base: ClosedRange<Int>?
         if let o = ref.outline, let item = data.outline?.first(where: { $0.id == o }) {
@@ -83,18 +95,21 @@ enum Chapters {
         return lo ... hi
     }
 
-    /// 分冊要顯示的那一份：只有那幾列、那幾頁的大綱和書籤
-    static func subset(_ data: NotebookData, _ ref: ChapterRef) -> NotebookData? {
+    /// 分冊要顯示的那一份：只有那幾列、那幾頁的大綱、書籤、圖釘
+    nonisolated static func subset(_ data: NotebookData, _ ref: ChapterRef) -> NotebookData? {
         guard let r = range(ref, in: data) else { return nil }
         var out = data
         out.rows = Array(data.rows[r])
         let pages = Set(out.rows.flatMap { $0.pages.map(\.id) })
-        out.outline = data.outline?.filter { pages.contains($0.pageID) }.map { item -> OutlineItem in
+        let items = data.outline?.filter { pages.contains($0.pageID) }
+        let ids = Set((items ?? []).map(\.id))
+        out.outline = items?.map { item -> OutlineItem in
             var i = item
-            if let p = i.parentID, !(data.outline ?? []).contains(where: { $0.id == p && pages.contains($0.pageID) }) { i.parentID = nil }
+            if let p = i.parentID, !ids.contains(p) { i.parentID = nil }       // 上一層不在這一段：在分冊裡當最外層（merge 會接回去）
             return i
         }
         out.bookmarks = data.bookmarks?.filter { pages.contains($0) }
+        out.pins = data.pins?.filter { $0.pageID.map(pages.contains) ?? false }
         if let last = data.lastPage, !pages.contains(last) { out.lastPage = nil }
         return out
     }
@@ -113,9 +128,47 @@ enum Chapters {
         // 大綱：分冊裡那幾頁的項換成分冊的版本，放在原本第一個的位置
         var items = full.outline ?? []
         let firstIndex = items.firstIndex { touched.contains($0.pageID) } ?? items.count
+        // v12.17.69：上一層不在這一段的項，在分冊裡暫時當最外層；存回去要接回原本的上一層
+        // （以前從「2.1」這種分冊存一次檔，大本裡 2.1 就掉到最外層）
+        let mine = Set((part.outline ?? []).map(\.id))
+        let outside = Dictionary(items.compactMap { i in i.parentID.map { (i.id, $0) } }, uniquingKeysWith: { a, _ in a })
+            .filter { !mine.contains($0.value) }
         items.removeAll { touched.contains($0.pageID) }
-        items.insert(contentsOf: part.outline ?? [], at: min(firstIndex, items.count))
+        let left = Set(items.map(\.id))
+        let back = (part.outline ?? []).map { item -> OutlineItem in
+            var i = item
+            if i.parentID == nil, let p = outside[i.id], left.contains(p) { i.parentID = p }
+            return i
+        }
+        items.insert(contentsOf: back, at: min(firstIndex, items.count))
         out.outline = (items.isEmpty && full.outline == nil) ? nil : items
+        if part.outlineManual == true, full.outlineManual != true {
+            // 在分冊裡第一次拖大綱：大本也改成照陣列順序，先照頁碼排好（以前拖了沒有用）
+            var place: [UUID: (Int, Int)] = [:]
+            for (r, row) in out.rows.enumerated() { for (p, page) in row.pages.enumerated() where place[page.id] == nil { place[page.id] = (r, p) } }
+            let rest = items.filter { !mine.contains($0.id) }.enumerated().sorted { a, b in
+                let x = place[a.element.pageID] ?? (Int.max, 0), y = place[b.element.pageID] ?? (Int.max, 0)
+                return (x.0, x.1, a.offset) < (y.0, y.1, b.offset)
+            }.map(\.element)
+            let first = back.compactMap { place[$0.pageID] }.min { ($0.0, $0.1) < ($1.0, $1.1) }
+            var sorted = rest
+            let spot = first.flatMap { f in sorted.firstIndex { (place[$0.pageID] ?? (Int.max, 0)) > f } } ?? sorted.count
+            sorted.insert(contentsOf: back, at: spot)
+            out.outline = sorted
+            out.outlineManual = true
+        }
+        // 圖釘（v12.17.69：以前在分冊裡插的、改的圖釘沒有存回大本，關掉分冊就不見）：那幾頁的照分冊的，順序盡量不動
+        if full.pins != nil || part.pins != nil {
+            var mineLeft = part.pins ?? []
+            var merged: [BoardPin] = []
+            for pin in full.pins ?? [] {
+                guard let page = pin.pageID, touched.contains(page) else { merged.append(pin); continue }
+                if let k = mineLeft.firstIndex(where: { $0.id == pin.id }) { merged.append(mineLeft.remove(at: k)) }
+            }
+            merged.append(contentsOf: mineLeft)
+            out.pins = merged
+        }
+        out.pinGroups = part.pinGroups ?? full.pinGroups
         // 書籤
         var marks = (full.bookmarks ?? []).filter { !touched.contains($0) }
         marks.append(contentsOf: part.bookmarks ?? [])
@@ -126,11 +179,13 @@ enum Chapters {
     /// 選章畫面列的每一章（照頁碼的順序）
     static func entries(_ data: NotebookData) -> [ChapterEntry] {
         let items = data.outline ?? []
+        let table = Table(data)
+        let parents = Set(items.compactMap(\.parentID))
         var list: [(row: Int, order: Int, entry: ChapterEntry)] = []
         for (n, item) in items.enumerated() {
-            guard let r = outlineRange(item, in: data) else { continue }
-            let kids = items.contains { $0.parentID == item.id }
-            list.append((r.lowerBound, n, ChapterEntry(id: item.id, title: item.title, depth: depth(item, in: items), rows: r, hasChildren: kids)))
+            guard let r = outlineRange(item, in: data, table: table) else { continue }
+            list.append((r.lowerBound, n, ChapterEntry(id: item.id, title: item.title, depth: table.depths[item.id] ?? 0, rows: r,
+                                                       hasChildren: parents.contains(item.id))))
         }
         return list.sorted { ($0.row, $0.entry.depth, $0.order) < ($1.row, $1.entry.depth, $1.order) }.map(\.entry)
     }

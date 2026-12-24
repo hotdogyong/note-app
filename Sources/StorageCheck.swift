@@ -39,18 +39,17 @@ struct StorageCheckSection: View {
             }
             .disabled(working)
             Button(role: .destructive) {
-                StorageReport.clear(StorageReport.tempURL)
-                StorageReport.clear(StorageReport.cachesURL)
-                measure()
+                measure(clearing: [StorageReport.tempURL, StorageReport.cachesURL])
             } label: {
                 Label("清掉暫存和快取（匯出過的 PDF 等，不會動到筆記）", systemImage: "trash")
             }
+            .disabled(working || BackupManager.shared.running || GoogleDrive.shared.progress != nil)   // 正在備份：暫存檔還要用
             Button(role: .destructive) {
-                StorageReport.clear(StorageReport.mathCacheURL)
-                measure()
+                measure(clearing: [StorageReport.mathCacheURL])
             } label: {
                 Label("清掉數學式／Markdown 的圖（之後會重新排）", systemImage: "function")
             }
+            .disabled(working)
         } header: {
             Text("儲存空間（檢查用）")
         } footer: {
@@ -68,18 +67,21 @@ struct StorageCheckSection: View {
         }
     }
 
-    private func measure() {
+    /// 清掉（有給的話）、再量一次。都在背景做（v12.17.69：以前在主執行緒把整個 App 的檔案數好幾遍，畫面會停住）
+    private func measure(clearing urls: [URL] = []) {
         working = true
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 50_000_000)      // 先讓「計算中…」顯示出來
-            report = StorageReport.make()
+            report = await Task.detached(priority: .userInitiated) {
+                for url in urls { StorageReport.clear(url) }
+                return StorageReport.make()
+            }.value
             working = false
         }
     }
 }
 
 /// 量出來的結果（位元組）
-struct StorageReport {
+struct StorageReport: Sendable {
     var freeNow: Int64?
     var freeImportant: Int64?
     var appTotal: Int64?

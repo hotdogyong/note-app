@@ -31,18 +31,13 @@ enum LogNotes {
     static func set(_ notes: [LogNote], day: String) {
         load()
         days[day] = notes.isEmpty ? nil : notes
-        Store.ensureDir(Store.systemDir)
-        if let data = try? JSONEncoder().encode(days) {
-            do { try data.write(to: url, options: .atomic) } catch { Store.reportWriteFailure(error) }
-        }
+        Store.encodeLater(days, to: url)
     }
 
     private static func load() {
         guard !loaded else { return }
         loaded = true
-        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([String: [LogNote]].self, from: data) {
-            days = saved
-        }
+        if let saved = Store.decodeKeeping([String: [LogNote]].self, url) { days = saved }   // 讀不出來的檔會留著（v12.17.69）
     }
 }
 

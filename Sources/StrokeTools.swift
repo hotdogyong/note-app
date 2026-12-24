@@ -728,6 +728,8 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     /// 沿著每一筆的形狀畫一圈，全部合併成一個不規則的輪廓（沒選到的筆跡不會被框進去）
     static func outline(of strokes: [PKStroke], pad: CGFloat) -> CGPath? {
         guard #available(iOS 16.0, *) else { return nil }
+        // v12.17.69：筆數多的時候，把每一筆的圈合併起來要好幾秒 → 用方格紙描邊
+        if SelectionOutline.isHeavy(strokes) { return SelectionOutline.coarse(of: strokes, pad: pad) }
         let all = CGMutablePath()
         for stroke in strokes {
             let t = stroke.transform
@@ -1647,25 +1649,27 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     /// 開始移動：畫布上拿掉選取的筆跡，換成一張跟著手指走的圖
     /// 移動、縮放、旋轉都一樣：拖的時候只變形這張圖（以前縮放、旋轉每一格都把整張畫布的筆跡換掉，
     /// 大白板 PencilKit 要整張重畫，放手後才慢慢動過去）；放手才真的寫回筆跡
+    /// 只是移動就照螢幕清楚度拍一張；拉大、旋轉才拍 2 倍（v12.17.69：選很多筆時拍圖也要時間）
     private func beginMovePreview() {
         guard dragBase == nil, let pv = pageView else { return }
+        var sharper: CGFloat = 2
+        if case .move = drag { sharper = 1 }
         let strokes = currentStrokes()
         let rect = strokes.reduce(CGRect.null) { $0.union($1.renderBounds) }
         guard !rect.isNull, rect.width > 0, rect.height > 0 else { return }
         let s = scale
         var image = UIImage()
         let d = PKDrawing(strokes: strokes)
-        // 放大時圖會被拉大：先畫 2 倍清楚一點（最長邊 4096 像素為限）
+        // 放大時圖會被拉大：先畫清楚一點（最長邊 4096 像素為限）
         let base = s * max(traitCollection.displayScale, 1)
         let px = max(rect.width, rect.height) * base
         // 最長邊不超過 4096 像素（顯示卡上限 8192，超過 App 會被關掉）
-        let imgScale = min(base * min(2, max(1, 4096 / max(px, 1))), 4096 / max(rect.width, rect.height, 1))
+        let imgScale = min(base * min(sharper, max(1, 4096 / max(px, 1))), 4096 / max(rect.width, rect.height, 1))
         UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
             image = d.image(from: rect, scale: imgScale)
         }
         let full = pv.canvas.drawing
-        var hidden = full
-        for i in indices.sorted(by: >) where hidden.strokes.indices.contains(i) { hidden.strokes.remove(at: i) }
+        let hidden = full.removingStrokes(indices)             // v12.17.69：以前一筆一筆拿掉，筆跡多的頁第一下會停住
         dragBase = full
         pv.replaceSilently(hidden, updateBaseline: false)
         let iv = UIImageView(image: image)
@@ -1724,11 +1728,15 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         }
         let canvas = pv.canvas
         var updated = dragBase ?? canvas.drawing
-        if let last = indices.last, !updated.strokes.indices.contains(last) {
-            host?.dismissShapeEditor()
-            return
+        if !indices.isEmpty {
+            var all = updated.strokes                          // v12.17.69：整頁的筆跡只拿一次、只寫回一次
+            if let last = indices.last, !all.indices.contains(last) {
+                host?.dismissShapeEditor()
+                return
+            }
+            for (k, stroke) in currentStrokes().enumerated() { all[indices[k]] = stroke }
+            updated.strokes = all
         }
-        for (k, stroke) in currentStrokes().enumerated() { updated.strokes[indices[k]] = stroke }
         if commit {
             endMovePreview(restore: false)
             if !indices.isEmpty {
@@ -1798,10 +1806,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         if let pv = pageView {
             let canvas = pv.canvas
             if !indices.isEmpty {
-                var updated = canvas.drawing
-                for i in indices.sorted(by: >) where updated.strokes.indices.contains(i) {
-                    updated.strokes.remove(at: i)
-                }
+                let updated = canvas.drawing.removingStrokes(indices)
                 if let host = host {
                     host.recordingSelection { ShapeSnapper.setDrawing(updated, on: canvas) }
                 } else {
@@ -1829,14 +1834,10 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     private func duplicate() {
         guard let canvas = pageView?.canvas, let pv = pageView, let host = host else { return }
         let offset = CGAffineTransform(translationX: 20, y: 20)
-        let copies = currentStrokes().map { stroke in               // 新的筆跡物件、沿用原本的筆畫點
-            PKStroke(ink: stroke.ink, path: stroke.path,
-                     transform: stroke.transform.concatenating(offset), mask: stroke.mask)
-        }
-        var updated = canvas.drawing
-        let start = updated.strokes.count
-        updated.strokes.append(contentsOf: copies)
-        if !copies.isEmpty { ShapeSnapper.setDrawing(updated, on: canvas) }
+        let copies = currentStrokes().map { $0.moved(by: offset) }   // 新的筆跡物件、沿用原本的筆畫點
+        let all = canvas.drawing.strokes                             // v12.17.69：整頁的筆跡只拿一次、只寫回一次
+        let start = all.count
+        if !copies.isEmpty { ShapeSnapper.setDrawing(canvas.drawing.withStrokes(all + copies), on: canvas) }
         // 圖片也多一份（往右下錯開一點）
         var newImages: [ImageBox] = []
         for box in currentImages() {

@@ -368,10 +368,11 @@ struct SnapshotThumb: View {
             }
         }
         .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
-        .onAppear {
-            if image == nil {
-                let drawing = Store.snapshotDrawing(snapshot, notebook: notebookID, pageID: page.id)
-                image = Thumbnail.image(for: page, width: 200, drawing: drawing)
+        .task(id: page.id) {
+            guard image == nil else { return }
+            let snapshot = snapshot, notebook = notebookID, pageID = page.id
+            image = await Thumbnail.make(for: page, width: 200) {
+                Store.snapshotDrawing(snapshot, notebook: notebook, pageID: pageID)
             }
         }
     }
@@ -675,6 +676,7 @@ struct PagePositionPicker: View {
                 }
             }
             .onAppear {
+                PagePositionCell.cache.removeAllObjects()          // 上次打開之後可能寫過字（v12.17.69；以前一直是第一次看到的樣子）
                 let target = min(max(position - 1, 0), max(rows.count - 1, 0))
                 DispatchQueue.main.async { proxy.scrollTo(target, anchor: .center) }
             }
@@ -743,8 +745,7 @@ struct PagePositionCell: View {
                 image = cached
                 return
             }
-            await Task.yield()
-            let made = Thumbnail.image(for: page, width: 120)
+            guard let made = await Thumbnail.make(for: page, width: 120) else { return }
             PagePositionCell.cache.setObject(made, forKey: page.id.uuidString as NSString)
             image = made
         }
@@ -1053,32 +1054,37 @@ enum PendingDelete: Equatable {
     case page(row: Int, page: Int)
 }
 
-/// 概覽的縮圖快取（v12.17.53）。概覽開著時頁面內容不會變（只換順序、加刪旁頁），
-/// 所以同一張頁、同一個寬度畫一次就好；關掉概覽就丟掉，下次打開是最新的筆跡。
+/// 概覽、左邊縮略圖面板的縮圖快取（v12.17.53）。開著時頁面內容不會變（只換順序、加刪旁頁），
+/// 所以同一張頁、同一個寬度畫一次就好；關掉就丟掉，下次打開是最新的筆跡。
+/// v12.17.69：在背景畫；最多留 80 MB（以前沒上限，700 多頁的課本整本捲過一次會留 200～300 MB）
 @MainActor
 final class OverviewThumbStore: ObservableObject {
-    private var cache: [String: UIImage] = [:]
+    private let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.totalCostLimit = 80 * 1024 * 1024
+        return c
+    }()
     private(set) var renders = 0                       // 真的畫了幾張（場景用）
 
-    func cached(_ page: NotePage, width: CGFloat) -> UIImage? {
-        cache["\(page.id.uuidString)-\(Int(width))"]
-    }
+    private func key(_ page: NotePage, _ width: CGFloat) -> NSString { "\(page.id.uuidString)-\(Int(width))" as NSString }
 
-    func image(_ page: NotePage, width: CGFloat) -> UIImage {
-        let key = "\(page.id.uuidString)-\(Int(width))"
-        if let image = cache[key] { return image }
-        let image = Thumbnail.image(for: page, width: width)
-        cache[key] = image
+    func cached(_ page: NotePage, width: CGFloat) -> UIImage? { cache.object(forKey: key(page, width)) }
+
+    func make(_ page: NotePage, width: CGFloat) async -> UIImage? {
+        if let image = cached(page, width: width) { return image }
+        guard let image = await Thumbnail.make(for: page, width: width) else { return nil }
+        cache.setObject(image, forKey: key(page, width), cost: Int(image.size.width * image.size.height * image.scale * image.scale * 4))
         renders += 1
         return image
     }
 }
 
-/// 概覽的一張縮圖：有快取直接用；沒有先放空白，下一輪再畫（打開概覽不用等全部畫完）
+/// 一張縮圖：有快取直接用；沒有先放空白，背景畫好再放上來
 struct OverviewThumb: View {
     let page: NotePage
     let width: CGFloat
     let store: OverviewThumbStore
+    var fixed = true                                   // false：寬度照外面給的（縮略圖面板的格子）
     @State private var image: UIImage?
 
     var body: some View {
@@ -1092,11 +1098,9 @@ struct OverviewThumb: View {
                     .aspectRatio(page.spec.width / max(page.spec.height, 1), contentMode: .fit)
             }
         }
-        .frame(width: width)
+        .frame(width: fixed ? width : nil)
         .task(id: "\(page.id.uuidString)-\(Int(width))") {
-            if let hit = store.cached(page, width: width) { image = hit; return }
-            await Task.yield()
-            image = store.image(page, width: width)
+            if let made = await store.make(page, width: width) { image = made }
         }
     }
 }

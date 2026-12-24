@@ -432,16 +432,13 @@ extension RemoteAPI {
             if front, let view = openView(id) {
                 view.remoteShow(pageID: pid, rect: rect)
             } else {
-                // 剛打開：等畫面排好、回到上次位置之後再跳
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
-                    MainActor.assumeIsolated { RemoteAPI.openView(id)?.remoteShow(pageID: pid, rect: rect) }
-                }
+                whenReady(id) { $0.remoteShow(pageID: pid, rect: rect) }     // 剛打開：等畫面排好、回到上次位置之後再跳
             }
         }
         RemoteAccess.shared.note("打開「\(t.meta.title)」" + (pageNo.map { " 第 \($0) 頁" } ?? ""))
         var result: [String: Any] = ["opened": t.meta.title, "id": id.uuidString]
         if let n = pageNo { result["page"] = n }
-        if !front { result["note"] = "剛打開，過 1～2 秒再讀 current" }
+        if !front { result["note"] = "剛打開，過幾秒再讀 current（大白板要久一點）" }
         return result
     }
 

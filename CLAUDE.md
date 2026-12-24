@@ -134,6 +134,9 @@
 
 ## 7. 目前狀態（2026-12-22）
 
+- **v12.17.69 做到一半（2026-12-24，還沒編譯、還沒 commit，版本號還是 12.17.68；改動都在工作區）**。使用者要：筆跡多、圖多時的效能；整個 App 檢查有沒有要修的；白板最多放大 300%。
+  - 程式已改（只過了本機語法檢查，型別錯誤要靠 CI）：300%（`maxZoom`）；一次改很多筆（`StrokeBatch.swift`）；PDF 頁有螢光筆才分兩層；存檔、圖片、每日歷史版本丟背景；讀不出來的檔案改名留著、不蓋掉；搬資料夾、搬頁、複製失敗就整個不改並提示；頁面分幾格建（`updateLoadedPages`、`buildNextPage`、`Store.preloadDrawing`）；旁頁拖到別列時頁面視圖跟著搬（`rebuild`）。
+  - 還沒做：選很多筆時的選取框輪廓（`SelectionEditorView.outline`）、便利貼匯出時每個都重讀整頁筆跡（`stickyExpanded`）、首頁存檔失敗的提示和 `willTerminate` 存檔（ContentView）、`Store.settingsPrefixes` 補較新的設定、其他檔案還沒檢查（LibraryViews、TextAndImage、PenBox、Remote*、GoogleDrive、Video、Voice*、Drafts 等）、自動測試場景、編譯和截圖、安裝檔。
 - **v12.17.68 已編譯、安裝檔在 `../安裝檔/NoteApp-v12.17.68.ipa`；App 顯示名稱改成 Notee**（bundle id、資料位置、備份檔名、連線名稱都沒改）：
   - 拖 HTML 進白板（v12.17.67 起）：內容、檔案、附帶的純文字都讀回來再判斷（`receiveDroppedWeb`、`placeDroppedWeb`）。使用者 iPad 上「讀不進來」的原因仍是推測（Mac 拖檔案多附檔名的純文字 → 走文件匯入、不收 .html）；再失敗讀 `/perf` 的 `drops`（最近 10 次的型別、大小、錯誤）。
   - 白板貼上整則夾著 ```html／svg 的回覆 → `HTMLCard.split` 拆成 Markdown 方塊＋HTML 卡片往下排（`pasteMixed`，一步復原）。使用者沒有明確要這個，是我先加的。

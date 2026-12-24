@@ -77,6 +77,7 @@ struct ContentView: View {
     @State private var columns: NavigationSplitViewVisibility = .automatic
     @State private var lowSpace: String?             // iPad 快沒空間了（v12.15.9）：打開 App、回到 App 時檢查
     @State private var logDrag: CGFloat = 0         // 日誌面板正被往右拉多少（v12.16.1）
+    @GestureState private var logPulling = false     // 正拉著日誌面板；手勢被系統打斷時自己變回 false（v12.17.69）
 
     var body: some View {
         ZStack {
@@ -106,6 +107,7 @@ struct ContentView: View {
                         .offset(x: logDrag)
                         .simultaneousGesture(
                             DragGesture(minimumDistance: 14, coordinateSpace: .global)
+                                .updating($logPulling) { _, on, _ in on = true }
                                 .onChanged { v in
                                     // 橫的才算（直的留給面板裡的捲動）
                                     guard logDrag > 0 || abs(v.translation.width) > abs(v.translation.height) * 1.3 else { return }
@@ -120,6 +122,11 @@ struct ContentView: View {
                                 }
                         )
                         .transition(.move(edge: .trailing))
+                        .onChange(of: logPulling) { _, now in
+                            // 拉到一半被打斷不會有「放開」：彈回原位，不要卡在半路
+                            guard !now, logDrag > 0, library.logbookOpen else { return }
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { logDrag = 0 }
+                        }
                 }
             }
             // 筆記本：整個蓋在首頁（含側邊欄）上面，打開筆記本時完全看不到資料夾側邊欄
@@ -144,6 +151,17 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             MemoryTrim.warned()                        // v12.17.66：系統說記憶體不夠，快取先放掉
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
+            Store.finishPendingSaves()                 // v12.17.69：App 被關掉之前，把還在排隊的寫完
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Store.writeFailed)) { note in
+            // v12.17.69：筆記本開著時它自己會跳訊息；回到首頁之後才發現存不進去，以前完全沒有提示
+            guard library.openNotebook == nil else { return }
+            let full = (note.userInfo?["full"] as? Bool) ?? false
+            Store.tell("有東西還沒存進去", full
+                ? "iPad 空間不夠。先不要關 App，到「設定 → 一般 → iPad 儲存空間」清出空間，會自動再存。"
+                : "剛剛的修改寫不進檔案，會自動再試。先不要關 App。")
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             SessionRestore.touch()                     // v12.16.0：記下離開的時間（6 小時內重進回到這裡）
@@ -494,6 +512,7 @@ struct NotebookTabBar: View {
     @State private var draggingID: UUID?
     @State private var dragX: CGFloat = 0          // 手指移動的距離
     @State private var consumed: CGFloat = 0       // 已經換過位置的距離（每換一格扣掉一個分頁的寬）
+    @GestureState private var holding = false      // 正按著分頁；手勢被系統打斷時自己變回 false（v12.17.69）
     @AppStorage("tabsCollapsed") private var collapsed = false
 
     private static let tabWidth: CGFloat = 210
@@ -528,6 +547,9 @@ struct NotebookTabBar: View {
                     .animation(.easeOut(duration: 0.15), value: library.openTabs)
                 }
                 .scrollDisabled(draggingID != nil)                 // 拖分頁換位置時，這一排不要跟著捲
+                .onChange(of: holding) { _, now in
+                    if !now && draggingID != nil { endReorder() }   // 被打斷不會有「放開」：以前這一排會從此捲不動
+                }
                 .onChange(of: library.openNotebook?.id) { _, id in
                     if let id = id {
                         withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id) }
@@ -619,6 +641,7 @@ struct NotebookTabBar: View {
     private func reorderGesture(_ id: UUID) -> some Gesture {
         LongPressGesture(minimumDuration: 0.25)
             .sequenced(before: DragGesture(minimumDistance: 0))
+            .updating($holding) { _, on, _ in on = true }
             .onChanged { value in
                 guard case .second(true, let drag) = value else { return }
                 if draggingID != id {
@@ -634,12 +657,14 @@ struct NotebookTabBar: View {
                     consumed -= Self.tabStep
                 }
             }
-            .onEnded { _ in
-                withAnimation(.easeOut(duration: 0.15)) {
-                    draggingID = nil
-                    dragX = 0
-                    consumed = 0
-                }
-            }
+            .onEnded { _ in endReorder() }
+    }
+
+    private func endReorder() {
+        withAnimation(.easeOut(duration: 0.15)) {
+            draggingID = nil
+            dragX = 0
+            consumed = 0
+        }
     }
 }

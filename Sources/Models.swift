@@ -424,6 +424,14 @@ struct PageRow: Codable, Hashable, Identifiable {
     var id = UUID()
     var pages: [NotePage] = [NotePage()]
     var mainIndex = 0
+
+    /// 主頁的位置不在範圍裡（資料不對）就拉回來，免得搬頁的時候整列被跳過（v12.17.69）
+    var withValidMain: PageRow {
+        guard !pages.isEmpty, !pages.indices.contains(mainIndex) else { return self }
+        var row = self
+        row.mainIndex = min(max(mainIndex, 0), pages.count - 1)
+        return row
+    }
 }
 
 struct NotebookData: Codable {

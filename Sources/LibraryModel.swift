@@ -178,22 +178,41 @@ final class LibraryModel: ObservableObject {
     }
 
     func moveToTrash(_ ref: ItemRef) {
-        switch ref {
-        case .folder(let id):
-            guard let i = library.folders.firstIndex(where: { $0.id == id }) else { return }
-            let old = Store.folderPath(id)
-            library.folders[i].deletedAt = Date()
-            save()
-            Store.moveDirectory(from: old, to: Store.folderPath(id))
-        case .notebook(let id):
-            guard let i = library.notebooks.firstIndex(where: { $0.id == id }) else { return }
-            let old = Store.notebookDir(id)
-            library.notebooks[i].deletedAt = Date()
-            // 刪的是白板：家在它裡面的筆記本放回首頁（跟白板同一個資料夾），不會跟著不見（v12.12.0）
-            for j in library.notebooks.indices where library.notebooks[j].boardID == id { library.notebooks[j].boardID = nil }
-            save()
-            Store.moveDirectory(from: old, to: Store.notebookDir(id))
+        relocate(ref) { lib in
+            switch ref {
+            case .folder(let id):
+                guard let i = lib.folders.firstIndex(where: { $0.id == id }) else { return }
+                lib.folders[i].deletedAt = Date()
+            case .notebook(let id):
+                guard let i = lib.notebooks.firstIndex(where: { $0.id == id }) else { return }
+                lib.notebooks[i].deletedAt = Date()
+                // 刪的是白板：家在它裡面的筆記本放回首頁（跟白板同一個資料夾），不會跟著不見（v12.12.0）
+                for j in lib.notebooks.indices where lib.notebooks[j].boardID == id { lib.notebooks[j].boardID = nil }
+            }
         }
+    }
+
+    private func path(of ref: ItemRef) -> URL {
+        switch ref {
+        case .folder(let id): return Store.folderPath(id)
+        case .notebook(let id): return Store.notebookDir(id)
+        }
+    }
+
+    /// 改名、搬位置、丟進最近刪除、復原：清單和磁碟上的資料夾一起改（v12.17.69）。
+    /// 資料夾搬不動（空間滿、檔案被別的 App 佔住）就整個不改、跳提示；以前清單照改，那一本打開就是空白的
+    @discardableResult
+    private func relocate(_ ref: ItemRef, _ change: (inout LibraryData) -> Void) -> Bool {
+        let before = library
+        let old = path(of: ref)
+        change(&library)
+        save()
+        if Store.moveDirectory(from: old, to: path(of: ref)) { return true }
+        library = before
+        save()
+        Store.told["資料夾搬不動"] = nil                          // 每次都說
+        Store.tell("資料夾搬不動", "這次的改名或搬移沒有成功，東西都還在原來的地方。常見的原因是 iPad 空間滿了，或「檔案」App 正在用那個資料夾。")
+        return false
     }
 
     // MARK: 白板裡的筆記本（v12.12.0）
@@ -222,29 +241,27 @@ final class LibraryModel: ObservableObject {
     func restore(_ ref: ItemRef) {
         switch ref {
         case .folder(let id):
-            guard let i = library.folders.firstIndex(where: { $0.id == id }) else { return }
-            let old = Store.folderPath(id)
-            if let parent = library.folders[i].parentID, folder(parent) == nil || folder(parent)?.deletedAt != nil {
-                library.folders[i].parentID = nil
+            guard let now = folder(id) else { return }
+            let parent = now.parentID.flatMap { folder($0) }.flatMap { $0.deletedAt == nil ? $0.id : nil }
+            let names = uniqueNames(now.name, parent: parent, excluding: id, folder: true)
+            relocate(ref) { lib in
+                guard let i = lib.folders.firstIndex(where: { $0.id == id }) else { return }
+                lib.folders[i].parentID = parent
+                lib.folders[i].deletedAt = nil
+                lib.folders[i].name = names.title
+                lib.folders[i].dirName = names.dir
             }
-            library.folders[i].deletedAt = nil
-            let names = uniqueNames(library.folders[i].name, parent: library.folders[i].parentID, excluding: id, folder: true)
-            library.folders[i].name = names.title
-            library.folders[i].dirName = names.dir
-            save()
-            Store.moveDirectory(from: old, to: Store.folderPath(id))
         case .notebook(let id):
-            guard let i = library.notebooks.firstIndex(where: { $0.id == id }) else { return }
-            let old = Store.notebookDir(id)
-            if let parent = library.notebooks[i].folderID, folder(parent) == nil || folder(parent)?.deletedAt != nil {
-                library.notebooks[i].folderID = nil
+            guard let now = notebook(id) else { return }
+            let parent = now.folderID.flatMap { folder($0) }.flatMap { $0.deletedAt == nil ? $0.id : nil }
+            let names = uniqueNames(now.title, parent: parent, excluding: id, folder: false)
+            relocate(ref) { lib in
+                guard let i = lib.notebooks.firstIndex(where: { $0.id == id }) else { return }
+                lib.notebooks[i].folderID = parent
+                lib.notebooks[i].deletedAt = nil
+                lib.notebooks[i].title = names.title
+                lib.notebooks[i].dirName = names.dir
             }
-            library.notebooks[i].deletedAt = nil
-            let names = uniqueNames(library.notebooks[i].title, parent: library.notebooks[i].folderID, excluding: id, folder: false)
-            library.notebooks[i].title = names.title
-            library.notebooks[i].dirName = names.dir
-            save()
-            Store.moveDirectory(from: old, to: Store.notebookDir(id))
         }
     }
 
@@ -294,24 +311,24 @@ final class LibraryModel: ObservableObject {
         for ref in refs {
             switch ref {
             case .folder(let id):
-                guard let i = library.folders.firstIndex(where: { $0.id == id }) else { continue }
+                guard let now = folder(id) else { continue }
                 if let t = target, isInside(t, ancestor: id) { continue }
-                let old = Store.folderPath(id)
-                library.folders[i].parentID = target
-                let names = uniqueNames(library.folders[i].name, parent: target, excluding: id, folder: true)
-                library.folders[i].name = names.title
-                library.folders[i].dirName = names.dir
-                save()
-                Store.moveDirectory(from: old, to: Store.folderPath(id))
+                let names = uniqueNames(now.name, parent: target, excluding: id, folder: true)
+                relocate(ref) { lib in
+                    guard let i = lib.folders.firstIndex(where: { $0.id == id }) else { return }
+                    lib.folders[i].parentID = target
+                    lib.folders[i].name = names.title
+                    lib.folders[i].dirName = names.dir
+                }
             case .notebook(let id):
-                guard let i = library.notebooks.firstIndex(where: { $0.id == id }) else { continue }
-                let old = Store.notebookDir(id)
-                library.notebooks[i].folderID = target
-                let names = uniqueNames(library.notebooks[i].title, parent: target, excluding: id, folder: false)
-                library.notebooks[i].title = names.title
-                library.notebooks[i].dirName = names.dir
-                save()
-                Store.moveDirectory(from: old, to: Store.notebookDir(id))
+                guard let now = notebook(id) else { continue }
+                let names = uniqueNames(now.title, parent: target, excluding: id, folder: false)
+                relocate(ref) { lib in
+                    guard let i = lib.notebooks.firstIndex(where: { $0.id == id }) else { return }
+                    lib.notebooks[i].folderID = target
+                    lib.notebooks[i].title = names.title
+                    lib.notebooks[i].dirName = names.dir
+                }
             }
         }
     }
@@ -398,18 +415,17 @@ final class LibraryModel: ObservableObject {
     }
 
     func updateFolder(_ id: UUID, name: String, colorIndex: Int) {
-        guard let i = library.folders.firstIndex(where: { $0.id == id }) else { return }
-        let oldPath = Store.folderPath(id)
-        var finalName = library.folders[i].name
-        if library.folders[i].name != name || library.folders[i].dirName == nil {
-            let names = uniqueNames(name, parent: library.folders[i].parentID, excluding: id, folder: true)
-            finalName = names.title
-            library.folders[i].dirName = names.dir
+        guard let now = folder(id) else { return }
+        let names: (title: String, dir: String)? = now.name != name || now.dirName == nil
+            ? uniqueNames(name, parent: now.parentID, excluding: id, folder: true) : nil
+        relocate(.folder(id)) { lib in                                  // 資料夾跟著改名
+            guard let i = lib.folders.firstIndex(where: { $0.id == id }) else { return }
+            if let names = names {
+                lib.folders[i].name = names.title
+                lib.folders[i].dirName = names.dir
+            }
+            lib.folders[i].colorIndex = colorIndex
         }
-        library.folders[i].name = finalName
-        library.folders[i].colorIndex = colorIndex
-        save()
-        Store.moveDirectory(from: oldPath, to: Store.folderPath(id))     // 資料夾跟著改名
     }
 
     func folder(_ id: UUID) -> NoteFolder? { library.folders.first { $0.id == id } }
@@ -540,6 +556,12 @@ final class LibraryModel: ObservableObject {
         coverChanged(id)
     }
 
+    /// 封面留在記憶體裡（一張約 1 MB）：超過 120 張就整個清掉重來，磁碟上還有（v12.17.69）
+    private func keepCover(_ image: UIImage, key: String) {
+        if covers.count > 120 { covers = [:] }
+        covers[key] = image
+    }
+
     func cover(for meta: NotebookMeta) async -> UIImage? {
         // v12.17.50：自己選的封面、白板離開時的畫面
         let version = coverVersion[meta.id] ?? 0
@@ -548,7 +570,7 @@ final class LibraryModel: ObservableObject {
             let colorKey = special + "-" + meta.title
             if let image = covers[colorKey] { return image }
             let image = CoverStore.colorCover(title: meta.title, color: meta.coverColor ?? 0)
-            covers[colorKey] = image
+            keepCover(image, key: colorKey)
             return image
         }
         if meta.coverKind == "photo" || meta.isBoard == true {
@@ -557,7 +579,7 @@ final class LibraryModel: ObservableObject {
                                                 : CoverStore.viewURL(meta.id, in: CoverStore.dir)
             if let image = await CoverStore.load(url) {
                 covers = covers.filter { !$0.key.hasPrefix(meta.id.uuidString) }
-                covers[special] = image
+                keepCover(image, key: special)
                 return image
             }
             // 還沒有（舊的白板、照片檔不見）→ 照以前畫第一頁
@@ -566,13 +588,17 @@ final class LibraryModel: ObservableObject {
         let key = "\(meta.id.uuidString)-\(stamp)"
         if let image = covers[key] { return image }
         let url = Self.coverDir.appendingPathComponent(key + ".jpg")
-        let bytes = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: url) }.value
-        if let bytes = bytes, let image = UIImage(data: bytes, scale: 2) {
-            covers[key] = image
+        if let image = await CoverStore.load(url) {
+            keepCover(image, key: key)
             return image
         }
         // 一次只畫一本（畫面捲動、點資料夾的空檔才畫）
-        while coverBusy { try? await Task.sleep(nanoseconds: 30_000_000) }
+        // v12.17.69：格子已經捲走（取消）就不等了。取消之後 sleep 會馬上回來，以前會在這裡一直空轉，
+        // 快速捲首頁時主執行緒被塞滿、一頓一頓
+        while coverBusy {
+            if Task.isCancelled { return nil }
+            try? await Task.sleep(nanoseconds: 30_000_000)
+        }
         if Task.isCancelled { return nil }
         if let image = covers[key] { return image }
         coverBusy = true
@@ -583,13 +609,15 @@ final class LibraryModel: ObservableObject {
         if Task.isCancelled { return nil }
         Store.register(data, id: id)
         guard let row = data.rows.first, row.pages.indices.contains(row.mainIndex) else { return nil }
-        let image = await Thumbnail.cover(for: row.pages[row.mainIndex], width: 220)   // v12.17.48：讀檔、畫筆跡在背景
+        guard let image = await Thumbnail.make(for: row.pages[row.mainIndex], width: 220) else { return nil }   // v12.17.48：讀檔、畫筆跡在背景
         covers = covers.filter { !$0.key.hasPrefix(meta.id.uuidString) }
-        covers[key] = image
-        if let jpg = image.jpegData(compressionQuality: 0.8) {
+        keepCover(image, key: key)
+        do {
             let dir = Self.coverDir
             let prefix = meta.id.uuidString
+            let box = ImageBoxSendable(image: image)
             Task.detached(priority: .utility) {
+                guard let jpg = box.image.jpegData(compressionQuality: 0.8) else { return }
                 Store.ensureDir(dir)
                 let fm = FileManager.default
                 for old in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where old.hasPrefix(prefix) {
@@ -778,8 +806,10 @@ final class LibraryModel: ObservableObject {
 
     /// 複製一本筆記本。每一頁、每個 PDF 都換新的編號：App 用頁面編號找筆跡檔、用檔名找 PDF，
     /// 沿用舊編號的話，兩本會搶同一個檔案。歷史版本不複製。
+    /// v12.17.69：筆跡、PDF、圖片有一樣沒複製成功（空間滿）就整本不要、跳提示；以前會留下缺頁的副本
     func duplicateNotebook(_ id: UUID, into folder: UUID?, title: String) -> UUID? {
         guard let meta = notebook(id) else { return nil }
+        Store.finishPendingSaves()                             // 還在排隊的筆跡先寫進檔案，才複製得到最新的
         let fm = FileManager.default
         let sourceDir = Store.notebookDir(id)
         var data = Store.loadNotebook(id)
@@ -810,29 +840,56 @@ final class LibraryModel: ObservableObject {
             return copy
         }
         data.lastPage = data.lastPage.flatMap { pageMap[$0] }
+        // v12.17.69：圖釘、跳到同一本的捷徑也要換成新的頁面編號（以前副本裡的圖釘跳不過去、捷徑跳回原本那一本）
+        for k in (data.pins ?? []).indices {
+            if let old = data.pins?[k].pageID, let new = pageMap[old] { data.pins?[k].pageID = new }
+        }
+        for r in data.rows.indices {
+            for p in data.rows[r].pages.indices {
+                for t in (data.rows[r].pages[p].texts ?? []).indices {
+                    guard let jump = data.rows[r].pages[p].texts?[t].jump, jump.notebook == nil || jump.notebook == id,
+                          let new = pageMap[jump.page] else { continue }
+                    data.rows[r].pages[p].texts?[t].jump?.notebook = nil
+                    data.rows[r].pages[p].texts?[t].jump?.page = new
+                }
+            }
+        }
 
         let created = addNotebook(in: folder, title: title, data: data)     // 存 notebook.json、登記新的頁面
         if let i = library.notebooks.firstIndex(where: { $0.id == created.id }) {
             library.notebooks[i].colorIndex = meta.colorIndex
+            library.notebooks[i].isBoard = meta.isBoard                      // v12.17.69：以前白板的副本在首頁、分頁上當成筆記本
+            if meta.coverKind == "color" {
+                library.notebooks[i].coverKind = meta.coverKind
+                library.notebooks[i].coverColor = meta.coverColor
+            }
             save()
         }
         let targetDir = Store.notebookDir(created.id)
         Store.ensureDir(targetDir)
         // 筆跡：換成新的頁面編號
-        for (old, new) in pageMap {
-            Store.copyDrawingFiles(from: old, to: new)         // 分區儲存的頁連格子檔一起（v12.11.0）
+        var ok = true
+        for (old, new) in pageMap where ok {
+            ok = Store.copyDrawingFiles(from: old, to: new)    // 分區儲存的頁連格子檔一起（v12.11.0）
         }
         // PDF：換成新的檔名
-        for (oldName, newName) in pdfMap {
+        for (oldName, newName) in pdfMap where ok {
             let src = Store.pdfURL(oldName)
-            if Store.exists(src) { try? fm.copyItem(at: src, to: targetDir.appendingPathComponent(newName)) }
+            guard Store.exists(src) else { continue }
+            do { try fm.copyItem(at: src, to: targetDir.appendingPathComponent(newName)) } catch { ok = false }
         }
         // 圖片：檔名不用換（只在這本筆記本自己的資料夾裡找）
         let images = sourceDir.appendingPathComponent("圖片", isDirectory: true)
-        if Store.exists(images) {
+        if ok, Store.exists(images) {
             let dst = targetDir.appendingPathComponent("圖片", isDirectory: true)
             Store.ensureDir(dst)
-            _ = Store.copyAll(from: images, to: dst)
+            ok = Store.copyAll(from: images, to: dst)
+        }
+        guard ok else {
+            deleteNotebook(created.id)                         // 剛剛自己做的、沒複製完整的那一本
+            Store.told["沒有複製成功"] = nil
+            Store.tell("沒有複製成功", "「\(meta.title)」有檔案複製不過去（iPad 空間不夠？），所以沒有留下副本。原本那一本沒有動。")
+            return nil
         }
         return created.id
     }
@@ -917,14 +974,20 @@ final class LibraryModel: ObservableObject {
 
     /// 新白板（v12.3）：一本只有一張大頁面的筆記本。寬高的單位是點（一張 A4 是 595 × 842）
     /// 刪掉的頁（v12.9.2）：複製成一本「已刪除的頁」放進最近刪除（30 天內可以打開看、復原；復原後用「移動頁面」搬回去）
-    func trashDeletedPages(_ rows: [PageRow], title: String, folder: UUID?) {
-        guard !rows.isEmpty else { return }
+    /// 沒留成（空間滿）回傳 false；failed：那時要跟使用者說的話
+    @discardableResult
+    func trashDeletedPages(_ rows: [PageRow], title: String, folder: UUID?,
+                           failed: String = "iPad 空間不夠，沒辦法另外留一份。要拿回來的話現在按「上一步」，或到「⋯ → 恢復歷史版本」。") -> Bool {
+        guard !rows.isEmpty else { return true }
         let meta = addNotebook(in: folder, title: "已刪除的頁－" + title, data: NotebookData(rows: []))
         guard Store.transferRows(rows, to: meta.id) else {
             deleteNotebook(meta.id)
-            return
+            Store.told["刪掉的頁沒有放進最近刪除"] = nil
+            Store.tell("刪掉的頁沒有放進最近刪除", failed)
+            return false
         }
         moveToTrash(.notebook(meta.id))
+        return true
     }
 
     /// Markdown 筆記本（v12.9.2；v12.9.3 改成深灰底）：沒有格線，每一頁是一個整頁寬、固定的 Markdown 方塊；往下拉新增的頁也是
@@ -1026,13 +1089,13 @@ final class LibraryModel: ObservableObject {
     }
 
     func renameNotebook(_ id: UUID, to name: String) {
-        guard let i = library.notebooks.firstIndex(where: { $0.id == id }) else { return }
-        let oldPath = Store.notebookDir(id)
-        let names = uniqueNames(name, parent: library.notebooks[i].folderID, excluding: id, folder: false)
-        library.notebooks[i].title = names.title
-        library.notebooks[i].dirName = names.dir
-        save()
-        Store.moveDirectory(from: oldPath, to: Store.notebookDir(id))    // 資料夾跟著改名
+        guard let now = notebook(id) else { return }
+        let names = uniqueNames(name, parent: now.folderID, excluding: id, folder: false)
+        relocate(.notebook(id)) { lib in                                 // 資料夾跟著改名
+            guard let i = lib.notebooks.firstIndex(where: { $0.id == id }) else { return }
+            lib.notebooks[i].title = names.title
+            lib.notebooks[i].dirName = names.dir
+        }
     }
 
     func touchNotebook(_ id: UUID) {
@@ -1051,10 +1114,12 @@ final class LibraryModel: ObservableObject {
     /// 刪除資料夾時，裡面的子資料夾和筆記本一起刪除
     func deleteFolder(_ id: UUID) {
         let path = Store.folderPath(id)
-        for sub in library.folders where sub.parentID == id { deleteFolder(sub.id) }
-        for nb in library.notebooks where nb.folderID == id { Store.deleteNotebook(nb.id) }
+        // v12.17.69：以前先單獨丟進最近刪除的（還有好幾天可以復原）會跟著原本的資料夾一起被永久刪掉。
+        // 那些不在這個資料夾裡了，留著；復原時找不到原本的資料夾會放回最外層
+        for sub in library.folders where sub.parentID == id && sub.deletedAt == nil { deleteFolder(sub.id) }
+        for nb in library.notebooks where nb.folderID == id && nb.deletedAt == nil { Store.deleteNotebook(nb.id) }
         try? FileManager.default.removeItem(at: path)
-        library.notebooks.removeAll { $0.folderID == id }
+        library.notebooks.removeAll { $0.folderID == id && $0.deletedAt == nil }
         library.folders.removeAll { $0.id == id }
         let alive = Set(library.folders.map { $0.id } + library.notebooks.map { $0.id })
         library.order?.removeAll { !alive.contains($0) }

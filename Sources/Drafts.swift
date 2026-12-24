@@ -112,8 +112,7 @@ enum Drafts {
         sessions = all
         // 等抽屜裡那一本存好（換筆記本時，舊的畫面晚一點才收起來）
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-            Store.finishPendingSaves()
-            let data = Store.loadNotebook(s.draft)
+            let data = Store.loadNotebook(s.draft)             // 還沒寫進檔案的會拿記憶體那份，不用等（v12.17.69）
             guard let start = data.rows.firstIndex(where: { $0.pages.contains { $0.id == s.startPage } }) else { return }
             let rows = Array(data.rows[start...])
             let written = rows.contains { row in row.pages.contains { !isBlank($0) } }
@@ -136,7 +135,8 @@ enum Drafts {
 
     /// 這一頁有沒有寫東西（筆跡、文字方塊、圖片）
     static func isBlank(_ page: NotePage) -> Bool {
-        (page.texts ?? []).isEmpty && (page.images ?? []).isEmpty && Store.loadDrawing(page.id).strokes.isEmpty
+        guard (page.texts ?? []).isEmpty, (page.images ?? []).isEmpty, Store.loadDrawing(page.id).strokes.isEmpty else { return false }
+        return Store.unreadableReason(Store.drawingURL(page.id)) == nil        // 筆跡檔一時讀不出來不算空白（v12.17.69）
     }
 
     /// 從隨手記拿掉幾列（trash：先複製一份到最近刪除）
@@ -146,7 +146,9 @@ enum Drafts {
         let rows = data.rows.filter { ids.contains($0.id) }
         guard !rows.isEmpty else { return }
         if trash, let library = library, let meta = library.notebook(draft) {
-            library.trashDeletedPages(rows, title: meta.title, folder: meta.folderID)
+            // v12.17.69：沒放進最近刪除就先不要拿掉（以前空間滿的時候這幾頁直接不見）
+            guard library.trashDeletedPages(rows, title: meta.title, folder: meta.folderID,
+                                            failed: "iPad 空間不夠，沒辦法另外留一份，所以這幾頁先留在隨手記裡。") else { return }
         }
         data.rows.removeAll { ids.contains($0.id) }
         if let last = data.lastPage, rows.contains(where: { $0.pages.contains { $0.id == last } }) { data.lastPage = nil }
@@ -221,6 +223,7 @@ struct DraftDrawerLayer: View {
     @State private var settle: CGFloat?          // 放手後動畫中的寬度（動畫結束就回到 fraction）
     @State private var handleMoved = false
     @State private var closing = false
+    @GestureState private var pulling = false    // 手指正拉著（把手或左邊那條）：手勢被系統中斷時會自己變回 false
 
     /// 拉著的時候，抽屜最窄多寬；比這個窄就改成整個往右移（看起來是被手指推回去）
     static let minWidth: CGFloat = 300
@@ -253,6 +256,12 @@ struct DraftDrawerLayer: View {
             .onChange(of: state.open) { _, now in
                 if now && !shown { slideIn(size: size, box: box) }      // 外面要打開（自動測試）
                 if !now && shown && state.drag == nil { slideOut(size: size, box: box) }
+            }
+            .onChange(of: pulling) { _, now in
+                // v12.17.69：拉到一半被系統打斷（手掌碰到、跳出通知）不會通知「放開」，以前抽屜會卡在半路
+                guard !now, state.drag != nil, state.released == nil else { return }
+                handleMoved = false
+                state.released = 0
             }
             .onChange(of: width) { _, w in publishEdge(box: box, width: w) }
             .onChange(of: offset) { _, _ in publishEdge(box: box, width: width) }
@@ -440,6 +449,7 @@ struct DraftDrawerLayer: View {
         .contentShape(Rectangle().inset(by: -10))
         .gesture(
             DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .updating($pulling) { _, on, _ in on = true }
                 .onChanged { value in
                     state.drag = value.location.x - 8
                 }
@@ -466,6 +476,7 @@ struct DraftDrawerLayer: View {
         .position(x: size.width - 13, y: max(size.height * 0.6, size.height - 150))   // 靠近右下角（筆盒停在右邊時不會被擋住）
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .updating($pulling) { _, on, _ in on = true }
                 .onChanged { value in
                     if !handleMoved && abs(value.translation.width) < 6 { return }
                     handleMoved = true

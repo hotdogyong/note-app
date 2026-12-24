@@ -93,11 +93,12 @@ final class BackupManager: ObservableObject {
             guard GoogleDrive.shared.progress == nil else { return }
             running = true
             status = "正在壓縮…"
-            Store.finishPendingSaves()
-            let source = Store.dir
+            let source = Store.dir                       // 正在存的由 makeZip 在背景先存完（v12.17.69：不在這裡等，畫面會停住）
+            let hold = BackgroundHold("備份")            // 壓到一半切到別的 App：跟系統多要一點時間
             Task.detached(priority: .utility) {
                 let result = Self.makeZip(source: source)
                 await BackupManager.shared.driveZipReady(result, automatic: automatic)
+                await hold.end()
             }
             return
         }
@@ -107,9 +108,8 @@ final class BackupManager: ObservableObject {
         }
         running = true
         status = "正在壓縮…"
-        Store.finishPendingSaves()                       // 正在存的先存完
         let source = Store.dir
-        let task = UIApplication.shared.beginBackgroundTask(withName: "backup", expirationHandler: nil)
+        let hold = BackgroundHold("備份")                // v12.17.69：時間到了會自己還給系統（以前沒還，App 會被系統關掉）
         Task.detached(priority: .utility) {
             let result = Self.makeBackup(source: source, folder: folder)
             await MainActor.run {
@@ -133,7 +133,7 @@ final class BackupManager: ObservableObject {
                         Presenter.present(alert)
                     }
                 }
-                UIApplication.shared.endBackgroundTask(task)
+                hold.end()
             }
         }
     }
@@ -292,7 +292,6 @@ final class BackupManager: ObservableObject {
         guard !running else { return }
         running = true
         status = "正在壓縮…"
-        Store.finishPendingSaves()
         let source = Store.dir
         Task.detached(priority: .userInitiated) {
             let result = Self.makeZip(source: source)

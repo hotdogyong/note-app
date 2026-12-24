@@ -1753,7 +1753,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
             if let image = image {
                 self.showMath(image, key: k, level: level)
             } else {
-                MathRenderer.shared.forget(k)            // 快取檔不見了：重排一次
+                MathRenderer.shared.discard(k)           // 快取檔不見了：重排一次
                 self.relayout()
             }
         }
@@ -2445,6 +2445,12 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     func forget(_ k: String) {
         pixelSizes[k] = nil
         memory[k] = nil
+    }
+
+    /// 快取檔不見了、或壞掉解不開：整個丟掉重排（只是快取；v12.17.69：以前壞掉的檔會一直重讀、永遠排不出來）
+    func discard(_ k: String) {
+        forget(k)
+        try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent(k + ".png"))
     }
 
     /// 排好的圖有多大（跟 cached(r)?.size 一樣）；還沒排過就 nil。只看索引或圖檔的檔頭，不解碼

@@ -58,6 +58,8 @@ struct PetSheet: @unchecked Sendable {
     let rows: Int
     /// 一格裡真的有畫東西的範圍（0～1）：點到這裡才算點到、對話框的位置也照這個
     let body: CGRect
+    /// 每種動作的每一格實際用圖上的哪一格（列 × 8 + 欄）。網友的圖有時候少一格、放錯一格（reze 打招呼的第二格是一條示意圖），用旁邊的補
+    let cells: [[Int]]
 
     /// 這個大小是幾列的圖；不是這種格式回 nil
     static func rows(width: Int, height: Int) -> Int? {
@@ -85,7 +87,36 @@ struct PetSheet: @unchecked Sendable {
         ctx.interpolationQuality = w == width ? .none : .high
         ctx.draw(raw, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let image = ctx.makeImage() else { return nil }
-        return PetSheet(id: id, image: image, rows: rows, body: visible(ctx))
+        return PetSheet(id: id, image: image, rows: rows, body: visible(ctx), cells: usable(ctx))
+    }
+
+    /// 比同一列其他格少很多（或整格空白）的不要用，拿前面最近的一格來補；整列都空的用平常站著的那一列
+    private static func usable(_ ctx: CGContext) -> [[Int]] {
+        let plain = PetAction.allCases.map { a in a.times.indices.map { a.rawValue * columns + $0 } }
+        guard let data = ctx.data else { return plain }
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        let line = ctx.bytesPerRow, w = Int(cell.width), h = Int(cell.height)
+        func ink(_ index: Int) -> Int {
+            let left = index % columns * w, top = index / columns * h
+            var n = 0
+            for y in stride(from: top, to: top + h, by: 2) {
+                for x in stride(from: left, to: left + w, by: 2) where bytes[y * line + x * 4 + 3] > 24 { n += 1 }
+            }
+            return n
+        }
+        var out: [[Int]] = []
+        for row in plain {
+            let inks = row.map(ink)
+            let usual = inks.sorted()[inks.count / 2]
+            let good = zip(row, inks).filter { $0.1 > 60 && Double($0.1) > Double(usual) * 0.33 }.map(\.0)
+            guard let first = good.first else {
+                let stand = out.first ?? row                   // 平常站著是第一列，已經整理好了
+                out.append(row.indices.map { stand[$0 % stand.count] })
+                continue
+            }
+            out.append(row.map { i in good.last { $0 <= i } ?? first })
+        }
+        return out
     }
 
     static func bitmap(_ width: Int, _ height: Int) -> CGContext? {
@@ -115,14 +146,16 @@ struct PetSheet: @unchecked Sendable {
 
     /// 某個動作的第幾格（清單上的小圖用）
     func frame(_ action: PetAction, _ column: Int = 0) -> CGImage? {
-        image.cropping(to: CGRect(x: CGFloat(column) * Self.cell.width, y: CGFloat(action.rawValue) * Self.cell.height,
-                                  width: Self.cell.width, height: Self.cell.height))
+        let i = cells[action.rawValue][column]
+        return image.cropping(to: CGRect(x: CGFloat(i % Self.columns) * Self.cell.width, y: CGFloat(i / Self.columns) * Self.cell.height,
+                                         width: Self.cell.width, height: Self.cell.height))
     }
 
     /// 圖層要顯示的那一格（0～1）
     func rect(_ action: PetAction, _ column: Int) -> CGRect {
-        CGRect(x: CGFloat(column) / CGFloat(Self.columns), y: CGFloat(action.rawValue) / CGFloat(rows),
-               width: 1 / CGFloat(Self.columns), height: 1 / CGFloat(rows))
+        let i = cells[action.rawValue][column]
+        return CGRect(x: CGFloat(i % Self.columns) / CGFloat(Self.columns), y: CGFloat(i / Self.columns) / CGFloat(rows),
+                      width: 1 / CGFloat(Self.columns), height: 1 / CGFloat(rows))
     }
 }
 

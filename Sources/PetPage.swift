@@ -86,7 +86,7 @@ struct PetForm: View {
     private var petsSection: some View {
         Section {
             if pet.data.pets.isEmpty {
-                Text(pet.working ?? "還沒有寵物。連上網路會先下載 5 隻，也可以在下面自己加。")
+                Text(pet.working ?? "還沒有寵物。連上網路會先下載 \(PetCenter.starters.count) 隻，也可以在下面自己加。")
                     .foregroundStyle(.secondary)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 106), spacing: 10)], spacing: 10) {

@@ -90,10 +90,10 @@ struct PetSay: Identifiable {
 final class PetCenter: ObservableObject {
     static let shared = PetCenter()
 
-    /// 使用者指定的五隻（2026-12-24）；第一隻是預設
-    nonisolated static let starters = ["kaguya-2", "anya-2", "pochita", "iroha", "capvolt"]
+    /// 使用者指定的六隻（2026-12-24）；第一隻是預設
+    nonisolated static let starters = ["kaguya-2", "anya-2", "pochita", "iroha", "capvolt", "reze"]
     /// petdex 上的名字是簡體、英文夾雜，這幾隻用台灣的叫法（可以自己改名）
-    private static let starterNames = ["kaguya-2": "輝夜姬", "anya-2": "安妮亞", "pochita": "波奇塔", "iroha": "彩葉", "capvolt": "皮卡丘"]
+    private static let starterNames = ["kaguya-2": "輝夜姬", "anya-2": "安妮亞", "pochita": "波奇塔", "iroha": "彩葉", "capvolt": "皮卡丘", "reze": "蕾潔"]
 
     @Published var data = PetData() { didSet { if booted { save() } } }
     @Published private(set) var sheet: PetSheet?

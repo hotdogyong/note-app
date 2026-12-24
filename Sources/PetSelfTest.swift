@@ -196,7 +196,7 @@ enum PetSelfTest {
                         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
                         return PetSheet.read(source, id: slug)
                     }.value
-                    out.append("\(slug)：\(data.count / 1024) KB，\(sheet.map { "\($0.rows) 列，讀得到" } ?? "讀不出來")，\(String(format: "%.1f", Date().timeIntervalSince(t))) 秒")
+                    out.append("\(slug)：\(data.count / 1024) KB，\(sheet.map { "\($0.rows) 列，讀得到，補了 \(patched($0)) 格" } ?? "讀不出來")，\(String(format: "%.1f", Date().timeIntervalSince(t))) 秒")
                 } catch {
                     out.append("\(slug)：\((error as? PetProblem)?.message ?? error.localizedDescription)")
                 }
@@ -207,6 +207,11 @@ enum PetSelfTest {
             out.append("沒有的寵物：\(missing ?? "收下了，不對")")
             SelfTest.show(out.joined(separator: "\n"))
         }
+    }
+
+    /// 有幾格是用旁邊的補的
+    private static func patched(_ sheet: PetSheet) -> Int {
+        PetAction.allCases.reduce(0) { n, a in n + sheet.cells[a.rawValue].enumerated().filter { $0.element != a.rawValue * PetSheet.columns + $0.offset }.count }
     }
 
     // MARK: 詞庫

@@ -457,7 +457,20 @@ struct VoicePick: Sendable {
     func second(heard: String) -> [String] {
         let more = sound.similar(to: heard) + english.similar(to: heard)
         let new = more.filter { !nearby.contains($0) }
+        if Self.spokenMath(heard) { return new + Self.mathWords + Array(nearby.prefix(8)) }
         return new.isEmpty ? [] : new + nearby.prefix(16)
+    }
+
+    /// 念數學式時希臘字母、函數名最容易聽錯（theta 聽成 tap）：帶著常用的念法再聽一次。
+    /// 要給整段念法才有用，只給單字差很多（2026-12-24 比過：小模型 18 句多對 5 句，大模型錯的那句也對了）
+    static let mathWords = ["sin 平方 theta", "cos 平方 theta", "四 pi epsilon 零", "h bar omega", "偏 f 偏 x", "e 的 i k x 次方", "x dot", "delta x"]
+
+    /// 聽起來像在念數學式
+    static func spokenMath(_ s: String) -> Bool {
+        let marks = ["平方", "次方", "分之", "根號", "積分從", "除以", "乘以"].reduce(0) { $0 + s.components(separatedBy: $1).count - 1 }
+        let names: Set<String> = ["sin", "cos", "tan", "exp", "log", "theta", "phi", "psi", "omega", "lambda", "epsilon", "delta", "alpha", "beta", "gamma", "sigma", "bar", "dot"]
+        let symbol = EnglishIndex.words(s).contains { $0.count <= 2 || names.contains($0.lowercased()) } || s.contains { "αβγδεθλμπσφψωΔΩℏ²³".contains($0) }
+        return marks >= 2 || (symbol && (marks == 1 || s.contains("等於")))
     }
 
     func repair(_ s: String) -> String { sound.repair(s, context: context) }

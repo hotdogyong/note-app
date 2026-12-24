@@ -106,7 +106,7 @@ enum PetSelfTest {
             // 泡泡
             PetCenter.shared.data.exams = [PetExam(name: "台大物理所", day: Calendar.current.date(byAdding: .day, value: 32, to: Date()) ?? Date())]
             // 點一下：說一句，再點換一句（圖還是小幽靈，口吻用輝夜的）
-            await PetCenter.shared.testAdd(ghost(UIColor(red: 0.72, green: 0.86, blue: 1, alpha: 1)), id: "kaguya-2", name: "輝夜姬")
+            _ = await add("kaguya-2", "輝夜姬", UIColor(red: 1, green: 0.86, blue: 0.6, alpha: 1))
             PetCenter.shared.choose("kaguya-2")
             await wait(1)
             var said: [String] = []

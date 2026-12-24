@@ -73,7 +73,7 @@
 - 截圖在 `ci-shots` 分支：`git fetch origin ci-shots`，再用 `git show origin/ci-shots:<場景>.jpg > /tmp/<場景>.jpg` 拿出來看（要看圖就讀那個檔）。`status.txt` 寫是哪個 commit 的。
 - 場景的程式在 `Sources/SelfTest.swift`：`run()` 依場景名稱建好筆記本或白板，`notebookOpened(view)` 打開後做事；`SelfTest.show(text)` 會在畫面上顯示一段結果文字（截圖看得到）。`SelfTest.sceneDone` 防止浮動視窗裡的筆記本又觸發一次。
 - 現有場景（挑相關的放進 scenes.txt）：board、notebook、home、pinhome、logbook、notetools、textsel、cardtitle、pagepos、undoink、clip、winsplit、winfull、pills、tidytree、textzone、importdoc、subboard、linkedit、texttidy、textlinks、textstyle、markdown、cards、outline、pdfoutline、boardimage、manypens、frame、tiles、tilestore、tiledboard、collapsed、strokesN（例如 strokes66000）；v12.17.69 加的：inkheavy（8000 筆，選幾百筆移動、複製、刪除、上一步）、pageflip（120 頁快速翻頁）、pdfink（PDF 頁螢光筆分層）、filesafe（檔案壞掉、存不進去）、zoom300、cardperf（卡片封面）、boardimage（一次放 14 張大照片）。
-- `googleset`（設定裡備份那一段）、`googlelogin`（真的按登入，看跳出什麼；v12.17.70）。
+- `googleset`（設定裡備份那一段）、`googlefull`（雲端空間不夠的提示，v12.17.72）、`googlelogin`（真的按登入，看跳出什麼；v12.17.70）。
 - 語音（v12.17.70）：`voicefile`（`ci/voice/*.flac` 餵進去走完整段流程；workflow 會先下載小模型，要手動分批跑：`-f scenes="board voicefile"`）、`voicemodel`（設定裡的模型）、`voiceask`（第一次按麥克風的詢問）、`voicewords`（語音詞庫的畫面）、`voicemath`、`voicepolish`、`voice`。模擬器會跳麥克風權限的詢問、擋住後面的場景，所以測試一律不要真的開麥克風。
 - 寵物（v12.17.71）：`pet`（首頁：站的位置、點得到後面、走路、泡泡）、`petnote`（筆記本：寫到旁邊跑開、走回來、拿一頁複習）、`petpage`（設定頁）、`petnet`（真的從 petdex 下載那幾隻，只印文字）。**截圖分支是公開的，畫面上只能用 `PetSelfTest.ghost` 畫的小幽靈，不可以出現 petdex 的圖。**
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
@@ -164,6 +164,10 @@
 
 ## 7. 目前狀態（2026-12-24）
 
+- **v12.17.72（安裝檔 `../安裝檔/NoteApp-v12.17.72.ipa`）**（使用者：「雲端空間不夠的時候先跳提示，不要備份新的，不要去刪舊的」）：
+  - 雲端空間不夠（`GoogleDrive.fits`：要放得下這一份＋留 500 MB 給 Gmail）→ 跳提示（`BackupManager.driveFailed(noSpace:)`，有一顆開 Google 的空間管理頁），新的不傳、**舊的一份都不刪**。只有新的一份真的傳成功之後，才會刪掉第 7 份以前的（`prune`）。
+  - 自動備份失敗：同一種問題一天只說一次（以前每次打開 App 都重新壓一次、再跳一次）；`lastBytes` 記上一次的 zip 大小，明顯放不下就不先壓。
+  - 場景 `googlefull`（空間不夠的提示）。實機要測：跟 v12.17.71 一樣，還沒測過的都還在。
 - **v12.17.71 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.71.ipa`**（使用者：做寵物，不要內建的、要 petdex.dev 那種；語音詞庫改成一個一個、可以增加刪除；Google 備份要整份）：
   - 寵物（`Pet*.swift`）：動作圖照 petdex／Codex 寵物的格式（8 欄 × 9 列，新版 11 列，每格 192×208；一列一種動作，每格的時間照 petdex 桌面版）。App 自己從 petdex 給其他 App 用的清單（`https://petdex.dev/api/manifest`）下載，存 `_App資料/寵物/`；設定和考試日期在 `寵物.json`。**圖是網友畫的同人圖，不可以放進這個公開的 repo**。
   - 第一次打開自動下載使用者指定的 6 隻（`PetCenter.starters`：kaguya-2 是預設、anya-2、pochita、iroha、capvolt、reze），沒網路下次再接著。換一隻、加一隻：點寵物 →「換一隻、設定」，或首頁設定 → 寵物：網站上挑（內建瀏覽器，點進某一隻按「養這一隻」）、貼連結、自己的圖（已經是動作圖就直接用；一張圖就去背後用程式做動作，`PetMaker`）。
@@ -174,7 +178,7 @@
   - `PetHostView` 放在 App 主畫面的同一層、緊接在上面（直接放視窗裡會蓋在設定視窗上面），只有寵物和泡泡接手指，Pencil 一律穿過去；下筆在旁邊（`PetCenter.pen(at:)`）就跑開，停筆 25 秒走回來。換格子是 CALayer 的 `contentsRect` 動畫，系統在背景播。
   - 語音詞庫（`VoiceWordsPage.swift`）：小標籤一個一個，上面加（詞、常聽錯成），點一下改、× 刪、6 秒內可以復原、可以搜尋；改了就存。存檔格式沒變（一行一個，Claude 連線照舊）。刪掉的內建詞記在 `voiceRemovedWords`，改版不會加回來。
   - 修掉：從筆記學到的詞每掃一次就把上次學到的整批丟掉、下一次才又回來（`VoiceLearn.scanNow` 連自己上次的結果也排除）。
-  - 備份：本來就是整份（整個資料夾壓成 zip），「只留最近 7 份」這句讓使用者以為只備份最近幾本 → 說明改寫、上次備份顯示幾本；備份前先存一次設定；連上 Google 後顯示雲端上有幾份、還剩多少。上傳前先問雲端空間（`about.get`，drive.file 可以用），不夠就從最舊的備份刪起、最新的一定留著，怎麼刪都放不下就一份都不刪、跳說明（`GoogleDrive.surplus`）。自動備份只用 Wi-Fi（使用者常用手機熱點）。
+  - 備份：本來就是整份（整個資料夾壓成 zip），「只留最近 7 份」這句讓使用者以為只備份最近幾本 → 說明改寫、上次備份顯示幾本；備份前先存一次設定；連上 Google 後顯示雲端上有幾份、還剩多少。上傳前先問雲端空間（`about.get`，drive.file 可以用）；不夠時的做法 v12.17.72 改掉了。自動備份只用 Wi-Fi（使用者常用手機熱點）。
   - 還沒做：從備份還原的按鈕（現在要自己下載 zip 解壓）。
   - 實機要測：寵物順不順、寫字會不會被擋、點（台詞像不像）、按住摸、拖、甩、寫到旁邊會不會跑開；自動下載 6 隻；網站上挑一隻；自己的照片去背；.70 的 Google 登入上傳、語音全部（使用者 12/25 早上才試）。
 - **v12.17.70 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.70.ipa`**（使用者：Google 要像平常網站一樣直接出登入畫面；語音「上一版真的太慘」「直接換了沒關係」「最主要還是看效果」）：

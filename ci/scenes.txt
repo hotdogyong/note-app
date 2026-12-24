@@ -1,8 +1,6 @@
 board
 home
 pet
-petnote
-petpage
 notebook
-voicewords
+googlefull
 googleset

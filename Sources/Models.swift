@@ -400,6 +400,8 @@ struct TextBox: Codable, Hashable, Identifiable {
     var underlineStyle: Int? = nil   // 畫記的樣子（v12.17.6）：nil／0 底線、1 粗底線、2 雙底線、3 螢光筆
     var underlineRGB: [Double]? = nil // 畫記的顏色；nil＝跟字一樣
     var lookBeforeSticky: SavedLook? = nil   // 變成便利貼之前的樣子（v12.17.12）：變回一般方塊時還原
+    var peek: Int? = nil             // 只顯示標題和前幾行（TextPeek.swift）：標題以外幾行；0＝只有標題、nil＝全部顯示
+    var notion: NotionRef? = nil     // 從 Notion 匯入的（NotionModel.swift）：原文連結、認重複、有沒有更新
 
     var isLocked: Bool { locked ?? false }
     var isFolded: Bool { (sticky ?? false) && (folded ?? false) }
@@ -446,6 +448,7 @@ struct NotebookData: Codable {
     var pinGroups: [String]? = nil        // 圖釘的分組（v12.7）
     var markdown: Bool? = nil             // true：Markdown 筆記本（v12.9.2）：新增的頁都是 Markdown 頁
     var pdfOutlineImported: Bool? = nil   // true：PDF 自帶的目錄已經搬進「我的大綱」（v12.11.1），面板不再另外列一份
+    var notion: NotionBoard? = nil        // 這張白板從 Notion 匯入過什麼（NotionModel.swift）
 
     /// 圖釘的所有分組：登記過的＋圖釘上寫了但沒登記的（v12.17.65，使用者：AI 加的圖釘清單裡看不到——
     /// Claude 連線給的分組名稱沒登記進 pinGroups，清單只列登記過的分組，那些圖釘就不見了）

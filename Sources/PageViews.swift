@@ -779,6 +779,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 view.wrapWidth = textWrapWidth(page.spec)            // 白板：換行的寬度不照整張白板算
                 view.distant = isFarText(CGRect(x: t.x, y: t.y, width: max(t.fixedWidth ?? t.width, 40), height: 400))
                 view.onRelayout = { [weak self] in self?.layoutLinks() }
+                view.paper = { [weak self] in PaperRenderer.background(self?.page.paperStyle ?? PaperStyle()) }   // 展開時墊在下面的底色
                 view.inkTool = canvas.tool                            // 便利貼的手寫跟頁面用同一支筆（v12.15.12）
                 view.inkEnabled = canvas.drawingGestureRecognizer.isEnabled
                 view.onInk = { [weak self, weak view] _ in
@@ -1550,6 +1551,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         host?.pencilActivity(down: true)               // 手掌防誤觸（v12.16.2）
+        host?.pencilOnPeek(canvasView.drawingGestureRecognizer)   // 寫在展開中的方塊上：先收起來（筆跡在它下面，不收會看不到）
         host?.dismissShapeEditor()                     // 開始寫下一筆：結束調整
         host?.endTextSelection()
         // v12.15.6（使用者：寫完很久的一筆，寫下一筆後按上一步，那一筆跟著不見）：
@@ -2527,12 +2529,14 @@ enum PageRenderer {
             if t.fixedWidth == nil { w = max(16, size.width / MathRenderer.scaleFactor) }
         } else {
             let font = TextBoxView.font(for: t, scale: 1)
-            let text = t.text.isEmpty ? "輸入文字" : t.text
+            let shown = TextPeek.shown(t, width: MathRenderer.layoutWidth(t, pageWidth: textWrapWidth(page.spec)))
+            let text = shown.isEmpty ? "輸入文字" : shown
             let size = (text as NSString).boundingRect(with: CGSize(width: t.width + 2, height: CGFloat.greatestFiniteMagnitude),
                                                        options: [.usesLineFragmentOrigin, .usesFontLeading],
                                                        attributes: [.font: font], context: nil)
             h = max(ceil(size.height), font.lineHeight)
         }
+        h += TextPeek.footerHeight(t, width: MathRenderer.layoutWidth(t, pageWidth: textWrapWidth(page.spec)))   // 最下面的小字列
         return CGRect(x: t.x, y: t.y, width: w + TextBoxView.insetX * 2, height: h + TextBoxView.insetY * 2)
     }
 
@@ -2628,6 +2632,7 @@ enum PageRenderer {
         }
         for t in page.texts ?? [] where !t.text.isEmpty {
             if t.sticky == true && !stickyExpanded(t, page: page) { continue }   // 收成小圖示的便利貼：字不畫
+            drawFooter(t, page: page, rect: rect, scale: k)
             // 數學式：有排好的圖片就畫圖片
             if MathRenderer.needsRender(t),
                let image = MathRenderer.shared.cached(MathRenderer.request(for: t, pageWidth: textWrapWidth(page.spec))) {
@@ -2648,9 +2653,21 @@ enum PageRenderer {
             let box = CGRect(x: rect.minX + (t.x + TextBoxView.insetX) * k,
                              y: rect.minY + (t.y + TextBoxView.insetY) * k,
                              width: (t.width + 2) * k, height: 100_000)
-            (t.text as NSString).draw(with: box, options: [.usesLineFragmentOrigin, .usesFontLeading],
-                                      attributes: attributes, context: nil)
+            let shown = TextPeek.shown(t, width: MathRenderer.layoutWidth(t, pageWidth: textWrapWidth(page.spec)))
+            (shown as NSString).draw(with: box, options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                     attributes: attributes, context: nil)
         }
+    }
+
+    /// 方塊最下面的小字列（匯出、縮圖）：只畫標籤那些字，箭頭和原文的圖示是用來點的、不畫
+    private static func drawFooter(_ t: TextBox, page: NotePage, rect: CGRect, scale k: CGFloat) {
+        guard t.peek != nil || t.notion != nil, t.fontSize * k > 2 else { return }
+        let width = MathRenderer.layoutWidth(t, pageWidth: textWrapWidth(page.spec))
+        let height = TextPeek.footerHeight(t, width: width)
+        guard height > 0, let note = t.notion?.note, !note.isEmpty else { return }
+        let c = textContentRect(t, page: page)
+        let content = CGRect(x: rect.minX + c.minX * k, y: rect.minY + c.minY * k, width: c.width * k, height: c.height * k)
+        TextPeek.draw(TextFooter(note: note), box: t, in: TextPeek.strip(in: content, height: height * k, scale: k), unit: t.fontSize * k)
     }
 }
 

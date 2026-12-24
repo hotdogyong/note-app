@@ -1381,7 +1381,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
     let pageID: UUID
     private let pageWidth: CGFloat
     var wrapWidth: CGFloat?                          // 自動換行以多寬的頁面為準（白板用；沒設定就是頁寬）
-    private var wrapPage: CGFloat { wrapWidth ?? pageWidth }
+    var wrapPage: CGFloat { wrapWidth ?? pageWidth }
     private let pageHeight: CGFloat
     /// 輸入框（貼上時會把條列的「1.」「•」補回來，v12.1）。v12.17.66：用到才建——白板上 800 多個方塊，
     /// 大部分顯示的是排好的圖或根本在畫面外，以前每個都建一個 UITextView，打開白板要卡好幾秒
@@ -1405,7 +1405,25 @@ final class TextBoxView: UIView, UITextViewDelegate {
     /// 現在的字（輸入框還沒建就是資料裡的）
     private var currentText: String { madeTextView?.text ?? box.text }
     private let placeholder = UILabel()
-    private let mathView = UIImageView()             // 數學式排好的樣子（不在編輯時）
+    let mathView = UIImageView()                     // 數學式排好的樣子（不在編輯時）
+    // 只顯示標題和前幾行（TextPeek.swift）
+    var peekOpen = false                             // 展開看全文（不存檔）
+    var peekClosing = false                          // 正在收起來（動畫）
+    var peekLoading = false                          // 全文還在排
+    var peekMotion = 0                               // 第幾次動畫（被下一次打斷的就不收尾）
+    var peekGhost: UIImageView?                      // 收起來時先留著的全文
+    var nextMathImage: (key: String, image: UIImage)?  // 展開、收起時已經拿在手上的圖：直接用，不要閃一下
+    var footerView: TextFooterView?                  // 最下面的小字列
+    var footerNow: TextFooter?
+    var updateDot: CAShapeLayer?                     // 原文有更新的小點
+    var updateDotRect = CGRect.null
+    var backdrop: CAShapeLayer?                      // 展開時墊在下面的紙色底
+    var raised = false                               // 展開時移到最上面
+    weak var aboveMe: UIView?                        // 本來在我上面的那一個（收起來放回去）
+    var paper: (() -> UIColor)?                      // 紙的顏色（NotePageView 給）
+    private var peekLabel: UILabel?                  // 排不出來（例如第一次用、沒有網路）時顯示的短的那份
+    /// 收起來時外框多高、多寬（頁面座標）：連線、排版、區塊都照這個算，展開只是看一下
+    private var closedFrame: CGSize?
     private var mathPending: String?                 // 正在等排版的那一份
     private var mathTries = 0                        // 排版失敗後自己重試了幾次
     /// 有數學式但畫面上還是原文（還沒排好或排版失敗）：大小不準（v12.17.1，Claude 量實際大小用）
@@ -1432,7 +1450,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
     var onChange: (() -> Void)?
     var onEditingChanged: (() -> Void)?
     // 外框樣式、連線（v12.13.0；TextLinks.swift）
-    private let styleLayer = CAShapeLayer()          // 外框（填滿或只有線）
+    let styleLayer = CAShapeLayer()                  // 外框（填滿或只有線）
     private let bandLayer = CAShapeLayer()           // 「上面一條」
     private let greekLayer = CAShapeLayer()          // 字太小時代替字的灰條（v12.17.8）
     private var lastHeight: (key: String, h: CGFloat)?   // 上一次真的排版出來的高度（頁面座標）：灰條時沿用，不用再排版
@@ -1451,8 +1469,10 @@ final class TextBoxView: UIView, UITextViewDelegate {
     /// 外框的範圍（頁面座標）：連線接在它四邊的中點
     var linkRect: CGRect {
         let s = max(laidScale, 0.0001)                   // v12.17.43：畫面外先用縮放的樣子時，框還是上次排版的大小
+        var size = CGSize(width: frameRect.width / s, height: frameRect.height / s)
+        if coversBelow, let closed = closedFrame { size = closed }     // 展開全文、輸入中：還是照收起來的大小
         return CGRect(x: box.x + (frameRect.minX - contentRect.minX) / s, y: box.y + (frameRect.minY - contentRect.minY) / s,
-                      width: frameRect.width / s, height: frameRect.height / s)
+                      width: size.width, height: size.height)
     }
 
     private func refreshPlaceholder() {
@@ -1494,7 +1514,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
     }
 
     /// 灰條（v12.17.8）：每一行一條圓角條，長度照那一行大概的字數；最後一行短一點
-    static func greekBars(in rect: CGRect, inset: CGPoint, box: TextBox, scale s: CGFloat) -> CGPath {
+    static func greekBars(in rect: CGRect, inset: CGPoint, box: TextBox, text: String, scale s: CGFloat) -> CGPath {
         let path = CGMutablePath()
         let lineH = max(box.fontSize * s * 1.4, 0.5)
         let barH = max(box.fontSize * s * 0.55, 0.5)
@@ -1502,10 +1522,11 @@ final class TextBoxView: UIView, UITextViewDelegate {
         let rows = max(1, Int(((rect.height - inset.y * 2) / lineH).rounded()))
         // 每一段（換行分開）大概多寬：中日文一個字約 1 個字高，英數約 0.55 個
         var widths: [CGFloat] = []
-        for para in box.text.components(separatedBy: "\n") {
+        for para in text.components(separatedBy: "\n") {
             var w: CGFloat = 0
             for ch in para.unicodeScalars { w += ch.value > 0x2E80 ? 1 : 0.55 }
             w *= box.fontSize * s
+            if widths.count > rows { break }                       // 放不下的不用再算（很長的文章）
             if w <= usable { widths.append(max(w, usable * 0.15)) } else {
                 var rest = w
                 while rest > usable { widths.append(usable); rest -= usable }
@@ -1591,6 +1612,9 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private let handleYield = ScrollYield()
     var onResize: ((CGFloat, CGFloat, Bool) -> Void)?  // 拖角時：新的 x、新的寬度（頁面座標）、拖的是右邊嗎
     var onResizeEnd: (() -> Void)?
+
+    /// 選取時的四個角、四邊的點（展開、收起時跟著移動）
+    var controlMarks: [UIView] { handles + dots }
 
     private func makeHandles() {
         guard handles.isEmpty else { return }
@@ -1689,7 +1713,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         let r = used.offsetBy(dx: inset.left - textView.contentOffset.x, dy: inset.top - textView.contentOffset.y)
         return textView.convert(r, to: self).insetBy(dx: -6, dy: -6)
     }
-    private let borderLayer = CAShapeLayer()     // 藍框：只框住實際的文字
+    let borderLayer = CAShapeLayer()             // 藍框：只框住實際的文字
     /// 實際文字的範圍（這個視圖自己的座標）；輸入中整個視圖會比它大（多了書寫區）
     private(set) var contentRect = CGRect.zero
 
@@ -1704,6 +1728,9 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     func update(_ newBox: TextBox) {
         box = newBox
+        if peekOpen, !TextPeek.usable(box) || !TextPeek.short(box, width: MathRenderer.layoutWidth(box, pageWidth: wrapPage)).cut {
+            peekOpen = false                                       // 改成全部顯示，或字變少、沒有收起來的了
+        }
         if let v = madeTextView, v.text != newBox.text { v.text = newBox.text }
         relayout()
     }
@@ -1741,6 +1768,10 @@ final class TextBoxView: UIView, UITextViewDelegate {
         let level = MathRenderer.level(needed: shown, full: px.width)
         if shownMathKey == k, mathView.image != nil, shownMathLevel == level { return }
         if let l = mathLoading, l.key == k, l.level == level { return }
+        if let next = nextMathImage, next.key == k, shownMathKey != k {         // 展開、收起：圖已經拿在手上
+            showMath(next.image, key: k, level: 0)
+            if level == 0 { return }
+        }
         if let fresh = MathRenderer.shared.freshImage(k), shownMathKey != k {   // 剛排好的：先直接用，不要閃一下
             showMath(fresh, key: k, level: 0)
             if level == 0 { return }
@@ -1772,19 +1803,30 @@ final class TextBoxView: UIView, UITextViewDelegate {
     }
     private var laidGreek = false
 
+    /// 現在畫面上看得到的是哪一份字（收起來的只有標題和前幾行）
+    private var shownText: String {
+        peekOpen || !TextPeek.usable(box) ? box.text : TextPeek.shown(box, width: MathRenderer.layoutWidth(box, pageWidth: wrapPage))
+    }
+    /// 灰條的範圍：最下面的小字列不算
+    private func barRect(_ s: CGFloat) -> CGRect {
+        let h = TextPeek.footerHeight(box, width: MathRenderer.layoutWidth(box, pageWidth: wrapPage)) * s
+        return CGRect(x: contentRect.minX, y: contentRect.minY, width: contentRect.width, height: max(contentRect.height - h, 1))
+    }
+
     /// 縮放中從畫面外進來、字又小到看不清楚的：先畫灰條（不建輸入框、不讀圖）
     func showBarsWhilePinching() {
         guard greekLayer.path == nil, mathView.image == nil else { return }
         let s = max(laidScale, 0.0001)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        greekLayer.path = Self.greekBars(in: contentRect, inset: CGPoint(x: Self.insetX * s, y: Self.insetY * s), box: box, scale: s)
+        greekLayer.path = Self.greekBars(in: barRect(s), inset: CGPoint(x: Self.insetX * s, y: Self.insetY * s),
+                                         box: box, text: shownText, scale: s)
         greekLayer.fillColor = box.color.withAlphaComponent(0.38).cgColor
         CATransaction.commit()
     }
 
     /// 上次真的排版時的縮放（v12.17.43）
-    private var laidScale: CGFloat = 1
+    private(set) var laidScale: CGFloat = 1
     /// 縮放換了、但還沒重排（畫面外的方塊先整個縮放，進到畫面附近才重排）
     private(set) var staleScale = false
     private var laidOnce = false
@@ -1819,7 +1861,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         relayout()
     }
 
-    private func relayout() {
+    func relayout() {
         let s = max(scale, 0.0001)
         if transform != .identity { transform = .identity }   // 畫面外先縮放過（applyQuick）：先還原再排
         laidScale = s
@@ -1848,7 +1890,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         var newMathKey: String?
         // Markdown 方塊也用排好的圖（v12.9）；螢光筆也是（v12.17.6）
         if !greek && !editing && (MathRenderer.needsRender(box) || MathRenderer.containsMath(currentText)) {
-            let request = MathRenderer.request(for: box, pageWidth: wrapPage)
+            let request = MathRenderer.request(for: box, pageWidth: wrapPage, full: peekOpen)
             let k = MathRenderer.key(request)
             if let size = MathRenderer.shared.size(request, key: k) {
                 mathSize = size
@@ -1879,11 +1921,15 @@ final class TextBoxView: UIView, UITextViewDelegate {
         // 灰條時：有排好的圖就照它的大小（不然原始的 LaTeX 比排好的長很多，框會變太高）
         var barSize: CGSize?
         if greek, MathRenderer.needsRender(box) {
-            barSize = MathRenderer.shared.size(MathRenderer.request(for: box, pageWidth: wrapPage))
+            barSize = MathRenderer.shared.size(MathRenderer.request(for: box, pageWidth: wrapPage, full: peekOpen))
         }
+        // 只顯示前幾行的方塊（TextPeek）：還沒排好先畫灰條（不要閃一下全文）；真的排不出來就顯示短的那份原始文字
+        let peeking = TextPeek.usable(box) && !editing && !greek && mathSize == nil
+        let peekWaiting = peeking && (far || mathTries == 0)
+        let peekPlain = peeking && !peekWaiting
         // v12.17.43（使用者：iEM 白板東西多了變卡）：畫面上是排好的圖、沒選取也沒在輸入 → 底下的 UITextView 看不到，
         // 不換字型、不量字（以前 800 多個方塊每次縮放都把 18 萬字重排一次）；選取或輸入時再照常排
-        let skipText = far || greek || (Self.fastLayout && mathSize != nil && !editing && !isActive && box.sticky != true)
+        let skipText = far || greek || peeking || (Self.fastLayout && mathSize != nil && !editing && !isActive && box.sticky != true)
         if skipText { madeTextView?.isHidden = true } else { textView.isHidden = false }
         if !skipText {
             textView.font = font
@@ -1897,7 +1943,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
         var measuredCache: CGRect?
         func measured() -> CGRect {
             if let m = measuredCache { return m }
-            let m = ((currentText.isEmpty ? (placeholder.text ?? "") : currentText) as NSString)
+            let source = peeking ? shownText : currentText
+            let m = ((source.isEmpty ? (placeholder.text ?? "") : source) as NSString)
                 .boundingRect(with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
                               options: [.usesLineFragmentOrigin, .usesFontLeading],
                               attributes: [.font: Self.font(for: box, scale: 1)], context: nil)
@@ -1920,7 +1967,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         var displayW = box.width * s
         // v12.17.8（使用者：本來排好的字縮小之後跑到第二行）：寬度是照 100% 量的，字變小時系統的字寬不完全照比例，
         // 一行剛好放得下的字就被擠到下一行。自動寬度、本來就是一行裝得下的方塊：照畫面上的字再量一次
-        if !greek, !far, mathSize == nil, box.fixedWidth == nil, abs(s - 1) > 0.01, measured().width < maxWidth - 2 {
+        if !greek, !far, !peeking, mathSize == nil, box.fixedWidth == nil, abs(s - 1) > 0.01, measured().width < maxWidth - 2 {
             let shown = ((currentText.isEmpty ? (placeholder.text ?? "") : currentText) as NSString)
                 .boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
                               options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
@@ -1928,17 +1975,17 @@ final class TextBoxView: UIView, UITextViewDelegate {
         }
         var contentW = displayW + ix * 2
         var contentH: CGFloat
-        let heightKey = "\(box.text.hashValue)|\(box.width)|\(box.fontSize)|\(box.isMarkdown)"
+        let heightKey = "\(box.text.hashValue)|\(box.width)|\(box.fontSize)|\(box.isMarkdown)|\(box.peek ?? -1)|\(peekOpen)"
         if mathSize != nil {
             contentH = 0                                       // 下面照圖的高度
-        } else if greek || far {
+        } else if greek || far || peeking {
             // 灰條、畫面外：高度用上一次真的排版的；沒有就用字粗估（不經過 UITextView，快很多）
             if let size = barSize {
                 contentH = size.height / MathRenderer.scaleFactor * s + iy * 2
             } else if let last = lastHeight, last.key == heightKey {
                 contentH = last.h * s
             } else {
-                let est = (box.text as NSString).boundingRect(with: CGSize(width: max(box.width, 1), height: .greatestFiniteMagnitude),
+                let est = (shownText as NSString).boundingRect(with: CGSize(width: max(box.width, 1), height: .greatestFiniteMagnitude),
                                                               options: [.usesLineFragmentOrigin, .usesFontLeading],
                                                               attributes: [.font: Self.font(for: box, scale: 1)], context: nil)
                 contentH = max(est.height, box.fontSize * 1.2) * s + iy * 2
@@ -1954,7 +2001,11 @@ final class TextBoxView: UIView, UITextViewDelegate {
         if let size = mathSize {
             contentH = size.height / MathRenderer.scaleFactor * s + iy * 2
         }
-        if !greek && !editing && (!far || mathSize != nil) { lastHeight = (heightKey, contentH / s) }
+        if !greek && !editing && !peeking && (!far || mathSize != nil) { lastHeight = (heightKey, contentH / s) }
+        // 最下面的小字列（輸入中不顯示）
+        let footer = editing ? nil : TextPeek.footer(box, open: peekOpen, width: MathRenderer.layoutWidth(box, pageWidth: wrapPage))
+        let footerH = footer == nil ? 0 : TextPeek.footerHeight(box, width: MathRenderer.layoutWidth(box, pageWidth: wrapPage)) * s
+        contentH += footerH
         if !skipText { textView.textColor = mathSize == nil ? box.color : .clear }
         mathView.isHidden = mathSize == nil
         if editing {
@@ -2027,13 +2078,17 @@ final class TextBoxView: UIView, UITextViewDelegate {
         } else {
             loadMathImage()
         }
+        nextMathImage = nil
+        layoutPeekLabel(peekPlain ? shownText : nil, scale: s, inset: CGPoint(x: ix, y: iy), footer: footerH)
         refreshPlaceholder()
         layoutInk(s)
         // 外框樣式（v12.13.0）
         let styleShape = box.shape ?? 1
         // 排好的圖還在背景讀：先用灰條墊著（通常不到 0.1 秒）
-        let bars = greek || (!far && mathSize != nil && mathView.image == nil)
-        let greekPath: CGPath? = bars ? Self.greekBars(in: contentRect, inset: CGPoint(x: ix, y: iy), box: box, scale: s) : nil
+        let bars = greek || (!far && mathSize != nil && mathView.image == nil) || (peekWaiting && !far)
+        let greekPath: CGPath? = bars
+            ? Self.greekBars(in: CGRect(x: contentRect.minX, y: contentRect.minY, width: contentRect.width, height: max(contentRect.height - footerH, 1)),
+                             inset: CGPoint(x: ix, y: iy), box: box, text: shownText, scale: s) : nil
         frameRect = box.fill == nil ? contentRect : TextBoxStyle.frame(content: contentRect, shape: styleShape, scale: s)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -2092,7 +2147,34 @@ final class TextBoxView: UIView, UITextViewDelegate {
             d.center = middles[i]
             bringSubviewToFront(d)
         }
+        if box.peek != nil || box.notion != nil || footerView != nil || backdrop != nil || updateDot != nil {
+            layoutPeekParts(s, footer: footer, height: footerH, hidden: greek || far)
+            if !coversBelow { closedFrame = CGSize(width: frameRect.width / s, height: frameRect.height / s) }
+        }
         onRelayout?()
+    }
+
+    /// 排版網頁排不出來（例如第一次用、沒有網路）：直接顯示短的那份原始文字，框還是一樣小
+    private func layoutPeekLabel(_ text: String?, scale s: CGFloat, inset: CGPoint, footer h: CGFloat) {
+        guard let text else {
+            peekLabel?.isHidden = true
+            return
+        }
+        let l = peekLabel ?? {
+            let made = UILabel()
+            made.numberOfLines = 0
+            made.isUserInteractionEnabled = false
+            insertSubview(made, aboveSubview: mathView)
+            peekLabel = made
+            return made
+        }()
+        l.isHidden = false
+        l.text = text
+        l.font = Self.font(for: box, scale: s)
+        l.textColor = box.color
+        l.textAlignment = Self.alignment(box.align)
+        l.frame = CGRect(x: contentRect.minX + inset.x, y: contentRect.minY + inset.y,
+                         width: max(contentRect.width - inset.x * 2, 1), height: max(contentRect.height - inset.y * 2 - h, 1))
     }
 
     // MARK: 便利貼的手寫
@@ -2329,7 +2411,14 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// 這個文字方塊要不要用排好的圖片顯示：有數學式，或是 Markdown 方塊（v12.9）
     static func needsRender(_ box: TextBox) -> Bool {
         // v12.17.6：螢光筆也用排好的圖（網頁才畫得出「只塗下半截」，系統的字只能整行塗滿）
-        box.isMarkdown || containsMath(box.text) || UnderlineMark.effective(box)?.style == 3
+        // 只顯示前幾行的（TextPeek）也用：輸入框裡留著全文，畫面上顯示短的那份
+        box.isMarkdown || TextPeek.usable(box) || containsMath(box.text) || UnderlineMark.effective(box)?.style == 3
+    }
+
+    /// 換行的寬度（頁面座標）
+    static func layoutWidth(_ box: TextBox, pageWidth: CGFloat) -> CGFloat {
+        let maxWidth = TextBoxView.maxTextWidth(pageWidth: pageWidth)
+        return box.fixedWidth.map { max(16, min($0, max(maxWidth, TextBoxView.fixedWidthLimit))) } ?? maxWidth   // v12.17.40：拖出來的寬度不受 700 點限制
     }
 
     /// 有沒有數學式的記號
@@ -2345,15 +2434,15 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     }
 
     /// 文字方塊要怎麼排（畫面上和匯出用同一套，排出來的圖片才會一樣）
-    static func request(for box: TextBox, pageWidth: CGFloat) -> Request {
-        let maxWidth = TextBoxView.maxTextWidth(pageWidth: pageWidth)
-        let width = box.fixedWidth.map { max(16, min($0, max(maxWidth, TextBoxView.fixedWidthLimit))) } ?? maxWidth   // v12.17.40：拖出來的寬度不受 700 點限制
+    /// full：只顯示前幾行的方塊要不要排全文（展開時才要；匯出、縮圖、量大小都是短的那份）
+    static func request(for box: TextBox, pageWidth: CGFloat, full: Bool = false) -> Request {
+        let width = layoutWidth(box, pageWidth: pageWidth)
         let c = box.rgba
         let r = Int(((c.count > 0 ? c[0] : 1) * 255).rounded())
         let g = Int(((c.count > 1 ? c[1] : 1) * 255).rounded())
         let b = Int(((c.count > 2 ? c[2] : 1) * 255).rounded())
         let align = box.align == 1 ? "center" : (box.align == 2 ? "right" : "left")
-        return Request(text: box.text, width: width, fixed: box.fixedWidth != nil, fontSize: box.fontSize,
+        return Request(text: full ? box.text : TextPeek.shown(box, width: width), width: width, fixed: box.fixedWidth != nil, fontSize: box.fontSize,
                        color: "rgb(\(r),\(g),\(b))", bold: box.bold, align: align, markdown: box.isMarkdown,
                        underline: UnderlineMark.css(box))
     }
@@ -3096,6 +3185,7 @@ final class TextBar: UIView {
     private let voiceButton = UIButton(type: .system)        // 語音：講的話打進這個方塊（v12.16.0）
     private let foldButton = UIButton(type: .system)         // 便利貼收起來（v12.17.12：跟便利貼開關分開，只有便利貼時出現）
     private let splitButton = UIButton(type: .system)        // 切割（v12.17.12）：游標處、每一段、每個標題
+    private let peekButton = UIButton(type: .system)         // 只顯示標題和前幾行（TextPeek.swift）：字夠長才出現
 
     init(host: NotebookView) {
         self.host = host
@@ -3162,6 +3252,9 @@ final class TextBar: UIView {
         foldButton.setImage(UIImage(systemName: "arrow.down.right.and.arrow.up.left"), for: .normal)
         foldButton.tintColor = .systemYellow
         items.append(foldButton)                                   // 便利貼收起來（只有便利貼時）
+        peekButton.setImage(UIImage(systemName: "arrow.down.and.line.horizontal.and.arrow.up"), for: .normal)
+        peekButton.showsMenuAsPrimaryAction = true
+        items.append(peekButton)
         splitButton.setImage(UIImage(systemName: "square.split.1x2"), for: .normal)
         splitButton.tintColor = .white
         splitButton.showsMenuAsPrimaryAction = true                // 選單在 refresh 裡做（自動連線的開關要顯示目前狀態）
@@ -3196,6 +3289,7 @@ final class TextBar: UIView {
 
         for item in items { addSubview(item) }
         foldButton.isHidden = true
+        peekButton.isHidden = true
         setVoice(false)
     }
 
@@ -3253,6 +3347,18 @@ final class TextBar: UIView {
             foldButton.isHidden = box.sticky != true
             host?.setNeedsLayout()
             setNeedsLayout()
+        }
+        let canPeek = TextPeek.worthIt(box, pageWidth: host?.wrapPageWidth ?? 700)
+        if peekButton.isHidden != !canPeek {
+            peekButton.isHidden = !canPeek
+            host?.setNeedsLayout()
+            setNeedsLayout()
+        }
+        if canPeek {
+            peekButton.tintColor = box.peek != nil ? .systemYellow : .white
+            peekButton.menu = UIMenu(title: "平常顯示多少（展開只是看一下）", children: TextPeek.choices.map { c in
+                UIAction(title: c.name, state: box.peek == c.rows ? .on : .off) { [weak host = self.host] _ in host?.setTextPeek(c.rows) }
+            })
         }
         let link = NotebookView.splitAutoLink
         splitButton.menu = UIMenu(title: "切開這個方塊", children: [

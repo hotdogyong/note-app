@@ -71,6 +71,7 @@ enum SelfTest {
                 library.openNotebook = meta
                 return
             }
+            if NotionSelfTest.run(scene, library) { return }          // Notion 匯入分支的場景
             switch scene {
             case "board":
                 library.openNotebook = library.addBoard(in: nil, title: "測試白板", width: 100 * 842, height: 100 * 595)
@@ -774,6 +775,7 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if NotionSelfTest.opened(view) { return }                     // Notion 匯入分支的場景
         if scene == "widebox", view.model.isBoard, !view.model.embedded, !sceneDone {
             // v12.17.61（使用者：白板上 3520 點寬的 Markdown 方塊字不顯示）：用舊的倍數和新的倍數各排一次，看拍不拍得出來
             sceneDone = true

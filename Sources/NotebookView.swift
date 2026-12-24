@@ -225,6 +225,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 b.ink = nil
                 b.branchFolded = nil
                 b.tidyLevel = nil
+                b.peek = nil
+                b.notion = nil                                 // Notion 原文只跟著第一塊
             }
             b.text = part
             b.y = y
@@ -1566,6 +1568,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if touch.view?.tag == TextBoxView.handleTag { return false }            // 文字方塊的角
         // 圖上的字（v12.17.28）：長按、拖曳交給系統的選字，筆記本的長按、套索、停筆不要搶
         if touch.view is ImageTextOverlay, gestureRecognizer !== dismissTap, gestureRecognizer !== textTap { return false }
+        // 方塊的展開、收起：不用等「是不是點兩下」，點了馬上動
+        if gestureRecognizer === textTap, peekPart(at: touch.location(in: self)) != nil { return false }
         if touch.view?.tag == NotePageView.clipButtonTag { return false }       // 剪去白板的框的 →（v12.15.2）
         if touch.view?.tag == NotePageView.foldButtonTag { return false }       // 心智圖折疊的圓圈（v12.16.1）
         // Pencil 在文字方塊裡寫字（手寫轉文字）：不要當成畫線、停筆變形或套索
@@ -1970,13 +1974,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             showMessage("rectangle.dashed", "取消新區塊")
             return
         }
+        // 方塊最下面的小字列（展開／收起、Notion 原文、有更新），或是收起展開中的方塊（TextPeek.swift）
+        if peekTap(at: p) { return }
         // 「編輯裡面」中點到那個區塊外面＝結束（v12.17.63；跑出邊界的東西拉回區塊裡）
         if let e = editingFrameID, !frameContains(e, p) {
             finishFrameEditing()
         }
         // v12.17.63（使用者選：區塊設好之後裡面的東西通常不動）：點區塊裡任何地方（包括裡面的字、圖）＝選取整個區塊（再點一次取消）；
         // 要改裡面的東西按區塊工具列的「編輯裡面」。以前只有縮到 30% 以下才這樣
-        if isBoard, !readOnly, let id = frameAt(p), id != editingFrameID, !tapKeepsCurrentSelection(at: p) {
+        if isBoard, !readOnly, let id = frameAt(p), id != editingFrameID, !tapKeepsCurrentSelection(at: p), openPeek(at: p) == nil {
             hidePinBar()
             if selectedFrameID == id { deselectFrame() } else { selectFrame(id) }
             return
@@ -2191,7 +2197,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
         let p = g.location(in: self)
         // 區塊裡的方塊（v12.17.63）：沒有在「編輯裡面」時點兩下也是選取整個區塊（點兩下空白處照樣新增方塊）
-        if isBoard, let tv = textBox(at: p), tv !== activeText, let id = frameAt(p), id != editingFrameID {
+        if isBoard, let tv = textBox(at: p), tv !== activeText, !tv.peekOpen, let id = frameAt(p), id != editingFrameID {
             hidePinBar()
             selectFrame(id)
             return
@@ -2217,7 +2223,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private lazy var textBar = TextBar(host: self)
     private var moveStart = CGPoint.zero
 
-    private func textBox(at p: CGPoint) -> TextBoxView? {
+    func textBox(at p: CGPoint) -> TextBoxView? {
+        if let open = openPeek(at: p) { return open }           // 展開中的蓋在最上面
         for pv in pageViews.values {
             for tv in pv.textViews.values where !tv.isHidden {   // 心智圖收起來的不算（v12.16.0）
                 if tv.convert(tv.frameRect, to: self).insetBy(dx: -6, dy: -6).contains(p) { return tv }
@@ -2273,7 +2280,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         activate(tv, edit: false)
     }
 
-    private func activate(_ tv: TextBoxView, edit: Bool) {
+    func activate(_ tv: TextBoxView, edit: Bool) {
         deselectLink()
         if activeText !== tv {
             if activeText != nil { endTextSelection() }
@@ -4369,6 +4376,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         showMessage("doc.richtext", tv.box.isMarkdown ? "Markdown 排版：開（輸入完才會排好）" : "Markdown 排版：關")
     }
 
+    /// 只顯示標題和前幾行（TextPeek.swift）：rows＝標題以外幾行，nil＝全部顯示
+    func setTextPeek(_ rows: Int?) {
+        guard let tv = activeText, TextPeek.allowed(tv.box) else { return }
+        updateActive { box in
+            // 自動寬度的先固定成現在這麼寬（收起來、展開都一樣寬，框不會忽大忽小）
+            if rows != nil, box.fixedWidth == nil { box.fixedWidth = max(box.width + 4, 60) }
+            box.peek = rows
+        }
+        showMessage("arrow.down.and.line.horizontal.and.arrow.up",
+                    rows == nil ? "整個方塊都顯示" : (rows == 0 ? "只顯示標題，點右下角的箭頭展開" : "只顯示標題和 \(rows ?? 0) 行，點右下角的箭頭展開"))
+    }
+
     /// 新增 Markdown 頁（v12.9）：在目前這一頁下面加一頁，裡面是一個整頁寬的 Markdown 方塊
     func insertMarkdownPage() {
         guard !readOnly, !isBoard else { return }
@@ -6062,7 +6081,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     // MARK: 圖片
 
-    private weak var imageEditor: ImageEditorView?
+    private(set) weak var imageEditor: ImageEditorView?
     private var imageSnapshot: (pageID: UUID, images: [ImageBox])?    // 選取前的樣子（結束時合成一步復原）
 
     /// 點到哪一張圖片（上層的先）
@@ -8446,7 +8465,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 現在畫面上看得到白板的哪一塊（頁面座標）
-    private func boardVisibleRect() -> CGRect? {
+    func boardVisibleRect() -> CGRect? {
         guard isBoard, let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return nil }
         let s = pv.bounds.width / max(page.spec.width, 1)
         guard s > 0 else { return nil }
@@ -8591,7 +8610,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     // MARK: 白板的圖釘、區塊（v12.7）
 
-    private var boardPV: NotePageView? {
+    var boardPV: NotePageView? {
         guard isBoard, let page = model.notebook.rows.first?.pages.first else { return nil }
         return pageViews[page.id]
     }

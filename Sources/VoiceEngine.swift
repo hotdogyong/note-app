@@ -145,6 +145,7 @@ final class VoiceEngine: @unchecked Sendable {
     private var model: Model?
     private var session: Session?
     private var loaded = ""
+    private var source: (path: String, cpu: Bool)?
 
     private struct State { var paused = false; var cancelled = false; var backend = ""; var last = Date() }
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -169,6 +170,7 @@ final class VoiceEngine: @unchecked Sendable {
         let key = path + (cpu ? "#cpu" : "")
         if loaded == key, session != nil { return backend }
         close()
+        source = (path, cpu)
         let m = try Model(path: path, options: ModelOptions(backend: cpu ? .cpuAccel : .auto))
         let s = try m.session()
         s.setCancellationToken(token)
@@ -224,7 +226,21 @@ final class VoiceEngine: @unchecked Sendable {
 
     func hear(_ clip: VoiceClip, pick: VoicePick? = nil, recent: [String] = []) async throws -> VoiceHeard {
         try await withCheckedThrowingContinuation { c in
-            queue.async { c.resume(with: Result { try self.work(clip, pick, recent) }) }
+            queue.async {
+                c.resume(with: Result {
+                    do {
+                        return try self.work(clip, pick, recent)
+                    } catch VoiceEngineError.stopped {
+                        throw VoiceEngineError.stopped
+                    } catch {
+                        // 顯示卡出過一次錯（例如剛好退到背景）之後就一直是壞的：整個重新載入，這一句再聽一次
+                        guard let from = self.source else { throw error }
+                        self.close()
+                        _ = try self.open(from.path, cpu: from.cpu)
+                        return try self.work(clip, pick, recent)
+                    }
+                })
+            }
         }
     }
 

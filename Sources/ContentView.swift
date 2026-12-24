@@ -157,6 +157,8 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
             Store.finishPendingSaves()                 // v12.17.69：App 被關掉之前，把還在排隊的寫完
+            VoiceEngine.shared.cancel()
+            VoiceEngine.shared.release()               // 語音模型占著顯示卡的東西要先還（v12.17.70）
         }
         .onReceive(NotificationCenter.default.publisher(for: Store.writeFailed)) { note in
             // v12.17.69：筆記本開著時它自己會跳訊息；回到首頁之後才發現存不進去，以前完全沒有提示

@@ -1,0 +1,46 @@
+{ 74.98 184.95 151.80 }
+%CPU RSS  %CPU    RSS COMM
+44.4 42528 iconservicesagent
+20.6 16464  20.6  16464 launchd_sim
+10.3 22400 AuthenticationServicesAgent
+10.1 26320 SafariSearchUploadWorker
+8.3 20384 launchd
+7.5 32768 apsd
+6.8 21104 logd
+6.3 13312   6.3  13312 (diskutil)
+5.8 222336 GeneralMapsWidget
+5.1 4736 diskarbitrationd
+4.0 44400 diskimagesiod
+3.8 17040 SiriUploadWorker
+3.4 16032 BiomeAgent
+3.4 7776 XPCKeychainSandboxCheck
+3.3 11184 opendirectoryd
+3.1 132672 com.apple.MapKit.SnapshotService
+3.0 12448 UnilogConfigXPCService
+2.9 78192 secinitd
+2.8 6016 authd
+2.6 17648 runningboardd
+2.2 13152 trustd
+2.2 5216 cfprefsd
+1.6 1632 bash
+1.6 19408 spotlightknowledged
+1.5 41792 logd
+1.4 12912 trustd
+1.3 3472 notifyd
+1.2 473120 NoteApp
+1.2 248672 kbd
+1.1 6960 fseventsd
+1.0 6128 AppleIntelligenceReportingProcessingService
+1.0 32128 ODDIExperimentationExtension
+1.0 18608 gamepolicyd
+0.9 17920 dasd
+0.9 1536   0.9   1536 (grep)
+0.8 10848 storagekitd
+0.7 14912 lsd
+0.7 1536   0.7   1536 (sed)
+0.7 5424 cfprefsd
+0.7 41152 trustd
+0.6 6304 backgroundtaskmanagementd
+0.6 1552   0.6   1552 (sed)
+0.6 21280 SearchUploadWorker
+0.6 7344 analyticsd

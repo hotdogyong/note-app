@@ -1,0 +1,19 @@
+✅ 方塊都排好了
+✅ 畫面上和匯出算的大小一樣（最多差 0.0 點）
+✅ 收起來時沒有壓到下面的方塊（高 154）
+✅ 收起來的方塊沒有多建輸入框
+✅ 短的：沒有箭頭、有原文圖示
+✅ 點得到 Notion 原文的圖示
+✅ 原文有更新：有字也有小點
+✅ 點箭頭 → 展開（高 154 → 352）
+✅ 連線、排版還是照收起來的大小
+✅ 展開後蓋在下面那個方塊上面
+✅ 展開沒有動到資料、沒有多一步復原
+✅ 點外面 → 收起來、上下順序放回原本的
+✅ 收起那一下沒有多做別的事
+✅ 自己打的長方塊也能展開
+2026-12-24 10:03:11.378 NoteApp[18556:53185] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-24 10:03:11.378 NoteApp[18556:53185] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+✅ 打字時看得到全文（高 331）
+✅ 打完又收起來、字沒有少
+[畫面好了]

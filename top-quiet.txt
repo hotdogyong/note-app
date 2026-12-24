@@ -1,0 +1,57 @@
+Processes: 703 total, 13 running, 149 stuck, 541 sleeping, 2351 threads 
+2026/12/24 10:00:44
+Load Avg: 253.97, 263.26, 167.35 
+CPU usage: 54.53% user, 45.18% sys, 0.28% idle 
+SharedLibs: 65M resident, 17M data, 17M linkedit.
+MemRegions: 77663 total, 211M resident, 52M private, 376M shared.
+PhysMem: 7021M used (5000M wired, 1046M compressor), 136M unused.
+VM: 316T vsize, 57G framework vsize, 5590(0) swapins, 74448(0) swapouts.
+Networks: packets: 381454/515M in, 42061/8319K out.
+Disks: 639759/18G read, 224101/7405M written.
+
+PID    COMMAND          %CPU MEM  
+12242  SimRenderServer  0.0  5164M
+12246  SimMetalHost     0.0  185M 
+12248  SimMetalHost     0.0  166M 
+12254  SpringBoard      0.0  101M 
+1061   Runner.Worker    0.0  85M  
+1056   Runner.Listener  0.0  75M  
+4262   ValidUpdater     0.0  71M  
+14021  UnityPoster      0.0  65M  
+12259  backboardd       0.0  65M  
+166    WindowServer     0.0  57M  
+4530   Siri AI          0.0  49M  
+14211  Unity2025Poster  0.0  48M  
+1408   diskimagesiod    0.0  48M  
+228    syspolicyd       0.0  31M  
+12655  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+14015  RhizomePoster    0.0  28M  
+14013  WeatherPoster    0.0  27M  
+360    Finder           0.0  26M  
+357    ControlCenter    0.0  26M  
+14156  PridePosterExten 0.0  25M  
+14242  PridePosterExten 0.0  25M  
+14143  MercuryPosterExt 0.0  25M  
+14142  MercuryPosterExt 0.0  25M  
+14139  MercuryPosterExt 0.0  25M  
+14124  CollectionsPoste 0.0  24M  
+14227  RhizomePoster    0.0  24M  
+12367  PosterBoard      0.0  24M  
+4565   sirittsd         0.0  24M  
+12390  WidgetRenderer_D 0.0  24M  
+12396  Spotlight        0.0  24M  
+14087  Unity2025Poster  0.0  24M  
+261    softwareupdated  0.0  23M  
+14157  Unity2025Poster  0.0  23M  
+14083  AegirPoster      0.0  23M  
+14080  EmojiPosterExten 0.0  22M  
+1403   diskimagesiod    0.0  22M  
+12394  MercuryPosterExt 0.0  22M  
+14095  AegirPoster      0.0  22M  
+14292  CollectionsPoste 0.0  22M  
+1430   diskimagesiod    0.0  22M  
+1418   diskimagesiod    0.0  22M  
+12432  CalendarWidgetEx 0.0  22M  
+1      launchd          0.0  21M  
+14014  GradientPosterEx 0.0  21M  

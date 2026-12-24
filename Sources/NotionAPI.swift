@@ -164,8 +164,17 @@ actor NotionClient {
         clock = sleep
     }
 
+    /// 不留快取、不留 cookie：系統共用的那個會把整個請求（連金鑰）寫進快取檔
+    private static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.urlCache = nil
+        c.httpCookieStorage = nil
+        c.httpShouldSetCookies = false
+        return URLSession(configuration: c)
+    }()
+
     static let network: Transport = { request in
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw NotionError.other("Notion 的回應看不懂") }
         return (data, http)
     }

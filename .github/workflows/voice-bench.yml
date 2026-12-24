@@ -13,23 +13,6 @@ jobs:
       - run: python3 bench/prep.py audio
       - uses: actions/upload-artifact@v4
         with: { name: audio, path: audio, retention-days: 3 }
-  apple:
-    needs: prep
-    runs-on: xcode-27
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: audio, path: audio }
-      - run: |
-          mkdir -p out
-          swiftc -swift-version 5 -parse-as-library -O bench/apple.swift -o apple 2>&1 | grep -A3 "error" || true
-          ls -la apple
-      - run: |
-          perl -e 'alarm 600; exec @ARGV' ./apple audio out
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: hyp-apple, path: out, retention-days: 3 }
   open:
     needs: prep
     runs-on: ubuntu-latest
@@ -38,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [breeze25, turbo, qwen06, qwen17]
+        model: [breeze25, turbo, v3, qwen06, qwen17]
         k: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
@@ -50,14 +33,14 @@ jobs:
           mkdir -p out
           case ${{ matrix.model }} in
             qwen*) pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch qwen-asr 2>&1 | tail -2 ;;
-            *) pip install -q faster-whisper 2>&1 | tail -2 ;;
+            *) pip install -q faster-whisper soundfile 2>&1 | tail -2 ;;
           esac
           python bench/open.py audio out ${{ matrix.model }} ${{ matrix.k }} 3
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "hyp-${{ matrix.model }}-${{ matrix.k }}", path: out, retention-days: 3 }
   score:
-    needs: [apple, open]
+    needs: [open]
     if: always()
     runs-on: ubuntu-latest
     steps:

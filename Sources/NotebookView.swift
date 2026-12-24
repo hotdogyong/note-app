@@ -11322,8 +11322,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 self.stopVoice()
                 while self.voiceMode != nil, CACurrentMediaTime() - t0 < 220 { try? await Task.sleep(nanoseconds: 200_000_000) }
                 let used = CACurrentMediaTime() - t0
-                if self.voiceMode != nil { self.stopVoice() }          // 太久：不等了
-                while self.voiceMode != nil, CACurrentMediaTime() - t0 < 250 { try? await Task.sleep(nanoseconds: 200_000_000) }
+                if self.voiceMode != nil {                             // 太久：再按一次「完成」，膠囊要馬上收掉
+                    self.stopVoice()
+                    out.append(self.voiceMode == nil && self.voiceBar.superview == nil ? "（太久，按了不等：膠囊馬上收掉，對）" : "（按了不等，膠囊還在，錯）")
+                }
                 return used
             }
             let a = await run(.notes(pageID: pv.page.id, x: at.x / s, y: at.y / s), sounds.prefix(4))

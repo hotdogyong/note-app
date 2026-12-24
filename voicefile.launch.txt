@@ -1,0 +1,35 @@
+silero_vad: using cpu backend (strict)
+silero_vad: weights memory-mapped: 1.2 MiB in CPU_Mapped
+silero_vad@109: sched buffer CPU -> 1.5 MB
+qwen3_asr: using cpu backend (with accel)
+qwen3_asr: weights memory-mapped: 652.7 MiB in CPU_Mapped
+qwen3_asr: gate+up aliased for 28/28 blocks (137.8 MiB not duplicated)
+qwen3_asr@594: sched buffer CPU -> 19.3 MB
+[畫面好了]
+qwen3_asr@594: sched buffer CPU -> 96.5 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+qwen3_asr@594: sched buffer CPU -> 57.9 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+silero_vad: using cpu backend (strict)
+silero_vad: weights memory-mapped: 1.2 MiB in CPU_Mapped
+silero_vad@109: sched buffer CPU -> 1.5 MB
+2026-12-24 10:07:03.446 NoteApp[15734:46933] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-24 10:07:03.446 NoteApp[15734:46933] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+紀錄 ["note": "載入 CPU，19.4 秒，記憶體 316 MB"]
+紀錄 ["first": "因为位能只跟r有关，所以角度的部分就是球谐函数。", "ms": 41970, "text": "因為位能只跟r有關，所以角度的部分就是球諧函數。", "seconds": 4.9]
+紀錄 ["first": "厄米矩陣可以被魔正矩陣對角化。", "words": ["么正矩陣", "球諧函數", "spherical harmonics"], "ms": 38688, "second": "厄米矩陣可以被麼正矩陣對角化。", "text": "厄米矩陣可以被么正矩陣對角化。", "seconds": 3.4]
+紀錄 ["seconds": 2.7, "ms": 10408, "text": "嗯，這邊應該要先歸一化。", "first": "嗯，這邊應該要先歸一化。"]
+紀錄 ["first": "偏微分方程不对，是常微分方程。", "text": "偏微分方程不對，是常微分方程。", "ms": 16328, "seconds": 3.0]
+紀錄 ["first": "形平方十tap加cos平方十tap等於一。", "ms": 31230, "seconds": 3.4, "text": "形平方十tap加cos平方十tap等於一。"]
+紀錄 ["note": "載入 CPU，20.2 秒，記憶體 326 MB"]
+錄音 7 段
+一句一個方塊：4 個，140.1 秒
+・因為位能只跟r有關，所以角度的部分就是球諧函數
+・厄米矩陣可以被么正矩陣對角化
+・這邊應該要先歸一化
+・偏微分方程不對，是常微分方程
+打進同一個方塊（21.5 秒）：形平方$10 tap + \cos^{2} 10 tap = 1$
+[場景結果]
+com.yuan.noteapp: 15734

@@ -618,7 +618,7 @@ enum Store {
         q.setSpecific(key: onSaveQueue, value: true)
         return q
     }()
-    nonisolated(unsafe) private static let onSaveQueue = DispatchSpecificKey<Bool>()
+    private static let onSaveQueue = DispatchSpecificKey<Bool>()
     private static let saveLock = NSLock()
     nonisolated(unsafe) private static var pendingSaves: [UUID: (generation: Int, drawing: PKDrawing, url: URL)] = [:]
     nonisolated(unsafe) private static var saveGeneration = 0
@@ -753,9 +753,10 @@ enum Store {
 
     /// 編碼、寫檔都丟到背景；同一個檔只寫最新的一份；寫不進去會跳警告、過一下再試（v12.17.69）
     static func encodeLater<T: Encodable & Sendable>(_ value: T, to url: URL) {
+        let make: @Sendable () throws -> Data = { try json(value) }
         saveLock.lock()
         saveGeneration += 1
-        pendingFiles[url.path] = (saveGeneration, url, { try json(value) })
+        pendingFiles[url.path] = (saveGeneration, url, make)
         saveLock.unlock()
         let path = url.path
         saveQueue.async { writePendingFile(path) }

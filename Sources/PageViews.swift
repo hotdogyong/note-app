@@ -1613,14 +1613,19 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// 最上層只放手寫（不含螢光筆）。appended：剛用筆寫完一筆（其他筆都沒變），只補那一筆，不用整層重畫
     private func syncOverlay(strokes given: [PKStroke]? = nil, appended: Bool = false) {
         guard page.pdf != nil else { return }
-        if appended, !layered { return }                   // 沒分層、寫的又不是螢光筆：不用分
         let strokes = given ?? canvas.drawing.strokes
-        if appended, layered, let overlay = inkOverlay, strokes.count == syncedCount + 1, let last = strokes.last {
-            syncedCount = strokes.count
-            guard !isHighlighter(last) else { return }     // 多的是螢光筆：上面那層不變
-            overlay.drawing = overlay.drawing.appending(PKDrawing(strokes: [last]))
-            return
+        if appended, strokes.count == syncedCount + 1, let last = strokes.last {
+            let marker = isHighlighter(last)
+            if layered || !marker {
+                syncedCount = strokes.count
+                // 沒分層又不是螢光筆：不用分；多的是螢光筆：上面那層不變
+                if layered, !marker, let overlay = inkOverlay {
+                    overlay.drawing = overlay.drawing.appending(PKDrawing(strokes: [last]))
+                }
+                return
+            }
         }
+        // 其他的（貼上好幾筆、帶進螢光筆…）整頁看一次要不要分層
         let ink = strokes.filter { !isHighlighter($0) }
         syncedCount = strokes.count
         guard markerTool || ink.count < strokes.count else {

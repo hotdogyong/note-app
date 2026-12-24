@@ -197,8 +197,10 @@ extension BoxLinkPath {
         guard let line = laid.path.copy(using: &shrink) else { return }
         let holes = CGMutablePath()
         for r in near {
-            // 線的兩端剛好在框上：往裡面縮一點，頭尾才不會被拿掉
-            let q = CGRect(x: r.minX / s, y: r.minY / s, width: r.width / s, height: r.height / s).insetBy(dx: 1.5, dy: 1.5)
+            // 線接的那兩個方塊：線頭剛好在框上，往裡面縮一點才不會被拿掉。其他的連框線一起讓開，線頭不會伸進框裡
+            let grip = r.insetBy(dx: -s, dy: -s)
+            let inset: CGFloat = grip.contains(a) || grip.contains(b) ? 1.5 : -1
+            let q = CGRect(x: r.minX / s, y: r.minY / s, width: r.width / s, height: r.height / s).insetBy(dx: inset, dy: inset)
             if q.width > 0, q.height > 0 { holes.addRect(q) }
         }
         let shown = holes.isEmpty ? line : line.lineSubtracting(holes, using: .winding)

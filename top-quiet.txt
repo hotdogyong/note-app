@@ -1,0 +1,57 @@
+Processes: 688 total, 47 running, 39 stuck, 602 sleeping, 2301 threads 
+2026/12/24 10:25:51
+Load Avg: 158.32, 208.27, 136.38 
+CPU usage: 58.22% user, 41.77% sys, 0.0% idle 
+SharedLibs: 422M resident, 87M data, 102M linkedit.
+MemRegions: 63509 total, 844M resident, 244M private, 601M shared.
+PhysMem: 5272M used (1837M wired, 321M compressor), 1885M unused.
+VM: 310T vsize, 57G framework vsize, 28668(0) swapins, 72336(0) swapouts.
+Networks: packets: 397775/545M in, 34497/6856K out.
+Disks: 726273/23G read, 215368/8003M written.
+
+PID    COMMAND          %CPU MEM 
+11079  SimRenderServer  0.0  310M
+11154  SimMetalHost     0.0  180M
+1054   Runner.Worker    0.0  92M 
+11163  SpringBoard      0.0  85M 
+1046   Runner.Listener  0.0  80M 
+11156  SimMetalHost     0.0  59M 
+170    WindowServer     0.0  58M 
+4265   Siri AI          0.0  49M 
+1416   diskimagesiod    0.0  48M 
+211    syspolicyd       0.0  32M 
+11620  NewsToday2       0.0  30M 
+123    mds              0.0  28M 
+4808   sirittsd         0.0  27M 
+352    Finder           0.0  27M 
+349    ControlCenter    0.0  26M 
+11258  Spotlight        0.0  24M 
+11253  WidgetRenderer_D 0.0  24M 
+261    softwareupdated  0.0  23M 
+11346  PosterBoard      0.0  22M 
+11616  MercuryPosterExt 0.0  22M 
+1410   diskimagesiod    0.0  22M 
+11373  GeneralMapsWidge 0.0  22M 
+1438   diskimagesiod    0.0  22M 
+11353  CalendarWidgetEx 0.0  22M 
+1425   diskimagesiod    0.0  22M 
+1      launchd          0.0  21M 
+11168  backboardd       0.0  21M 
+346    Dock             0.0  20M 
+11363  RemindersWidgetE 0.0  19M 
+11214  chronod          0.0  19M 
+12029  HealthBalanceWid 0.0  19M 
+4268   corespotlightd   0.0  18M 
+387    com.apple.dock.e 0.0  18M 
+12046  SleepWidgetExten 0.0  17M 
+1041   provjobd32338467 0.0  17M 
+4803   homed            0.0  17M 
+165    loginwindow      0.0  17M 
+94     logd             0.0  17M 
+12017  ScreenTimeWidget 0.0  17M 
+12054  AdaptiveMusicWid 0.0  17M 
+12050  SafariWidgetExte 0.0  16M 
+11736  UserNotification 0.0  16M 
+12037  HealthMedication 0.0  16M 
+12045  ShortcutsWidgetE 0.0  16M 
+12023  HealthCycleTrack 0.0  16M 

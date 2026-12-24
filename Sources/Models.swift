@@ -400,6 +400,8 @@ struct TextBox: Codable, Hashable, Identifiable {
     var underlineStyle: Int? = nil   // 畫記的樣子（v12.17.6）：nil／0 底線、1 粗底線、2 雙底線、3 螢光筆
     var underlineRGB: [Double]? = nil // 畫記的顏色；nil＝跟字一樣
     var lookBeforeSticky: SavedLook? = nil   // 變成便利貼之前的樣子（v12.17.12）：變回一般方塊時還原
+    var viewHeight: CGFloat? = nil   // 固定高度、在裡面滑（v12.17.74；BoxReel.swift）：看得到多高，含留白；nil＝全部顯示
+    var viewOver: CGFloat? = nil     // 內容超過這個高度才固定（貼上很長的內容自動設的）；nil＝比 viewHeight 高就固定
 
     var isLocked: Bool { locked ?? false }
     var isFolded: Bool { (sticky ?? false) && (folded ?? false) }

@@ -143,6 +143,31 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 選取中的方塊：要不要出現「在裡面滑／全部顯示」那一顆、現在是不是在滑（v12.17.74）
+    var tallState: (show: Bool, on: Bool) {
+        guard let tv = activeText, tv.box.sticky != true, !tv.box.isMarkdownPage else { return (false, false) }
+        return (tv.isReeled || tv.fullHeight > 300 * tv.sizeFactor, tv.isReeled)
+    }
+
+    /// 很長的方塊：固定高度在裡面滑 ↔ 全部顯示
+    func toggleTall() {
+        guard let tv = activeText else { return }
+        if tv.isReeled {
+            updateActive { box in
+                box.viewHeight = nil
+                box.viewOver = nil
+            }
+            showMessage("arrow.up.and.down", "全部顯示")
+        } else {
+            let h = min(TallPaste.height * tv.sizeFactor, tv.fullHeight * 0.6)
+            updateActive { box in
+                box.viewHeight = h
+                box.viewOver = nil
+            }
+            showMessage("arrow.up.and.down.text.horizontal", "固定高度：手指在裡面上下滑，拉下面的角調高度")
+        }
+    }
+
     /// 便利貼「收起來」（只有便利貼時出現，在便利貼鈕旁邊）
     func foldSticky() {
         guard let tv = activeText, tv.box.sticky == true else { return }
@@ -1902,6 +1927,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             copy.box.fontSize = item.box.fontSize * k
             copy.box.width = item.box.width * k
             if let fixed = item.box.fixedWidth { copy.box.fixedWidth = fixed * k }
+            copy.box.scaleView(k)
             copy.rect = item.rect.applying(t)
             return copy
         }
@@ -2320,6 +2346,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
         }
         tv.onResizeEnd = { [weak self] in self?.clearImageSnap() }
+        tv.onResizeHeight = { [weak self] h in
+            self?.updateActive { box in
+                box.viewHeight = h
+                box.viewOver = nil
+            }
+        }
         tv.onLink = { [weak self, weak tv] side, state, point in
             guard let self = self, let tv = tv else { return }
             self.handleLink(tv, side: side, state: state, at: point)
@@ -2370,6 +2402,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         tv.onEditingChanged = nil
         tv.onResize = nil
         tv.onResizeEnd = nil
+        tv.onResizeHeight = nil
         tv.onLink = nil
         pageViews[tv.pageID]?.hideLinkPreview()
         pageViews[tv.pageID]?.foldHandles = []
@@ -3494,6 +3527,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             texts[i].rgba = TextBoxStyle.readable(text: plain, fill: fill, mode: mode)
             texts[i].width *= ratio
             if let fixed = texts[i].fixedWidth { texts[i].fixedWidth = fixed * ratio }
+            texts[i].scaleView(ratio)
         }
         var sizes: [UUID: CGSize] = [:]
         for t in texts where chosen.contains(t.id) { sizes[t.id] = PageRenderer.textFrameRect(t, page: page).size }
@@ -4883,6 +4917,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             box.width = box.fixedWidth ?? box.width
             if box.underline == false { box.underline = nil }   // Markdown 的標題照它的預設畫記
         }
+        TallPaste.mark(&box, pasted: string, k: pageScaleFactor(page.spec))   // 很長的：排好後固定高度、在裡面滑（v12.17.74）
         return box
     }
 
@@ -4954,6 +4989,128 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     func selfTestPasteMixed(_ string: String, at p: CGPoint) -> Bool { pasteMixed(string, at: p) }
+
+    /// 自動測試（tallbox、tallbar，v12.17.74）：太高的排版拍不拍得出來、貼上很長的內容在框裡滑
+    func selfTestTall(bar: Bool) async -> [String] {
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        var out: [String] = []
+        // 自己編的長內容（排好約 2300 點高）
+        var parts = ["# 測試用的長回覆", "先講結論：這一段是自動測試產生的。"]
+        for i in 1 ... 16 {
+            parts.append("**▍第 \(i) 小節**")
+            parts.append("一般的說明文字，中間有 $a_{\(i)}^2+b^2=c^2$ 這種行內的式子。")
+            parts.append("$$\\int_0^{\(i)}x^{\(i)}\\,dx=\\frac{\(i)^{\(i + 1)}}{\(i + 1)}\\tag{\(i)}$$")
+        }
+        let long = parts.joined(separator: "\n\n")
+
+        /// 分成 12 段，每一段都要有字
+        func bands(_ cg: CGImage) -> [Int] {
+            (0 ..< 12).map { i in
+                let h = cg.height / 12
+                guard let c = cg.cropping(to: CGRect(x: 0, y: i * h, width: cg.width, height: h)) else { return 0 }
+                return MathRenderer.isBlank(c) ? 0 : 1
+            }
+        }
+        @MainActor func shoot(_ text: String, whole: Bool) async -> String {
+            MathRenderer.testWhole = whole
+            let r = MathRenderer.Request(text: text, width: 640, fixed: true, fontSize: 16, color: "#FFFFFF",
+                                         bold: false, align: "left", markdown: true, underline: "")
+            let image: UIImage? = await withCheckedContinuation { c in MathRenderer.shared.render(r) { c.resume(returning: $0) } }
+            MathRenderer.testWhole = false
+            guard let cg = image?.cgImage else { return "拍不出來" }
+            return "\(cg.width)×\(cg.height)，有字的段 \(bands(cg).reduce(0, +))／12"
+        }
+        if !bar {
+            out.append("舊做法（整張一次拍）：" + (await shoot(long + " ", whole: true)))
+            let new = await shoot(long + "  ", whole: false)
+            out.append("新做法（分段接起來）：\(new)：\(ok(new.hasSuffix("12／12")))")
+        }
+
+        guard let pv = boardPV else { return out + ["白板沒有打開：不對"] }
+        pasteNewText(long, at: CGPoint(x: 50, y: 500))
+        guard let id = activeText?.box.id else { return out + ["沒有貼上：不對"] }
+        for _ in 0 ..< 60 {
+            if pv.textViews[id]?.renderedFrame != nil { break }
+            try? await Task.sleep(for: .seconds(0.5))
+        }
+        guard let tv = pv.textViews[id] else { return out + ["方塊不見了：不對"] }
+        let page = pv.page
+        out.append("貼上長內容：全部 \(Int(tv.fullHeight)) 點、看得到 \(Int(tv.linkRect.height))：\(ok(tv.isReeled && tv.fullHeight > 1500 && tv.contentRect.height / max(pv.bounds.width / page.spec.width, 0.0001) < 561))")
+        let inside = CGPoint(x: tv.contentRect.midX, y: tv.contentRect.midY)
+        out.append("選取中拖是移動方塊：\(ok(!(tv.hitTest(inside, with: nil) is BoxReel)))")
+        out.append("工具列有那一顆、是開的：\(ok(tallState.show && tallState.on))")
+        // 拉下面的角
+        tv.onResizeHeight?(700)
+        let taller = tv.box.window(tv.fullHeight) ?? 0
+        tv.onResizeHeight?(420)
+        out.append("調高度 700、420：\(ok(taller == 700 && tv.box.window(tv.fullHeight) == 420))")
+        endTextSelection()
+
+        out.append("沒選取：手指碰到的是裡面的捲動：\(ok(tv.hitTest(inside, with: nil) is BoxReel && tv.isUserInteractionEnabled))")
+        if let r = tv.reel {
+            let up = CGPoint(x: 0, y: -30), down = CGPoint(x: 0, y: 30), side = CGPoint(x: 30, y: 5)
+            tv.testReel(to: 0)
+            let top = r.hasRoom(up) && !r.hasRoom(down)
+            tv.testReel(to: 1)
+            let bottom = !r.hasRoom(up) && r.hasRoom(down)
+            tv.testReel(to: 0.4)
+            let middle = r.hasRoom(up) && r.hasRoom(down) && !r.hasRoom(side)
+            out.append("最上面、最下面讓給白板，左右滑也是：\(ok(top && bottom && middle))")
+            let before = r.contentOffset.y / max(r.contentSize.height, 1)
+            tv.apply(scale: pv.bounds.width / page.spec.width)
+            out.append("重排之後還在原本的地方：\(ok(abs(r.contentOffset.y / max(r.contentSize.height, 1) - before) < 0.002))")
+        } else {
+            out.append("沒有捲動視圖：不對")
+        }
+
+        // 開關、上一步
+        try? await Task.sleep(for: .seconds(0.3))            // 同一輪裡的改動會併成一步
+        activate(tv, edit: false)
+        toggleTall()
+        let all = tv.contentRect.height
+        endTextSelection()
+        try? await Task.sleep(for: .seconds(0.3))
+        history.undo()
+        try? await Task.sleep(for: .seconds(0.5))
+        let back = pv.textViews[id]
+        out.append("全部顯示、按上一步變回來：\(ok(all > 1500 && back?.isReeled == true && back?.box.viewHeight == 420))")
+
+        // 匯出：方塊下面不可以有跑出來的字
+        if let t = model.texts(of: page.id).first(where: { $0.id == id }) {
+            let now = model.page(page.id) ?? page
+            @MainActor func white(_ crop: CGRect) -> Int {
+                guard let cg = PageRenderer.renderCrop(now, crop: crop).cgImage else { return -1 }
+                var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+                CGContext(data: &px, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                    .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+                return stride(from: 0, to: px.count, by: 4).filter { px[$0] > 200 && px[$0 + 1] > 200 }.count
+            }
+            let inBox = white(CGRect(x: t.x, y: t.y, width: 600, height: 400))
+            let below = white(CGRect(x: t.x, y: t.y + 440, width: 600, height: 500))
+            out.append("匯出：框裡有字 \(inBox)、框下面 \(below)：\(ok(inBox > 500 && below == 0))")
+        }
+
+        // 留給截圖
+        if bar {
+            if let v = pv.textViews[id] { activate(v, edit: false) }
+        } else {
+            pv.textViews[id]?.testReel(to: 0.4)
+            // 旁邊放一個全部顯示的（看接起來的地方齊不齊：約 700 點的地方）
+            var texts = model.texts(of: page.id)
+            if var copy = texts.first(where: { $0.id == id }) {
+                copy.id = UUID()
+                copy.x += 700
+                copy.y -= 60
+                copy.viewHeight = nil
+                copy.viewOver = nil
+                texts.append(copy)
+                setTextsRecorded(texts, pageID: page.id)
+            }
+        }
+        try? await Task.sleep(for: .seconds(2))
+        return out
+    }
 
     /// 一圈按鈕裡的照片、相機、檔案：請外面的 SwiftUI 畫面打開選取畫面（InsertPickers）
     /// 白板右上角的 ＋（v12.8）：插入的東西放在畫面中間
@@ -10804,6 +10961,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             texts[i].width *= k
             texts[i].fontSize *= k
             if let fixed = texts[i].fixedWidth { texts[i].fixedWidth = fixed * k }
+            texts[i].scaleView(k)
         }
         if !texts.isEmpty { model.setTexts(texts, pageID: pageID) }
     }
@@ -13772,7 +13930,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
         }
         // 排好的數學式、Markdown（畫成圖）：照每一行大約佔的高度比例
-        let rect = tv.convert(tv.bounds, to: self)
+        let rect = tv.convert(tv.renderedFrame ?? tv.bounds, to: self)      // 固定高度、滑過的（v12.17.74）：照整張圖的位置算
         let frac = min(max((y - rect.minY) / max(rect.height, 1), 0), 1)
         let lines = TextSplit.lines(text)
         let weights = lines.map { CGFloat(max(1, $0.count / 30 + 1)) }
@@ -14909,7 +15067,7 @@ final class PalmScrollView: UIScrollView {
     weak var host: NotebookView?
 
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-        if g === panGestureRecognizer, ImageTextOverlay.wantsDrag(g) { return false }   // 在圖上的字按住再拖＝選字
+        if g === panGestureRecognizer, ImageTextOverlay.wantsDrag(g) || BoxReel.wants(g) { return false }   // 在圖上的字按住再拖＝選字；在方塊裡滑（v12.17.74）
         return super.gestureRecognizerShouldBegin(g)       // v12.16.4：捲動不再因為 Pencil 擋住
     }
 }

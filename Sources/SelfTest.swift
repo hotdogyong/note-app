@@ -82,6 +82,8 @@ enum SelfTest {
                 library.openNotebook = library.addBoard(in: nil, title: "區塊測試白板", width: 100 * 842, height: 100 * 595)
             case "linkdrop":
                 library.openNotebook = library.addBoard(in: nil, title: "拉線測試白板", width: 100 * 842, height: 100 * 595)
+            case "tallbox", "tallbar":
+                library.openNotebook = library.addBoard(in: nil, title: "長方塊測試白板", width: 100 * 842, height: 100 * 595)
             case "widebox":
                 library.openNotebook = library.addBoard(in: nil, title: "寬方塊測試白板", width: 100 * 842, height: 100 * 595)
             case "frame":
@@ -784,6 +786,15 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if scene == "tallbox" || scene == "tallbar", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            Task { @MainActor [weak view] in
+                try? await Task.sleep(for: .seconds(2.5))
+                guard let lines = await view?.selfTestTall(bar: scene == "tallbar") else { return }
+                show("很長的文字方塊（v12.17.74）\n" + lines.joined(separator: "\n"))
+            }
+            return
+        }
         if scene == "widebox", view.model.isBoard, !view.model.embedded, !sceneDone {
             // v12.17.61（使用者：白板上 3520 點寬的 Markdown 方塊字不顯示）：用舊的倍數和新的倍數各排一次，看拍不拍得出來
             sceneDone = true

@@ -775,6 +775,7 @@ final class PasteTextView: UITextView {
                !owner.box.isMarkdown {
                 owner.turnOnMarkdown()
             }
+            sequence(first: superview, next: { $0?.superview }).compactMap { $0 as? TextBoxView }.first?.pastedLong(text)
             insertText(text)                         // 取代選取的文字，或插在游標的位置
             delegate?.textViewDidChange?(self)       // 確定文字方塊有收到（重複通知也沒關係）
             return
@@ -1378,6 +1379,10 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private(set) var box: TextBox
     /// 貼上有表格時打開 Markdown 排版（v12.17.10；PasteTextView 呼叫）
     func turnOnMarkdown() { box.markdown = true }
+    /// 貼進來的很長：排好後固定高度、在裡面滑（v12.17.74）
+    func pastedLong(_ text: String) { TallPaste.mark(&box, pasted: text, k: sizeFactor) }
+    /// 這一頁跟 A4 比放大幾倍（NotePageView 設）
+    var sizeFactor: CGFloat = 1
     let pageID: UUID
     private let pageWidth: CGFloat
     var wrapWidth: CGFloat?                          // 自動換行以多寬的頁面為準（白板用；沒設定就是頁寬）
@@ -1427,7 +1432,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         guard !mathView.isHidden, let cg = mathView.image?.cgImage else { return 0 }
         return cg.bytesPerRow * cg.height
     }
-    var renderedFrame: CGRect? { mathView.isHidden ? nil : mathView.frame }
+    var renderedFrame: CGRect? { mathView.isHidden ? nil : convert(mathView.frame, from: mathView.superview) }
     private var scale: CGFloat = 1
     var onChange: (() -> Void)?
     var onEditingChanged: (() -> Void)?
@@ -1458,6 +1463,92 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private func refreshPlaceholder() {
         let wanted = (isActive || box.fill != nil || linked) && box.ink == nil   // 便利貼只有手寫：不顯示「輸入文字」
         placeholder.isHidden = !wanted || !currentText.isEmpty
+    }
+
+    // MARK: 固定高度、在裡面滑（v12.17.74；BoxReel.swift）
+
+    private(set) var reel: BoxReel?
+    private let thumb = CALayer()                    // 右邊那一條：看到哪裡了
+    /// 全部內容多高（頁面座標，含留白）
+    private(set) var fullHeight: CGFloat = 0
+    /// 現在只顯示一段（可以滑）
+    var isReeled: Bool { box.window(fullHeight) != nil }
+    /// 每個方塊滑到哪裡（頁面座標）：畫面重建之後還在原本的地方，不存檔
+    private static var spots: [UUID: CGFloat] = [:]
+
+    /// on：看得到的那一段放進捲動視圖；full：全部多高（畫面上的點）
+    private func layoutReel(_ on: Bool, full: CGFloat, scale s: CGFloat) {
+        guard on else {
+            if let r = reel {
+                reel = nil
+                insertSubview(mathView, belowSubview: r)
+                r.removeFromSuperview()
+                thumb.removeFromSuperlayer()
+            }
+            return
+        }
+        let r: BoxReel
+        if let made = reel {
+            r = made
+        } else {
+            r = BoxReel(frame: contentRect)
+            insertSubview(r, aboveSubview: mathView)
+            r.addSubview(mathView)
+            thumb.cornerCurve = .continuous
+            layer.addSublayer(thumb)
+            reel = r
+        }
+        r.delegate = nil
+        r.isUserInteractionEnabled = !isActive               // 選取中：拖是移動方塊
+        if r.frame != contentRect { r.frame = contentRect }
+        let size = CGSize(width: contentRect.width, height: full)
+        if r.contentSize != size { r.contentSize = size }
+        let y = min(max((Self.spots[box.id] ?? 0) * s, 0), max(full - contentRect.height, 0))
+        if abs(r.contentOffset.y - y) > 0.5 { r.contentOffset = CGPoint(x: 0, y: y) }
+        r.delegate = self
+        layoutThumb()
+    }
+
+    private func layoutThumb() {
+        guard let r = reel, r.contentSize.height > 0 else { return }
+        let s = max(laidScale, 0.0001)
+        let w = max(3.5 * s, 2), gap = 5 * s
+        let track = max(contentRect.height - gap * 2, 1)
+        let long = min(max(track * r.bounds.height / r.contentSize.height, 16), track)
+        let far = max(r.contentSize.height - r.bounds.height, 1)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        thumb.backgroundColor = box.color.withAlphaComponent(0.38).cgColor
+        thumb.cornerRadius = w / 2
+        thumb.frame = CGRect(x: contentRect.maxX - w - 0.5 * s, y: contentRect.minY + gap + (track - long) * min(max(r.contentOffset.y / far, 0), 1),
+                             width: w, height: long)
+        CATransaction.commit()
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard scrollView === reel else { return }            // 便利貼的畫布、輸入框也會叫這個
+        Self.spots[box.id] = scrollView.contentOffset.y / max(laidScale, 0.0001)
+        layoutThumb()
+    }
+
+    /// 自動測試：滑到哪裡（0 最上面、1 最下面）
+    func testReel(to f: CGFloat) {
+        guard let r = reel else { return }
+        r.contentOffset = CGPoint(x: 0, y: max(r.contentSize.height - r.bounds.height, 0) * f)
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let r = reel, !isActive, !isTyping else { return super.hitTest(point, with: event) }
+        // 沒選取：只有手指在裡面滑；Pencil 照常寫在頁面上
+        guard !isHidden, contentRect.contains(point),
+              event?.allTouches?.contains(where: { $0.type == .pencil }) != true else { return nil }
+        BoxReel.touched = r
+        return r
+    }
+
+    private func refreshTouch() {
+        // 便利貼（v12.15.12）：沒選取也要收 Pencil（寫在便利貼上的字跟著便利貼走）；手指的點擊照常往上交給筆記本
+        isUserInteractionEnabled = isActive || (box.sticky == true && !box.isFolded) || reel != nil
     }
 
     static let insetX: CGFloat = 4      // 留白（頁面座標）
@@ -1591,6 +1682,9 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private let handleYield = ScrollYield()
     var onResize: ((CGFloat, CGFloat, Bool) -> Void)?  // 拖角時：新的 x、新的寬度（頁面座標）、拖的是右邊嗎
     var onResizeEnd: (() -> Void)?
+    var onResizeHeight: ((CGFloat) -> Void)?           // 固定高度的（v12.17.74）：拖下面的角時新的高度（頁面座標）
+    private var resizeHeight: CGFloat?                 // 開始拖的時候多高；nil＝沒有固定高度
+    private var resizeAxis = 0                         // 0 還沒決定、1 只改寬、2 只改高、3 都改
 
     private func makeHandles() {
         guard handles.isEmpty else { return }
@@ -1649,9 +1743,21 @@ final class TextBoxView: UIView, UITextViewDelegate {
         switch g.state {
         case .began:
             resizeStart = box
+            resizeHeight = i >= 2 ? box.window(fullHeight) : nil
+            resizeAxis = resizeHeight == nil ? 1 : 0
         case .changed:
             guard let start = resizeStart else { return }
-            let dx = g.translation(in: sv).x / s
+            let t = g.translation(in: sv)
+            if resizeAxis == 0 {
+                // 一開始往哪邊拖就只改那邊（只想調高度的時候寬度不要跟著動，字才不會一直重新換行）
+                guard hypot(t.x, t.y) > 8 else { return }
+                resizeAxis = abs(t.y) > abs(t.x) * 2 ? 2 : (abs(t.x) > abs(t.y) * 2 ? 1 : 3)
+            }
+            if resizeAxis >= 2, let h = resizeHeight {
+                onResizeHeight?(min(max(h + t.y / s, 80 * sizeFactor), max(fullHeight, 80 * sizeFactor)))
+                if resizeAxis == 2 { return }
+            }
+            let dx = t.x / s
             let minW: CGFloat = 16
             if i == 1 || i == 2 {
                 onResize?(start.x, max(minW, min(start.width + dx, pageWidth - start.x - 8 - Self.insetX * 2)), true)
@@ -1661,6 +1767,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
             }
         default:
             resizeStart = nil
+            resizeHeight = nil
             onResizeEnd?()
         }
     }
@@ -1741,7 +1848,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
         let level = MathRenderer.level(needed: shown, full: px.width)
         if shownMathKey == k, mathView.image != nil, shownMathLevel == level { return }
         if let l = mathLoading, l.key == k, l.level == level { return }
-        if let fresh = MathRenderer.shared.freshImage(k), shownMathKey != k {   // 剛排好的：先直接用，不要閃一下
+        if let fresh = MathRenderer.shared.freshImage(k), shownMathKey != k,    // 剛排好的：先直接用，不要閃一下
+           max(px.width, px.height) <= MathRenderer.safePixels {                // 太大張的顯示卡不收，走下面縮小
             showMath(fresh, key: k, level: 0)
             if level == 0 { return }
         }
@@ -1812,8 +1920,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
     /// 選取中：藍框、可以點進去編輯或用 Pencil 寫；沒選取：不攔觸控（Pencil 照常在上面畫）
     func setActive(_ on: Bool) {
         isActive = on
-        // 便利貼（v12.15.12）：沒選取也要收 Pencil（寫在便利貼上的字跟著便利貼走）；手指的點擊照常往上交給筆記本
-        isUserInteractionEnabled = on || (box.sticky == true && !box.isFolded)
+        refreshTouch()
         refreshPlaceholder()
         pencilOnlyTextGestures()
         relayout()
@@ -1831,6 +1938,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         foldIcon.isHidden = !foldedNow
         inkCanvas?.isHidden = foldedNow
         if foldedNow {
+            layoutReel(false, full: 0, scale: s)
             layoutFolded(s)
             return
         }
@@ -1955,6 +2063,11 @@ final class TextBoxView: UIView, UITextViewDelegate {
             contentH = size.height / MathRenderer.scaleFactor * s + iy * 2
         }
         if !greek && !editing && (!far || mathSize != nil) { lastHeight = (heightKey, contentH / s) }
+        // 固定高度、在裡面滑（v12.17.74）：方塊只有那麼高；輸入中整個展開
+        let full = contentH
+        fullHeight = full / s
+        let window = editing ? nil : box.window(fullHeight)
+        if let h = window { contentH = h * s }
         if !skipText { textView.textColor = mathSize == nil ? box.color : .clear }
         mathView.isHidden = mathSize == nil
         if editing {
@@ -2022,6 +2135,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
             let h = size.height / MathRenderer.scaleFactor * s
             mathView.frame = CGRect(x: contentRect.minX + ix, y: contentRect.minY + iy, width: w, height: h)
         }
+        layoutReel(window != nil && mathSize != nil && !far && !greek, full: full, scale: s)
+        refreshTouch()
         if far || greek || mathSize == nil {
             releaseMathImage()
         } else {
@@ -2304,6 +2419,11 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// 拍好再把圖的 scale 調回來，大小照舊用 scaleFactor 換算
     static let maxLayoutWidth: CGFloat = 3800
     static var testForceFactor: CGFloat?      // 自動測試：強制用某個倍數（比較舊的做法）
+    /// v12.17.74（使用者：白板上很長的方塊只剩框）：系統一次拍的圖超過 8192 像素就整張空白（2080 點高的方塊是 8288）。
+    /// 高的分段拍再接起來；拍到空白的不存、當作失敗，讀到以前存的空白圖就丟掉重排
+    static let safePixels: CGFloat = 8192
+    private static let sliceHeight: CGFloat = 1400       // 一段多高（網頁的點）
+    static var testWhole = false                          // 自動測試：照舊的方法整張一次拍
     static func renderFactor(_ width: CGFloat) -> CGFloat {
         if let f = testForceFactor { return f }
         return min(scaleFactor, maxLayoutWidth / max(width, 1))
@@ -2329,7 +2449,8 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// 這個文字方塊要不要用排好的圖片顯示：有數學式，或是 Markdown 方塊（v12.9）
     static func needsRender(_ box: TextBox) -> Bool {
         // v12.17.6：螢光筆也用排好的圖（網頁才畫得出「只塗下半截」，系統的字只能整行塗滿）
-        box.isMarkdown || containsMath(box.text) || UnderlineMark.effective(box)?.style == 3
+        // v12.17.74：固定高度、在裡面滑的也用圖（滑的時候只是移動一張圖，也不會碰到輸入框）
+        box.isMarkdown || containsMath(box.text) || UnderlineMark.effective(box)?.style == 3 || (box.viewHeight != nil && !box.text.isEmpty)
     }
 
     /// 有沒有數學式的記號
@@ -2511,10 +2632,13 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// 在背景把圖讀成原圖的 1/2^level（同時最多 3 張）
     func load(_ k: String, level: Int, done: @escaping @MainActor (UIImage?) -> Void) {
         guard let px = pixelSizes[k] else { done(nil); return }
-        let maxPixel = max(Int((max(px.width, px.height) / CGFloat(1 << level)).rounded(.up)), 8)
+        let long = max(px.width, px.height)
+        // 給畫面用的最長 8192 像素（再大顯示卡不收）；畫的時候照方塊的大小拉開
+        let maxPixel = max(Int(min(long / CGFloat(1 << level), Self.safePixels).rounded(.up)), 8)
         let url = cacheDir.appendingPathComponent(k + ".png")
         if let image = fresh[k] {                                  // 檔案還沒寫好：從記憶體縮小
-            let size = CGSize(width: max(px.width / CGFloat(1 << level), 1), height: max(px.height / CGFloat(1 << level), 1))
+            let f = CGFloat(maxPixel) / max(long, 1)
+            let size = CGSize(width: max(px.width * f, 1), height: max(px.height * f, 1))
             image.prepareThumbnail(of: size) { small in
                 Task { @MainActor in done(small ?? image) }
             }
@@ -2522,7 +2646,9 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         }
         Task { @MainActor in
             let image: UIImage? = await Self.loadGate.run {
-                ImageDisplay.decode(url, maxPixel: maxPixel)
+                let got = ImageDisplay.decode(url, maxPixel: maxPixel)
+                if long > 8192, let cg = got?.cgImage, Self.isBlank(cg) { return nil }   // 以前拍壞的：外面會丟掉重排
+                return got
             }
             done(image)
         }
@@ -2535,6 +2661,10 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let url = cacheDir.appendingPathComponent(k + ".png")
         if let data = try? Data(contentsOf: url),
            let image = UIImage(data: data, scale: UIScreen.main.scale * Self.renderFactor(r.width) / Self.scaleFactor) {
+            if let cg = image.cgImage, CGFloat(max(cg.width, cg.height)) > Self.safePixels, Self.isBlank(cg) {
+                discard(k)                                 // 以前拍壞的空白圖
+                return nil
+            }
             memory[k] = image
             // 記下「最近用過」（v12.6）：清理時只刪 30 天沒用到的。v12.17.48：改到背景寫（以前每讀一張就在主執行緒寫一次檔案資訊）
             let path = url.path
@@ -3056,18 +3186,74 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         // v12.9.3 修正：排出來比網頁的高度（3000）還高時，超出的部分截不到，整張變空白（長的 Markdown 頁）
         let needHeight = origin.y + CGFloat(h) + 20
         if web.frame.height < needHeight { web.frame.size.height = needHeight }
-        let config = WKSnapshotConfiguration()
-        config.rect = CGRect(x: origin.x, y: origin.y, width: w, height: h)
-        config.afterScreenUpdates = true
-        web.takeSnapshot(with: config) { image, _ in
-            Task { @MainActor in
-                guard self.renderToken == token else { return }
-                self.renderToken = UUID()
-                self.finish(k, image.map { Self.normalized($0, factor: factor) })
-                self.busy = false
-                self.pump()
+        let rect = CGRect(x: origin.x, y: origin.y, width: w, height: h)
+        Task { @MainActor in
+            var image = await self.shoot(web, rect, token: token)
+            guard self.renderToken == token else { return }
+            self.renderToken = UUID()
+            // 大張的看一下是不是空白：空白的不能存，不然那個方塊以後都只剩框
+            if let cg = image?.cgImage, max(cg.width, cg.height) > 4096, Self.isBlank(cg) {
+                print("排版拍到空白：\(cg.width)×\(cg.height)")
+                image = nil
             }
+            self.finish(k, image.map { Self.normalized($0, factor: factor) })
+            self.busy = false
+            self.pump()
         }
+    }
+
+    /// 拍一塊。太高的分段拍、接成一張
+    private func shoot(_ web: WKWebView, _ rect: CGRect, token: UUID) async -> UIImage? {
+        guard rect.height > Self.sliceHeight * 1.4, !Self.testWhole else { return await Self.take(web, rect) }
+        let top = floor(rect.minY), bottom = ceil(rect.maxY)       // 切在整數的位置，接縫才不會糊
+        var parts: [CGImage] = []
+        var scale: CGFloat = 1
+        var y = top
+        while y < bottom {
+            guard renderToken == token else { return nil }          // 逾時放棄了
+            let tall = min(Self.sliceHeight, bottom - y)
+            guard let part = await Self.take(web, CGRect(x: rect.minX, y: y, width: rect.width, height: tall)),
+                  let cg = part.cgImage else { return nil }
+            scale = part.scale
+            parts.append(cg)
+            y += tall
+        }
+        let wide = parts.map(\.width).max() ?? 0
+        let high = parts.reduce(0) { $0 + $1.height }
+        guard wide > 0, high > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        var left = high
+        for p in parts {
+            left -= p.height
+            ctx.draw(p, in: CGRect(x: 0, y: left, width: p.width, height: p.height))
+        }
+        return ctx.makeImage().map { UIImage(cgImage: $0, scale: scale, orientation: .up) }
+    }
+
+    private static func take(_ web: WKWebView, _ rect: CGRect) async -> UIImage? {
+        await withCheckedContinuation { (c: CheckedContinuation<UIImage?, Never>) in
+            let config = WKSnapshotConfiguration()
+            config.rect = rect
+            config.afterScreenUpdates = true
+            web.takeSnapshot(with: config) { image, _ in c.resume(returning: image) }
+        }
+    }
+
+    /// 整張都是透明的（縮小了看，很快）
+    nonisolated static func isBlank(_ cg: CGImage) -> Bool {
+        let w = min(cg.width, 160), h = max(min(cg.height * w / max(cg.width, 1), 2000), 1)
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let drew = px.withUnsafeMutableBytes { buffer -> Bool in
+            guard let ctx = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drew else { return false }
+        return !stride(from: 3, to: px.count, by: 4).contains { px[$0] > 2 }
     }
 }
 
@@ -3096,6 +3282,7 @@ final class TextBar: UIView {
     private let voiceButton = UIButton(type: .system)        // 語音：講的話打進這個方塊（v12.16.0）
     private let foldButton = UIButton(type: .system)         // 便利貼收起來（v12.17.12：跟便利貼開關分開，只有便利貼時出現）
     private let splitButton = UIButton(type: .system)        // 切割（v12.17.12）：游標處、每一段、每個標題
+    private let tallButton = UIButton(type: .system)         // 很長的：固定高度在裡面滑／全部顯示（v12.17.74；夠長才出現）
 
     init(host: NotebookView) {
         self.host = host
@@ -3166,6 +3353,16 @@ final class TextBar: UIView {
         splitButton.tintColor = .white
         splitButton.showsMenuAsPrimaryAction = true                // 選單在 refresh 裡做（自動連線的開關要顯示目前狀態）
         items.append(splitButton)
+        tallButton.addAction(UIAction { [weak host] _ in host?.toggleTall() }, for: .touchUpInside)
+        tallButton.setImage(UIImage(systemName: "arrow.up.and.down.text.horizontal"), for: .normal)
+        // 長按：貼上很長的內容時要不要自動這樣
+        tallButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { done in
+            done([UIAction(title: "貼上很長的內容時自動可以滑", image: UIImage(systemName: "doc.on.clipboard"),
+                           state: TallPaste.on ? .on : .off) { _ in TallPaste.on.toggle() }])
+        }])
+        tallButton.showsMenuAsPrimaryAction = false
+        tallButton.isHidden = true
+        items.append(tallButton)
         voiceButton.addAction(UIAction { [weak host] _ in host?.toggleVoiceForActiveText() }, for: .touchUpInside)
         // 長按麥克風：語音詞庫（v12.16.2）
         voiceButton.menu = UIMenu(children: [UIAction(title: "語音詞庫…", image: UIImage(systemName: "character.book.closed")) { _ in
@@ -3251,6 +3448,13 @@ final class TextBar: UIView {
         stickyButton.tintColor = box.sticky == true ? .systemYellow : .white
         if foldButton.isHidden != (box.sticky != true) {
             foldButton.isHidden = box.sticky != true
+            host?.setNeedsLayout()
+            setNeedsLayout()
+        }
+        let tall = host?.tallState ?? (show: false, on: false)
+        tallButton.tintColor = tall.on ? .systemYellow : .white
+        if tallButton.isHidden == tall.show {
+            tallButton.isHidden = !tall.show
             host?.setNeedsLayout()
             setNeedsLayout()
         }

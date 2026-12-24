@@ -1596,6 +1596,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             next.box.fontSize = min(max(item.box.fontSize * k, 4), 1200)
             next.box.width = item.box.width * k
             if let fixed = item.box.fixedWidth { next.box.fixedWidth = fixed * k }
+            next.box.scaleView(k)
             return next
         }
     }
@@ -1633,6 +1634,8 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             all[i].fontSize = item.box.fontSize
             all[i].width = item.box.width
             all[i].fixedWidth = item.box.fixedWidth
+            all[i].viewHeight = item.box.viewHeight
+            all[i].viewOver = item.box.viewOver
         }
         host.setTextsRecorded(all, pageID: pv.page.id)
         // 重新排版後實際的範圍（字級變了，寬度是重新量的）：下次拖曳的預覽以它為準

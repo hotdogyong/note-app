@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 import noteapp  # noqa: E402
 
 SERVER_NAME = "noteapp"
-SERVER_VERSION = "1.8.0"
+SERVER_VERSION = "1.9.0"
 
 INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體（自己做的 App，用來準備研究所考試：物理、線性代數、工程數學）。
 條件：iPad 上筆記軟體開在前景、設定裡「讓 Claude 連進來」打開、跟這台 Mac 在同一個網路。連不到時照錯誤訊息請使用者檢查，不要一直重試。
@@ -40,7 +40,7 @@ INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體�
 - 要放圖（例如畫好的圖表、示意圖）用 notes_add_image，給 Mac 上圖片檔的路徑。
 - 互動圖解、示意圖用 notes_add_html（v12.17.66）：給 HTML／SVG 原始碼，頁面上是排好的卡片，使用者點一下就能操作；要改內容用 replace，讀原始碼用 notes_read_html。函式庫只能從 cdnjs、jsdelivr、unpkg 等載入，iPad 沒網路時就載不到，能不用就不用。一般的文字、公式還是用文字方塊（可以編輯、搜尋）。
 - 標題要醒目：一般方塊用 underline（marker 螢光筆最顯眼，或 single／thick／double）＋ underlineColor；Markdown 方塊用 ### 標題（預設黃色螢光筆，可用 underline／underlineColor 改），句子中間要強調用 ==螢光== 或 ++底線++。
-- 工具列做得到的，連線也做得到（v12.17.14）：notes_edit_text／notes_batch 的 update 可以開關 markdown、sticky（便利貼）、folded（便利貼收起）、url（網址捷徑；空字串拿掉）、fixedWidth（數字＝固定寬度、false＝自動寬度）、branchFolded（心智圖收起分支）、fill／fillMode／shape（外框底色）、locked。batch 的 update 給圖片 id 就是改圖（x、y、width 等比例）；group（[[圖片 id…]]）把圖接成一組、ungroup 拆開；updateLinks 改連線的箭頭、路線、顏色、虛線、線上的字（label＝分岔後自己那段、trunkLabel＝同一束共用的主幹，例如「二階 PDE」連出三條線，主幹寫「依據判別式」）；unlink 刪連線。大綱用 notes_edit_outline（改名、換上一層、指到別頁）、notes_delete_outline（底下的一起刪）；紙張、白板底色和格線用 notes_set_paper。
+- 工具列做得到的，連線也做得到（v12.17.14）：notes_edit_text／notes_batch 的 update 可以開關 markdown、sticky（便利貼）、folded（便利貼收起）、url（網址捷徑；空字串拿掉）、fixedWidth（數字＝固定寬度、false＝自動寬度）、viewHeight（數字＝固定高度、在裡面滑；false＝全部顯示；v12.17.74，讀到的 h 是看得到的高度、text 還是全部）、branchFolded（心智圖收起分支）、fill／fillMode／shape（外框底色）、locked。batch 的 update 給圖片 id 就是改圖（x、y、width 等比例）；group（[[圖片 id…]]）把圖接成一組、ungroup 拆開；updateLinks 改連線的箭頭、路線、顏色、虛線、線上的字（label＝分岔後自己那段、trunkLabel＝同一束共用的主幹，例如「二階 PDE」連出三條線，主幹寫「依據判別式」）；unlink 刪連線。大綱用 notes_edit_outline（改名、換上一層、指到別頁）、notes_delete_outline（底下的一起刪）；紙張、白板底色和格線用 notes_set_paper。
 - v12.17.63 新增：區塊有裡面的顏色（notes_edit_marks 的 fill、fillLevel）、dx／dy 連裡面的東西一起移動、collapsed 收合、fit 貼合內容；連線的 fromSide／toSide 可以寫 top／right／bottom／left（例如要從上面方塊的下緣接到下面方塊的上緣：fromSide bottom、toSide top）；notes_undo 收回自己剛做錯的修改；notes_templates 列使用者的模板，加方塊時給 template 讓樣子跟使用者一致。
 - 圖釘、區塊（v12.17.43）：notes_marks 讀（白板的圖釘、區塊；筆記本的圖釘有 page）；notes_edit_marks 一次加、改、刪（打開中的一步上一步）：圖釘 name、x、y（頁面座標；筆記本要 page）、color（藍、黃、紅橘、粉紅、淡紫、橘、淡黃、綠、黑、灰）、symbol（notes_marks 回的 pinSymbols，數字 1～9 也可以）、group（分組名稱）、hidden；區塊（只有白板）name、x、y、w、h、color（藍、橘、綠、紫、紅、灰）、locked。改名用 rename。notes_jump_mark 讓 iPad 跳到某個圖釘或區塊。例如幫使用者把白板上每一章框成區塊、每個重點插一個圖釘。刪使用者自己的圖釘、區塊之前先問。
 - 語音詞庫（使用者語音輸入用）：notes_voice_words 讀、notes_voice_words_update 加詞（一行一個；「聽錯 → 正確」會自動改字）。物理、數學的譯名要跟使用者筆記一致（例如 哈密頓量、厄米共軛、對易子）。
@@ -147,6 +147,7 @@ TOOLS = [
          "folded": {"type": "boolean", "description": "便利貼收起來（只剩小圖示）"},
          "url": {"type": "string", "description": "變成網址捷徑（點了打開）；空字串＝拿掉"},
          "fixedWidth": {"description": "數字＝固定寬度（換行）；false＝自動寬度"},
+         "viewHeight": {"description": "數字＝固定高度、使用者用手指在裡面滑（內容很長時用）；false＝全部顯示"},
          "branchFolded": {"type": "boolean", "description": "心智圖：順著線往下的分支收起來"},
          "fill": {"type": "string", "description": "外框顏色 #RRGGBB；none＝沒有框"},
          "fillMode": {"description": "filled（填滿）／band（外框＋上面一條）／outline（只有外框），或 0／1／2"},
@@ -177,6 +178,7 @@ TOOLS = [
          "folded": {"type": "boolean", "description": "便利貼收起來（只剩小圖示）"},
          "url": {"type": "string", "description": "變成網址捷徑（點了打開）；空字串＝拿掉"},
          "fixedWidth": {"description": "數字＝固定寬度（換行）；false＝自動寬度"},
+         "viewHeight": {"description": "數字＝固定高度、使用者用手指在裡面滑（內容很長時用）；false＝全部顯示"},
          "branchFolded": {"type": "boolean", "description": "心智圖：順著線往下的分支收起來"},
          "fill": {"type": "string", "description": "外框顏色 #RRGGBB；none＝沒有框"},
          "fillMode": {"description": "filled（填滿）／band（外框＋上面一條）／outline（只有外框），或 0／1／2"},
@@ -351,7 +353,7 @@ def run_tool(name, args):
         return text_result(api("POST", "/notebooks/%s/pages" % nb(args), body))
     if name == "notes_edit_text":
         body = pick(args, ["text", "x", "y", "width", "size", "bold", "underline", "underlineColor", "color", "frame",
-                           "markdown", "sticky", "folded", "url", "fixedWidth", "branchFolded", "fill", "fillMode",
+                           "markdown", "sticky", "folded", "url", "fixedWidth", "viewHeight", "branchFolded", "fill", "fillMode",
                            "shape", "locked", "align", "template"])
         box = urllib.parse.quote(str(args.get("box", "")), safe="")
         return text_result(api("PATCH", "/notebooks/%s/texts/%s" % (nb(args), box), body))

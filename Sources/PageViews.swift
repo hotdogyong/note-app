@@ -15,7 +15,7 @@ import ImageIO
 
 final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-        if g === panGestureRecognizer, ImageTextOverlay.wantsDrag(g) { return false }   // 圖上的字按住再拖＝選字（v12.17.28）
+        if g === panGestureRecognizer, ImageTextOverlay.wantsDrag(g) || BoxReel.wants(g) { return false }   // 圖上的字按住再拖＝選字（v12.17.28）；在方塊裡滑（v12.17.74）
         return super.gestureRecognizerShouldBegin(g)
     }
     let rowID: UUID
@@ -777,6 +777,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 let view = TextBoxView(box: t, pageID: page.id, pageWidth: page.spec.width,
                                        pageHeight: page.spec.height)
                 view.wrapWidth = textWrapWidth(page.spec)            // 白板：換行的寬度不照整張白板算
+                view.sizeFactor = pageScaleFactor(page.spec)
                 view.distant = isFarText(CGRect(x: t.x, y: t.y, width: max(t.fixedWidth ?? t.width, 40), height: 400))
                 view.onRelayout = { [weak self] in self?.layoutLinks() }
                 view.inkTool = canvas.tool                            // 便利貼的手寫跟頁面用同一支筆（v12.15.12）
@@ -2534,7 +2535,8 @@ enum PageRenderer {
                                                        attributes: [.font: font], context: nil)
             h = max(ceil(size.height), font.lineHeight)
         }
-        return CGRect(x: t.x, y: t.y, width: w + TextBoxView.insetX * 2, height: h + TextBoxView.insetY * 2)
+        let full = h + TextBoxView.insetY * 2
+        return CGRect(x: t.x, y: t.y, width: w + TextBoxView.insetX * 2, height: t.window(full) ?? full)   // 固定高度的只有那麼高（v12.17.74）
     }
 
     /// 文字方塊的外框（有樣式的比文字大一圈）
@@ -2629,6 +2631,14 @@ enum PageRenderer {
         }
         for t in page.texts ?? [] where !t.text.isEmpty {
             if t.sticky == true && !stickyExpanded(t, page: page) { continue }   // 收成小圖示的便利貼：字不畫
+            // 固定高度的（v12.17.74）：畫最上面那一段，超出方塊的不畫
+            let cut = t.viewHeight == nil ? nil : UIGraphicsGetCurrentContext()
+            cut?.saveGState()
+            defer { cut?.restoreGState() }
+            if let c = cut {
+                let r = plainContentRect(t, page: page)
+                c.clip(to: CGRect(x: rect.minX + r.minX * k, y: rect.minY + r.minY * k, width: (r.width + 4) * k, height: r.height * k))
+            }
             // 數學式：有排好的圖片就畫圖片
             if MathRenderer.needsRender(t),
                let image = MathRenderer.shared.cached(MathRenderer.request(for: t, pageWidth: textWrapWidth(page.spec))) {

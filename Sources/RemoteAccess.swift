@@ -628,6 +628,7 @@ enum RemoteAPI {
         if t.sticky == true { d["sticky"] = true }
         if t.isFolded { d["folded"] = true }
         if let w = t.fixedWidth { d["fixedWidth"] = round1(w) }          // 固定寬度（頁面座標）；沒有＝自動寬度
+        if let h = t.viewHeight { d["viewHeight"] = round1(h) }          // 固定高度、在裡面滑（內容比它高才有作用）
         if let u = t.url { d["url"] = u }
         if t.branchFolded == true { d["branchFolded"] = true }
         if t.align != 0 { d["align"] = t.align == 1 ? "center" : "right" }
@@ -897,6 +898,19 @@ enum RemoteAPI {
         return CGPoint(x: 40 * k, y: 40 * k)
     }
 
+    /// viewHeight（v12.17.74）：數字＝固定高度、在裡面滑；false＝全部顯示
+    static func applyViewHeight(_ d: [String: Any], to box: inout TextBox) {
+        if let f = d["viewHeight"] as? Bool {
+            if !f {
+                box.viewHeight = nil
+                box.viewOver = nil
+            }
+        } else if let h = number(d["viewHeight"]) {
+            box.viewHeight = max(h, 80)
+            box.viewOver = nil
+        }
+    }
+
     static func makeBox(_ d: [String: Any], page: NotePage, notebookID: UUID, board: Bool, at origin: CGPoint) throws -> TextBox {
         guard let text = d["text"] as? String else { throw RemoteError(400, "每個方塊都要有 text") }
         let k = pageScaleFactor(page.spec)
@@ -943,6 +957,7 @@ enum RemoteAPI {
         }
         box.x = x
         box.y = y
+        applyViewHeight(d, to: &box)
         try applyTemplate(d["template"], to: &box, page: page)
         if let w = number(d["w"]), d["width"] == nil { setOuterWidth(&box, w, page: page) }
         placeOuter(&box, x: x, y: y, page: page)
@@ -1236,6 +1251,7 @@ enum RemoteAPI {
             box.fixedWidth = max(w, 40)
             box.width = box.fixedWidth ?? w
         }
+        applyViewHeight(body, to: &box)
         if body.keys.contains("fill") {
             if let s = body["fill"] as? String, s != "none", let c = color(s) {
                 box.fill = Array(c.prefix(3))

@@ -29,10 +29,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { tag: L, k: 0, n: 2, sets: 'ph,tune', cpu: '1', noisy: '' }
-          - { tag: L, k: 1, n: 2, sets: 'ph,tune', cpu: '1', noisy: '' }
-          - { tag: S, k: 0, n: 1, sets: 'ph,tune,ml', cpu: '1', noisy: '' }
-          - { tag: S, k: 0, n: 12, sets: 'ph,tune', cpu: '0', noisy: '' }
+          - { tag: L, k: 0, n: 2, sets: 'final', cpu: '1', noisy: '' }
+          - { tag: L, k: 1, n: 2, sets: 'final', cpu: '1', noisy: '' }
+          - { tag: S, k: 0, n: 1, sets: 'final', cpu: '1', noisy: '' }
+          - { tag: L, k: 0, n: 1, sets: 'final', cpu: '1', noisy: 'y' }
+          - { tag: S, k: 0, n: 1, sets: 'final,ph,tune', cpu: '1', noisy: 'y' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -47,7 +48,7 @@ jobs:
           curl -sL --retry 3 -o model.gguf "$U"; ls -la model.gguf; tar xzf bin/bin.tgz; ls bin; mkdir -p out; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
           D=audio; T="${{ matrix.tag }}"; [ "${{ matrix.cpu }}" = 0 ] && T="${T}gpu"
           if [ -n "${{ matrix.noisy }}" ]; then python3 -m venv ve && ve/bin/pip -q install numpy soundfile && ve/bin/python bench/noisy.py audio audio-n; D=audio-n; T="${T}n"; fi
-          CPU=${{ matrix.cpu }} ./bin/voicecli model.gguf app/Resources/Voice/silero-vad.gguf app $D "out/hyp-$T.app-${{ matrix.k }}.json" ${{ matrix.k }} ${{ matrix.n }} ${{ matrix.sets }}  2>&1 | tail -120
+          CPU=${{ matrix.cpu }} ./bin/voicecli model.gguf app/Resources/Voice/silero-vad.gguf app $D "out/hyp-$T.app-${{ matrix.k }}.json" ${{ matrix.k }} ${{ matrix.n }} ${{ matrix.sets }}  2>&1 | tail -260
           ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1 | xargs -I{} head -c 9000 {}
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,0 +1,57 @@
+Processes: 656 total, 99 running, 8 stuck, 549 sleeping, 2263 threads 
+2026/12/24 10:23:04
+Load Avg: 288.67, 220.31, 122.93 
+CPU usage: 76.8% user, 23.91% sys, 0.0% idle 
+SharedLibs: 236M resident, 80M data, 64M linkedit.
+MemRegions: 59708 total, 738M resident, 223M private, 660M shared.
+PhysMem: 7050M used (1711M wired, 911M compressor), 107M unused.
+VM: 296T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 388631/538M in, 28887/5571K out.
+Disks: 572967/15G read, 148984/6147M written.
+
+PID    COMMAND          %CPU MEM 
+11079  SimRenderServer  0.0  224M
+11154  SimMetalHost     0.0  166M
+1054   Runner.Worker    0.0  97M 
+11163  SpringBoard      0.0  84M 
+1046   Runner.Listener  0.0  79M 
+170    WindowServer     0.0  65M 
+4265   Siri AI          0.0  52M 
+1416   diskimagesiod    0.0  48M 
+211    syspolicyd       0.0  32M 
+123    mds              0.0  31M 
+11620  NewsToday2       0.0  31M 
+349    ControlCenter    0.0  28M 
+352    Finder           0.0  27M 
+11258  Spotlight        0.0  24M 
+11253  WidgetRenderer_D 0.0  24M 
+261    softwareupdated  0.0  23M 
+11616  MercuryPosterExt 0.0  22M 
+1410   diskimagesiod    0.0  22M 
+11373  GeneralMapsWidge 0.0  22M 
+1438   diskimagesiod    0.0  22M 
+1425   diskimagesiod    0.0  22M 
+11353  CalendarWidgetEx 0.0  21M 
+1      launchd          0.0  21M 
+346    Dock             0.0  21M 
+165    loginwindow      0.0  20M 
+11346  PosterBoard      0.0  20M 
+11363  RemindersWidgetE 0.0  19M 
+11214  chronod          0.0  19M 
+11168  backboardd       0.0  18M 
+387    com.apple.dock.e 0.0  18M 
+1041   provjobd32338467 0.0  17M 
+4803   homed            0.0  17M 
+11156  SimMetalHost     0.0  16M 
+11736  UserNotification 0.0  16M 
+94     logd             0.0  16M 
+453    TextInputMenuAge 0.0  16M 
+11216  callservicesd    0.0  15M 
+1581   DeviceFS         0.0  15M 
+11250  DockFolderViewSe 0.0  15M 
+350    MenuBarAgent     0.0  15M 
+371    chronod          0.0  15M 
+4800   assistantd       0.0  15M 
+11651  PhotosReliveWidg 0.0  14M 
+334    WindowManager    0.0  14M 
+11593  EmojiPosterExten 0.0  14M 

@@ -1,0 +1,9 @@
+✅ 面板打開，清單讀得到
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+✅ 進度：抓全文 4／25
+notionwork：全部通過（2 項）
+✅ 面板打開，清單讀得到
+✅ 進度：抓全文 4／25
+[場景結果]
+[畫面好了]
+com.yuan.noteapp.notion: 27255

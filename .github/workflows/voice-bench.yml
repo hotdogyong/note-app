@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: wip/12.17.70, path: app }
       - run: |
-          cp app/Sources/VoiceText.swift app/Sources/VoiceEngine.swift cli/Sources/voicecli/
+          cp app/Sources/VoiceText.swift app/Sources/VoiceEngine.swift app/Sources/SpokenMath.swift cli/Sources/voicecli/
           cd cli && swift build -c release 2>&1 | tail -25 && mkdir -p ../bin && cp -R "$(swift build -c release --show-bin-path)/voicecli" "$(swift build -c release --show-bin-path)"/*.framework ../bin/ && cd .. && tar czf bin.tgz bin && rm -rf bin && mkdir bin && mv bin.tgz bin/
       - uses: actions/upload-artifact@v4
         with: { name: audio, path: audio, retention-days: 3 }

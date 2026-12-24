@@ -1,0 +1,46 @@
+{ 65.60 91.63 118.23 }
+%CPU RSS  %CPU    RSS COMM
+118.0 1326144 NoteApp
+27.4 13888  27.4  13888 launchd_sim
+24.7 28064 apsd
+16.3 38256 backboardd
+6.2 24224 provjobd2015435987
+6.1 12448 logd
+5.7 34608 SimRenderServer
+5.3 11984 SimMetalHost
+2.8 38128 trustd
+2.2 7920 cfprefsd
+2.2 23040 securityd
+2.0 30160 GSSCred
+1.7 9328 coreaudiod
+1.0 4288 parentalcontrolsd
+1.0 9632 com.apple.CoreSimulator.CoreSimulatorService
+0.9 7360 mDNSResponder
+0.9 11888 mobileassetd
+0.6 215488 PhotosReliveWidget
+0.6 1600 bash
+0.6 19744 Runner.Worker
+0.6 6592 syspolicyd
+0.4 3200 notifyd
+0.4 34208 dasd
+0.4 4032 cfprefsd
+0.4 1632 bash
+0.4 3568 configd_sim
+0.3 5216 timed
+0.2 35024 Runner.Listener
+0.2 233920 kbd
+0.2 8944 logd
+0.2 305504 SpringBoard
+0.1 2400 clocksyncd
+0.1 4672 audioaccessoryd
+0.1 6112 opendirectoryd
+0.1 36928 diskimagesiod
+0.0 9904 NetworkExtensionSubscriber
+0.0 10144 ManagedAppsSubscriber
+0.0 11264 DeviceConfigurationSubscriber
+0.0 14080 AccountSubscriber
+0.0 10880   0.0  10880 cloudphotod
+0.0 12960 PasscodeSettingsSubscriber
+0.0 12976 LegacyProfilesSubscriber
+0.0 13328 simctl
+0.0 15472 imageplaygroundd

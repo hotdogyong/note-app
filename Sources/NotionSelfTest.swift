@@ -1,6 +1,9 @@
 import UIKit
 
-// NotionSelfTest.swift：Notion 匯入分支的自動測試場景（平常使用時什麼都不會做；怎麼跑看 SelfTest.swift）
+// NotionSelfTest.swift：Notion 匯入分支的自動測試（平常使用時什麼都不會做；怎麼跑看 SelfTest.swift）
+//   peek     只顯示標題和前幾行（這個檔）
+//   notion…  從 Notion 匯入（NotionScenes.swift，用假的 Notion：NotionFake.swift）
+//   不碰畫面的部分在 Mac 上測：tools/notion-test/run.sh
 
 @MainActor
 enum NotionSelfTest {
@@ -17,7 +20,11 @@ enum NotionSelfTest {
         SelfTest.sceneDone = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            await view.selfTestPeek { SelfTest.show($0) }
+            if scene.hasPrefix("notion") {
+                await NotionScenes.run(scene, view)
+            } else {
+                await view.selfTestPeek { SelfTest.show($0) }
+            }
         }
         return true
     }
@@ -45,9 +52,9 @@ final class CheckList {
         print((ok ? "✅ " : "❌ ") + text)
     }
     func note(_ text: String) { lines.append(text) }
-    var text: String {
-        ([lines[0] + (bad == 0 ? "：全部通過" : "：有 \(bad) 項不對")] + lines.dropFirst()).joined(separator: "\n")
-    }
+    var passed: Bool { bad == 0 && lines.count > 1 }
+    var summary: String { lines[0] + (passed ? "：全部通過（\(lines.count - 1) 項）" : "：有 \(bad) 項不對") }
+    var text: String { ([summary] + lines.dropFirst()).joined(separator: "\n") }
 }
 
 extension NotebookView {
@@ -180,7 +187,12 @@ extension NotebookView {
         list.check(model.texts(of: id).first(where: { $0.id == d.id })?.peek == 2, "上一步 → 變回 2 行")
         // 匯出：右下角放一張
         let area = CGRect(x: origin.x - 16, y: origin.y - 16, width: 3 * 320 - 10, height: 470)
-        let sample = UIImageView(image: PageRenderer.renderCrop(model.notebook.rows[0].pages[0], crop: area))
+        let shot = PageRenderer.renderCrop(model.notebook.rows[0].pages[0], crop: area)
+        // 方塊的外框（淡紫藍）和字（白）真的畫出來了
+        let edge = NotionScenes.pixels(shot) { r, g, b in b > 190 && r > 90 && r < 180 && b - r > 60 }
+        let ink = NotionScenes.pixels(shot) { r, g, b in r > 200 && g > 200 && b > 200 }
+        list.check(edge > 600 && ink > 600, "匯出的圖有方塊的框和字（框 \(edge)、字 \(ink) 個像素）")
+        let sample = UIImageView(image: shot)
         sample.contentMode = .scaleAspectFit
         sample.layer.borderColor = UIColor.systemOrange.cgColor
         sample.layer.borderWidth = 2

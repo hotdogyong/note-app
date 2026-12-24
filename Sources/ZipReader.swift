@@ -51,17 +51,23 @@ final class ZipReader: @unchecked Sendable {
         }
         var count = Int64(u16(tail, end + 10)), size = Int64(u32(tail, end + 12)), start = Int64(u32(tail, end + 16))
         // 超過 4 GB 或 65535 個檔：真正的數字在另一個記號裡（ZIP64）
-        if count == 0xFFFF || size == 0xFFFF_FFFF || start == 0xFFFF_FFFF, end >= 20, u32(tail, end - 20) == 0x0706_4b50 {
+        let endAt = total - Int64(tailSize) + Int64(end)
+        var full64 = false
+        if end >= 20, u32(tail, end - 20) == 0x0706_4b50 {
             let at = Int64(bitPattern: u64(tail, end - 20 + 8))
             let big = try read(f, at, 56)
             guard u32(big, 0) == 0x0606_4b50 else { throw ZipProblem(message: "備份檔壞了（目錄讀不到）") }
             count = Int64(bitPattern: u64(big, 32)); size = Int64(bitPattern: u64(big, 40)); start = Int64(bitPattern: u64(big, 48))
+            full64 = true
+        } else if endAt - size > start, (endAt - size) & 0xFFFF_FFFF == start {
+            // 蘋果的壓縮程式超過 4 GB 也不寫 ZIP64，數字只留後半段（少了 4 GB 的倍數）：目錄就緊接在結尾記號前面，自己算回來
+            start = endAt - size
         }
         guard size >= 0, size < 1 << 30, start >= 0, start + size <= total else { throw ZipProblem(message: "備份檔壞了（目錄不對）") }
         let list = try read(f, start, Int(size))
         var out: [ZipEntry] = []
         out.reserveCapacity(Int(min(count, 200_000)))
-        var p = 0
+        var p = 0, seen: Int64 = 0, last: Int64 = 0
         while p + 46 <= list.count, u32(list, p) == 0x0201_4b50 {
             let method = Int(u16(list, p + 10)), crc = u32(list, p + 16)
             var packed = Int64(u32(list, p + 20)), full = Int64(u32(list, p + 24)), offset = Int64(u32(list, p + 42))
@@ -86,6 +92,12 @@ final class ZipReader: @unchecked Sendable {
                 }
                 x += 4 + long
             }
+            seen += 1
+            // 位置也只有後半段：檔案是照順序放的，比前一個還前面就是又多了 4 GB
+            if !full64, offset != 0xFFFF_FFFF {
+                while offset < last { offset += 1 << 32 }
+                last = offset
+            }
             let name = String(decoding: list[nameAt ..< extraAt], as: UTF8.self)   // 照原本的字；Swift 比字串時不分「組合好的」和「拆開的」
             p = extraAt + extraLong + noteLong
             guard u16(list, p - extraLong - noteLong - nameLong - 46 + 8) & 1 == 0 else { throw ZipProblem(message: "這個 zip 有密碼，讀不了") }
@@ -97,7 +109,8 @@ final class ZipReader: @unchecked Sendable {
             if parts.first == "__MACOSX" || name.isEmpty { continue }
             out.append(ZipEntry(path: name, packed: packed, size: full, crc: crc, method: method, offset: offset))
         }
-        guard Int64(out.count) <= count, !(out.isEmpty && count > 0) else { throw ZipProblem(message: "備份檔壞了（目錄不對）") }
+        // 檔案數也可能只留後半段（超過 65535 個時）
+        guard full64 ? seen == count : seen & 0xFFFF == count & 0xFFFF, !(out.isEmpty && seen > 0) else { throw ZipProblem(message: "備份檔壞了（目錄不對）") }
         return out
     }
 

@@ -244,6 +244,7 @@ final class PetBubble: UIView {
 
     private let label = UILabel()
     private let small = UILabel()
+    var words: String { label.text ?? "" }
     private let picture = UIView()
     private var buttons: [UIButton] = []
     private var tail = Tail.down
@@ -707,4 +708,5 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     /// 泡泡和寵物現在的位置（自動測試用）
     var testState: (pet: CGRect, bubble: CGRect?) { (pet.bodyFrame, bubble?.frame) }
+    var testText: String { bubble?.words ?? "" }
 }

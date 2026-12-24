@@ -451,7 +451,7 @@ final class PetCenter: ObservableObject {
 
     /// 這一種話還沒說過的（全部說過一輪才會重複）
     private var bags: [String: [String]] = [:]
-    private(set) var lastLine = ""
+    private var lastLine = ""
 
     func line(_ kind: PetTalk.Kind) -> String {
         let key = (data.current ?? "") + "/" + kind.rawValue
@@ -543,7 +543,7 @@ final class PetCenter: ObservableObject {
         let small = [countdown(), todayText(pages)].compactMap { $0 }.joined(separator: "・")
         var choices: [PetSay.Choice] = [.init(title: "複習一頁") { [weak self] in Task { await self?.bringPage(asked: true) } }]
         choices.append(.init(title: data.exams.isEmpty ? "考試倒數、換一隻" : "換一隻、設定") { PetPage.present() })
-        say(PetSay(text: line(kind), small: small, choices: choices, seconds: 10))
+        say(PetSay(text: line(kind), small: small, choices: choices, seconds: SelfTest.scene == nil ? 10 : 200))   // 自動測試：留著給截圖拍
     }
 
     /// 被甩出去、撞到邊

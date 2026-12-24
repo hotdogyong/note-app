@@ -113,9 +113,9 @@ enum PetSelfTest {
             for _ in 0 ..< 4 {
                 PetCenter.shared.tapped()
                 await wait(0.5)
-                said.append(PetCenter.shared.lastLine)
+                said.append(host.testText)
             }
-            out.append("點 4 下：\(said.joined(separator: "／"))，每次不一樣：\(Set(said).count == 4 && !said.contains("") ? "對" : "不對")；泡泡還在：\(host.isTalking ? "對" : "不對")")
+            out.append("點 4 下：\(said.joined(separator: "／"))，每次不一樣：\(Set(said).count == 4 && !said.contains { $0.isEmpty || $0.contains("{") } ? "對" : "不對")；泡泡還在：\(host.isTalking ? "對" : "不對")")
             await wait(1)
             let now = host.testState
             if let b = now.bubble {

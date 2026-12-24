@@ -1,0 +1,10 @@
+講三句中…
+[場景結果]
+2026-12-24 11:19:12.079 NoteApp[30908:83297] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-24 11:19:12.080 NoteApp[30908:83297] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+假裝講了三句：3 個方塊（應該 3）；沒有疊到（對）；沒有句號（對）
+第三句：特徵值怎麼求，先寫特徵方程式
+同一個方塊講三句：先看邊界條件，Boundary condition 要代在$r = a$的地方，再解特徵值（對）
+[場景結果]
+[畫面好了]
+com.yuan.noteapp: 30908

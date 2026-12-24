@@ -1,0 +1,40 @@
+silero_vad: using cpu backend (strict)
+silero_vad: weights memory-mapped: 1.2 MiB in CPU_Mapped
+silero_vad@109: sched buffer CPU -> 1.5 MB
+qwen3_asr: using cpu backend (with accel)
+qwen3_asr: weights memory-mapped: 652.7 MiB in CPU_Mapped
+qwen3_asr: gate+up aliased for 28/28 blocks (137.8 MiB not duplicated)
+qwen3_asr@594: sched buffer CPU -> 19.3 MB
+[畫面好了]
+qwen3_asr@594: sched buffer CPU -> 96.5 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+qwen3_asr@594: sched buffer CPU -> 57.9 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+silero_vad: using cpu backend (strict)
+silero_vad: weights memory-mapped: 1.2 MiB in CPU_Mapped
+silero_vad@109: sched buffer CPU -> 0.9 MB
+silero_vad@109: sched buffer CPU -> 1.0 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+2026-12-24 11:16:40.462 NoteApp[16776:50167] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-24 11:16:40.463 NoteApp[16776:50167] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+qwen3_asr@594: sched buffer CPU -> 77.2 MB
+紀錄 ["note": "載入 CPU，28.2 秒，記憶體 316 MB"]
+紀錄 ["text": "因為位能只跟r有關，所以角度的部分就是球諧函數。", "seconds": 4.9, "ms": 80074, "first": "因为位能只跟r有关，所以角度的部分就是球谐函数。"]
+紀錄 ["text": "厄米矩陣可以被么正矩陣對角化。", "second": "厄米矩陣可以被麼正矩陣對角化。", "words": ["么正矩陣", "球諧函數", "spherical harmonics"], "seconds": 3.4, "ms": 69866, "first": "厄米矩陣可以被魔正矩陣對角化。"]
+紀錄 ["text": "嗯，這邊應該要先歸一化。", "first": "嗯，這邊應該要先歸一化。", "seconds": 2.7, "ms": 14533]
+紀錄 ["ms": 22233, "first": "偏微分方程不对，是常微分方程。", "text": "偏微分方程不對，是常微分方程。", "seconds": 3.0]
+紀錄 ["note": "載入 CPU，0.0 秒，記憶體 316 MB"]
+紀錄 ["seconds": 3.1, "ms": 95441, "first": "形平方十加加的平方十加等於一。", "words": ["sin 平方 theta", "cos 平方 theta", "四 pi epsilon 零", "h bar omega", "偏 f 偏 x", "e 的 i k x 次方", "x dot", "delta x", "常微分方程", "厄米矩陣", "么正矩陣", "球諧函數", "歸一化", "對角化", "位能", "spherical harmonics"], "text": "sin平方 theta 加 cos平方 theta 等於一。", "second": "sin平方 theta 加 cos平方 theta 等於一。"]
+錄音 7 段
+一句一個方塊：4 個，215.9 秒
+・因為位能只跟r有關，所以角度的部分就是球諧函數
+・厄米矩陣可以被么正矩陣對角化
+・這邊應該要先歸一化
+・常微分方程
+（太久，按了不等：膠囊馬上收掉，對）
+打進同一個方塊（220.1 秒）：$\sin^{2} \theta + \cos^{2} \theta = 1$
+[場景結果]
+com.yuan.noteapp: 16776

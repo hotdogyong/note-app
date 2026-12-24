@@ -1,0 +1,30 @@
+用分離變數法解薛丁格方程|分離變數法、薛丁格
+哈密頓量是厄米算符，所以本徵值是實數|哈密頓量、厄米算符、本徵值
+角動量算符的對易子等於另一個分量|角動量、對易子
+勒壤得多項式在負一到一之間正交|勒壤得多項式、正交
+旋度的散度恆等於零|旋度、散度
+邊界條件是電位在導體表面連續|邊界條件、電位、導體
+波茲曼分布給出能階的佔據機率|波茲曼分布、能階、佔據機率
+複函數可微的條件是柯西黎曼方程|複函數、柯西黎曼方程
+留數定理可以拿來算實數積分|留數定理
+摺積定理說兩個函數摺積的拉氏轉換等於各自拉氏轉換的乘積|摺積定理、拉氏轉換
+無限深方位能井的基態能量不是零|無限深方位能井、基態
+簡諧振子可以用階梯算符來解|簡諧振子、階梯算符
+特徵向量互相正交，所以可以做么正變換|特徵向量、么正變換
+傅立葉級數在不連續點會收斂到平均值|傅立葉級數、收斂
+介電質裡面要用電位移向量來算|介電質、電位移
+磁偶極在均勻磁場中會進動|磁偶極、進動
+這個 operator 的 eigenvalue 是實數|operator、eigenvalue
+先寫下 Hamiltonian 再代進 Schrodinger equation|Hamiltonian、Schrodinger、equation
+Gauss law 的積分形式適合有對稱性的問題|Gauss、law
+用 separation of variables 之後會得到 Legendre polynomial|separation of variables、Legendre、polynomial
+這題可以用 Green function 來做|Green function
+Sturm-Liouville 問題的特徵函數互相正交|Sturm、Liouville、特徵函數
+boundary condition 決定了 eigenstate 的形式|boundary condition、eigenstate
+一階微擾的能量修正是微擾項的期望值|一階微擾、微擾項、期望值
+兩個 spin 二分之一的粒子可以形成 singlet 跟 triplet|spin、singlet、triplet
+史托克斯定理把線積分換成面積分|史托克斯定理、線積分、面積分
+貝索函數是圓柱座標下的徑向解|貝索函數、圓柱座標、徑向
+配分函數對溫度微分可以得到內能|配分函數、內能
+對角化之後矩陣的次方就很好算|對角化、矩陣
+位移電流讓安培定律在電容器裡也成立|位移電流、安培定律、電容器

@@ -2243,6 +2243,8 @@ final class PDFBackgroundRenderer: @unchecked Sendable {
 @MainActor
 enum PDFStore {
     private static var cache: [String: PDFDocument] = [:]
+    /// 記憶體不夠、App 進背景：打開過的課本都放掉，要用再打開（v12.17.69；以前打開過的一直留著，匯出、看目錄越多本越吃記憶體）
+    static func purge() { cache = [:] }
 
     static func document(_ file: String) -> PDFDocument? {
         if let doc = cache[file] { return doc }
@@ -2782,6 +2784,7 @@ enum MemoryTrim {
         Store.imageCache.removeAll()
         MathRenderer.shared.purgeMemory()
         PDFBackgroundRenderer.shared.purge()
+        PDFStore.purge()
     }
     static let trimmed = Notification.Name("MemoryTrimmed")
 }

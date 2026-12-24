@@ -11518,6 +11518,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 用上一步回原位。（直接搬回來的話，新位置本來就有的筆也算「在區塊裡」，會跟著一起動：區塊本來的規則）
         let moveBack = ms { history.undo() }
         check(matches(rects(), base, picked: [], d: .zero), "搬區塊按上一步，沒有回到原位")
+        // 測試裡一口氣做的事會併成一步，剛加的區塊也跟著收回去：放回來
+        if !boardFrames.contains(where: { $0.id == f.id }) { setBoardMarks(frames: boardFrames + [f], pins: boardPins) }
         let fold = ms { try? remoteFrameAction(f.id, collapse: true, fit: false) }
         let folded = pv.canvas.drawing.strokes.count
         check(folded == base.count - inside.count, "收合後剩 \(folded) 筆，應該 \(base.count - inside.count)")

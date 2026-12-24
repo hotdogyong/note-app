@@ -1,0 +1,57 @@
+Processes: 659 total, 132 running, 36 stuck, 491 sleeping, 2321 threads 
+2026/12/24 10:38:11
+Load Avg: 266.30, 274.34, 178.62 
+CPU usage: 50.39% user, 49.45% sys, 0.15% idle 
+SharedLibs: 81M resident, 17M data, 12M linkedit.
+MemRegions: 65310 total, 292M resident, 64M private, 351M shared.
+PhysMem: 7028M used (1852M wired, 782M compressor), 129M unused.
+VM: 297T vsize, 57G framework vsize, 2917(0) swapins, 50912(0) swapouts.
+Networks: packets: 444328/600M in, 47000/9433K out.
+Disks: 679952/22G read, 210032/6878M written.
+
+PID    COMMAND          %CPU MEM  
+12198  SimRenderServer  0.0  3802M
+12251  SimMetalHost     0.0  309M 
+12281  SpringBoard      0.0  95M  
+1097   Runner.Worker    0.0  87M  
+1088   Runner.Listener  0.0  80M  
+174    WindowServer     0.0  59M  
+4586   Siri AI          0.0  48M  
+1430   diskimagesiod    0.0  48M  
+244    syspolicyd       0.0  31M  
+12421  NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+364    Finder           0.0  27M  
+359    ControlCenter    0.0  26M  
+13257  PridePosterExten 0.0  25M  
+12402  Spotlight        0.0  24M  
+12397  WidgetRenderer_D 0.0  24M  
+276    softwareupdated  0.0  23M  
+12357  PosterBoard      0.0  23M  
+13427  CollectionsPoste 0.0  23M  
+13459  CollectionsPoste 0.0  23M  
+1      launchd          0.0  22M  
+1425   diskimagesiod    0.0  22M  
+12286  backboardd       0.0  22M  
+12401  MercuryPosterExt 0.0  22M  
+1450   diskimagesiod    0.0  22M  
+1439   diskimagesiod    0.0  22M  
+12488  CalendarWidgetEx 0.0  22M  
+13319  EmojiPosterExten 0.0  21M  
+13389  PridePosterExten 0.0  21M  
+13458  PridePosterExten 0.0  20M  
+357    Dock             0.0  20M  
+13221  EmojiPosterExten 0.0  20M  
+13202  EmojiPosterExten 0.0  20M  
+13309  KaleidoscopePost 0.0  20M  
+13417  KaleidoscopePost 0.0  20M  
+13205  KaleidoscopePost 0.0  19M  
+12347  chronod          0.0  18M  
+12431  RemindersWidgetE 0.0  18M  
+165    loginwindow      0.0  18M  
+391    com.apple.dock.e 0.0  18M  
+13214  homed            0.0  18M  
+94     logd             0.0  17M  
+1080   provjobd186519   0.0  17M  
+611    HomeEnergyWidget 0.0  16M  
+473    chronod          0.0  16M  

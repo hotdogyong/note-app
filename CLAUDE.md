@@ -153,6 +153,7 @@
 - 排好的圖（數學式、Markdown）不可以每個方塊都整張留著：白板 800 多個方塊會吃 4 GB 閃退（v12.17.66）。只要大小就用 `MathRenderer.size`，要圖用 `load(level:)`，離畫面遠的放掉。
 - transcribe.cpp 的程式庫是動態的（`CTranscribe.framework`）：安裝檔裡一定要有 `Frameworks/CTranscribe.framework`，不然一打開就閃退（build.yml 打包時會檢查）。
 - 語音模型用顯示卡跑，App 退到背景時不可以再送工作：`willResignActive` 先 `pause()`，回來再從那一句重聽。顯示卡出過一次錯，那個模型就一直是壞的，要整個重新載入。
+- transcribe.cpp 聽 Qwen3-ASR 時，一句聽到一半不能中斷（`CancellationToken` 只在每次開始前看一次）：畫面不可以等它，按第二次「完成」就先收掉膠囊、用即時字頂著（`VoiceInput.hurry`）。
 - 換麥克風（接耳機）時 `AVAudioEngine` 要整個換新的，不然會拿舊麥克風的格式去裝、直接當掉；而且不可以在 `AVAudioEngineConfigurationChange` 的通知裡面直接拆掉它（官方說會卡死），要換一拍。
 - 語音的詞庫不可以整份給模型：275～300 個詞一次給，一句慢十倍、一般的句子變差；每句只挑用得到的（`VoicePick`）。
 - 這台 Mac 不能編整個 App，但只用 Foundation 的檔案（VoiceText、SpokenMath…）可以用 `swiftc` 編來測；直接編會報 `redefinition of module 'SwiftBridging'`，要用 `-vfsoverlay` 把重複的那個 modulemap 蓋成空的。

@@ -1037,6 +1037,10 @@ final class NotebookModel: ObservableObject {
     /// 跳回記號（v12.16.0）：只記到關掉這一本；最新的在最後面
     @Published var placeMarkListShown = false            // 🚩 的清單（v12.17.35；v12.17.38 起點一下就出來）
     @Published var chapterPick: ChapterPickRequest?      // 卡片的「做成章節分冊」：選章（v12.17.36）
+    @Published var notionPick: NotionPickRequest?        // 白板 ＋ →「從 Notion 放想法」（NotionPanel.swift）
+    @Published var notionCompare: NotionCompareRequest?  // 原文改過的：看新舊兩份
+    @Published var notionStatus: NotionStatus?           // 「檢查 Notion 更新」的進度和結果
+    var notionCheck: Task<Void, Never>?
     @Published var placeMarks: [PlaceMark] = [] {
         didSet { documentView?.refreshPlaceFlags() }   // 頁面上的旗子（v12.16.1）
     }
@@ -2343,6 +2347,7 @@ struct NotebookEditorView: View {
                     model.documentView?.placeChapterCards(for: req.meta, refs, at: req.at)
                 }
             }
+            .modifier(NotionSheets(model: model))
     }
 
     // MARK: 白板上的筆記本（v12.12.0）
@@ -3691,6 +3696,20 @@ struct BoardToolbarButtons: View {
                     model.documentView?.requestCard(CardRequest.importBoard)
                 } label: {
                     Label("現有的白板", systemImage: "square.and.arrow.down")
+                }
+            }
+            Section("Notion") {
+                Button {
+                    model.documentView?.openNotionPicker()
+                } label: {
+                    Label("從 Notion 放想法", systemImage: "square.grid.2x2")
+                }
+                if model.notebook.notion != nil {
+                    Button {
+                        model.documentView?.checkNotionUpdates()
+                    } label: {
+                        Label("檢查 Notion 更新", systemImage: "arrow.triangle.2.circlepath")
+                    }
                 }
             }
         } label: {

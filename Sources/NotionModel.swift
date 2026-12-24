@@ -39,4 +39,5 @@ struct NotionBoard: Codable, Hashable, Sendable {
     var group: String? = nil             // 上次照哪個欄位分群
     var links: Bool? = nil               // 上次要不要畫關聯的線
     var rows: Int? = nil                 // 上次顯示幾行（-1＝全部）
+    var seen: [String: String]? = nil    // 每個資料庫：上次放的時候最新的想法是什麼時候寫的（比這個新的，下次先勾起來）
 }

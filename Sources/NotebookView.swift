@@ -14418,7 +14418,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private let messageIcon = UIImageView()
     private let messageLabel = UILabel()
 
-    func showMessage(_ symbol: String, _ text: String) {
+    func showMessage(_ symbol: String, _ text: String, hold: TimeInterval = 0.9) {
         if messageToast.superview == nil {
             messageToast.backgroundColor = UIColor(white: 0.2, alpha: 0.92)
             messageToast.layer.cornerRadius = 22
@@ -14440,7 +14440,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         bringSubviewToFront(messageToast)
         messageToast.layer.removeAllAnimations()
         messageToast.alpha = 1
-        UIView.animate(withDuration: 0.35, delay: 0.9, options: [.curveEaseOut]) {
+        UIView.animate(withDuration: 0.35, delay: hold, options: [.curveEaseOut]) {
             self.messageToast.alpha = 0
         }
     }

@@ -8,7 +8,8 @@ import Security
 //   一列一列   POST /v1/data_sources/{id}/query        reference/query-a-data-source（一次 100 列）
 //   內文       GET  /v1/pages/{id}/markdown            reference/retrieve-page-markdown
 //   關聯       GET  /v1/pages/{id}/properties/{欄位}   一列超過 25 個關聯時
-// 次數限制（reference/request-limits）：免費版每個連線 60 秒 180 次，超過會回 429 和要等幾秒
+// 次數限制（reference/request-limits）：免費版每個連線 60 秒 180 次、查資料庫每秒約 3 次，超過會回 429 和要等幾秒
+//   → 這裡一律排隊，兩次之間至少隔 0.4 秒（每秒最多 2.5 次）
 //
 // 跟網路要資料的那一段（Transport）可以換掉：自動測試給它假的回應，格式跟官方文件一樣，不用真的連 Notion
 
@@ -82,6 +83,8 @@ struct NotionSource: Identifiable, Hashable, Codable, Sendable {
     var name: String
     var icon: String?            // 只有表情符號的才留
     var url: String?
+
+    var shown: String { (icon.map { $0 + " " } ?? "") + name }
 }
 
 struct NotionOption: Hashable, Codable, Sendable {
@@ -105,6 +108,7 @@ struct NotionField: Identifiable, Hashable, Sendable {
 struct NotionRow: Identifiable, Hashable, Sendable {
     var id: String               // 沒有連字號的小寫
     var url: String?
+    var created = ""             // 建立的時間（ISO）：上次匯入之後才寫的想法，再打開面板時先勾起來
     var edited: String           // ISO 時間，直接比字串就知道新舊
     var title: String            // 放進方塊用的（公式是 $…$）
     var plain: String            // 清單、搜尋用
@@ -142,12 +146,14 @@ actor NotionClient {
 
     static let version = "2026-12-01"
     static let perMinute = 170               // 官方上限 180，留一點
+    static let gap = 0.4                     // 兩次之間至少隔幾秒（查資料庫官方上限每秒約 3 次）
 
     private let key: String
     private let transport: Transport
     private let onWait: (@Sendable (Int) -> Void)?       // Notion 叫我們等幾秒（0＝等完了）
     private let clock: @Sendable (Double) async throws -> Void
     private var sent: [Date] = []
+    private var slot = Date.distantPast      // 下一次最早什麼時候可以送
     private var pauseUntil = Date.distantPast
 
     init(key: String, transport: @escaping Transport = NotionClient.network, onWait: (@Sendable (Int) -> Void)? = nil,
@@ -186,23 +192,34 @@ actor NotionClient {
         try NotionParse.fields(try await send("GET", "data_sources/" + source))
     }
 
+    /// 記住的那個資料庫：名字、圖示和欄位（同一次就拿得到）
+    func open(_ id: String) async throws -> (source: NotionSource, fields: [NotionField]) {
+        let data = try await send("GET", "data_sources/" + id)
+        guard let d = NotionParse.object(data), let s = NotionParse.source(d) else { throw NotionError.notShared }     // 丟進垃圾桶的也算讀不到
+        return (s, try NotionParse.fields(data))
+    }
+
     /// 全部的列（一次 100 列，每拿到一批就通知一次）。新增的在前面。
-    /// since：只要這個時間之後改過的（最近改的在前面，看到更舊的就停；檢查更新用，不用整個資料庫都拿）
-    func rows(of source: String, fields: [NotionField], since: String? = nil, page got: @escaping @Sendable ([NotionRow]) async -> Void) async throws {
+    /// since：只要這個時間之後改過的（最近改的在前面，看到更舊的就停；檢查更新用，不用整個資料庫都拿）。
+    /// 回傳 false＝超過 Notion 一次能給的 10,000 列，後面的沒有拿到
+    @discardableResult
+    func rows(of source: String, fields: [NotionField], since: String? = nil, page got: @escaping @Sendable ([NotionRow]) async -> Void) async throws -> Bool {
         // 2026-12-01 版起不說要哪些欄位就只給標題；欄位編號已經編碼過，照原樣放
         let wanted = fields.filter { $0.kind != .other }.prefix(60)
         let query = wanted.map { "filter_properties=" + Self.queryValue($0.id) }.joined(separator: "&")
         var cursor: String?
+        var whole = true
         repeat {
             var body: [String: Any] = ["page_size": 100, "sorts": [["timestamp": since == nil ? "created_time" : "last_edited_time", "direction": "descending"]]]
             if let c = cursor { body["start_cursor"] = c }
-            let page = try NotionParse.list(try await send("POST", "data_sources/" + source + "/query", query: query, body: body)) {
-                NotionParse.row($0, fields: fields)
-            }
+            let data = try await send("POST", "data_sources/" + source + "/query", query: query, body: body)
+            let page = try NotionParse.list(data) { NotionParse.row($0, fields: fields) }
+            if NotionParse.incomplete(data) { whole = false }
             await got(page.items)
             cursor = page.next
             if let since, let last = page.items.last, last.edited < since { break }
         } while cursor != nil
+        return whole
     }
 
     /// 一頁的內文，換成 App 的 Markdown。太長、Notion 沒一次給完的不再追（App 本來就只帶前面一段）
@@ -316,7 +333,15 @@ actor NotionClient {
             onWait?(0)
             if Date().timeIntervalSince(sent.first ?? .distantPast) < 60 { sent.removeFirst() }
         }
-        sent.append(Date())
+        // 先佔好自己的時間再等：好幾個一起要的時候一個接一個排開，不會擠在同一秒
+        let now = Date()
+        let mine = max(now, slot)
+        slot = mine.addingTimeInterval(Self.gap)
+        sent.append(mine)
+        let wait = mine.timeIntervalSince(now)
+        if wait > 0 { try await clock(wait) }
+        // 等的時候別的請求被 Notion 說太頻繁了：這個也一起停
+        if pauseUntil > Date() { try await turn() }
     }
 }
 
@@ -332,6 +357,11 @@ enum NotionParse {
         guard let d = object(data), let results = d["results"] as? [[String: Any]] else { throw NotionError.other("Notion 的回應看不懂") }
         let more = d["has_more"] as? Bool ?? false
         return (results.compactMap(one), more ? d["next_cursor"] as? String : nil)
+    }
+
+    /// 一個查詢最多給 10,000 列，超過會註明沒有給完
+    static func incomplete(_ data: Data) -> Bool {
+        (object(data)?["request_status"] as? [String: Any])?["type"] as? String == "incomplete"
     }
 
     static func source(_ d: [String: Any]) -> NotionSource? {
@@ -386,7 +416,8 @@ enum NotionParse {
 
     static func row(_ d: [String: Any], fields: [NotionField]) -> NotionRow? {
         guard d["object"] as? String == "page", let id = d["id"] as? String, d["in_trash"] as? Bool != true else { return nil }
-        var r = NotionRow(id: self.id(id), url: d["url"] as? String, edited: d["last_edited_time"] as? String ?? "", title: "", plain: "", icon: emoji(d["icon"]))
+        var r = NotionRow(id: self.id(id), url: d["url"] as? String, created: d["created_time"] as? String ?? "",
+                          edited: d["last_edited_time"] as? String ?? "", title: "", plain: "", icon: emoji(d["icon"]))
         let props = d["properties"] as? [String: Any] ?? [:]
         for case let p as [String: Any] in props.values {
             guard let type = p["type"] as? String, let key = p["id"] as? String else { continue }
@@ -426,6 +457,14 @@ enum NotionParse {
     static func plain(_ any: Any?) -> String {
         (any as? [[String: Any]] ?? []).map { $0["plain_text"] as? String ?? "" }.joined()
             .components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// 剛改完不到兩分鐘就匯入：Notion 的時間只到分鐘，同一分鐘再改會看不出來 → 記成空的，下次檢查直接比內容
+    static func settled(_ edited: String, now: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let d = f.date(from: edited) else { return edited }
+        return now.timeIntervalSince(d) < 120 ? "" : edited
     }
 
     static func emoji(_ any: Any?) -> String? {

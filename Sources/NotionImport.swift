@@ -28,6 +28,7 @@ struct NotionPlan {
     var links = true
     var rows: Int? = 3           // 標題以外顯示幾行；nil＝全部
     var related: [NotionRow] = []   // 清單上的其他列：已經在白板上的那些也可能指到新的
+    var newest: String?             // 清單上最新的那個是什麼時候寫的：下次打開面板，比這個新的先勾起來
 }
 
 enum NotionColor {
@@ -93,6 +94,7 @@ extension NotebookView {
         if case .field(let id) = plan.group { n.group = id } else if plan.group == .none { n.group = "" }
         n.links = plan.links
         n.rows = plan.rows ?? -1
+        if let t = plan.newest { n.seen = (n.seen ?? [:]).merging([plan.source.id: t], uniquingKeysWith: max) }
         guard n != model.notebook.notion else { return }
         model.notebook.notion = n
         model.save()
@@ -122,9 +124,9 @@ extension NotebookView {
         return box
     }
 
-    /// 一批想法放上白板。progress：（說明, 0～1）。回傳 false＝沒有放（關掉了、取消了）
-    func placeNotion(_ cards: [NotionCard], plan: NotionPlan, progress: @escaping @MainActor (String, Double) -> Void) async -> Bool {
-        guard isBoard, !readOnly, let first = boardPV, !cards.isEmpty else { return false }
+    /// 一批想法放上白板。progress：（說明, 0～1）。回傳要跟使用者說的話；nil＝沒有放（關掉了、取消了）
+    func placeNotion(_ cards: [NotionCard], plan: NotionPlan, progress: @escaping @MainActor (String, Double) -> Void) async -> String? {
+        guard isBoard, !readOnly, let first = boardPV, !cards.isEmpty else { return nil }
         let pageID = first.page.id
         // 1. 每個方塊的字和樣子
         let style = notionBox(on: first.page)
@@ -137,7 +139,7 @@ extension NotebookView {
             b.peek = plan.rows
             var field: String?
             if case .field(let f) = plan.group { field = f }
-            b.notion = NotionRef(page: c.row.id, source: plan.source.id, url: c.row.url, edited: Self.settled(c.row.edited, now: now),
+            b.notion = NotionRef(page: c.row.id, source: plan.source.id, url: c.row.url, edited: NotionParse.settled(c.row.edited, now: now),
                                  stamp: NotionText.stamp(c.text), tags: c.row.tagNames(plan.fields, grouped: field),
                                  images: c.body.images == 0 ? nil : c.body.images)
             boxes[c.row.id] = b
@@ -149,17 +151,17 @@ extension NotebookView {
         for start in stride(from: 0, to: all.count, by: 6) {
             progress("排版 \(min(start + 6, all.count))／\(all.count)", Double(start) / Double(all.count))
             await RemoteAPI.renderMath(Array(all[start ..< min(start + 6, all.count)]), wrap: wrap, timeout: 20)
-            if Task.isCancelled { return false }
+            if Task.isCancelled { return nil }
         }
         progress("找空的地方", 1)
         // 3. 白板上的筆跡在哪裡（很多的時候在背景算）
         let ink = await Self.inkRects(DrawingBox(drawing: first.canvas.drawing))
-        guard !Task.isCancelled, await stillOpen(), !readOnly, let pv = boardPV, pv.page.id == pageID else { return false }
+        guard !Task.isCancelled, await stillOpen(), !readOnly, let pv = boardPV, pv.page.id == pageID else { return nil }
 
         // 從這裡開始不能再等別的事：資料拿最新的，一次放上
         let have = notionOnBoard()
         let ids = order.filter { have[$0] == nil }
-        guard !ids.isEmpty else { return false }
+        guard !ids.isEmpty else { return nil }
         var groups = notionGroups(ids, cards: cards, plan: plan)
         let page = pv.page
         func outer(_ id: String) -> CGRect { boxes[id].map { PageRenderer.textFrameRect($0, page: page) } ?? .zero }
@@ -238,20 +240,11 @@ extension NotebookView {
         if !more.isEmpty { extra.append("\(more.count) 條線") }
         if !extra.isEmpty { said += "（" + extra.joined(separator: "、") + "）" }
         if spot == nil { said += "，白板太滿，疊在別的東西上面了" }
-        showMessage("tray.and.arrow.down", said + "。按一次上一步整批收回")
-        return true
+        return said + "。按一次上一步整批收回"
     }
 
     /// 100% 時一點白板是幾點畫面
     private var boardScale: CGFloat { baseScale * boardZoom100 }
-
-    /// 剛改完不到兩分鐘就匯入：Notion 的時間只到分鐘，同一分鐘再改會看不出來 → 記成空的，下次檢查直接比內容
-    private static func settled(_ edited: String, now: Date) -> String {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let d = f.date(from: edited) else { return edited }
-        return now.timeIntervalSince(d) < 120 ? "" : edited
-    }
 
     private struct NotionBunch {
         var name: String
@@ -485,19 +478,21 @@ enum NotionChecker {
         }
         guard await host.stillOpen() else { return 0 }
         let now = host.notionOnBoard()
+        let time = Date()
         let group = host.model.notebook.notion?.group
         var news: [NotionNews] = []
         for (row, body) in zip(suspects, bodies) {
             guard let body, let box = now[row.id], let ref = box.notion else { continue }
             let text = NotionText.compose(title: row.title, body: body.text)
             let stamp = NotionText.stamp(text)
+            let edited = NotionParse.settled(row.edited, now: time)               // 才剛改的：下次還要再看一次
             if stamp == ref.stamp || stamp == ref.kept {
-                news.append(NotionNews(page: row.id, edited: row.edited))          // 只改了標籤之類的，或又改回來了：不用提醒
+                news.append(NotionNews(page: row.id, edited: edited))              // 只改了標籤之類的，或又改回來了：不用提醒
             } else if stamp == NotionText.stamp(box.text) {
-                news.append(NotionNews(page: row.id, edited: row.edited, same: stamp))
+                news.append(NotionNews(page: row.id, edited: edited, same: stamp))
             } else {
-                news.append(NotionNews(page: row.id, edited: row.edited,
-                                       update: NotionUpdate(edited: row.edited, text: text, tags: row.tagNames(fields, grouped: group),
+                news.append(NotionNews(page: row.id, edited: edited,
+                                       update: NotionUpdate(edited: edited, text: text, tags: row.tagNames(fields, grouped: group),
                                                             images: body.images == 0 ? nil : body.images)))
             }
         }

@@ -1201,6 +1201,7 @@ struct SettingsSheet: View {
                 StorageCheckSection()                            // 儲存空間（檢查用，v12.9.6）
                 RemoteAccessSection()                            // 讓 Mac 上的 Claude 連進來（v12.17.0）
                 BackupSection()                                  // 備份到 Google 雲端硬碟（選的資料夾）（v12.17.10）
+                NotionSettingsSection()                          // 從 Notion 放想法：貼金鑰、測試、斷開（NotionLink.swift）
                 Section {
                     NavigationLink {
                         Form {

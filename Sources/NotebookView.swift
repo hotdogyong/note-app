@@ -11382,15 +11382,26 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
-    /// 場景 googleset、googlelogin（v12.17.70）：設定裡備份那一段；真的按「用 Google 帳號登入」會跳出什麼
-    func selfTestGoogle(login: Bool) {
+    /// 場景 googleset、googlelogin（v12.17.70）：設定裡備份那一段；真的按「用 Google 帳號登入」會跳出什麼。googlefull：雲端空間不夠的提示
+    func selfTestGoogle(login: Bool, full: Bool = false) {
         if !login { GoogleDrive.shared.fakeForScreenshot() }
-        // 雲端放不放得下（GB）：還剩、這一份、雲端上有的（新到舊）→ 要刪幾份
+        // 雲端放不放得下（GB）：還剩、這一份 → 傳不傳（v12.17.72：不夠就不傳，也不刪舊的）
         let g: (Double) -> Int64 = { Int64($0 * 1_000_000_000) }
-        let cases: [(Double, Double, [Double], Int?)] = [(10, 1, [1, 1, 1], 0), (1.5, 1, [1, 1, 1], 1), (0.2, 1, [1, 1, 1], 2), (0, 2, [1, 1], nil), (0.5, 0.4, [0.4], 0), (0, 1, [], nil)]
-        for c in cases {
-            let n = GoogleDrive.surplus(left: g(c.0), need: g(c.1), sizes: c.2.map(g))
-            print("\(n == c.3 ? "對" : "不對")：剩 \(c.0)、要 \(c.1)、有 \(c.2) → \(n.map { "刪最舊的 \($0) 份" } ?? "放不下")")
+        for c in [(10, 1, true), (1.5, 1, true), (1.4, 1, false), (0.2, 1, false), (0, 2, false), (-1, 0.1, false)] as [(Double, Double, Bool)] {
+            let ok = GoogleDrive.fits(left: g(c.0), need: g(c.1))
+            print("\(ok == c.2 ? "對" : "不對")：剩 \(c.0)、要 \(c.1) → \(ok ? "傳" : "不傳、跳提示")")
+        }
+        // 自動備份：同一種問題一天只說一次；自己按的每次都說
+        let b = BackupManager.shared
+        b.testForgetTold()
+        let told = [b.shouldTell(automatic: true, noSpace: true), b.shouldTell(automatic: true, noSpace: true), b.shouldTell(automatic: false, noSpace: true)]
+        print("\(told == [true, false, true] ? "對" : "不對")：自動第一次說、第二次不說、自己按的說")
+        b.testForgetTold()
+        if full {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                b.driveFailed(GoogleDrive.noSpaceText(need: g(1.8), left: g(1.2), old: 3), automatic: true, noSpace: true)
+                print("[場景結果]")
+            }
         }
         let vc = UIHostingController(rootView: NavigationStack {
             Form { BackupSection() }.navigationTitle("設定").navigationBarTitleDisplayMode(.inline)

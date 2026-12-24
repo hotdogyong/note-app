@@ -21,6 +21,8 @@ final class BackupManager: ObservableObject {
     private let autoKey = "backupAuto"
     private let lastKey = "backupLastDate"
     private let lastInfoKey = "backupLastInfo"
+    private let bytesKey = "backupLastBytes"
+    private let toldKey = "backupFailTold"
     nonisolated static let keep = 7
     nonisolated static let prefix = "筆記軟體備份-"
 
@@ -36,6 +38,12 @@ final class BackupManager: ObservableObject {
         auto = UserDefaults.standard.object(forKey: autoKey) as? Bool ?? true
         lastInfo = UserDefaults.standard.string(forKey: lastInfoKey) ?? ""
         folderName = resolveFolder()?.lastPathComponent
+    }
+
+    /// 上一次壓好的 zip 多大（下次自動備份前先估放不放得下雲端，不用白壓一次）
+    var lastBytes: Int64 {
+        get { Int64(UserDefaults.standard.integer(forKey: bytesKey)) }
+        set { UserDefaults.standard.set(Int(newValue), forKey: bytesKey) }
     }
 
     var lastDate: Date? { UserDefaults.standard.object(forKey: lastKey) as? Date }
@@ -89,6 +97,15 @@ final class BackupManager: ObservableObject {
                 if GoogleDrive.shared.connected, await Self.onMobileData() {
                     self.status = "現在是手機的網路（熱點），等連到 Wi-Fi 再自動備份。想現在就傳可以按「立即備份」"
                     return
+                }
+                // 雲端明顯放不下：不用先壓一份（壓一次要好幾分鐘，還要 iPad 的空間）
+                if GoogleDrive.shared.connected, self.lastBytes > 0 {
+                    let source = Store.dir
+                    let now = await Task.detached(priority: .utility) { Self.folderSize(source) }.value
+                    if let problem = await GoogleDrive.shared.spaceProblem(for: min(self.lastBytes, now)) {
+                        self.driveFailed(problem.message, automatic: true, noSpace: true)
+                        return
+                    }
                 }
                 self.backupNow(automatic: true)
             }
@@ -148,14 +165,7 @@ final class BackupManager: ObservableObject {
                     manager.status = automatic ? "今天的自動備份完成" : "備份完成"
                     PetCenter.shared.cheer("備份好了")
                 case .failure(let message):
-                    manager.status = message
-                    PetCenter.shared.trouble("備份沒有成功")
-                    if automatic {
-                        // 自動備份失敗：跳一次提醒（不然不會知道）
-                        let alert = UIAlertController(title: "自動備份沒有成功", message: message, preferredStyle: .alert)
-                        alert.addAction(UIAlertAction(title: "好", style: .default))
-                        Presenter.present(alert)
-                    }
+                    manager.driveFailed(message, automatic: automatic, noSpace: false)
                 }
                 hold.end()
             }
@@ -176,15 +186,16 @@ final class BackupManager: ObservableObject {
             } catch {
                 try? FileManager.default.removeItem(at: zip)
                 running = false
-                driveFailed((error as? DriveError)?.message ?? error.localizedDescription, automatic: automatic)
+                let e = error as? DriveError
+                driveFailed(e?.message ?? error.localizedDescription, automatic: automatic, noSpace: e?.noSpace == true)
             }
         case .failure(let e):
             running = false
-            driveFailed(e.message, automatic: automatic)
+            driveFailed(e.message, automatic: automatic, noSpace: false)
         }
     }
 
-    func driveUploadFinished(ok: Bool, info: String) {
+    func driveUploadFinished(ok: Bool, info: String, noSpace: Bool) {
         if ok {
             let now = Date()
             UserDefaults.standard.set(now, forKey: lastKey)
@@ -195,19 +206,36 @@ final class BackupManager: ObservableObject {
             status = driveAutomatic ? "今天的自動備份完成" : "備份完成"
             PetCenter.shared.cheer("備份好了")
         } else {
-            driveFailed(info, automatic: driveAutomatic)
+            driveFailed(info, automatic: driveAutomatic, noSpace: noSpace)
         }
     }
 
-    private func driveFailed(_ message: String, automatic: Bool) {
+    /// 備份沒有成功。雲端空間不夠一定跳提示；自動備份的同一種問題一天只跳一次（每次打開 App 都會再試，v12.17.72）
+    func driveFailed(_ message: String, automatic: Bool, noSpace: Bool) {
         status = message
-        PetCenter.shared.trouble("備份沒有成功")
-        if automatic {
-            let alert = UIAlertController(title: "自動備份沒有成功", message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "好", style: .default))
-            Presenter.present(alert)
+        guard shouldTell(automatic: automatic, noSpace: noSpace) else { return }
+        PetCenter.shared.trouble(noSpace ? "雲端空間不夠，這次沒有備份" : "備份沒有成功")
+        guard automatic || noSpace else { return }
+        let title = noSpace ? "Google 雲端硬碟空間不夠" : "自動備份沒有成功"
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        if noSpace, let url = URL(string: "https://one.google.com/storage") {
+            alert.addAction(UIAlertAction(title: "看空間用在哪裡", style: .default) { _ in UIApplication.shared.open(url) })
         }
+        alert.addAction(UIAlertAction(title: "好", style: .cancel))
+        Presenter.present(alert)
     }
+
+    /// 自己按的一定說；自動的一天說一次
+    func shouldTell(automatic: Bool, noSpace: Bool) -> Bool {
+        guard automatic else { return true }
+        let key = ActivityLog.dayKey(Date()) + (noSpace ? "/雲端空間" : "/其他")
+        guard UserDefaults.standard.string(forKey: toldKey) != key else { return false }
+        UserDefaults.standard.set(key, forKey: toldKey)
+        return true
+    }
+
+    /// 自動測試：當作今天還沒說過
+    func testForgetTold() { UserDefaults.standard.removeObject(forKey: toldKey) }
 
     enum Outcome: Sendable {
         case success(String)

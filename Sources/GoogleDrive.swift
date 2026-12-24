@@ -12,7 +12,7 @@ import Security
 //   編號是使用者自己的 Google 帳號在 Google Cloud「個人模式」建的（iOS 類型、com.yuan.noteapp）：只有那個帳號登得進來，不會 7 天失效。
 // ・上傳：先開一個 resumable 上傳，再用背景 URLSession 把 zip 傳上去（App 跑到背景也會繼續傳）。
 // ・放在雲端硬碟最上層的「筆記軟體備份」資料夾（App 自己建），每一份都是整份，留最近 7 次的（只刪自己建的）。
-// ・雲端快滿時少留幾份、至少 2 份：免費的 15 GB 跟 Gmail 共用，塞滿會收不到信（v12.17.71）。
+// ・雲端空間不夠：先跳提示，新的不傳、舊的一份都不刪（v12.17.72，使用者要的；12.17.71 會自己刪最舊的）。
 // ・「檔案」選資料夾的方式留著當備案（Backup.swift）。
 
 /// 鑰匙圈：只存 refresh token
@@ -61,7 +61,12 @@ final class AuthAnchor: NSObject, ASWebAuthenticationPresentationContextProvidin
 
 struct DriveError: Error, Sendable {
     let message: String
-    init(_ m: String) { message = m }
+    /// 雲端空間不夠
+    var noSpace = false
+    init(_ m: String, noSpace: Bool = false) {
+        message = m
+        self.noSpace = noSpace
+    }
 }
 
 @MainActor
@@ -336,25 +341,24 @@ final class GoogleDrive: ObservableObject {
         cloud = text
     }
 
-    /// 傳之前先看放不放得下：不夠就從最舊的備份開始刪，最新的那一份一定留著（傳完就有兩份）
-    private func makeRoom(for size: Int64) async throws {
-        guard let q = await quota() else { return }
-        let mine = await backups() ?? []
-        guard let n = Self.surplus(left: q.left, need: size, sizes: mine.map(\.size)) else {
-            throw DriveError("Google 雲端硬碟放不下：這一份要 \(BackupManager.sizeText(size))，只剩 \(BackupManager.sizeText(max(q.left, 0)))。雲端硬碟、Gmail、相簿共用同一個空間，清掉一些大檔案再試")
-        }
-        for old in mine.suffix(n) { _ = await delete(old.id) }
+    /// 傳之前先看放不放得下。不夠：回傳要給使用者看的說明，新的不傳、舊的一份都不刪（v12.17.72，使用者要的）
+    func spaceProblem(for size: Int64) async -> DriveError? {
+        guard connected, let q = await quota(), !Self.fits(left: q.left, need: size) else { return nil }
+        return DriveError(Self.noSpaceText(need: size, left: q.left, old: await backups()?.count), noSpace: true)
     }
 
-    /// 要刪掉最舊的幾份才放得下；怎麼刪都放不下回 nil（那就一份都不刪）。sizes：新的在前面，最新的那份不算在內
-    nonisolated static func surplus(left: Int64, need size: Int64, sizes: [Int64]) -> Int? {
-        let spare: Int64 = 1_000_000_000                       // 留 1 GB 給 Gmail
-        var left = left, n = 0
-        while left < size + spare, n < sizes.count - 1 {
-            n += 1
-            left += sizes[sizes.count - n]
-        }
-        return left > size + 50_000_000 ? n : nil
+    /// 要留給 Gmail 的空間：塞滿會收不到信
+    nonisolated static let spare: Int64 = 500_000_000
+
+    nonisolated static func fits(left: Int64, need size: Int64) -> Bool { left >= size + spare }
+
+    /// need、left：問不到就不寫數字
+    nonisolated static func noSpaceText(need: Int64?, left: Int64?, old: Int?) -> String {
+        var text = "雲端空間不夠"
+        if let need = need, let left = left { text = "這一份備份要 \(BackupManager.sizeText(need))，雲端只剩 \(BackupManager.sizeText(max(left, 0)))" }
+        text += "，所以這次沒有備份。"
+        text += old.map { $0 > 0 ? "雲端上原本的 \($0) 份備份都還在，沒有刪。" : "" } ?? "雲端上原本的備份沒有動。"
+        return text + "\n\n雲端硬碟、Gmail、Google 相簿共用同一個空間，要留 \(BackupManager.sizeText(spare)) 才不會收不到信。清出空間之後，再按「立即備份」。"
     }
 
     /// 給截圖看連上之後的樣子（自動測試）
@@ -372,7 +376,8 @@ final class GoogleDrive: ObservableObject {
     func upload(zip: URL, wifiOnly: Bool) async throws {
         let size = (try? zip.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         let folder = try await folderID()
-        try await makeRoom(for: Int64(size))
+        BackupManager.shared.lastBytes = Int64(size)
+        if let problem = await spaceProblem(for: Int64(size)) { throw problem }
         var r = URLRequest(url: URL(string: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size")!)
         r.httpMethod = "POST"
         let t = try await token()
@@ -383,7 +388,9 @@ final class GoogleDrive: ObservableObject {
         r.httpBody = try JSONSerialization.data(withJSONObject: ["name": zip.lastPathComponent, "parents": [folder]])
         r.timeoutInterval = 30
         let (answer, resp) = try await URLSession.shared.data(for: r)
-        if String(decoding: answer.prefix(2000), as: UTF8.self).contains("storageQuotaExceeded") { throw DriveError("Google 雲端硬碟滿了，清一點空間再試") }
+        if String(decoding: answer.prefix(2000), as: UTF8.self).contains("storageQuotaExceeded") {
+            throw DriveError(Self.noSpaceText(need: nil, left: nil, old: nil), noSpace: true)
+        }
         guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
               let location = http.value(forHTTPHeaderField: "Location"), let target = URL(string: location) else {
             throw DriveError("Google 雲端硬碟不讓上傳（HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0)）")
@@ -408,9 +415,9 @@ final class GoogleDrive: ObservableObject {
     /// 背景上傳回報（DriveUploader 叫的）
     func uploadProgress(_ p: Double) { progress = p }
 
-    func uploadFinished(ok: Bool, info: String) {
+    func uploadFinished(ok: Bool, info: String, noSpace: Bool) {
         progress = nil
-        BackupManager.shared.driveUploadFinished(ok: ok, info: info)
+        BackupManager.shared.driveUploadFinished(ok: ok, info: info, noSpace: noSpace)
         if ok { Task { await prune() } }
     }
 }
@@ -462,13 +469,16 @@ final class DriveUploader: NSObject, URLSessionDataDelegate, @unchecked Sendable
         }
         let ok = error == nil && (code == 200 || code == 201)
         let info: String
-        if ok {
+        let noSpace = !ok && String(decoding: body.prefix(2000), as: UTF8.self).contains("storageQuotaExceeded")
+        if noSpace {
+            info = GoogleDrive.noSpaceText(need: nil, left: nil, old: nil)
+        } else if ok {
             info = "\(BackupManager.sizeText(size))，放在 Google 雲端硬碟「\(GoogleDrive.folderName)」"
         } else {
             let detail = String(data: body.prefix(200), encoding: .utf8) ?? ""
             info = "上傳到 Google 雲端硬碟失敗：\(error?.localizedDescription ?? "HTTP \(code) \(detail)")"
         }
-        Task { @MainActor in GoogleDrive.shared.uploadFinished(ok: ok, info: info) }
+        Task { @MainActor in GoogleDrive.shared.uploadFinished(ok: ok, info: info, noSpace: noSpace) }
     }
 }
 
@@ -522,7 +532,7 @@ struct GoogleDriveSection: View {
         } header: {
             Text("Google 雲端硬碟（直接上傳）")
         } footer: {
-            Text("每次都是整份：全部的筆記本、白板、手寫、圖片、PDF 和設定壓成一個檔，放到雲端硬碟的「\(GoogleDrive.folderName)」。最近 \(BackupManager.keep) 次的整份都會留著，再舊的才刪；雲端快滿時會少留幾份，至少 2 份。自動備份只用 Wi-Fi，不會用手機熱點的流量。\n\n權限只有「這個 App 自己放的檔案」，看不到你雲端硬碟裡別的東西。密碼是打在 Google 自己的登入畫面上，App 拿不到。")
+            Text("每次都是整份：全部的筆記本、白板、手寫、圖片、PDF 和設定壓成一個檔，放到雲端硬碟的「\(GoogleDrive.folderName)」。最近 \(BackupManager.keep) 次的整份都會留著，再舊的才刪。雲端空間不夠時會先跳提示：新的不傳，舊的一份都不刪。自動備份只用 Wi-Fi，不會用手機熱點的流量。\n\n權限只有「這個 App 自己放的檔案」，看不到你雲端硬碟裡別的東西。密碼是打在 Google 自己的登入畫面上，App 拿不到。")
         }
         .task(id: drive.connected) { await drive.refreshCloud() }
     }

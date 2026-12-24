@@ -19,6 +19,7 @@ enum PetSelfTest {
         case "petlog", "petmood": log(library, mood: scene == "petmood")
         case "petstudy", "petmusic": study(music: scene == "petmusic")
         case "petduo": duo(library)
+        case "petaway": away()
         case "petgift", "petxmas": gift(xmas: scene == "petxmas")
         case "pethide": hide(library)
         case "petlaser": laser()
@@ -394,6 +395,52 @@ enum PetSelfTest {
             }
         }
         return (Date().timeIntervalSince(start), turns, jump)
+    }
+
+    /// 番茄鐘念到一半離開 App
+    private static func away() {
+        Task { @MainActor in
+            var out = [await orange()]
+            await wait(2)
+            guard let host = PetCenter.shared.host else { report(out + ["寵物沒有出來"]); return }
+            let study = StudyCenter.shared
+            let key = ActivityLog.dayKey(Date())
+            func minutes() -> Int { Int((study.day(key).seconds / 60).rounded()) }
+            study.start(StudyMode(focus: 25, rest: 5))
+            study.testSkip(7 * 60)
+            study.testAway(60)
+            out.append("離開 1 分鐘：照算，\(host.testClock?.text ?? "沒有")、\(minutes()) 分鐘：\(ok(study.away == nil && host.testClock?.text == "17 分" && minutes() == 8))")
+            study.testAway(12 * 60)
+            await wait(1.6)
+            out.append("離開 12 分鐘：先不算，\(host.testClock?.text ?? "沒有")、\(minutes()) 分鐘，「\(host.testText)」：\(ok(host.testClock?.text == "17 分" && minutes() == 8 && host.testText.contains("是在念書嗎")))")
+            host.testChoose(0)
+            await wait(0.4)
+            out.append("有在念：算進去，\(host.testClock?.text ?? "沒有")、\(minutes()) 分鐘：\(ok(study.away == nil && host.testClock?.text == "5 分" && minutes() == 20))")
+            study.testAway(8 * 60)                             // 剩 5 分鐘的時候離開 8 分鐘
+            await wait(1.6)
+            out.append("剩 5 分鐘時離開 8 分鐘：還是停在那裡，\(host.testClock?.text ?? "沒有")、\(minutes()) 分鐘：\(ok(host.testClock?.text == "5 分" && minutes() == 20 && study.day(key).fullRounds == 0))")
+            host.testChoose(0)
+            await wait(0.6)
+            out.append("有在念：那一輪念完，\(minutes()) 分鐘、\(study.day(key).fullRounds) 輪，「\(host.testText)」：\(ok(study.resting && minutes() == 25 && study.day(key).fullRounds == 1))")
+            study.start(StudyMode(focus: 25, rest: 5))
+            study.testSkip(10 * 60)
+            study.testAway(3 * 3600)
+            await wait(1.6)
+            out.append("離開 3 小時：那一輪收掉，\(minutes()) 分鐘、\(study.day(key).rounds.count) 輪（念完 \(study.day(key).fullRounds)），「\(host.testText)」：\(ok(study.clock == nil && minutes() == 35 && study.day(key).fullRounds == 1))")
+            study.saved.awayRule = 2
+            study.start(StudyMode(focus: 25, rest: 5))
+            study.testAway(600)
+            await wait(1.6)
+            out.append("設成都不算：\(host.testClock?.text ?? "沒有")、不問：\(ok(host.testClock?.text == "25 分" && minutes() == 35 && !host.testText.contains("是在念書嗎")))")
+            study.saved.awayRule = 1
+            study.testAway(600)
+            await wait(1.2)
+            out.append("設成都算：\(host.testClock?.text ?? "沒有")、\(minutes()) 分鐘：\(ok(host.testClock?.text == "15 分" && minutes() == 45))")
+            study.saved.awayRule = 0                           // 留給截圖
+            study.testAway(600)
+            await wait(2)
+            report(out)
+        }
     }
 
     private static func duo(_ library: LibraryModel) {

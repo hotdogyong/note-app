@@ -92,6 +92,18 @@ struct StudyForm: View {
                 Text("開始念就放，暫停、念完跟著停。切到別的 App 時音樂會繼續放，但時間到停不下來，要回到 Notee 才會停。")
             }
             Section {
+                Picker("離開 App 的時間", selection: $study.saved.awayRule) {
+                    Text("回來時問我").tag(0)
+                    Text("都算念書").tag(1)
+                    Text("都不算").tag(2)
+                }
+                if study.saved.awayRule != 1 { Toggle("離開 5 分鐘叫我回來", isOn: $study.saved.awayCall) }
+            } header: {
+                Text("念到一半離開")
+            } footer: {
+                Text("番茄鐘念到一半去看別的 App、鎖螢幕，超過 2 分鐘才算離開。iPad 不會告訴 Notee 你去了哪裡，所以預設先不算、番茄鐘停在那裡等你，回來時問一句是不是在念書（例如看紙本課本）。沒開番茄鐘的時候，離開的時間本來就不算。")
+            }
+            Section {
                 Toggle("時間到響一聲", isOn: $study.saved.sound)
                 Toggle("休息完自動開始下一輪", isOn: $study.saved.autoNext)
                 Toggle("晚上問今天的心情", isOn: $study.saved.askMood)

@@ -34,6 +34,11 @@ final class StudyCenter: NSObject, ObservableObject {
         /// 點心：一開始送 3 個，每念 25 分鐘多一個（PetPlay.swift）；離下一個已經念了幾秒
         var snacks = 3
         var snackTime = 0.0
+        /// 番茄鐘念到一半離開 App（v12.17.74）：0 回來問我、1 都算（看紙本課本）、2 都不算；離開 5 分鐘叫我回來
+        var awayRule = 0
+        var awayCall = false
+        /// 離開的時間（App 被關掉也接得起來）；在 App 裡是 0
+        var leftAt = 0.0
 
         init() {}
 
@@ -54,6 +59,9 @@ final class StudyCenter: NSObject, ObservableObject {
             bonds = get(.bonds, [:])
             snacks = get(.snacks, 3)
             snackTime = get(.snackTime, 0)
+            awayRule = get(.awayRule, 0)
+            awayCall = get(.awayCall, false)
+            leftAt = get(.leftAt, 0)
         }
     }
 
@@ -103,8 +111,12 @@ final class StudyCenter: NSObject, ObservableObject {
         center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { StudyCenter.shared.saveNow() }
         }
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { StudyCenter.shared.left() }
+        }
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
+                StudyCenter.shared.back()
                 StudyCenter.shared.tick()
                 StudyCenter.shared.checkPermission()
             }
@@ -117,7 +129,88 @@ final class StudyCenter: NSObject, ObservableObject {
         RunLoop.main.add(t, forMode: .common)
         timer = t
         checkPermission()
+        back()
         version += 1
+    }
+
+    // MARK: 番茄鐘念到一半離開 App（v12.17.74，使用者：有時候會出去看一下 YouTube）
+    // iPad 不會告訴 App 使用者去了哪裡，所以回來時先當作沒在念：番茄鐘從離開的地方接著數，
+    // 寵物問一句，有在念（看紙本、別的 App 的課本）再算進去。
+
+    struct Away {
+        let clock: StudyClock
+        /// 離開的那段裡，本來應該在念書的有幾秒
+        let seconds: Double
+        /// 離開太久，那一輪已經收掉了
+        let over: Bool
+    }
+
+    /// 剛剛離開、還沒算進去的那一段
+    private(set) var away: Away?
+    /// 離開不到 2 分鐘不管
+    static let awayMin = 120.0
+
+    private func left() {
+        guard focusing else { return }
+        tick()
+        guard focusing else { return }
+        saved.leftAt = Self.now().timeIntervalSince1970
+        guard !testing else { return }
+        if saved.awayRule == 2 { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: Self.ids) }
+        if saved.awayCall, saved.awayRule != 1, let c = clock, c.left(Self.now()) > 330 {
+            note("study-away", after: 300, title: PetCenter.shared.name, text: "離開 5 分鐘了，我還在等你")
+        }
+    }
+
+    private func back() {
+        let from = saved.leftAt
+        guard from > 0 else { return }
+        saved.leftAt = 0
+        if !testing {
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["study-away"])
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["study-away"])
+        }
+        let left = Date(timeIntervalSince1970: from), now = Self.now()
+        guard let c = clock, c.phase == .focus, c.running, saved.awayRule != 1 else { return }
+        let part = min(now, c.end).timeIntervalSince(left)
+        guard part >= Self.awayMin else {
+            if saved.awayRule == 2 { schedule() }
+            return
+        }
+        let over = now.timeIntervalSince(c.end) > max(Double(c.mode.rest) * 60, 600)
+        away = Away(clock: c, seconds: part, over: over)
+        if over {                                              // 很久才回來：那一輪記到離開的時候為止
+            record(c, at: left, done: false)
+            clock = nil
+            credited = 0
+            StudyMusic.shared.pause()
+        } else {
+            clock?.end = c.end.addingTimeInterval(now.timeIntervalSince(left))
+        }
+        lastTick = now
+        changed()
+        schedule()
+        if saved.awayRule == 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { PetCenter.shared.askAway(part, over: over) }
+        }
+    }
+
+    /// 剛剛離開的那一段有在念：補回去
+    func countAway() {
+        guard let a = away else { return }
+        away = nil
+        add(a.seconds, book: "", key: ActivityLog.dayKey(a.clock.began))
+        if a.over {
+            record(a.clock, at: a.clock.end, done: true)
+        } else if var c = clock, c.phase == .focus, c.round == a.clock.round {
+            credited += a.seconds
+            c.end = c.end.addingTimeInterval(-a.seconds)
+            clock = c
+            lastTick = Self.now()
+        }
+        changed()
+        schedule()
+        tick()
     }
 
     // MARK: 紀錄
@@ -130,16 +223,16 @@ final class StudyCenter: NSObject, ObservableObject {
         changed()
     }
 
-    private func add(_ seconds: Double, book: String) {
+    private func add(_ seconds: Double, book: String, key past: String? = nil) {
         guard seconds > 0 else { return }
-        let key = today
+        let key = past ?? today
         days[key, default: StudyDay()].books[book, default: 0] += seconds
         dirty = true
         // 念到今天的目標
         if saved.goal > 0, let day = days[key], !day.goal, day.seconds >= Double(saved.goal) * 60 {
             days[key]?.goal = true
             version += 1
-            PetCenter.shared.goalReached()
+            if key == today { PetCenter.shared.goalReached() }
         }
         snackTime += seconds
         let more = Int(snackTime / Self.snackEvery)
@@ -199,7 +292,7 @@ final class StudyCenter: NSObject, ObservableObject {
     var resting: Bool { clock?.phase == .rest && clock?.running == true }
 
     private func tick() {
-        guard booted else { return }
+        guard booted, saved.leftAt == 0 else { return }        // 離開的時候不數，回來再決定（back）
         let now = Self.now()
         let gap = now.timeIntervalSince(lastTick)
         lastTick = now
@@ -260,6 +353,7 @@ final class StudyCenter: NSObject, ObservableObject {
 
     func start(_ mode: StudyMode) {
         if clock != nil { stop() }
+        away = nil
         askPermission()
         credited = 0
         lastTick = Self.now()
@@ -370,6 +464,14 @@ final class StudyCenter: NSObject, ObservableObject {
     }
 
     // MARK: 自動測試
+
+    /// 離開 App 幾秒再回來
+    func testAway(_ seconds: Double) {
+        left()
+        Self.shift += seconds
+        back()
+        tick()
+    }
 
     func testSkip(_ seconds: Double) {
         Self.shift += seconds

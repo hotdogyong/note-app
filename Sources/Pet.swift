@@ -745,8 +745,30 @@ final class PetCenter: ObservableObject {
         if c.phase == .rest {
             return [.init(title: "跟牠玩") { [weak self] in self?.playMenu() }, .init(title: "不休息了，開始念") { study.start(c.mode) }, .init(title: "結束") { study.stop() }]
         }
-        return [c.running ? .init(title: "暫停") { study.pause() } : .init(title: "繼續") { study.resume() },
+        let back: [PetSay.Choice] = study.away.map { a in [.init(title: "剛剛離開的 \(StudyText.long(a.seconds)) 也算") { study.countAway() }] } ?? []
+        return back + [c.running ? .init(title: "暫停") { study.pause() } : .init(title: "繼續") { study.resume() },
                 .init(title: "多 5 分鐘") { study.add(minutes: 5) }, .init(title: "結束") { study.stop() }]
+    }
+
+    /// 番茄鐘念到一半離開、回來了：先當作沒在念，問一句
+    func askAway(_ seconds: Double, over: Bool) {
+        let study = StudyCenter.shared
+        guard study.away != nil else { return }
+        touchedAt = Self.now()
+        let ask = "剛剛離開了 \(StudyText.long(seconds))，是在念書嗎？"
+        let small = over ? "太久沒回來，那一輪先記到你離開的時候" : "還沒算進去，番茄鐘從你離開的地方接著數"
+        guard visible else {                                   // 寵物關著：用一般的視窗問
+            let alert = UIAlertController(title: ask, message: small, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "有，算進去", style: .default) { _ in study.countAway() })
+            alert.addAction(UIAlertAction(title: over ? "沒有" : "沒有，接著念", style: .cancel))
+            Presenter.present(alert)
+            return
+        }
+        host?.stopPlaying()
+        host?.pet.play(.wave, times: 2)
+        var choices: [PetSay.Choice] = [.init(title: "有，算進去") { study.countAway() }, .init(title: over ? "沒有" : "沒有，接著念") {}]
+        if !over { choices.append(.init(title: "先休息，結束這一輪") { study.stop() }) }
+        say(PetSay(text: ask, small: small, choices: choices, seconds: SelfTest.scene == nil ? 90 : 200))
     }
 
     /// 念完一輪

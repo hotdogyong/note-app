@@ -210,6 +210,7 @@ final class NotionPicker: ObservableObject {
         finder = nil
         runner = nil
         work = nil
+        if Self.current === self { Self.current = nil }
     }
 
     private func opened(_ f: [NotionField]) {

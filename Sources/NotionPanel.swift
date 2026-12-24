@@ -294,7 +294,7 @@ struct NotionPickSheet: View {
                     } label: {
                         HStack(spacing: 14) {
                             Group {
-                                if let icon = s.icon { Text(icon) } else { Image(systemName: "tablecells").foregroundStyle(.secondary) }
+                                if let icon = s.icon { Text(icon) } else { Image(systemName: "tablecells").foregroundStyle(Color(.secondaryLabel)) }
                             }
                             .font(.title3)
                             .frame(width: 30)
@@ -302,7 +302,7 @@ struct NotionPickSheet: View {
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(Color(.tertiaryLabel))
                         }
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())

@@ -84,6 +84,12 @@ enum NotionScenes {
     /// 打開面板、等清單讀完
     private static func open(_ view: NotebookView, _ list: CheckList) async -> NotionPicker? {
         view.openNotionPicker()
+        // 第一次：先選資料庫（之後會直接打開上次那個）
+        _ = await NotionSelfTest.wait(40) { NotionPicker.current.map { $0.idle && ($0.source != nil || !$0.sources.isEmpty) } ?? false }
+        if let p = NotionPicker.current, p.source == nil, let s = p.sources.first(where: { $0.id == NotionFake.source }) {
+            await pause(0.4)
+            p.choose(s)
+        }
         let ok = await NotionSelfTest.wait(40) { NotionPicker.current.map { $0.idle && $0.source != nil && !$0.rows.isEmpty } ?? false }
         await pause(0.6)
         list.check(ok, "面板打開，清單讀得到")
@@ -263,7 +269,10 @@ enum NotionScenes {
         list.check(fake.count("/markdown") == 25 && fake.count("/properties/") == 2 && fake.most <= 4, "只抓勾的 \(fake.count("/markdown")) 篇、同時最多 \(fake.most) 個")
         list.check(before.texts.allSatisfy { after.texts.contains($0) } && before.images == after.images && before.strokes == after.strokes, "原本的東西都沒動")
         await tidy(view, list, new: new, frames: after.frames, old: old)
-        // 區塊裡的方塊：點箭頭是展開，不是選到整個區塊；再點一次收起來
+        // 區塊裡的方塊：點箭頭是展開，不是選到整個區塊（整批都看得到時箭頭太小、不接觸控，所以先放大）
+        if let b = box("q4", view) { view.boardShow(center: CGPoint(x: b.x + 140, y: b.y + 90), zoom: view.boardZoom100) }
+        _ = await NotionSelfTest.wait(10) { box("q4", view).flatMap { view.boardPV?.textViews[$0.id]?.footerNow?.arrow } == 1 }
+        await pause(0.5)
         if let b = box("q4", view), let v = view.boardPV?.textViews[b.id], let f = v.footerNow, let r = v.footerView?.frame {
             let q = TextPeek.parts(f, in: r, unit: v.box.fontSize * v.laidScale).arrow
             let tap = v.convert(CGPoint(x: q.midX, y: q.midY), to: view)
@@ -276,6 +285,8 @@ enum NotionScenes {
         } else {
             list.check(false, "找不到諧振子那一塊的箭頭")
         }
+        showAll(view)
+        await pause(0.5)
         // 一次上一步、重做
         _ = view.remoteUndo(redo: false, times: 1)
         await pause(0.5)
@@ -313,19 +324,21 @@ enum NotionScenes {
         list.check(said != nil, said ?? p.problem ?? "沒有回應")
         let after = state(view)
         let new = after.texts.filter { $0.notion != nil }
-        list.check(after.frames.map(\.name) == ["問題", "類比", "推導", "重要", "未分類"], "區塊：" + after.frames.map(\.name).joined(separator: "、"))
+        list.check(after.frames.map(\.name) == ["問題", "類比", "推導", "重要", "待查", "未分類"], "區塊：" + after.frames.map(\.name).joined(separator: "、"))
         var wrong = 0
         for i in NotionFake.ideas {
-            guard let b = box(i.key, view), let f = after.frames.first(where: { $0.name == i.kinds.first ?? "未分類" }) else {
-                if i.kinds.first != "待查" { wrong += 1 }
-                continue
-            }
+            guard let b = box(i.key, view), let f = after.frames.first(where: { $0.name == i.kinds.first ?? "未分類" }) else { wrong += 1; continue }
             if !f.rect.contains(CGPoint(x: b.x + 10, y: b.y + 10)) { wrong += 1 }
         }
         list.check(new.count == 25 && wrong == 0, "好幾個標籤的只放第一個，沒有放兩份（\(new.count) 個、錯 \(wrong)）")
         list.check(box("q1", view)?.notion?.tags == ["量子力學", "推導"], "剩下的標籤寫在小字：" + (box("q1", view)?.notion?.note ?? ""))
         await tidy(view, list, new: new, frames: after.frames, old: old)
-        await pause(1.5)
+        // 截圖停在看得清楚字的大小（整批的樣子看 notionimport）
+        if let f = after.frames.first {
+            let fit = view.bounds.width * 0.86 / max(CGFloat(f.width), 1)
+            view.boardShow(center: CGPoint(x: f.x + f.width / 2, y: f.y + f.height / 2), zoom: fit / max(view.baseScale, 0.0001))
+        }
+        await pause(2)
     }
 
     // MARK: 再匯入
@@ -492,12 +505,12 @@ enum NotionScenes {
         await pause(1.2)
         let half = fake.count("/markdown")
         list.check(p.work == nil && p.problem == nil && state(view) == before, "抓到一半取消：白板上什麼都沒放")
-        // 有一個讀不到：問要不要先放其他的
+        // 有一個讀不到（最舊的那個，剛剛還沒抓到它）：問要不要先放其他的
         fake.delay = 0.02
-        fake.set("pages/" + NotionFake.page("e2"), .hidden)
+        fake.set("pages/" + NotionFake.page("q1"), .hidden)
         p.place()
         _ = await NotionSelfTest.wait(20) { p.asking || p.finished != nil }
-        list.check(p.asking && p.misses.map(\.row.id) == [NotionFake.page("e2")] && p.restCount == 7 && state(view) == before, "有 1 個讀不到：先停下來問（\(p.missText)）")
+        list.check(p.asking && p.misses.map(\.row.id) == [NotionFake.page("q1")] && p.restCount == 7 && state(view) == before, "有 1 個讀不到：先停下來問（\(p.missText)）")
         list.check(fake.count("/markdown") - half <= 5, "剛剛抓好的沒有重抓（又抓 \(fake.count("/markdown") - half) 篇）")
         p.asking = false
         await pause(0.6)

@@ -1,0 +1,40 @@
+為什麼這裡可以直接用分離變數|分離變數
+因為位能只跟 r 有關，所以角度的部分就是球諧函數|位能、球諧函數
+角動量守恆來自旋轉對稱性|角動量守恆、旋轉對稱性
+這題先找 normal mode 再疊加|normal mode
+boundary condition 要代在 r 等於 a 的地方|boundary condition
+這個 commutator 不是零，所以不能同時測量|commutator
+Fermi level 在 band gap 的中間|Fermi level、band gap
+用 WKB 近似算穿隧機率|WKB、穿隧
+先對角化再取 exponential|對角化、exponential
+簡併微擾要先在簡併子空間裡面對角化|簡併微擾、簡併子空間、對角化
+拉格朗日量對 q dot 微分就是正則動量|拉格朗日量、正則動量
+兩個慣性座標系之間用勞侖茲變換|慣性座標系、勞侖茲變換
+馬克士威方程在真空中會給出波動方程|馬克士威方程、波動方程
+法拉第定律的負號就是冷次定律|法拉第定律、冷次定律
+朗斯基行列式不等於零代表線性獨立|朗斯基行列式、線性獨立
+齊次解加上特解就是通解|齊次解、特解、通解
+矩陣的跡等於特徵值的和|矩陣、特徵值
+厄米矩陣可以被么正矩陣對角化|厄米矩陣、么正矩陣、對角化
+電偶極在遠處的電位跟距離平方成反比|電偶極、電位
+自由能最小的時候系統達到平衡|自由能
+density matrix 的 trace 等於一|density matrix、trace
+這個 integral 可以用 residue theorem|integral、residue theorem
+先做 Fourier transform 再解 ODE|Fourier transform、ODE
+Lagrangian 不顯含時間，所以能量守恆|Lagrangian、能量守恆
+聲子是晶格振動的量子|聲子、晶格振動
+布洛赫波是平面波乘上週期函數|布洛赫波、平面波、週期函數
+包立不相容原理說兩個費米子不能在同一個態|包立不相容原理、費米子
+黑體輻射的能量密度跟溫度四次方成正比|黑體輻射、能量密度
+鏡像法只適用在導體邊界很簡單的時候|鏡像法、導體
+位能障比較寬的話穿隧機率就很小|位能障、穿隧機率
+氫原子的能階只跟主量子數有關|氫原子、能階、主量子數
+Griffiths 第四章在講自旋和角動量|Griffiths、自旋、角動量
+這裡的 phase factor 沒有物理意義|phase factor
+那個就是說電場在導體裡面是零|電場、導體
+嗯，這邊應該要先歸一化|歸一化
+偏微分方程，不對，是常微分方程|偏微分方程、常微分方程
+齊性的方程可以令 y 等於 v x|齊性
+參數變異法要先算朗斯基行列式|參數變異法、朗斯基行列式
+高斯面要選成跟電荷分布有一樣的對稱性|高斯面、電荷分布、對稱性
+partition function 取 log 就可以算 free energy|partition function、free energy

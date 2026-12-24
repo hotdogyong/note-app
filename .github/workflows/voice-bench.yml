@@ -13,16 +13,29 @@ jobs:
       - run: python3 bench/prep.py audio
       - uses: actions/upload-artifact@v4
         with: { name: audio, path: audio, retention-days: 3 }
-  gguf:
+  tune:
     needs: prep
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        file: [Qwen3-ASR-0.6B-zh-TW-Q8_0.gguf, Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf]
-        k: [0, 1, 2, 3]
+        include:
+          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 0, n: 6, conds: 'a,z,v,d,c,zv,an,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 1, n: 6, conds: 'a,z,v,d,c,zv,an,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 2, n: 6, conds: 'a,z,v,d,c,zv,an,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 3, n: 6, conds: 'a,z,v,d,c,zv,an,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 4, n: 6, conds: 'a,z,v,d,c,zv,an,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-0.6B-zh-TW-GGUF', file: 'Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf', tag: S, k: 5, n: 6, conds: 'a,z,v,d,c,zv,an,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 0, n: 8, conds: 'a,v,d,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 1, n: 8, conds: 'a,v,d,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 2, n: 8, conds: 'a,v,d,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 3, n: 8, conds: 'a,v,d,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 4, n: 8, conds: 'a,v,d,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 5, n: 8, conds: 'a,v,d,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 6, n: 8, conds: 'a,v,d,vn' }
+          - { repo: 'Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF', file: 'Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf', tag: L, k: 7, n: 8, conds: 'a,v,d,vn' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -32,20 +45,7 @@ jobs:
       - run: |
           mkdir -p out
           pip install -q transcribe-cpp huggingface_hub soundfile numpy 2>&1 | tail -2
-          case "${{ matrix.file }}" in *Q8_0*) T=tw-Q8 ;; *) T=tw-Q6 ;; esac
-          python bench/gguf.py audio out ${{ matrix.file }} $T ${{ matrix.k }} 4 2>&1 | grep -v "^ggml\|^llama\|Warning"
-          echo "name=hyp-$T-${{ matrix.k }}" >> $GITHUB_ENV
+          python bench/tune.py audio out ${{ matrix.repo }} ${{ matrix.file }} ${{ matrix.tag }} ${{ matrix.k }} ${{ matrix.n }} ${{ matrix.conds }} 2>&1 | grep -v "^ggml\|^llama\|Warning"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "${{ env.name }}", path: out, retention-days: 3 }
-  score:
-    needs: [gguf]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: all }
-      - run: |
-          pip install -q opencc-python-reimplemented
-          python bench/score.py all/audio all
+        with: { name: "hyp-${{ matrix.tag }}-${{ matrix.k }}", path: out, retention-days: 3 }

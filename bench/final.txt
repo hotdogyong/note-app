@@ -1,0 +1,40 @@
+為什麼不確定性原理會讓基態能量不是零|不確定性原理、基態能量
+上升算符作用在最高的態會等於零|上升算符
+這個波函數在無窮遠的地方要趨近零|波函數、無窮遠
+用 Stokes theorem 把面積分換成線積分|Stokes theorem、面積分、線積分
+dipole moment 在電場裡面會受力矩|dipole moment、電場、力矩
+有 degeneracy 的話要用 degenerate perturbation|degeneracy、degenerate perturbation
+拉普拉斯方程在球座標下的解是勒壤得多項式|拉普拉斯方程、球座標、勒壤得多項式
+格林函數就是點電荷造成的反應|格林函數、點電荷
+磁向量位的旋度就是磁場|磁向量位、旋度、磁場
+極化率跟折射率的關係|極化率、折射率
+科氏力跟轉動座標系的角速度有關|科氏力、角速度
+簡正模態就是每個質點用同樣頻率振動|簡正模態、質點、頻率
+慣性張量可以對角化找到主軸|慣性張量、對角化、主軸
+理想氣體的熵在等溫膨脹會增加|理想氣體、熵、等溫膨脹
+玻色子可以佔據同一個量子態|玻色子、量子態
+化學勢在絕對零度就是費米能|化學勢、費米能
+特徵多項式的根就是特徵值|特徵多項式、特徵值
+奇異值分解對任何矩陣都成立|奇異值分解、矩陣
+零空間的維度加上秩等於行數|零空間、維度、秩
+傅立葉轉換把摺積變成乘法|傅立葉轉換、摺積
+正合方程要先檢查偏導數相不相等|正合方程、偏導數
+單位步階函數的拉氏轉換|單位步階函數、拉氏轉換
+這個 wave packet 會隨時間變寬|wave packet
+group velocity 跟 phase velocity 不一樣|group velocity、phase velocity
+用 chain rule 展開之後代回原式|chain rule
+這個 matrix 不是 Hermitian，所以 eigenvalue 可能是複數|matrix、Hermitian、eigenvalue、複數
+Clebsch-Gordan coefficient 要查表|Clebsch、Gordan、coefficient
+位移電流是馬克士威加上去的|位移電流、馬克士威
+能帶理論可以解釋金屬跟絕緣體的差別|能帶理論、絕緣體
+黎曼曲面上的分支點|黎曼曲面、分支點
+泰勒展開到二階就夠了|泰勒展開、二階
+電磁波在導體裡的趨膚深度跟頻率有關|電磁波、導體、趨膚深度
+呃，這題應該用能量守恆比較快|能量守恆
+然後這個邊界條件要再檢查一次|邊界條件
+自旋軌道耦合會讓能階分裂|自旋軌道耦合、能階
+全反射的時候還是有消逝波|全反射、消逝波
+最小平方法就是投影到行空間|最小平方法、投影、行空間
+配分函數算出來之後自由能就有了|配分函數、自由能
+total angular momentum 是 L 加 S|total angular momentum
+這個 approximation 在低溫的時候不成立|approximation、低溫

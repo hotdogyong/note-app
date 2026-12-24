@@ -1,0 +1,46 @@
+Griffiths
+Jackson
+Goldstein
+Sakurai
+Lagrangian
+Hamiltonian
+eigenvalue
+eigenstate
+eigenvector
+divergence
+curl
+gradient
+Laplacian
+Maxwell
+Schrödinger
+Heisenberg
+Fourier
+Legendre
+Bessel
+Hermite
+Gauss
+Stokes
+Green's function
+boundary condition
+harmonic oscillator
+angular momentum
+spin
+operator
+commutator
+perturbation
+WKB
+Lorentz
+tensor
+entropy
+partition function
+Boltzmann
+Fermi
+Bose
+dipole
+electric field
+magnetic field
+potential
+wave function
+Hilbert space
+matrix
+vector

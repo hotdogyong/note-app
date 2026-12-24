@@ -1,0 +1,18 @@
+x 平方加 y 平方等於 r 平方|
+E 等於 n 加二分之一乘以 h bar omega|
+lambda 等於 h 除以 p|
+F 等於 q 乘以 E 加 v 叉 B|
+psi 等於 A 乘以 e 的 i k x 次方|
+積分從零到無限大 e 的負 x 平方 d x|
+sin 平方 theta 加 cos 平方 theta 等於一|
+動能是二分之一 m v 平方|
+e 的 i pi 次方加一等於零|
+x dot 等於 p 除以 m|
+f x 等於 x 三次方減二 x|
+根號二分之一|
+omega 平方等於 k 除以 m|
+delta x 乘以 delta p 大於等於二分之 h bar|
+偏 f 偏 x 等於零|
+V 等於 q 除以四 pi epsilon 零 r|
+A transpose 乘以 A|
+所以 x 等於三，不對，是四|

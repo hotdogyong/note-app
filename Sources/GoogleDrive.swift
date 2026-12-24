@@ -7,7 +7,9 @@ import Security
 // GoogleDrive.swift（v12.17.11，使用者：用「檔案」選 Google 雲端硬碟的資料夾有點卡 → App 直接連 Google 雲端硬碟）
 // ・登入：ASWebAuthenticationSession＋PKCE（iOS 類型的 OAuth 用戶端沒有密碼），權限只要 drive.file
 //   （只看得到、改得到這個 App 自己建的檔案；別的檔案完全碰不到）。refresh token 放鑰匙圈。
-// ・用戶端 ID：使用者在 Google Cloud Console 建好後貼到設定裡（不是秘密，存在 UserDefaults；也可以寫死在 builtInClientID）。
+// ・用戶端 ID：Google 發給這個 App 的編號（不是密碼），寫在 builtInClientID。寫了之後設定裡只有一顆「用 Google 帳號登入」，
+//   按下去直接出 Google 的登入畫面（v12.17.70，使用者要的）。沒寫的時候才會出現貼編號的欄位。
+//   編號是使用者自己的 Google 帳號在 Google Cloud「個人模式」建的（iOS 類型、com.yuan.noteapp）：只有那個帳號登得進來，不會 7 天失效。
 // ・上傳：先開一個 resumable 上傳，再用背景 URLSession 把 zip 傳上去（App 跑到背景也會繼續傳）。
 // ・放在雲端硬碟最上層的「筆記軟體備份」資料夾（App 自己建），只留最近 7 份（只刪自己建的）。
 // ・「檔案」選資料夾的方式留著當備案（Backup.swift）。
@@ -65,7 +67,7 @@ struct DriveError: Error, Sendable {
 final class GoogleDrive: ObservableObject {
     static let shared = GoogleDrive()
 
-    /// 使用者給的用戶端 ID 可以寫在這裡（寫了就不用在設定裡貼）
+    /// Google 發給這個 App 的編號（用戶端 ID）；空的話設定裡會多一個貼編號的欄位
     nonisolated static let builtInClientID = ""
     nonisolated static let scope = "https://www.googleapis.com/auth/drive.file"
     nonisolated static let folderName = "筆記軟體備份"
@@ -94,8 +96,9 @@ final class GoogleDrive: ObservableObject {
     }
 
     var effectiveClientID: String {
-        let c = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
-        return c.isEmpty ? Self.builtInClientID : c
+        // 寫在 App 裡的優先：以前在設定裡貼過別的也不會用到
+        guard Self.builtInClientID.isEmpty else { return Self.builtInClientID }
+        return clientID.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// iOS 用戶端的回呼網址：把用戶端 ID 倒過來當 scheme
@@ -245,7 +248,7 @@ final class GoogleDrive: ObservableObject {
         } catch let e as DriveError where e.message == "invalid_grant" {
             Keychain.delete(account: tokenAccount)
             connected = false
-            throw DriveError("Google 的登入失效了（同意畫面還在「測試」狀態的話 7 天就會失效），請重新登入")
+            throw DriveError("Google 的登入失效了，請重新登入")
         }
     }
 
@@ -273,7 +276,14 @@ final class GoogleDrive: ObservableObject {
         }
         let (code, json, _) = try await api("POST", "https://www.googleapis.com/drive/v3/files?fields=id",
                                             json: ["name": Self.folderName, "mimeType": "application/vnd.google-apps.folder"])
-        guard code == 200, let id = json["id"] as? String else { throw DriveError("建不了雲端的資料夾（HTTP \(code)）") }
+        guard code == 200, let id = json["id"] as? String else {
+            // 專案沒有啟用 Drive API 時 Google 回 403，訊息裡會寫 has not been used in project … or it is disabled
+            let why = (json["error"] as? [String: Any])?["message"] as? String ?? ""
+            if code == 403, why.contains("has not been used") || why.contains("disabled") {
+                throw DriveError("Google 那邊還沒打開「雲端硬碟」的功能（Google Drive API），打開後等一分鐘再試")
+            }
+            throw DriveError("建不了雲端的資料夾（HTTP \(code)）")
+        }
         UserDefaults.standard.set(id, forKey: folderKey)
         return id
     }
@@ -427,14 +437,16 @@ struct GoogleDriveSection: View {
                 }
                 Button("中斷連線", role: .destructive) { drive.signOut() }
             } else {
-                TextField("用戶端 ID（….apps.googleusercontent.com）", text: $drive.clientID)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .font(.footnote.monospaced())
+                if GoogleDrive.builtInClientID.isEmpty {
+                    TextField("用戶端 ID（….apps.googleusercontent.com）", text: $drive.clientID)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.footnote.monospaced())
+                }
                 Button {
                     drive.signIn()
                 } label: {
-                    Label("登入 Google", systemImage: "person.crop.circle.badge.checkmark")
+                    Label("用 Google 帳號登入", systemImage: "person.crop.circle.badge.checkmark")
                 }
                 .disabled(drive.redirectScheme == nil)
             }
@@ -444,7 +456,7 @@ struct GoogleDriveSection: View {
         } header: {
             Text("Google 雲端硬碟（直接上傳）")
         } footer: {
-            Text("App 直接把整個 Notee 的資料壓成 zip 傳到你的 Google 雲端硬碟「\(GoogleDrive.folderName)」資料夾，只留最近 \(BackupManager.keep) 份。權限只有「這個 App 自己建的檔案」，看不到你雲端硬碟裡別的東西。第一次要先貼上 Google Cloud 的用戶端 ID 再登入；登入時出現「Google 尚未驗證這個應用程式」按「繼續」。")
+            Text("App 直接把整個 Notee 的資料壓成 zip 傳到你的 Google 雲端硬碟「\(GoogleDrive.folderName)」資料夾，只留最近 \(BackupManager.keep) 份。權限只有「這個 App 自己建的檔案」，看不到你雲端硬碟裡別的東西。密碼是打在 Google 自己的登入畫面上，App 拿不到。")
         }
     }
 }

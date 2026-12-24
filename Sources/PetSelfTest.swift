@@ -433,6 +433,14 @@ enum PetSelfTest {
             if let bubble = host.testState.bubble {
                 out.append("點第二隻：「\(host.testText)」，泡泡在牠那邊：\(ok(abs(bubble.midX - host.buddy.bodyFrame.midX) < 220 && !bubble.insetBy(dx: PetBubble.edge, dy: PetBubble.edge).intersects(host.buddy.bodyFrame.insetBy(dx: 6, dy: 6))))")
             }
+            let away = CGPoint(x: host.bounds.midX, y: 200)
+            let own = host.testState.bubble.map { CGPoint(x: $0.midX, y: $0.midY) } ?? .zero
+            out.append("點旁邊算外面、點泡泡不算：\(ok(host.isOutside(away) && !host.isOutside(own) && !host.isOutside(host.pet.center)))，裝在視窗上：\(ok(w.gestureRecognizers?.contains { $0.delegate === host } == true))")
+            host.tappedOutside()
+            await wait(0.4)
+            out.append("收起來了：\(ok(!host.isTalking && !host.isOutside(away)))")
+            PetCenter.shared.buddyTapped()                     // 留給截圖
+            await wait(1)
             report(out)
         }
     }

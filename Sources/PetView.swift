@@ -607,7 +607,41 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     /// 摸著摸著要拖走也可以
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        g is UILongPressGestureRecognizer && other is UIPanGestureRecognizer && other.view === pet
+        g === outside || g is UILongPressGestureRecognizer && other is UIPanGestureRecognizer && other.view === pet
+    }
+
+    // MARK: 點旁邊就收起泡泡（v12.17.74，使用者）
+
+    /// 裝在整個視窗上，只看不搶：點到的東西照樣有反應
+    private lazy var outside: UITapGestureRecognizer = {
+        let g = UITapGestureRecognizer(target: self, action: #selector(tappedOutside))
+        g.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        g.cancelsTouchesInView = false
+        g.delaysTouchesEnded = false
+        g.delegate = self
+        return g
+    }()
+
+    override func willMove(toWindow new: UIWindow?) {
+        super.willMove(toWindow: new)
+        outside.view?.removeGestureRecognizer(outside)
+        new?.addGestureRecognizer(outside)
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        g !== outside || isOutside(touch.location(in: self))
+    }
+
+    /// 泡泡開著，而且不是點在泡泡、寵物、球上面
+    func isOutside(_ p: CGPoint) -> Bool {
+        guard let b = bubble, !isHidden, !b.frame.insetBy(dx: PetBubble.edge, dy: PetBubble.edge).contains(p) else { return false }
+        if let t = toys.toy, t.frame.insetBy(dx: -12, dy: -12).contains(p) { return false }
+        return !sprites.contains { $0.bodyFrame.insetBy(dx: -8, dy: -8).contains(p) }
+    }
+
+    @objc func tappedOutside() {
+        close()
+        PetCenter.shared.touchedAt = PetCenter.now()           // 兩隻聊到一半：一起停
     }
 
     required init?(coder: NSCoder) { fatalError() }

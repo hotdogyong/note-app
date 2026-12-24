@@ -296,7 +296,7 @@ struct PetPhotoCard: View {
         let day = study.day(key)
         let dark = color == 3
         let ink = dark ? Color.white : Color(red: 0.17, green: 0.15, blue: 0.20)
-        let list = day.books.filter { $0.value >= 60 && !$0.key.isEmpty }.sorted { $0.value > $1.value }.prefix(3)
+        let list = day.shown.filter { !$0.key.isEmpty }.prefix(3)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {

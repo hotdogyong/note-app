@@ -183,7 +183,7 @@ final class StudyCenter: NSObject, ObservableObject {
             record(c, at: left, done: false)
             clock = nil
             credited = 0
-            StudyMusic.shared.pause()
+            StudyMusic.shared.stop()
         } else {
             clock?.end = c.end.addingTimeInterval(now.timeIntervalSince(left))
         }
@@ -223,10 +223,11 @@ final class StudyCenter: NSObject, ObservableObject {
         changed()
     }
 
-    private func add(_ seconds: Double, book: String, key past: String? = nil) {
+    private func add(_ seconds: Double, book: String, timed: Bool = true, key past: String? = nil) {
         guard seconds > 0 else { return }
         let key = past ?? today
         days[key, default: StudyDay()].books[book, default: 0] += seconds
+        if timed { days[key, default: StudyDay()].timed[book, default: 0] += seconds }
         dirty = true
         // 念到今天的目標
         if saved.goal > 0, let day = days[key], !day.goal, day.seconds >= Double(saved.goal) * 60 {
@@ -304,7 +305,7 @@ final class StudyCenter: NSObject, ObservableObject {
             credited = max(credited, done)
         } else if gap > 0, gap < 3, let open = open, UIApplication.shared.applicationState == .active,
                   PetCenter.now() - max(PetCenter.penAt, PetCenter.readAt) < 120 {
-            add(gap, book: open)                               // 沒開番茄鐘：真的在寫、在翻才算
+            add(gap, book: open, timed: false)                               // 沒開番茄鐘：真的在寫、在翻才算
         }
         let next = StudyClock.advance(clock, now: now)
         if !next.events.isEmpty {
@@ -316,13 +317,13 @@ final class StudyCenter: NSObject, ObservableObject {
             changed()
             switch next.events.last {
             case .focusDone(let c):
-                if !saved.musicInRest { StudyMusic.shared.pause() }
+                if !saved.musicInRest { StudyMusic.shared.hold() }
                 PetCenter.shared.focusDone(c, count: day(today).fullRounds)
             case .restDone(let c):
                 if saved.autoNext, next.events.count == 1, UIApplication.shared.applicationState == .active {
-                    start(c.mode)
+                    start(c.mode, follow: true)
                 } else {
-                    StudyMusic.shared.pause()
+                    StudyMusic.shared.hold()
                     PetCenter.shared.restDone(c)
                 }
             case nil: break
@@ -351,8 +352,9 @@ final class StudyCenter: NSObject, ObservableObject {
 
     // MARK: 開始、暫停、結束
 
-    func start(_ mode: StudyMode) {
-        if clock != nil { stop() }
+    /// follow：休息完自動接著下一輪（剛剛有放音樂就接著放）
+    func start(_ mode: StudyMode, follow: Bool = false) {
+        if clock != nil { stop(music: false) }                 // 正在放的就讓它繼續放
         away = nil
         askPermission()
         credited = 0
@@ -360,8 +362,8 @@ final class StudyCenter: NSObject, ObservableObject {
         clock = .focus(mode, now: Self.now(), book: library?.openNotebook?.id.uuidString)
         changed()
         schedule()
+        if follow { StudyMusic.shared.release() } else { StudyMusic.shared.forget() }
         PetCenter.shared.studyStarted()
-        StudyMusic.shared.play()
     }
 
     func pause() {
@@ -369,7 +371,7 @@ final class StudyCenter: NSObject, ObservableObject {
         clock?.pause(Self.now())
         changed()
         schedule()
-        StudyMusic.shared.pause()
+        StudyMusic.shared.hold()
         PetCenter.shared.showClock()
     }
 
@@ -378,7 +380,7 @@ final class StudyCenter: NSObject, ObservableObject {
         lastTick = Self.now()
         changed()
         schedule()
-        StudyMusic.shared.play()
+        StudyMusic.shared.release()
         PetCenter.shared.showClock()
     }
 
@@ -390,14 +392,14 @@ final class StudyCenter: NSObject, ObservableObject {
     }
 
     /// 提早結束：念了多久照樣記下來
-    func stop() {
+    func stop(music: Bool = true) {
         tick()
         if let c = clock, c.phase == .focus { record(c, at: Self.now(), done: false) }
         clock = nil
         credited = 0
         changed()
         schedule()
-        StudyMusic.shared.pause()
+        if music { StudyMusic.shared.stop() }
         PetCenter.shared.showClock()
     }
 
@@ -409,7 +411,7 @@ final class StudyCenter: NSObject, ObservableObject {
         clock = c.again(minutes, now: Self.now())
         changed()
         schedule()
-        StudyMusic.shared.play()
+        StudyMusic.shared.release()
         PetCenter.shared.showClock()
     }
 

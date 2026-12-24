@@ -405,7 +405,7 @@ enum PetSelfTest {
             guard let host = PetCenter.shared.host else { report(out + ["寵物沒有出來"]); return }
             let study = StudyCenter.shared
             let key = ActivityLog.dayKey(Date())
-            func minutes() -> Int { Int((study.day(key).seconds / 60).rounded()) }
+            @MainActor func minutes() -> Int { Int((study.day(key).seconds / 60).rounded()) }
             study.start(StudyMode(focus: 25, rest: 5))
             study.testSkip(7 * 60)
             study.testAway(60)
@@ -436,6 +436,28 @@ enum PetSelfTest {
             study.testAway(600)
             await wait(1.2)
             out.append("設成都算：\(host.testClock?.text ?? "沒有")、\(minutes()) 分鐘：\(ok(host.testClock?.text == "15 分" && minutes() == 45))")
+            // 一本不到 10 分鐘的不記；開著番茄鐘念的照算
+            var some = StudyDay()
+            some.books = ["a": 300, "b": 900, "c": 599]
+            let plain = some.seconds
+            some.timed = ["a": 240]
+            out.append("不到 10 分鐘的不記：\(Int(plain)) 秒、列出 \(some.shown.count) 本，番茄鐘裡的 \(Int(some.seconds)) 秒：\(ok(plain == 900 && some.shown.count == 1 && some.seconds == 1140))")
+            // 音樂：不會自己放，按了才放；暫停跟著停、繼續接著放；新的一輪不自己放
+            let music = StudyMusic.shared
+            study.saved.song = StudySong(id: "2", name: "讀書用的鋼琴", count: 48)
+            study.start(StudyMode(focus: 25, rest: 5))
+            let quiet = music.on
+            await wait(0.6)
+            let asked = host.testText
+            music.toggle()
+            let on = music.on
+            study.pause()
+            let held = music.on
+            study.resume()
+            let again = music.on
+            study.stop()
+            study.start(StudyMode(focus: 25, rest: 5))
+            out.append("音樂不會自己放：\(ok(!quiet && !music.on))，按了才放：\(ok(on))，跟著暫停、繼續：\(ok(!held && again))，「\(asked)」")
             study.saved.awayRule = 0                           // 留給截圖
             study.testAway(600)
             await wait(2)

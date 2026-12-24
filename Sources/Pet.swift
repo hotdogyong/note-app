@@ -721,7 +721,8 @@ final class PetCenter: ObservableObject {
         host?.stopPlaying()
         host?.pet.play(.jump, times: 1)
         if let c = StudyCenter.shared.clock {
-            say(PetSay(text: line(.focus), small: "念 \(c.mode.focus) 分鐘，再休息 \(c.mode.rest) 分鐘", seconds: 5))
+            say(PetSay(text: line(.focus), small: "念 \(c.mode.focus) 分鐘，再休息 \(c.mode.rest) 分鐘",
+                       choices: StudyMusic.shared.on ? [] : songChoice(), seconds: SelfTest.scene == nil ? (StudyCenter.shared.saved.song == nil ? 5 : 8) : 200))
         }
         showClock()
     }
@@ -734,9 +735,15 @@ final class PetCenter: ObservableObject {
         let left = Int(c.left(StudyCenter.now()).rounded(.up))
         let what = !c.running ? "暫停中" : c.phase == .focus ? "專心念書" : "休息中"
         let music = StudyMusic.shared.now
-        var choices = clockChoices()
+        var choices = clockChoices() + songChoice()
         if music != nil { choices.append(.init(title: "下一首") { StudyMusic.shared.next() }) }
         say(PetSay(text: "\(what)，還有 \(left / 60) 分 \(left % 60) 秒", small: music.map { "♪ \($0)" }, choices: choices, seconds: SelfTest.scene == nil ? 8 : 200, equal: true))
+    }
+
+    /// 音樂要自己按才放（v12.17.74，使用者：不一定都在家）
+    private func songChoice() -> [PetSay.Choice] {
+        guard StudyCenter.shared.saved.song != nil else { return [] }
+        return [.init(title: StudyMusic.shared.on ? "停音樂" : "🎵 放歌單") { StudyMusic.shared.toggle() }]
     }
 
     private func clockChoices() -> [PetSay.Choice] {

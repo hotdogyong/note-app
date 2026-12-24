@@ -199,7 +199,7 @@ extension PetCenter {
 
     private func compose(_ key: String, _ id: String) -> String {
         let day = StudyCenter.shared.day(key)
-        let top = day.books.filter { !$0.key.isEmpty && $0.value >= 60 }.max { $0.value < $1.value }
+        let top = day.shown.first { !$0.key.isEmpty }
         let book = top.flatMap { UUID(uuidString: $0.key) }.flatMap { library?.notebook($0)?.title }
         var note = journal[key] ?? PetDayNote()
         if note.friend == name(of: id) { note.friend = nil }

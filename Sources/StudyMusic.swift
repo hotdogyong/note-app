@@ -3,6 +3,7 @@ import UIKit
 @preconcurrency import MediaPlayer
 
 // StudyMusic.swift（v12.17.73，使用者：番茄鐘連動歌單，用 Apple Music）
+// ・不會自己開始放（v12.17.74，使用者：不一定都在家）：按了「放歌單」才放，暫停、念完跟著停。
 // ・叫 iPad 內建的「音樂」App 放（systemMusicPlayer）：離開 Notee 照樣放，控制中心、耳機按鍵都能用。
 // ・只看得到已經加進音樂資料庫的歌單；不用另外登入，第一次會問一次「可不可以取用音樂」。
 // ・Notee 不在前景時不能替他按暫停：時間到只有通知，回來那一刻才停。
@@ -32,11 +33,57 @@ final class StudyMusic: ObservableObject {
 
     private var song: StudySong? { StudyCenter.shared.saved.song }
     private var ready: Bool { !testing && song != nil && MPMediaLibrary.authorizationStatus() == .authorized }
+    /// 使用者按了放、還沒停
+    @Published private(set) var on = false
+    /// 因為番茄鐘暫停才停的：繼續念就接著放
+    private var held = false
 
-    // MARK: 跟著番茄鐘
+    // MARK: 使用者自己按
 
-    func play() {
-        guard ready, let song = song else { return }
+    func toggle() {
+        if on, testing || player.playbackState == .playing { stop() } else { play() }
+    }
+
+    func stop() {
+        held = false
+        halt()
+    }
+
+    // MARK: 跟著番茄鐘（只管使用者按過「放」的；自己在「音樂」App 放的不動）
+
+    /// 暫停、念完
+    func hold() {
+        guard on else { return }
+        held = true
+        halt()
+    }
+
+    /// 同一輪繼續念
+    func release() {
+        guard held else { return }
+        play()
+    }
+
+    /// 新的一輪：不自己放
+    func forget() { held = false }
+
+    private func halt() {
+        guard on else { return }
+        on = false
+        turn += 1
+        guard ready, player.playbackState == .playing else { return }
+        player.pause()
+    }
+
+    private func play() {
+        guard let song = song else { return }
+        held = false
+        guard ready || testing else {
+            tell("Notee 還不能取用音樂，要到 iPad 的設定打開")
+            return
+        }
+        on = true
+        guard !testing else { return }
         turn += 1
         if loaded == song.id, player.nowPlayingItem != nil {
             player.play()
@@ -47,6 +94,7 @@ final class StudyMusic: ObservableObject {
             let found = await Task.detached(priority: .userInitiated) { Self.find(song) }.value
             guard mine == turn else { return }
             guard let id = found else {
+                on = false
                 tell("找不到「\(song.name)」這個歌單，可能改名或刪掉了")
                 return
             }
@@ -64,17 +112,12 @@ final class StudyMusic: ObservableObject {
         guard mine == turn else { return }
         if let p = problem {
             loaded = nil
+            on = false
             tell("音樂放不出來：\(p)")
             return
         }
         loaded = id
         player.play()
-    }
-
-    func pause() {
-        turn += 1
-        guard ready, player.playbackState == .playing else { return }
-        player.pause()
     }
 
     func next() {
@@ -87,7 +130,7 @@ final class StudyMusic: ObservableObject {
 
     /// 正在放的那一首
     var now: String? {
-        guard ready, player.playbackState == .playing else { return nil }
+        guard ready, on, player.playbackState == .playing else { return nil }
         return player.nowPlayingItem?.title
     }
 

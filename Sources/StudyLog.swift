@@ -37,12 +37,19 @@ enum StudyMood: Int, Codable, CaseIterable, Sendable {
 struct StudyDay: Codable, Sendable {
     /// 筆記本 id → 念了幾秒；沒開筆記本（看紙本課本、別的 App）是空字串
     var books: [String: Double] = [:]
+    /// 其中開著番茄鐘念的（每一本幾秒）
+    var timed: [String: Double] = [:]
     var rounds: [StudyRound] = []
     var mood: StudyMood?
     /// 那天有念到目標
     var goal = false
 
-    var seconds: Double { books.values.reduce(0, +) }
+    /// 一本一天不到 10 分鐘的不記（v12.17.74，使用者）：只是翻一下。秒數還是留著，念滿 10 分鐘就整段算進來
+    static let least = 600.0
+    /// 要列出來的，久的在前面
+    var shown: [(key: String, value: Double)] { books.filter { $0.value >= Self.least }.sorted { $0.value > $1.value }.map { (key: $0.key, value: $0.value) } }
+    /// 這天念了幾秒。不到 10 分鐘的那幾本不算；但是開著番茄鐘念的一定算（一輪裡換好幾本也不會變成 0）
+    var seconds: Double { books.reduce(0) { $0 + ($1.value >= Self.least ? $1.value : timed[$1.key] ?? 0) } }
     var fullRounds: Int { rounds.filter(\.done).count }
 
     init() {}
@@ -51,6 +58,7 @@ struct StudyDay: Codable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         books = ((try? c.decodeIfPresent([String: Double].self, forKey: .books)) ?? nil) ?? [:]
+        timed = ((try? c.decodeIfPresent([String: Double].self, forKey: .timed)) ?? nil) ?? [:]
         rounds = ((try? c.decodeIfPresent([StudyRound].self, forKey: .rounds)) ?? nil) ?? []
         mood = (try? c.decodeIfPresent(StudyMood.self, forKey: .mood)) ?? nil
         goal = ((try? c.decodeIfPresent(Bool.self, forKey: .goal)) ?? nil) ?? false

@@ -69,7 +69,7 @@ struct StudyForm: View {
             } header: {
                 Text("每天的目標")
             } footer: {
-                Text("番茄鐘的時間，加上沒開番茄鐘時真的在寫、在翻的時間（停下來超過 2 分鐘就不算）。念到了寵物會慶祝，行事曆上那天會打勾。")
+                Text("番茄鐘的時間，加上沒開番茄鐘時真的在寫、在翻的時間（停下來超過 2 分鐘就不算）。沒開番茄鐘時，一本一天不到 10 分鐘的不記。念到了寵物會慶祝，行事曆上那天會打勾。")
             }
             Section {
                 NavigationLink {
@@ -89,7 +89,7 @@ struct StudyForm: View {
             } header: {
                 Text("音樂（Apple Music）")
             } footer: {
-                Text("開始念就放，暫停、念完跟著停。切到別的 App 時音樂會繼續放，但時間到停不下來，要回到 Notee 才會停。")
+                Text("不會自己開始放。開始番茄鐘時、或點寵物腳邊的倒數，按「🎵 放歌單」才放；暫停、念完會跟著停。你自己在「音樂」App 放的歌 Notee 不會動。切到別的 App 時音樂會繼續放，但時間到停不下來，要回到 Notee 才會停。")
             }
             Section {
                 Picker("離開 App 的時間", selection: $study.saved.awayRule) {
@@ -128,6 +128,7 @@ struct StudyForm: View {
 struct StudyDayCard: View {
     let day: Date
     @EnvironmentObject private var library: LibraryModel
+    @ObservedObject private var music = StudyMusic.shared
     @ObservedObject private var study = StudyCenter.shared
     @ObservedObject private var pet = PetCenter.shared
 
@@ -190,7 +191,7 @@ struct StudyDayCard: View {
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
         }
-        let books = log.books.filter { $0.value >= 60 }.sorted { $0.value > $1.value }
+        let books = log.shown
         if !books.isEmpty {
             let top = books[0].value
             VStack(alignment: .leading, spacing: 9) {
@@ -232,6 +233,13 @@ struct StudyDayCard: View {
                     }
                 }
                 Spacer()
+                if study.saved.song != nil {
+                    Button { music.toggle() } label: {
+                        Image(systemName: music.on ? "pause.fill" : "music.note").font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 34)
+                    }
+                    .foregroundStyle(studyOrange)
+                    .accessibilityLabel(music.on ? "停音樂" : "放歌單")
+                }
                 if clock.phase == .focus {
                     chip(clock.running ? "暫停" : "繼續") { clock.running ? study.pause() : study.resume() }
                 }

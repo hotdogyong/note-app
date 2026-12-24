@@ -1,0 +1,46 @@
+{ 84.89 187.76 154.59 }
+%CPU RSS  %CPU    RSS COMM
+98.1 23120 NoteApp
+22.6 27424 provjobd3320082516
+15.8 19184  15.8  19184 launchd_sim
+11.7 31712 apsd
+6.6 94768 spindump
+5.1 51504 ValidUpdater
+5.0 28496 AuthenticationServicesAgent
+4.0 19936 logd
+3.4 14704 runningboardd
+2.1 24528 ScreenTimeWidgetExtension
+2.1 20320 AuthenticationServicesAgent
+2.1 235920 GeneralMapsWidget
+1.6 1616 bash
+1.0 25056 securityd
+1.0 40064 trustd
+1.0 163168 com.apple.MapKit.SnapshotService
+1.0 44000 diskimagesiod
+0.8 16496 BiomeAgent
+0.8 2016 coresymbolicationd
+0.8 1568 bash
+0.7 15120 generativeexperiencesd
+0.6 21568 ScreenTimeSettingsAgent
+0.6 12912 cfprefsd
+0.5 13424 mds
+0.5 7392 fseventsd
+0.4 6032 diagnostics_agent
+0.4 32368 tipsd
+0.4 7200 mDNSResponder
+0.4 11104 com.apple.CoreSimulator.CoreSimulatorService
+0.4 11168 callservicesd
+0.4 11936 symptomsd
+0.3 5664 sharingd
+0.3 445728 SpringBoard
+0.3 4304 com.apple.geod
+0.3 5504 coreservicesd
+0.2 55168 swcd
+0.2 92016 callservicesd
+0.2 5456 notifyd
+0.1 7456 Dock
+0.1 16656 gamepolicyd
+0.1 9152 configd_sim
+0.1 7728 launchservicesd
+0.1 42304 NewsToday2
+0.1 28224 fileproviderd

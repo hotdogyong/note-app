@@ -447,7 +447,7 @@ struct VoiceModelSection: View {
         } header: {
             Text("語音輸入的模型")
         } footer: {
-            Text("下載一個就好，之後不用網路，聲音只在這台 iPad 上處理、不存檔。沒下載的話用 iPad 內建的辨識（比較不準）。\n模型：Qwen3-ASR 台灣國語微調版，Maxkuo，CC BY-SA 4.0；斷句：Silero VAD，MIT；執行：transcribe.cpp，MIT。")
+            Text("下載一個就好，之後不用網路，聲音只在這台 iPad 上處理、不存檔。沒下載的話用 iPad 內建的辨識（比較不準）。\n模型：Qwen3-ASR 台灣國語微調版，Maxkuo，CC BY-SA 4.0；斷句：Silero VAD，MIT；執行：transcribe.cpp，MIT；簡轉繁：OpenCC，Apache 2.0。")
         }
     }
 }

@@ -98,6 +98,14 @@ enum SpokenMath {
         return s.compactMap { cnDigits[$0] }.map(String.init).joined()
     }
 
+    /// 三個字母、像英文單字的（tap、the）不是變數；k x t、mgh、ikx 這種才是
+    private static func isWord(_ w: String) -> Bool {
+        if ["the", "and", "for", "are", "was", "its", "all", "one", "two"].contains(w) { return true }
+        let c = Array(w)
+        guard c.count == 3 else { return false }
+        return !"aeiouy".contains(c[0]) && "aeou".contains(c[1]) && !"aeiouy".contains(c[2])
+    }
+
     private static func lex(_ c: [Character]) -> [Piece] {
         var out: [Piece] = []
         var i = 0
@@ -142,7 +150,7 @@ enum SpokenMath {
                     tok = .operand("\\" + word.lowercased(), strong: true)
                 } else if functions.contains(word.lowercased()) {
                     tok = .pre("\\" + word.lowercased())
-                } else if word.count <= 3 {
+                } else if word.count <= 3, !isWord(low) {
                     tok = .operand(word, strong: true)
                 } else {
                     tok = .other                          // 長的英文字（Lagrangian 這種）不當成數學

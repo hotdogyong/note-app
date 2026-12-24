@@ -31,6 +31,11 @@ final class VoiceInput {
     var pause = 0.75
 
     private(set) var running = false
+    private var ending: Task<Void, Never>?                  // 正在收尾（聽最後一句）
+    private var round = 0                                   // 第幾次開始：上一次開到一半的不要跑進這一次
+    private func alive(_ me: Int) -> Bool { running && round == me }
+    private var dropped = false                             // 筆記本關掉了：還沒聽完的不要送出去（不然會跑進下一本）
+    private func deliver(_ text: String) { if !dropped { onFinal?(text) } }
     private(set) var engineName = ""
 
     private let audio = AVAudioEngine()
@@ -67,6 +72,7 @@ final class VoiceInput {
     // MARK: 開始、結束
 
     func start() async {
+        await ending?.value                                 // 上一次還在收尾：等它做完，兩次才不會打架（v12.17.70）
         guard !running else { return }
         if testAudio == nil {
             guard await Self.microphoneAllowed() else {
@@ -74,7 +80,11 @@ final class VoiceInput {
                 return
             }
         }
+        guard !running, onFinal != nil else { return }      // 問權限的時候筆記本關掉了
         running = true
+        dropped = false
+        round += 1
+        let me = round
         let path = testModel ?? VoiceModels.shared.usable.map { VoiceModels.location($0).path }
         let mode = VoiceGuard.mode
         let new = path != nil && mode != nil
@@ -90,18 +100,30 @@ final class VoiceInput {
             }
         }
         if let path = path, let mode = mode {
-            if await startModel(path, mode) { return }
-            if !running { return }
+            if await startModel(path, mode, me) { return }
+            if !alive(me) { return }
             onStatus?("新模型開不起來，改用內建的辨識")
         }
-        if await startAnalyzer() { return }
-        if !running { return }                                 // 新的那條路已經回報錯誤了
-        await startRecognizer()
+        if await startAnalyzer(me) { return }
+        if !alive(me) { return }                               // 新的那條路已經回報錯誤了
+        await startRecognizer(me)
     }
 
     /// 停下來：講到一半的那句也會定稿送出
-    func stop() async {
-        guard running else { return }
+    func stop() async { await end()?.value }
+
+    private func end() -> Task<Void, Never>? {
+        if let t = ending { return t }
+        guard running else { return nil }
+        let t = Task {
+            await self.finish()
+            self.ending = nil
+        }
+        ending = t
+        return t
+    }
+
+    private func finish() async {
         running = false
         audio.inputNode.removeTap(onBus: 0)
         audio.stop()
@@ -128,9 +150,10 @@ final class VoiceInput {
     /// 筆記本關掉了：麥克風馬上關（v12.17.70；以前會一直開著）
     func abandon() {
         (onPartial, onFinal, onStatus, onError, onInterrupted) = (nil, nil, nil, nil, nil)
-        guard running else { return }
+        guard running || ending != nil else { return }
+        dropped = true
         hurry()
-        Task { await stop() }
+        _ = end()
     }
 
     private func cleanUp() {
@@ -168,7 +191,7 @@ final class VoiceInput {
     // MARK: 新模型（v12.17.70）
 
     /// 麥克風馬上開，模型在背景載入：載入中講的話先留著，載好再聽
-    private func startModel(_ path: String, _ mode: VoiceGuard.Mode) async -> Bool {
+    private func startModel(_ path: String, _ mode: VoiceGuard.Mode, _ me: Int) async -> Bool {
         guard let vad = Bundle.main.path(forResource: "silero-vad", ofType: "gguf") else { return false }
         let pause = self.pause
         let made = try? await Task.detached(priority: .userInitiated) {
@@ -177,7 +200,7 @@ final class VoiceInput {
                       onCut: { Task { @MainActor in VoiceInput.shared.cut() } },
                       onBroken: { why in Task { @MainActor in VoiceInput.shared.splitterBroke(why) } })
         }.value
-        guard running, let feed = made else { return !running }
+        guard alive(me), let feed = made else { return !alive(me) }
         self.feed = feed
         (fixed, live, base, cuts, recent, talking) = ("", "", 0, [], [], false)
         if let audio = testAudio {
@@ -274,7 +297,7 @@ final class VoiceInput {
                 recent = Array((said + recent.filter { !said.contains($0) }).prefix(8))
             } catch VoiceEngineError.stopped {
                 let rest = preview(upTo: nil)
-                if !rest.isEmpty { onFinal?(rest) }
+                if !rest.isEmpty { deliver(rest) }
                 break
             } catch {
                 VoiceLog.note("這一句聽不出來：\(error.localizedDescription)")
@@ -285,7 +308,7 @@ final class VoiceInput {
             let end = cuts.count > 1 || talking ? (cuts.first ?? all) : all
             if !cuts.isEmpty { cuts.removeFirst() }
             base = max(base, end)
-            if !text.isEmpty { onFinal?(text) }
+            if !text.isEmpty { deliver(text) }
             onPartial?(preview(upTo: nil))
             if running { onStatus?("聽寫中　講完一句停一下") }
         }
@@ -302,11 +325,12 @@ final class VoiceInput {
         feed = nil
         VoiceEngine.shared.release(after: 60)
         let heard = preview(upTo: nil)
-        if keep, !heard.isEmpty { onFinal?(heard) }
+        if keep, !heard.isEmpty { deliver(heard) }
         guard running else { return }
+        let me = round
         onStatus?(why)
-        if await startAnalyzer() { return }
-        if running { await startRecognizer() }
+        if await startAnalyzer(me) { return }
+        if alive(me) { await startRecognizer(me) }
     }
 
     /// 內建辨識的即時字（只給人看的；還沒裝語音模型就不要）
@@ -365,7 +389,7 @@ final class VoiceInput {
 
     // MARK: 內建的：SpeechAnalyzer（iPadOS 26）
 
-    private func startAnalyzer() async -> Bool {
+    private func startAnalyzer(_ me: Int) async -> Bool {
         guard SpeechTranscriber.isAvailable,
               let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "zh-TW")) else { return false }
         let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [],
@@ -379,7 +403,7 @@ final class VoiceInput {
             onStatus?("語音模型下載不了，改用舊的辨識")
             return false
         }
-        guard running else { return true }
+        guard alive(me) else { return true }
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return false }
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         self.analyzer = analyzer
@@ -389,7 +413,7 @@ final class VoiceInput {
                 for try await result in transcriber.results {
                     let text = String(result.text.characters)
                     if result.isFinal {
-                        self?.onFinal?(text)
+                        self?.deliver(text)
                     } else {
                         self?.onPartial?(text)
                     }
@@ -404,7 +428,7 @@ final class VoiceInput {
         try? await analyzer.setContext(context)
         do {
             try await analyzer.start(inputSequence: stream)
-            guard running else {                             // 還在準備就按了完成：麥克風不要再打開（v12.17.69）
+            guard alive(me) else {                           // 還在準備就按了完成：麥克風不要再打開（v12.17.69）
                 builder.finish()
                 return true
             }
@@ -430,12 +454,12 @@ final class VoiceInput {
 
     // MARK: 舊的：SFSpeechRecognizer
 
-    private func startRecognizer() async {
+    private func startRecognizer(_ me: Int) async {
         guard await Self.speechAllowed() else {
             fail("沒有語音辨識權限。請到「設定 → Notee → 語音辨識」打開")
             return
         }
-        guard running else { return }
+        guard alive(me) else { return }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-TW")), recognizer.isAvailable else {
             fail("這台 iPad 現在不能用中文語音辨識")
             return
@@ -469,7 +493,7 @@ final class VoiceInput {
     /// 舊的辨識器回報（在別的執行緒）：換回主執行緒處理
     fileprivate func handleRecognizer(text: String?, isFinal: Bool, failed: String?) {
         if let text = text {
-            if isFinal { onFinal?(text) } else { onPartial?(text) }
+            if isFinal { deliver(text) } else { onPartial?(text) }
         }
         if let failed = failed, running {
             fail("辨識中斷：\(failed)")

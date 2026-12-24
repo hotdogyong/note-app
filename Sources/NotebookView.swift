@@ -2578,6 +2578,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private var voiceMode: VoiceMode?
     private var voiceLastBox: UUID?                    // 一句一個方塊：上一句的方塊
     private var voiceStopping = false                  // 按了完成，還在聽最後一句
+    private var voiceNext: VoiceMode?                  // 收完之後接著開始的
     private var voiceTyped: (box: UUID, end: Int)?     // 打進方塊：剛剛那一句打到哪裡（下一句前面補逗號）
     private lazy var voiceBar = VoiceBar(onDone: { [weak self] in self?.stopVoice() },
                                          onWords: { VoiceWordsSheet.present() })
@@ -2594,12 +2595,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 長按空白處的「語音」：從那裡開始一句一個方塊
     private func startVoiceNotes(at p: CGPoint) {
         guard !readOnly, let pv = pageViews.values.first(where: { $0.bounds.contains($0.convert(p, from: self)) }) else { return }
-        if voiceMode != nil { stopVoice() }
-        endTextSelection()
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         guard s > 0 else { return }
         let local = pv.convert(p, from: self)
-        startVoice(.notes(pageID: pv.page.id, x: local.x / s, y: local.y / s))
+        let mode = VoiceMode.notes(pageID: pv.page.id, x: local.x / s, y: local.y / s)
+        if voiceMode != nil {                               // 上一個還在聽：先把它收完再開始（v12.17.70；以前兩個會打架）
+            voiceNext = mode
+            stopVoice()
+            return
+        }
+        endTextSelection()
+        startVoice(mode)
     }
 
     private func startVoice(_ mode: VoiceMode) {
@@ -2620,6 +2626,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             guard let self = self else { return }
             self.voiceMode = nil
             self.voiceStopping = false
+            self.voiceNext = nil
             self.voiceBar.removeFromSuperview()
             self.textBar.setVoice(false)
             self.showMessage("mic.slash", text)
@@ -2696,6 +2703,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.voiceMode = nil
             self.voiceBar.removeFromSuperview()
             self.textBar.setVoice(false)
+            if let next = self.voiceNext {
+                self.voiceNext = nil
+                self.endTextSelection()
+                self.startVoice(next)
+            }
         }
     }
 
@@ -2704,6 +2716,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard voiceMode != nil else { return }
         VoiceInput.shared.abandon()
         voiceMode = nil
+        voiceNext = nil
         voiceStopping = false
         voiceBar.removeFromSuperview()
         textBar.setVoice(false)
@@ -11270,17 +11283,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         Task { [weak self] in
             guard let self = self else { return }
             var out = ["錄音 \(sounds.count) 段"]
-            @MainActor func run(_ mode: VoiceMode) async -> Double {
+            @MainActor func run(_ mode: VoiceMode, _ part: ArraySlice<[Float]>) async -> Double {
                 let t0 = CACurrentMediaTime()
-                VoiceInput.shared.testAudio = sounds
+                VoiceInput.shared.testAudio = Array(part)
                 VoiceInput.shared.testModel = base.appendingPathComponent("model.gguf").path
                 self.startVoice(mode)
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 self.stopVoice()
-                while self.voiceMode != nil, CACurrentMediaTime() - t0 < 140 { try? await Task.sleep(nanoseconds: 200_000_000) }
-                return CACurrentMediaTime() - t0
+                while self.voiceMode != nil, CACurrentMediaTime() - t0 < 220 { try? await Task.sleep(nanoseconds: 200_000_000) }
+                let used = CACurrentMediaTime() - t0
+                if self.voiceMode != nil { self.stopVoice() }          // 太久：不等了
+                while self.voiceMode != nil, CACurrentMediaTime() - t0 < 250 { try? await Task.sleep(nanoseconds: 200_000_000) }
+                return used
             }
-            let a = await run(.notes(pageID: pv.page.id, x: at.x / s, y: at.y / s))
+            let a = await run(.notes(pageID: pv.page.id, x: at.x / s, y: at.y / s), sounds.prefix(4))
             let boxes = self.model.texts(of: pv.page.id).filter { $0.id != note.id }
             out.append("一句一個方塊：\(boxes.count) 個，\(String(format: "%.1f", a)) 秒")
             out += boxes.map { "・" + $0.text }
@@ -11290,7 +11306,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             texts.append(box)
             self.model.setTexts(texts, pageID: pv.page.id)
             pv.syncTexts(texts)
-            let b = await run(.box(box.id, pageID: pv.page.id))
+            let b = await run(.box(box.id, pageID: pv.page.id), sounds.dropFirst(4))
             self.endTextSelection()
             out.append("打進同一個方塊（\(String(format: "%.1f", b)) 秒）：" + (self.model.texts(of: pv.page.id).first { $0.id == box.id }?.text ?? "不見了"))
             for i in VoiceLog.items { print("紀錄", i) }

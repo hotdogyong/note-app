@@ -144,6 +144,14 @@ enum VoicePolish {
             }
             return selfCorrect(fixed)
         }
+        // 前面沒停頓：「偏微分方程不對，是常微分方程」。兩邊最後兩個字以上一樣才算改口（「這樣不對，是因為…」不算）
+        for m in ["不對，是", "不對是", "不是，是"] {
+            guard let r = s.range(of: m) else { continue }
+            let before = String(s[..<r.lowerBound]), after = String(s[r.upperBound...])
+            let same = zip(before.reversed(), after.reversed()).prefix { $0.0 == $0.1 }.count
+            guard same >= 2, same < after.count, before.count >= after.count else { continue }
+            return selfCorrect(String(before.dropLast(after.count)) + after)
+        }
         return s
     }
 }

@@ -2946,7 +2946,33 @@ enum ImageDisplay {
             kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixel
         ]
-        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        // 系統做不出縮圖（v12.17.69，模擬器上遇到）：整張讀進來自己縮。以前就回傳失敗 → 畫面直接放整張原圖，圖多的白板會一直留著大圖
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            decodeFallbacks += 1
+            return UIImage(contentsOfFile: url.path).flatMap { shrink($0, maxPixel: maxPixel) }
+        }
         return UIImage(cgImage: cg)
+    }
+    /// 自動測試：系統縮圖失敗、改用自己縮的有幾次（只是統計，不用很準）
+    nonisolated(unsafe) static var decodeFallbacks = 0
+
+    /// 自動測試（imageboard）：同一個檔案用幾種讀法各讀一次，看哪一種失敗
+    nonisolated static func decodeReport(_ url: URL) -> String {
+        let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+            return "檔案 \(bytes ?? -1) 位元組，開不起來"
+        }
+        func thumb(_ size: Int, now: Bool) -> String {
+            let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                      kCGImageSourceShouldCacheImmediately: now, kCGImageSourceThumbnailMaxPixelSize: size]
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, o as CFDictionary).map { "\($0.width)×\($0.height)" } ?? "失敗"
+        }
+        let whole = CGImageSourceCreateImageAtIndex(source, 0, nil).map { "\($0.width)×\($0.height)" } ?? "失敗"
+        let ui = UIImage(contentsOfFile: url.path).map { "\(Int($0.size.width))×\(Int($0.size.height))" } ?? "失敗"
+        let type = (CGImageSourceGetType(source) as String?) ?? "?"
+        let status = CGImageSourceGetStatus(source).rawValue
+        let parts: [String] = ["檔案 \(bytes ?? -1) 位元組、\(type)、狀態 \(status)", "縮圖 512：\(thumb(512, now: true))",
+                               "縮圖 512 晚點解碼：\(thumb(512, now: false))", "縮圖 2048：\(thumb(2048, now: true))", "整張：\(whole)", "UIImage：\(ui)"]
+        return parts.joined(separator: "；")
     }
 }

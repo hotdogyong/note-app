@@ -88,13 +88,34 @@ jobs:
                 && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm live \
                 && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$LB" ) >/dev/null 2>&1
             done ) & LIVE=$!
+          # 2026-12-24：機器只有 7 GB 記憶體，編譯留下的程式＋模擬器剛開機的一堆系統服務會塞滿 → 整台停住好幾分鐘。用不到的先關掉
+          sudo mdutil -a -i off >/dev/null 2>&1
+          killall -9 XCBBuildService SWBBuildService SourceKitService ibtoold actool swift-frontend swift-driver >/dev/null 2>&1
           stamp boot; lim 240 xcrun simctl boot "$U"
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
+          top -l 1 -o mem -n 45 -stats pid,command,cpu,mem > shots/top-boot.txt 2>&1
+          lim 40 xcrun simctl spawn "$U" launchctl list > shots/services.txt 2>&1
+          QUIET='intelligence|photoanalysis|mediaanalysis|photolibraryd|suggest|spotlight|searchd|corespeech|siri|assistant|modelcatalog|modelmanager|generative|knowledge|proactive|health|news|stocks|weather|tipsd|podcast|gamed|gamecenter|homed|homeenergy|itunesstored|appstore|storekit|cloudd|bird|translation|maps|geod|navd|fitness|sleepd|wallet|passd|financ|exchangesync|calaccess|remindd|contactsd|accountsd|dmd|mobileasset|parsec|amsaccounts|amsengagement|appleaccount|triald|feedback|diagnostic|analytics|journal|screentime|familycircle|findmy|icloud|nearby|rapport|sharingd|audioaccessory|voicememo|videosubscription|askpermission|replicator|linkd|appintents|textunderstanding|momentsd|coreduet|contextstore|biome'
+          stamp "關掉用不到的服務"
+          DOM=""
+          for L in $(awk 'NR > 1 {print $3}' shots/services.txt | grep -iE "$QUIET" | grep -vE '^(UIKitApplication|application)'); do
+            if [ -z "$DOM" ]; then                                    # 第一個服務試出是哪個網域，後面就不用再試
+              for d in system user/$(id -u) user/foreground gui/$(id -u); do
+                lim 20 xcrun simctl spawn "$U" launchctl bootout "$d/$L" >> shots/quiet.txt 2>&1 && { DOM=$d; break; }
+              done
+              echo "$L -> ${DOM:-沒有一個網域行}" >> shots/quiet.txt
+              [ -z "$DOM" ] && { TRY=$((${TRY:-0} + 1)); [ "$TRY" -ge 4 ] && break; }
+            else
+              lim 20 xcrun simctl spawn "$U" launchctl bootout "$DOM/$L" >> shots/quiet.txt 2>&1 && echo "關 $L" >> shots/quiet.txt
+            fi
+          done
+          stamp "關好了：$(grep -c '^關 ' shots/quiet.txt 2>/dev/null) 個（網域 ${DOM:-找不到}）"
           # 剛開機的模擬器會有幾百個程式一起跑（負載 600 多），這時測什麼都不準、還會整台停住 → 等負載降下來，最多一分半
           for i in $(seq 1 9); do
             L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 25 ] && break; sleep 10
           done
           stamp "負載 $L"
+          top -l 1 -o mem -n 45 -stats pid,command,cpu,mem > shots/top-quiet.txt 2>&1
           stamp install; lim 180 xcrun simctl install "$U" "$APP"
           for scene in ${SCENES:-$(cat ci/scenes.txt)}; do
             stamp "scene $scene"

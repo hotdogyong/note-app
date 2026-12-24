@@ -11058,12 +11058,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         model.setImages(boxes, pageID: page.id)
         pv.syncImages(boxes)
         out.append(String(format: "%d 張圖存好 %.1f 秒", boxes.count, CACurrentMediaTime() - t0))
+        Store.finishPendingSaves()
+        if let b = boxes.first { out.append(ImageDisplay.decodeReport(Store.imagesDir(page.id).appendingPathComponent(b.file))) }
+        print(out.joined(separator: "\n"))
         let near = CGPoint(x: origin.x + 600, y: origin.y + 300)
         let farPoint = CGPoint(x: origin.x + 4200, y: origin.y + 1800)
         func stats(_ tag: String) -> String {
             let s = pv.decodedImageStats()
-            return String(format: "%@：圖解碼後共 %d MB、2048 以上 %d 張；App 記憶體 %d MB；找過字 %d 張", tag, s.mb, s.big,
-                          Self.footprintMB(), ImageGlyphCache.doneCount)
+            return String(format: "%@：圖解碼後共 %d MB、2048 以上 %d 張；App 記憶體 %d MB；找過字 %d 張；系統縮圖失敗 %d 次", tag, s.mb, s.big,
+                          Self.footprintMB(), ImageGlyphCache.doneCount, ImageDisplay.decodeFallbacks)
         }
         func run(_ label: String, adaptive: Bool, then next: @escaping () -> Void) {
             NotePageView.adaptiveImages = adaptive
@@ -14730,10 +14733,13 @@ extension NotebookView: UIDropInteractionDelegate {
     func receiveDropped(_ providers: [NSItemProvider], at point: CGPoint) {
         insertLocation = point
         let docTypes = Self.dropDocumentTypes
+        // 圖片最寬 10 格、文件的卡片 7 格：有圖片就隔 12 格，不然左右會疊到（v12.17.69；以前一律 8 格）
+        let withImages = providers.contains { $0.canLoadObject(ofClass: UIImage.self) }
         for (i, provider) in providers.enumerated() {
-            // 好幾樣一起拖進來：白板上一張一張往右排（跟匯入文件的卡片一樣，一列 4 張），筆記本裡稍微錯開
-            let step = isBoard ? PaperRenderer.gridUnit * 8 * scale : 40
-            let p = CGPoint(x: point.x + CGFloat(i % 4) * step, y: point.y + CGFloat(i / 4) * step * (isBoard ? 1.6 : 1))
+            // 好幾樣一起拖進來：白板上一張一張往右排（一列 4 張），筆記本裡稍微錯開
+            let stepX = isBoard ? PaperRenderer.gridUnit * (withImages ? 12 : 8) * scale : 40
+            let stepY = isBoard ? PaperRenderer.gridUnit * 12.8 * scale : 40
+            let p = CGPoint(x: point.x + CGFloat(i % 4) * stepX, y: point.y + CGFloat(i / 4) * stepY)
             // .html、.svg 檔 → HTML 卡片。v12.17.67（使用者：把 html 拖進白板說讀不進來）：Mac 的 Finder 拖檔案會多附一份「檔名」的純文字，
             // 以前看到 HTML＋純文字就當成網頁上選取的一段字 → 走文件匯入 → 失敗。現在每種都讀，讀到再判斷
             if let web = Self.droppedWebType(provider) {

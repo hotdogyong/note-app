@@ -1,0 +1,60 @@
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/ModelIO-8HIOMEQXTHW15FE2J367MY065.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/FileProvider-DHLI0NHW76F9KD5XD7OAO8TXE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/UniformTypeIdentifiers-9HEV86VCQ7VUII95I38IGAI7O.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/OpenGLES-3M31S0FPCCZRCN9VF4WPN1P8R.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/IOSurface-8WGEY4SOM60YDIN1FVFWQ8WDA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/Metal-2U1TB3AJGRPGB8FGYATR5KXSC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/CoreVideo-5MKFPKIKZLWOYTXPH55PMHX8I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/CoreImage-53HLLOWOFDMFQX5KXJPSAU4YZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/Accelerate-3H6R6069182PKKVPDVZP5CNXM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/CoreMedia-9UQ0BULUOBT7C7VLY1VLYKIGH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/QuartzCore-BHCO3VVJ9WHO7GMZ4AMXO2K7V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/MediaToolbox-9KEHU4GXJC3AP7FQAY8DKH944.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/AVFAudio-2HKBBESU0306MGWT89ZCT22B3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/CoreML-6L31O9YRK9D5GU3I2SQU5G4CF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/UIKit-CUK7IY1TLHCUQWZTKCHMHHNBR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/Vision-B6CGSCWW0Z7AT13V5NMVFIMP3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/SwiftUICore-8JNW2WY72EH39S07Y6IX8NDAR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/VideoToolbox-EG2BY0MY0RBSAHEAHG1BOH4RF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/AVFoundation-8ULZJJ6WJJ2YIQVLXPLORQ37I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/Speech-38TPDGRAA56NXNOT7BTRM3AN0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/Photos-B0J8TSJHMDHVNHSFXWR875WGH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/PDFKit-2VX40LSVS5S1BLHLX3BT445PT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/AuthenticationServices-17AU6CV1CI7WWOFKMQ6J1COTW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/PencilKit-STTSBTNKANGPFU20NWMZIWUQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/PhotosUI-BL30E38CT2VG59HGVHK4VDWG2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/VisionKit-EHCTK9XM35X3T2T850IQVCA2N.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/MetalKit-C72YBN35D9IMY8EZ2Z2TQ9KPI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/WebKit-BLQS3RO8CJ6O5QKJ3WZX2ADR0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules/SwiftUI-8HU3U2IH977HFMXB7LOOADRAC.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ NoteApp (in target 'NoteApp' from project 'NoteApp')

@@ -23,10 +23,17 @@ final class StudyCenter: NSObject, ObservableObject {
         var askMood = true
         var asked = ""
         var clock: StudyClock?
+        /// 念書時放的歌單（Apple Music；StudyMusic.swift）、隨機、休息時要不要繼續放
+        var song: StudySong?
+        var shuffle = true
+        var musicInRest = false
         /// 正在跑的這一輪，已經算進讀書時間的秒數
         var credited = 0.0
         /// 每一隻寵物陪你念了幾秒（越久越熟，換一隻各算各的）
         var bonds: [String: Double] = [:]
+        /// 點心：一開始送 3 個，每念 25 分鐘多一個（PetPlay.swift）；離下一個已經念了幾秒
+        var snacks = 3
+        var snackTime = 0.0
 
         init() {}
 
@@ -40,8 +47,13 @@ final class StudyCenter: NSObject, ObservableObject {
             askMood = get(.askMood, true)
             asked = get(.asked, "")
             clock = (try? c.decodeIfPresent(StudyClock.self, forKey: .clock)) ?? nil
+            song = (try? c.decodeIfPresent(StudySong.self, forKey: .song)) ?? nil
+            shuffle = get(.shuffle, true)
+            musicInRest = get(.musicInRest, false)
             credited = get(.credited, 0)
             bonds = get(.bonds, [:])
+            snacks = get(.snacks, 3)
+            snackTime = get(.snackTime, 0)
         }
     }
 
@@ -56,6 +68,7 @@ final class StudyCenter: NSObject, ObservableObject {
     private var days: [String: StudyDay] = [:]
     private var credited = 0.0
     private var bonds: [String: Double] = [:]
+    private var snackTime = 0.0
     private weak var library: LibraryModel?
     private var booted = false
     private var quiet = false
@@ -82,6 +95,7 @@ final class StudyCenter: NSObject, ObservableObject {
             clock = saved.clock
             credited = saved.credited
             bonds = saved.bonds
+            snackTime = saved.snackTime
         }
         booted = true
         lastTick = Self.now()
@@ -127,6 +141,12 @@ final class StudyCenter: NSObject, ObservableObject {
             version += 1
             PetCenter.shared.goalReached()
         }
+        snackTime += seconds
+        let more = Int(snackTime / Self.snackEvery)
+        if more > 0 {
+            snackTime -= Double(more) * Self.snackEvery
+            saved.snacks = min(saved.snacks + more, 30)
+        }
         // 陪著念的那一隻：越來越熟
         if let pet = pet {
             let before = PetTalk.bondLevel(bonds[pet] ?? 0)
@@ -134,6 +154,8 @@ final class StudyCenter: NSObject, ObservableObject {
             if PetTalk.bondLevel(bonds[pet] ?? 0) > before { PetCenter.shared.closer() }
         }
     }
+
+    static let snackEvery = 1500.0
 
     /// 現在陪著的那一隻；寵物關掉就沒有
     private var pet: String? { PetCenter.shared.data.on ? PetCenter.shared.data.current : nil }
@@ -158,11 +180,12 @@ final class StudyCenter: NSObject, ObservableObject {
             dirty = false
             Store.encodeLater(days, to: Self.daysFile)
         }
-        guard saved.clock != clock || saved.credited != credited || saved.bonds != bonds else { return }
+        guard saved.clock != clock || saved.credited != credited || saved.bonds != bonds || saved.snackTime != snackTime else { return }
         quiet = true                                           // 只是把正在跑的那一輪一起存，不用再繞一圈
         saved.clock = clock
         saved.credited = credited
         saved.bonds = bonds
+        saved.snackTime = snackTime
         quiet = false
         saveSettings()
     }
@@ -197,11 +220,14 @@ final class StudyCenter: NSObject, ObservableObject {
             if clock == nil { credited = 0 }
             changed()
             switch next.events.last {
-            case .focusDone(let c): PetCenter.shared.focusDone(c, count: day(today).fullRounds)
+            case .focusDone(let c):
+                if !saved.musicInRest { StudyMusic.shared.pause() }
+                PetCenter.shared.focusDone(c, count: day(today).fullRounds)
             case .restDone(let c):
                 if saved.autoNext, next.events.count == 1, UIApplication.shared.applicationState == .active {
                     start(c.mode)
                 } else {
+                    StudyMusic.shared.pause()
                     PetCenter.shared.restDone(c)
                 }
             case nil: break
@@ -239,6 +265,7 @@ final class StudyCenter: NSObject, ObservableObject {
         changed()
         schedule()
         PetCenter.shared.studyStarted()
+        StudyMusic.shared.play()
     }
 
     func pause() {
@@ -246,6 +273,7 @@ final class StudyCenter: NSObject, ObservableObject {
         clock?.pause(Self.now())
         changed()
         schedule()
+        StudyMusic.shared.pause()
         PetCenter.shared.showClock()
     }
 
@@ -254,6 +282,7 @@ final class StudyCenter: NSObject, ObservableObject {
         lastTick = Self.now()
         changed()
         schedule()
+        StudyMusic.shared.play()
         PetCenter.shared.showClock()
     }
 
@@ -272,6 +301,7 @@ final class StudyCenter: NSObject, ObservableObject {
         credited = 0
         changed()
         schedule()
+        StudyMusic.shared.pause()
         PetCenter.shared.showClock()
     }
 
@@ -283,6 +313,7 @@ final class StudyCenter: NSObject, ObservableObject {
         clock = c.again(minutes, now: Self.now())
         changed()
         schedule()
+        StudyMusic.shared.play()
         PetCenter.shared.showClock()
     }
 

@@ -15,8 +15,9 @@ enum PetSelfTest {
         case "petnet": net()
         case "petclock": clock(library)
         case "petclocknote": clockNote(library)
+        case "petplay": play()
         case "petlog", "petmood": log(library, mood: scene == "petmood")
-        case "petstudy": study()
+        case "petstudy", "petmusic": study(music: scene == "petmusic")
         default: break
         }
     }
@@ -293,6 +294,67 @@ enum PetSelfTest {
         }
     }
 
+    /// 丟球、餵點心、猜拳
+    private static func play() {
+        Task { @MainActor in
+            var out = [await orange()]
+            await wait(3)
+            guard let host = PetCenter.shared.host else { report(out + ["寵物沒有出來"]); return }
+            let study = StudyCenter.shared
+            let home = host.home
+            func away() -> Int { Int(hypot(host.pet.center.x - home.x, host.pet.center.y - home.y)) }
+            PetCenter.shared.playMenu()
+            await wait(0.6)
+            out.append("選單：「\(host.testText)」")
+            host.testChoose(1)
+            await wait(0.8)
+            out.append("球在旁邊：\(ok(host.toys.toy.map { host.bounds.contains($0.frame) && !$0.frame.insetBy(dx: 10, dy: 10).intersects(host.pet.bodyFrame) } == true))")
+            if let t = host.toys.toy, let w = host.window {
+                out.append("手指碰得到球：\(ok(w.hitTest(host.convert(t.center, to: nil), with: nil) === t))")
+            }
+            host.toys.roll(CGVector(dx: -1900, dy: -900))
+            await wait(1)
+            out.append("球在滾，牠追過去：離原位 \(away())，球 \(text(host.toys.toy?.frame ?? .zero))：\(ok(away() > 100))")
+            var waited = 0.0
+            while host.toys.phase != .ready, waited < 25 { await wait(0.25); waited += 0.25 }
+            await wait(0.6)
+            out.append("撿回來花 \(waited) 秒，離原位 \(away())，「\(host.testText)」：\(ok(host.toys.phase == .ready && away() < 6 && host.toys.toy != nil))")
+            host.toys.tapped()
+            await wait(0.6)
+            PetCenter.pen(at: CGPoint(x: 200, y: 300))         // 丟到一半開始寫字
+            await wait(0.6)
+            out.append("一下筆球就收起來：\(ok(host.toys.toy == nil))")
+            host.goBack()
+            await wait(6)
+            out.append("走回原位：離 \(away())：\(ok(away() < 6))")
+            // 點心
+            let before = study.saved.snacks
+            PetCenter.shared.feed()
+            await wait(0.6)
+            host.toys.toy?.center = CGPoint(x: host.bounds.midX, y: host.bounds.midY)
+            host.toys.tapped()
+            waited = 0
+            while host.isPlaying, waited < 25 { await wait(0.25); waited += 0.25 }
+            await wait(0.6)
+            out.append("吃完回來花 \(waited) 秒，點心 \(before) → \(study.saved.snacks)，「\(host.testText)」：\(ok(study.saved.snacks == before - 1 && away() < 6))")
+            study.start(StudyMode(focus: 50, rest: 10))
+            study.testSkip(50 * 60 + 5)
+            out.append("念 50 分鐘多 2 個點心：\(study.saved.snacks)：\(ok(study.saved.snacks == before + 1))")
+            study.stop()
+            // 猜拳
+            let right = (0 ..< 3).allSatisfy { PetCenter.judge($0, $0) == 0 && PetCenter.judge(($0 + 1) % 3, $0) == 1 && PetCenter.judge($0, ($0 + 1) % 3) == -1 }
+            out.append("猜拳的輸贏：\(ok(right))")
+            PetCenter.shared.playHands()
+            await wait(0.5)
+            PetCenter.shared.show(hand: 1, pet: 0)
+            await wait(0.6)
+            out.append("石頭贏剪刀：「\(host.testText)」")
+            PetCenter.shared.feed()                            // 留給截圖：點心在旁邊
+            await wait(1)
+            report(out)
+        }
+    }
+
     /// 假的一個月：讀書時間、心情、番茄鐘（日誌面板的三種看法）
     private static func fake(_ library: LibraryModel) {
         let titles = ["量子力學", "線性代數", "電磁學"]
@@ -339,11 +401,18 @@ enum PetSelfTest {
         }
     }
 
-    private static func study() {
+    private static func study(music: Bool) {
         Task { @MainActor in
             var out = [await orange()]
             await wait(1)
-            StudyPage.present()
+            StudyCenter.shared.saved.song = StudySong(id: "2", name: "讀書用的鋼琴", count: 48)
+            if music {
+                StudyMusic.shared.testLists([StudySong(id: "1", name: "Lo-fi", count: 120), StudySong(id: "2", name: "讀書用的鋼琴", count: 48),
+                                             StudySong(id: "3", name: "雨聲", count: 6), StudySong(id: "4", name: "電影配樂", count: 73)])
+                Presenter.present(UIHostingController(rootView: NavigationStack { StudyMusicPage() }))
+            } else {
+                StudyPage.present()
+            }
             await wait(2.5)
             out.append("設定：\(StudyCenter.shared.saved.modes.map(\.title).joined(separator: "、"))、目標 \(StudyCenter.shared.saved.goal) 分鐘")
             report(out)

@@ -72,6 +72,26 @@ struct StudyForm: View {
                 Text("番茄鐘的時間，加上沒開番茄鐘時真的在寫、在翻的時間（停下來超過 2 分鐘就不算）。念到了寵物會慶祝，行事曆上那天會打勾。")
             }
             Section {
+                NavigationLink {
+                    StudyMusicPage()
+                } label: {
+                    HStack {
+                        Label("歌單", systemImage: "music.note.list")
+                        Spacer()
+                        Text(study.saved.song?.name ?? "不放音樂").foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                if study.saved.song != nil {
+                    Toggle("隨機播放", isOn: $study.saved.shuffle)
+                        .onChange(of: study.saved.shuffle) { _, _ in StudyMusic.shared.changed() }
+                    Toggle("休息時繼續放", isOn: $study.saved.musicInRest)
+                }
+            } header: {
+                Text("音樂（Apple Music）")
+            } footer: {
+                Text("開始念就放，暫停、念完跟著停。切到別的 App 時音樂會繼續放，但時間到停不下來，要回到 Notee 才會停。")
+            }
+            Section {
                 Toggle("時間到響一聲", isOn: $study.saved.sound)
                 Toggle("休息完自動開始下一輪", isOn: $study.saved.autoNext)
                 Toggle("晚上問今天的心情", isOn: $study.saved.askMood)

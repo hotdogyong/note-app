@@ -488,6 +488,9 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     private var laid = CGSize.zero
     /// 寫字時跑開了，停筆之後要走回去
     private(set) var away = false
+    /// 球、點心（v12.17.73；PetPlay.swift）
+    private(set) lazy var toys = PetToyBox(self)
+    var isPlaying: Bool { toys.isOut }
 
     var isMoving: Bool { dragging || mover != nil || stroking != nil }
     var isTalking: Bool { bubble != nil }
@@ -527,6 +530,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         if let b = bubble, b.frame.insetBy(dx: PetBubble.edge, dy: PetBubble.edge).contains(point) {
             return b.hitTest(convert(point, to: b), with: event) ?? b
         }
+        if let t = toys.toy, t.frame.insetBy(dx: -8, dy: -8).contains(point) { return t }
         if let c = clockFrame, c.insetBy(dx: -6, dy: -8).contains(point) { return pet }
         return pet.bodyFrame.insetBy(dx: -8, dy: -8).contains(point) ? pet : nil
     }
@@ -599,13 +603,33 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         return CGPoint(x: a.minX + min(max(spot.x, 0), 1) * a.width, y: a.minY + min(max(spot.y, 0), 1) * a.height)
     }
 
-    private func clamp(_ p: CGPoint) -> CGPoint {
+    // 玩球、吃點心用的（PetPlay.swift）
+    var home: CGPoint { place(spot) }
+    /// 球和點心可以在的範圍
+    var toyRoom: CGRect {
+        CGRect(x: 26, y: safeAreaInsets.top + 26, width: max(bounds.width - inset - 52, 1), height: max(bounds.height - safeAreaInsets.top - 56, 1))
+    }
+    func leaveSpot() {
+        stopMoving()
+        close()
+    }
+    func moved() { placeClock(at: pet.center) }
+
+    /// 不玩了：玩具收起來，牠等一下自己走回去
+    func stopPlaying() {
+        guard isPlaying else { return }
+        toys.clear()
+        away = true
+    }
+
+    func clamp(_ p: CGPoint) -> CGPoint {
         let a = area
         return CGPoint(x: min(max(p.x, a.minX), a.maxX), y: min(max(p.y, a.minY), a.maxY))
     }
 
     /// 換地方（首頁、筆記本）：跑到那裡的位置。沒拖過的話，首頁站右下角，筆記本站在左下角「100%」的旁邊
     func settle(spot saved: CGPoint?, place name: String, animated: Bool) {
+        toys.clear()
         stopMoving()
         away = false
         spot = saved ?? CGPoint(x: name == "home" ? 0.9 : 0.25, y: 1)
@@ -619,6 +643,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         super.layoutSubviews()
         guard laid != bounds.size else { return }              // 轉方向、分割畫面
         laid = bounds.size
+        toys.clear()
         stopMoving()
         pet.center = place(spot)
         placeClock(at: pet.center)
@@ -669,6 +694,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     /// Pencil 寫到旁邊了：往空的那邊跑開
     func dodge(_ screen: CGPoint) {
         guard !isHidden else { return }
+        stopPlaying()                                          // 要寫字了：玩具收起來
         let point = convert(screen, from: nil)
         if let b = bubble, b.frame.insetBy(dx: -40, dy: -40).contains(point) { close() }
         let mine = clockFrame.map { pet.bodyFrame.union($0) } ?? pet.bodyFrame
@@ -719,6 +745,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     func startStroking() {
         guard !dragging, stroking == nil else { return }
+        stopPlaying()
         stopMoving()
         close()
         pet.play(.wave, times: 60)
@@ -760,6 +787,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         switch g.state {
         case .began:
             stopStroking(happy: false)
+            toys.clear()
             stopMoving()
             close()
             dragging = true

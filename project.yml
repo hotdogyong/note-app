@@ -50,6 +50,7 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         NSCameraUsageDescription: 拍照後把照片放進筆記
+        NSAppleMusicUsageDescription: 番茄鐘開始的時候放你選的歌單
         NSMicrophoneUsageDescription: 語音轉文字：把你講的話變成文字方塊（不存錄音檔）
         NSSpeechRecognitionUsageDescription: 語音轉文字：把你講的話變成文字方塊
         ITSAppUsesNonExemptEncryption: false

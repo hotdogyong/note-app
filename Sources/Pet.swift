@@ -400,10 +400,11 @@ final class PetCenter: ObservableObject {
         countWork(now)
         guard !host.isMoving else { return }
         if host.away {
-            if now - Self.penAt > 25 { host.goBack() }         // 停筆了，走回原本站的地方
+            if now - Self.penAt > 25, !host.isTalking { host.goBack() }         // 停筆了，走回原本站的地方
             return
         }
         let study = StudyCenter.shared
+        if host.isPlaying { return }                           // 在玩球、吃點心
         if study.focusing {                                    // 番茄鐘：安靜陪著念，不走動、不說話
             host.pet.stay(place == "note" && now - Self.penAt < 5 ? .running : .review)
             return
@@ -508,7 +509,7 @@ final class PetCenter: ObservableObject {
         self.say(say)
     }
 
-    private func say(_ say: PetSay) {
+    func say(_ say: PetSay) {
         guard let host = host, !host.isHidden else { return }
         host.show(say)
     }
@@ -573,6 +574,7 @@ final class PetCenter: ObservableObject {
     func tapped() {
         touchedAt = Self.now()
         guard let host = host else { return }
+        host.stopPlaying()
         host.pet.play([PetAction.wave, .jump].randomElement() ?? .wave, times: 1)
         let pages = todayPages
         let kind = PetTalk.kind(hour: Calendar.current.component(.hour, from: Date()), pages: pages, daysLeft: nextExam?.days, roll: Double.random(in: 0 ..< 1))
@@ -585,6 +587,7 @@ final class PetCenter: ObservableObject {
             return
         }
         var choices: [PetSay.Choice] = [.init(title: "番茄鐘") { [weak self] in self?.pickMode() }]
+        choices.append(.init(title: "跟牠玩") { [weak self] in self?.playMenu() })
         choices.append(.init(title: "複習一頁") { [weak self] in Task { await self?.bringPage(asked: true) } })
         choices.append(.init(title: data.exams.isEmpty ? "考試倒數、換一隻" : "換一隻、設定") { PetPage.present() })
         say(PetSay(text: words, small: small, choices: choices, seconds: SelfTest.scene == nil ? 10 : 200))   // 自動測試：留著給截圖拍
@@ -611,11 +614,12 @@ final class PetCenter: ObservableObject {
         let study = StudyCenter.shared
         var choices = study.saved.modes.prefix(4).map { mode in PetSay.Choice(title: mode.title) { study.start(mode) } }
         choices.append(.init(title: "調時間") { StudyPage.present() })
-        say(PetSay(text: "要念多久？", small: "念書／休息（分鐘）", choices: choices, seconds: 30, equal: true))
+        say(PetSay(text: "要念多久？", small: "念書／休息（分鐘）" + (study.saved.song.map { "・放「\($0.name)」" } ?? ""), choices: choices, seconds: 30, equal: true))
     }
 
     func studyStarted() {
         touchedAt = Self.now()
+        host?.stopPlaying()
         host?.pet.play(.jump, times: 1)
         if let c = StudyCenter.shared.clock {
             say(PetSay(text: line(.focus), small: "念 \(c.mode.focus) 分鐘，再休息 \(c.mode.rest) 分鐘", seconds: 5))
@@ -630,14 +634,17 @@ final class PetCenter: ObservableObject {
         guard let c = study.clock else { return }
         let left = Int(c.left(StudyCenter.now()).rounded(.up))
         let what = !c.running ? "暫停中" : c.phase == .focus ? "專心念書" : "休息中"
-        say(PetSay(text: "\(what)，還有 \(left / 60) 分 \(left % 60) 秒", choices: clockChoices(), seconds: SelfTest.scene == nil ? 8 : 200, equal: true))
+        let music = StudyMusic.shared.now
+        var choices = clockChoices()
+        if music != nil { choices.append(.init(title: "下一首") { StudyMusic.shared.next() }) }
+        say(PetSay(text: "\(what)，還有 \(left / 60) 分 \(left % 60) 秒", small: music.map { "♪ \($0)" }, choices: choices, seconds: SelfTest.scene == nil ? 8 : 200, equal: true))
     }
 
     private func clockChoices() -> [PetSay.Choice] {
         let study = StudyCenter.shared
         guard let c = study.clock else { return [] }
         if c.phase == .rest {
-            return [.init(title: "不休息了，開始念") { study.start(c.mode) }, .init(title: "結束") { study.stop() }]
+            return [.init(title: "跟牠玩") { [weak self] in self?.playMenu() }, .init(title: "不休息了，開始念") { study.start(c.mode) }, .init(title: "結束") { study.stop() }]
         }
         return [c.running ? .init(title: "暫停") { study.pause() } : .init(title: "繼續") { study.resume() },
                 .init(title: "多 5 分鐘") { study.add(minutes: 5) }, .init(title: "結束") { study.stop() }]
@@ -686,6 +693,78 @@ final class PetCenter: ObservableObject {
             host?.celebrate()
             speak(PetSay(text: line(.up), small: "跟\(name)：\(PetTalk.bondNames[study.bondLevel - 1])・多了新的話", seconds: SelfTest.scene == nil ? 10 : 200))
         }
+    }
+
+    // MARK: 跟牠玩（v12.17.73）
+
+    func playMenu() {
+        touchedAt = Self.now()
+        let snack = voice.study.snack
+        let left = StudyCenter.shared.saved.snacks
+        say(PetSay(text: line(.play), small: left > 0 ? "點心還有 \(left) 個，每念 25 分鐘多一個" : "點心吃完了，念 25 分鐘就有一個", choices: [
+            .init(title: "\(snack) 餵點心") { [weak self] in self?.feed() },
+            .init(title: "🎾 丟球") { [weak self] in self?.playBall() },
+            .init(title: "✊ 猜拳") { [weak self] in self?.playHands() },
+        ], seconds: SelfTest.scene == nil ? 20 : 200, equal: true))
+    }
+
+    func feed() {
+        touchedAt = Self.now()
+        guard StudyCenter.shared.saved.snacks > 0 else {
+            host?.pet.play(.failed, times: 1)
+            say(PetSay(text: "點心吃完了……", small: "念 25 分鐘就有一個", choices: [.init(title: "番茄鐘") { [weak self] in self?.pickMode() }], seconds: 8))
+            return
+        }
+        host?.toys.bring(.snack, voice.study.snack)
+        say(PetSay(text: "拖著點心走，牠會追。放開就給牠吃", small: "也可以直接點一下點心", seconds: SelfTest.scene == nil ? 6 : 200))
+    }
+
+    /// 吃完、走回來了
+    func ate() {
+        touchedAt = Self.now()
+        let study = StudyCenter.shared
+        study.saved.snacks = max(study.saved.snacks - 1, 0)
+        let left = study.saved.snacks
+        say(PetSay(text: line(.eat), small: "點心還有 \(left) 個", choices: left > 0 ? [.init(title: "再一個") { [weak self] in self?.feed() }, .init(title: "好") {}] : [],
+                   seconds: SelfTest.scene == nil ? 7 : 200, equal: true))
+    }
+
+    func playBall() {
+        touchedAt = Self.now()
+        host?.toys.bring(.ball, "🎾")
+        say(PetSay(text: "把球甩出去，牠會撿回來", small: "點牠一下就不玩了", seconds: SelfTest.scene == nil ? 6 : 200))
+    }
+
+    /// 撿回來了：第一次、之後每三次說一句
+    func fetched(_ count: Int) {
+        touchedAt = Self.now()
+        guard count % 3 == 1 else { return }
+        say(PetSay(text: line(.fetch), seconds: SelfTest.scene == nil ? 3.5 : 200))
+    }
+
+    private static let hands = ["✌️", "✊", "✋"]
+    private var score = (you: 0, pet: 0)
+
+    /// 剪刀 0、石頭 1、布 2：1＝你贏、0＝平手、-1＝你輸
+    static func judge(_ you: Int, _ pet: Int) -> Int { [0, 1, -1][(you - pet + 3) % 3] }
+
+    func playHands() {
+        touchedAt = Self.now()
+        host?.pet.play(.wave, times: 2)
+        say(PetSay(text: "剪刀、石頭——", small: "你 \(score.you)：\(score.pet) \(name)", choices: Self.hands.enumerated().map { i, hand in
+            .init(title: hand) { [weak self] in self?.show(hand: i, pet: Int.random(in: 0 ..< 3)) }
+        }, seconds: SelfTest.scene == nil ? 25 : 200, equal: true))
+    }
+
+    func show(hand you: Int, pet its: Int) {
+        touchedAt = Self.now()
+        let result = Self.judge(you, its)
+        if result > 0 { score.you += 1 } else if result < 0 { score.pet += 1 }
+        host?.pet.play(result > 0 ? .failed : result < 0 ? .jump : .wave, times: result < 0 ? 2 : 1)
+        say(PetSay(text: line(result > 0 ? .lose : result < 0 ? .win : .draw),
+                   small: "你 \(Self.hands[you])　\(name) \(Self.hands[its])・\(result > 0 ? "你贏了" : result < 0 ? "你輸了" : "平手")・\(score.you)：\(score.pet)",
+                   choices: [.init(title: "再一次") { [weak self] in self?.playHands() }, .init(title: "不玩了") {}],
+                   seconds: SelfTest.scene == nil ? 12 : 200))
     }
 
     // 心情：晚上 8 點以後、今天有念書、還沒記過，問一次

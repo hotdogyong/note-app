@@ -234,6 +234,77 @@ final class PetSprite: UIView {
     }
 }
 
+/// 寵物腳邊的倒數（v12.17.73）：一圈慢慢變短的環＋剩幾分鐘。念書橘色、休息綠色、暫停灰色
+final class PetClock: UIView {
+    enum Kind { case focus, rest, paused }
+    struct State: Equatable {
+        var text: String
+        var left: Double                                       // 還剩幾分之幾
+        var kind: Kind
+    }
+
+    private(set) var state: State?
+    private static let height: CGFloat = 28
+    private static let ring: CGFloat = 7.5
+    private static let font = UIFont.monospacedDigitSystemFont(ofSize: 13.5, weight: .semibold)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        isHidden = true
+        isUserInteractionEnabled = false                       // 點到這裡由寵物那邊分辨
+        contentMode = .redraw
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.16
+        layer.shadowRadius = 5
+        layer.shadowOffset = CGSize(width: 0, height: 2)
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: PetClock, _: UITraitCollection) in view.setNeedsDisplay() }
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(_ new: State?) {
+        guard state != new else { return }
+        state = new
+        isHidden = new == nil
+        guard let s = new else { return }
+        let text = (s.text as NSString).size(withAttributes: [.font: Self.font])
+        let size = CGSize(width: ceil(Self.height / 2 + Self.ring + 6 + text.width + 11), height: Self.height)
+        if bounds.size != size {
+            bounds = CGRect(origin: .zero, size: size)
+            layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: size.height / 2).cgPath
+        }
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let s = state else { return }
+        let h = bounds.height
+        let shape = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: h / 2)
+        UIColor.secondarySystemGroupedBackground.setFill()
+        shape.fill()
+        UIColor.separator.setStroke()
+        shape.lineWidth = 0.7
+        shape.stroke()
+        let center = CGPoint(x: h / 2, y: h / 2)
+        let track = UIBezierPath(arcCenter: center, radius: Self.ring, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+        track.lineWidth = 3.4
+        UIColor.systemFill.setStroke()
+        track.stroke()
+        if s.left > 0.002 {
+            let arc = UIBezierPath(arcCenter: center, radius: Self.ring, startAngle: -.pi / 2, endAngle: -.pi / 2 + .pi * 2 * min(s.left, 1), clockwise: true)
+            arc.lineWidth = 3.4
+            arc.lineCapStyle = .round
+            (s.kind == .focus ? UIColor.systemOrange : s.kind == .rest ? UIColor.systemGreen : UIColor.systemGray).setStroke()
+            arc.stroke()
+        }
+        let text = s.text as NSString
+        let size = text.size(withAttributes: [.font: Self.font])
+        text.draw(at: CGPoint(x: h / 2 + Self.ring + 6, y: (h - size.height) / 2),
+                  withAttributes: [.font: Self.font, .foregroundColor: s.kind == .paused ? UIColor.secondaryLabel : UIColor.label])
+    }
+}
+
 /// 說話的泡泡：可以帶一張圖、幾顆按鈕
 final class PetBubble: UIView {
     enum Tail { case down, left, right }
@@ -245,6 +316,7 @@ final class PetBubble: UIView {
     private let label = UILabel()
     private let small = UILabel()
     var words: String { label.text ?? "" }
+    func testPress(_ i: Int) { if buttons.indices.contains(i) { buttons[i].sendActions(for: .primaryActionTriggered) } }
     private let picture = UIView()
     private var buttons: [UIButton] = []
     private var tail = Tail.down
@@ -283,7 +355,7 @@ final class PetBubble: UIView {
             }
         }
         for (i, choice) in say.choices.enumerated() {
-            var c = i == 0 ? UIButton.Configuration.filled() : UIButton.Configuration.tinted()
+            var c = i == 0 && !say.equal ? UIButton.Configuration.filled() : UIButton.Configuration.tinted()
             c.cornerStyle = .capsule
             c.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 13, bottom: 7, trailing: 13)
             c.attributedTitle = AttributedString(choice.title, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 14, weight: .semibold)]))
@@ -402,6 +474,9 @@ private final class PetTap: UITapGestureRecognizer {
 /// 蓋在整個視窗上的那一層
 final class PetHostView: UIView, UIGestureRecognizerDelegate {
     let pet = PetSprite(frame: CGRect(x: 0, y: 0, width: 96, height: 104))
+    private let clock = PetClock()
+    /// 右邊被日誌面板佔掉多寬
+    private var inset: CGFloat = 0
     private var bubble: PetBubble?
     private var bubbleToken = 0
     private var mover: UIViewPropertyAnimator?
@@ -421,8 +496,9 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         super.init(frame: frame)
         backgroundColor = .clear
         addSubview(pet)
+        pet.addSubview(clock)                                  // 跟著牠一起走
         let fingers = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
         tap.allowedTouchTypes = fingers
         pet.addGestureRecognizer(tap)
         let pan = UIPanGestureRecognizer(target: self, action: #selector(drag(_:)))
@@ -451,7 +527,58 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         if let b = bubble, b.frame.insetBy(dx: PetBubble.edge, dy: PetBubble.edge).contains(point) {
             return b.hitTest(convert(point, to: b), with: event) ?? b
         }
+        if let c = clockFrame, c.insetBy(dx: -6, dy: -8).contains(point) { return pet }
         return pet.bodyFrame.insetBy(dx: -8, dy: -8).contains(point) ? pet : nil
+    }
+
+    // MARK: 腳邊的倒數
+
+    /// 倒數現在在哪裡（走路中用看得到的位置）；沒在倒數回 nil
+    private var clockFrame: CGRect? {
+        guard !clock.isHidden else { return nil }
+        let now = pet.layer.presentation()?.frame ?? pet.frame
+        return clock.frame.offsetBy(dx: now.minX, dy: now.minY)
+    }
+
+    func setClock(_ state: PetClock.State?) {
+        let shown = !clock.isHidden
+        let width = clock.bounds.width
+        clock.set(state)
+        if !clock.isHidden, !shown || clock.bounds.width != width { placeClock(at: pet.center) }
+        guard !shown, !clock.isHidden else { return }
+        clock.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
+        clock.alpha = 0
+        UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.7, initialSpringVelocity: 0, options: [.allowUserInteraction]) {
+            self.clock.transform = .identity
+            self.clock.alpha = 1
+        }
+    }
+
+    /// 放在牠右腳邊；右邊放不下（靠著畫面邊）就換到左邊
+    private func placeClock(at petCenter: CGPoint) {
+        guard !clock.isHidden, let b = pet.sheet?.body else { return }
+        let size = pet.bounds.size, own = clock.bounds.size
+        let left = petCenter.x - size.width / 2
+        let fits = left + b.maxX * size.width + 5 + own.width <= bounds.maxX - inset - 4
+        clock.center = CGPoint(x: fits ? b.maxX * size.width + 5 + own.width / 2 : b.minX * size.width - 5 - own.width / 2,
+                               y: b.maxY * size.height - own.height / 2)
+    }
+
+    /// 日誌面板打開、收起來：站到面板旁邊，不要擋住
+    func setInset(_ width: CGFloat) {
+        guard inset != width else { return }
+        inset = width
+        guard !dragging, laid == bounds.size else { return }
+        close()
+        run(to: place(spot), speed: 560, curve: .easeOut)
+    }
+
+    /// 念到目標、變熟了：跳起來、冒一串愛心
+    func celebrate() {
+        pet.play(.jump, times: 4)
+        for i in 0 ..< 9 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22 * Double(i)) { [weak self] in self?.pet.heart() }
+        }
     }
 
     // MARK: 站在哪裡
@@ -461,7 +588,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         let size = pet.bounds.size
         let body = pet.sheet?.body ?? CGRect(x: 0.2, y: 0.05, width: 0.6, height: 0.95)
         let left = bounds.minX + 8 + (0.5 - body.minX) * size.width
-        let right = bounds.maxX - 8 - (body.maxX - 0.5) * size.width
+        let right = bounds.maxX - inset - 8 - (body.maxX - 0.5) * size.width
         let top = bounds.minY + safeAreaInsets.top + 6 + (0.5 - body.minY) * size.height
         let bottom = bounds.maxY - 8 - (body.maxY - 0.5) * size.height
         return CGRect(x: left, y: top, width: max(right - left, 1), height: max(bottom - top, 1))
@@ -484,6 +611,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         spot = saved ?? CGPoint(x: name == "home" ? 0.9 : 0.25, y: 1)
         let target = place(spot)
         if animated, !isHidden, laid == bounds.size { run(to: target, speed: 430) } else { pet.center = target }
+        placeClock(at: target)
         laid = bounds.size
     }
 
@@ -493,6 +621,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         laid = bounds.size
         stopMoving()
         pet.center = place(spot)
+        placeClock(at: pet.center)
         if let b = bubble { put(b) }
     }
 
@@ -507,6 +636,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
             return
         }
         close()
+        placeClock(at: target)
         pet.walk(dx >= 0 ? .runRight : .runLeft)
         let a = UIViewPropertyAnimator(duration: Double(distance / speed), curve: curve) { [pet] in pet.center = target }
         a.addCompletion { [weak self] _ in
@@ -541,7 +671,8 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         guard !isHidden else { return }
         let point = convert(screen, from: nil)
         if let b = bubble, b.frame.insetBy(dx: -40, dy: -40).contains(point) { close() }
-        guard !dragging, pet.bodyFrame.insetBy(dx: -46, dy: -40).contains(point) else { return }
+        let mine = clockFrame.map { pet.bodyFrame.union($0) } ?? pet.bodyFrame
+        guard !dragging, mine.insetBy(dx: -46, dy: -40).contains(point) else { return }
         stopMoving()
         let from = pet.center
         var best = from
@@ -569,7 +700,13 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     // MARK: 手指
 
-    @objc private func tapped() { PetCenter.shared.tapped() }
+    @objc private func tapped(_ g: UITapGestureRecognizer) {
+        if !clock.isHidden, clock.frame.insetBy(dx: -6, dy: -8).contains(g.location(in: pet)), !pet.bodyFrame.contains(g.location(in: self)) {
+            PetCenter.shared.clockTapped()
+        } else {
+            PetCenter.shared.tapped()
+        }
+    }
 
     /// 按住：摸牠，一直冒愛心，放開才停
     @objc private func stroke(_ g: UILongPressGestureRecognizer) {
@@ -629,6 +766,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
             grip = CGPoint(x: pet.center.x - p.x, y: pet.center.y - p.y)
         case .changed:
             pet.center = clamp(CGPoint(x: p.x + grip.x, y: p.y + grip.y))
+            placeClock(at: pet.center)
             let v = g.velocity(in: self).x
             if v > 70 { pet.walk(.runRight) } else if v < -70 { pet.walk(.runLeft) }
         case .ended, .cancelled, .failed:
@@ -683,7 +821,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     private func put(_ b: PetBubble) {
         let body = pet.bodyFrame
         let size = b.bounds.size
-        let room = CGRect(x: 4, y: safeAreaInsets.top + 2, width: bounds.width - 8, height: bounds.height - safeAreaInsets.top - 6)
+        let room = CGRect(x: 4, y: safeAreaInsets.top + 2, width: bounds.width - inset - 8, height: bounds.height - safeAreaInsets.top - 6)
         var center: CGPoint
         let above = body.minY - size.height / 2 + PetBubble.edge - 10
         let onTop = above - size.height / 2 >= room.minY
@@ -709,4 +847,6 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     /// 泡泡和寵物現在的位置（自動測試用）
     var testState: (pet: CGRect, bubble: CGRect?) { (pet.bodyFrame, bubble?.frame) }
     var testText: String { bubble?.words ?? "" }
+    var testClock: (frame: CGRect, text: String)? { clockFrame.map { ($0, clock.state?.text ?? "") } }
+    func testChoose(_ i: Int) { bubble?.testPress(i) }
 }

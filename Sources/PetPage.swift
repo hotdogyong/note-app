@@ -32,6 +32,7 @@ struct PetPage: View {
 
 struct PetForm: View {
     @ObservedObject private var pet = PetCenter.shared
+    @ObservedObject private var study = StudyCenter.shared
     @State private var link = ""
     @State private var problem: String?
     @State private var busy = false
@@ -42,6 +43,15 @@ struct PetForm: View {
     var body: some View {
         Form {
             petsSection
+            Section {
+                NavigationLink {
+                    StudyForm()
+                } label: {
+                    Label("番茄鐘、每天的目標", systemImage: "timer")    // v12.17.73
+                }
+            } footer: {
+                Text("\(study.saved.modes.map(\.title).joined(separator: "、"))（念書／休息）" + (study.saved.goal > 0 ? "，每天念 \(StudyText.long(Double(study.saved.goal) * 60))" : ""))
+            }
             addSection
             examSection
             habitSection
@@ -107,6 +117,7 @@ struct PetForm: View {
                     }
                 }
                 .padding(.vertical, 6)
+                if let id = pet.data.current { bondRow(id) }
             }
             if !pet.data.waiting.isEmpty, pet.working == nil, !pet.data.pets.isEmpty {
                 Button {
@@ -120,6 +131,30 @@ struct PetForm: View {
         } footer: {
             Text("點一下就換。長按可以改名字、拿掉。")
         }
+    }
+
+    /// 跟現在這一隻多熟（v12.17.73）
+    private func bondRow(_ id: String) -> some View {
+        let seconds = study.bond(id)
+        let level = PetTalk.bondLevel(seconds)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text("跟\(pet.name)")
+                HStack(spacing: 2) {
+                    ForEach(1 ..< 6) { i in
+                        Image(systemName: i <= level ? "heart.fill" : "heart")
+                            .font(.system(size: 13))
+                            .foregroundStyle(i <= level ? Color.pink : Color.secondary.opacity(0.5))
+                    }
+                }
+                Spacer()
+                Text(PetTalk.bondNames[level - 1]).foregroundStyle(.secondary)
+            }
+            Text(PetTalk.bondLeft(seconds).map { "再一起念 \(StudyText.long($0)) 會更熟，牠會多說一些話" } ?? "一起念了 \(StudyText.long(seconds))")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
     }
 
     // MARK: 加一隻

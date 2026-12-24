@@ -28,22 +28,50 @@ struct PetVoice: Sendable {
     var late: String
     /// 用名字叫自己的，叫什麼（使用者改過名字就用改過的）
     var selfName: String? = nil
+    /// 番茄鐘、心情（v12.17.73）
+    var study = PetStudyLines()
 
-    var all: [String] { cheer + start + many + night + near + petted + tossed + hit + hello + [rest, late] }
+    var all: [String] { cheer + start + many + night + near + petted + tossed + hit + hello + [rest, late] + study.all }
+}
+
+struct PetStudyLines: Sendable {
+    /// 開始念、念完一輪、休息完
+    var focus: [String] = []
+    var focusEnd: [String] = []
+    var back: [String] = []
+    /// 晚上問心情、選了之後的回應
+    var askMood: [String] = []
+    var good: [String] = []
+    var soso: [String] = []
+    var tired: [String] = []
+    /// 念到今天的目標
+    var goal: [String] = []
+    /// 更熟了一級；越熟越多的話（第 2～5 級，每級一組）
+    var up: [String] = []
+    var bond: [[String]] = []
+
+    var all: [String] { focus + focusEnd + back + askMood + good + soso + tired + goal + up + bond.flatMap { $0 } }
 }
 
 enum PetTalk {
-    enum Kind: String, CaseIterable { case cheer, start, many, night, near, petted, tossed, hit, hello }
+    enum Kind: String, CaseIterable { case cheer, start, many, night, near, petted, tossed, hit, hello
+        case focus, focusEnd, back, askMood, good, soso, tired, goal, up }
 
     /// 這一隻用誰的口吻。petdex 上同一個角色有好幾種畫法（anya、anya-3、reze-4…），口吻一樣
     static func voice(_ id: String) -> PetVoice {
-        if id == "kaguya-2" { return kaguya }                  // kaguya-shinomiya 是別部作品的輝夜，不能混用
-        if id == "iroha" { return iroha }
-        if id == "capvolt" || id.hasPrefix("pikachu") { return pikachu }
-        if id == "anya" || id.hasPrefix("anya-") { return anya }
-        if id == "pochita" || id.hasPrefix("pochita-") { return pochita }
-        if id == "reze" || id.hasPrefix("reze-") { return reze }
-        return anyone
+        if id == "kaguya-2" { return with(kaguya, kaguyaStudy) }                  // kaguya-shinomiya 是別部作品的輝夜，不能混用
+        if id == "iroha" { return with(iroha, irohaStudy) }
+        if id == "capvolt" || id.hasPrefix("pikachu") { return with(pikachu, pikachuStudy) }
+        if id == "anya" || id.hasPrefix("anya-") { return with(anya, anyaStudy) }
+        if id == "pochita" || id.hasPrefix("pochita-") { return with(pochita, pochitaStudy) }
+        if id == "reze" || id.hasPrefix("reze-") { return with(reze, rezeStudy) }
+        return with(anyone, anyoneStudy)
+    }
+
+    private static func with(_ v: PetVoice, _ study: PetStudyLines) -> PetVoice {
+        var v = v
+        v.study = study
+        return v
     }
 
     static func lines(_ kind: Kind, _ v: PetVoice) -> [String] {
@@ -57,6 +85,15 @@ enum PetTalk {
         case .tossed: return v.tossed
         case .hit: return v.hit
         case .hello: return v.hello
+        case .focus: return v.study.focus
+        case .focusEnd: return v.study.focusEnd
+        case .back: return v.study.back
+        case .askMood: return v.study.askMood
+        case .good: return v.study.good
+        case .soso: return v.study.soso
+        case .tired: return v.study.tired
+        case .goal: return v.study.goal
+        case .up: return v.study.up
         }
     }
 
@@ -68,6 +105,23 @@ enum PetTalk {
         if pages >= 5, roll > 0.7 { return .many }
         return .cheer
     }
+
+    // MARK: 越來越熟（v12.17.73，使用者：念得越多，牠會有新的台詞）
+
+    /// 跟這一隻一起念了幾小時會到第幾級（1～5）。只會變熟，不會變生疏
+    static let bondHours: [Double] = [0, 3, 12, 35, 80]
+    static let bondNames = ["剛認識", "有點熟", "好朋友", "好夥伴", "最懂你的"]
+
+    static func bondLevel(_ seconds: Double) -> Int { bondHours.filter { seconds >= $0 * 3600 }.count }
+
+    /// 到下一級還要念幾秒；最高級回 nil
+    static func bondLeft(_ seconds: Double) -> Double? {
+        let level = bondLevel(seconds)
+        return level < bondHours.count ? bondHours[level] * 3600 - seconds : nil
+    }
+
+    /// 現在的熟度聽得到的話（第 1 級還沒有）
+    static func bondLines(_ level: Int, _ v: PetVoice) -> [String] { v.study.bond.prefix(max(level - 1, 0)).flatMap { $0 } }
 
     static func fill(_ line: String, me: String, minutes: Int = 0, hour: Int = 0) -> String {
         line.replacingOccurrences(of: "{我}", with: me)
@@ -423,5 +477,133 @@ enum PetTalk {
         hello: ["今天也一起加油吧！", "你來了！我等好久。", "準備好了就開始吧！"],
         rest: "念了 {分} 分鐘了，起來走一走、喝口水吧",
         late: "已經 {點} 點多了，早點睡，明天腦袋比較清楚"
+    )
+
+    // MARK: 番茄鐘、心情（v12.17.73）
+
+    static let kaguyaStudy = PetStudyLines(
+        focus: ["開始囉！{我}會乖乖的，不吵你！", "{我}幫你看時間，你只要往前衝就好！", "這一輪也要走向快樂結局！開始！"],
+        focusEnd: ["時間到——！你好棒！快來陪{我}休息！", "叮叮叮！休息時間！{我}有乖乖等，要誇獎{我}！", "這一輪是你贏了！起來動一動！"],
+        back: ["休息完了！回來回來，{我}幫你把位子顧好了！", "充飽電了嗎？下一輪出發！", "再不回來，{我}就要偷翻你的筆記囉！"],
+        askMood: ["今天過得怎麼樣？{我}想聽！"],
+        good: ["太棒了！{我}也好開心！", "今天是快樂的一天，{我}記下來了！"],
+        soso: ["普通的一天也很好呀，{我}覺得！", "那明天{我}負責讓它變有趣！"],
+        tired: ["辛苦了……今天早點睡，{我}陪你。", "累的時候可以停下來，{我}不會走掉的。"],
+        goal: ["目標達成——！{我}要放煙火！砰砰砰！", "今天的目標念完了！你是{我}的驕傲！"],
+        up: ["鏘鏘！{我}跟你又更熟了！以後會跟你說更多話喔！"],
+        bond: [
+            ["你昨天也在念，今天也在念，{我}都有記得喔！", "{我}開始認得你的字了！有時候歪歪的，可是{我}喜歡。", "以後你打開這裡，第一個看到的都會是{我}喔！"],
+            ["跟你在一起，連積分看起來都有點可愛了。……只有一點點喔。", "{我}跟月亮說了，今天也要留在這裡陪你。", "你累的時候不用裝沒事，{我}看得出來。"],
+            ["{我}以前覺得地球好無聊，現在每天都在等你來念書。", "不管結局怎麼樣，{我}都覺得遇到你就是快樂結局。", "你教會{我}一件事：一點一點來，也可以走很遠。"],
+            ["從第一頁到現在，{我}全部都看到了。你真的好了不起。", "等你考上的那天，{我}要哭給你看，哭超大聲的那種！", "{我}最喜歡的時間，就是你在寫字、{我}在旁邊的現在。"]
+        ]
+    )
+
+    static let anyaStudy = PetStudyLines(
+        focus: ["任務開始。{我}會很安靜。噓——", "{我}看守時鐘。你念書。", "祕密念書行動，出發！"],
+        focusEnd: ["任務完成！休息！休息！", "時間到了！{我}數得很準！", "你好厲害。獎品是休息，還有花生！"],
+        back: ["休息結束。特務請回到座位！", "下一個任務來了！哇庫哇庫！", "{我}休息好了。你呢？"],
+        askMood: ["今天的心情是哪一個？{我}要寫報告。"],
+        good: ["好耶！{我}也畫一個笑臉！", "今天是一百分！"],
+        soso: ["普通。{我}懂。", "沒有壞事，就是好事。"],
+        tired: ["你今天很努力，{我}都看到了。去躺平。", "{我}把花生分你。吃完睡覺。"],
+        goal: ["今天的任務，全部完成！頒發大花生勳章！", "達成！{我}要跳舞！"],
+        up: ["{我}跟你，感情變好了！哇庫哇庫！"],
+        bond: [
+            ["{我}記住你了。你是會陪{我}的人。", "你的祕密，{我}不會說。花生分{我}一顆就好。", "{我}今天也選你當隊友！"],
+            ["{我}畫了你。頭很大，因為裡面都是物理。", "你難過的時候，{我}會知道。不要問為什麼。", "我們是搭檔！搭檔就是一起吃花生的人！"],
+            ["{我}跟娃娃說了你的事。它說你很厲害。", "你陪{我}，{我}陪你。這樣剛剛好。", "就算考卷有叉叉，你還是{我}的第一名。"],
+            ["{我}長大也想變成你。……念書的部分不要。", "你是{我}最重要的隊友。這是最高機密。", "{我}想一直、一直坐在這裡看你寫字。"]
+        ]
+    )
+
+    static let pochitaStudy = PetStudyLines(
+        focus: ["汪！（開始！我幫你看時間）", "汪。（我會安靜趴在旁邊）", "汪汪！（引擎發動，出發！）"],
+        focusEnd: ["汪汪汪！（時間到！帶我去散步！）", "汪！（好厲害！休息一下）", "汪嗚～（過來摸摸我，休息）"],
+        back: ["汪！（休息好了，再來一輪）", "汪汪？（回來了嗎？）", "汪！（我把位子顧好了）"],
+        askMood: ["汪？（今天過得怎麼樣？）"],
+        good: ["汪汪汪！（太好了！）", "汪～（你開心，我就開心）"],
+        soso: ["汪。（普通的一天也很好）", "汪～（有吃飽就是好日子）"],
+        tired: ["汪嗚……（辛苦了，抱一下）", "汪。（今天先睡吧，我陪你）"],
+        goal: ["汪汪汪汪！（今天的目標完成了！）", "汪～！（我就知道你可以！）"],
+        up: ["汪汪汪！（我們更要好了！）"],
+        bond: [
+            ["汪！（我記得你的味道了）", "汪～（今天也坐老位子）", "汪汪！（你一來，我的尾巴就自己動了）"],
+            ["汪。（你念多晚我就陪多晚……可是還是早點睡）", "汪汪！（我們是最好的搭檔）", "汪嗚～（你笑起來的時候，我最喜歡）"],
+            ["汪！（就算大家都說難，我也站你這邊）", "汪。（你寫過的每一頁，我都當寶貝）", "汪汪！（以後也要一起吃好多好吃的）"],
+            ["汪。（能陪你走到這裡，我很幸福）", "汪汪汪！（去做你想做的事，我會一直在）", "汪～（不管考得怎麼樣，我都會在門口等你）"]
+        ]
+    )
+
+    static let irohaStudy = PetStudyLines(
+        focus: ["好，開始計時。手機放遠一點。", "這一輪只要顧好眼前這一頁就行。", "時間我幫你看，你不用一直瞄。"],
+        focusEnd: ["時間到。筆放下，站起來走走。", "做得不錯嘛。……休息也要認真休息喔。", "停，先喝水。剩下的等一下再說。"],
+        back: ["休息夠了吧？回來坐好。", "下一輪。照剛剛那樣就可以了。", "我可沒有在等你喔。……快坐下啦。"],
+        askMood: ["今天還好嗎？……只是順便問一下。"],
+        good: ["那就好。……我也滿替你高興的啦。", "很好啊，把這種感覺記住。"],
+        soso: ["普通就夠了，不用每天都很厲害。", "有往前走就好。"],
+        tired: ["累了就說累，不用硬撐。今天早點睡。", "……辛苦了。剩下的明天我陪你看。"],
+        goal: ["目標達成。……很厲害嘛，今天可以早點休息了。", "說到做到呢。我對你刮目相看了。"],
+        up: ["……好像比之前更熟了一點。就，你知道就好。"],
+        bond: [
+            ["你又來了啊。……沒有嫌你的意思啦。", "你的步調我大概抓到了，照這樣走就好。", "今天也照計畫來吧，我幫你記著。"],
+            ["跟你一起念書，好像也滿有效率的。……我說真的。", "有事就說，我又不會笑你。……大概。", "我把你的份也算進來了。什麼？就是……加油的份啊。"],
+            ["老實說，看你這麼拚，我也會想更努力一點。", "不用在我面前逞強，我們都這麼熟了。", "你走到現在，靠的不是運氣，是你自己。"],
+            ["……謝謝你每天都來。這句我只說一次。", "以後不管你去哪裡，都要記得有人在這裡幫你加油。", "我以前都覺得要一個人扛，現在好像不用了。你也是喔。"]
+        ]
+    )
+
+    static let pikachuStudy = PetStudyLines(
+        focus: ["皮卡！（計時開始！）", "皮卡皮。（我會安靜陪你）", "皮卡啾！（這一輪，上吧！）"],
+        focusEnd: ["皮卡皮卡！（時間到！休息！）", "皮～卡～啾！（漂亮的一勝！）", "啾～（來，喝口水）"],
+        back: ["皮卡！（體力補滿了！）", "皮卡啾！（下一場要開始囉！）", "皮卡？（準備好了嗎？）"],
+        askMood: ["皮卡？（今天過得怎麼樣？）"],
+        good: ["皮卡啾！（太棒了！）", "啾～♪（我也好開心）"],
+        soso: ["皮卡。（穩穩的也很好）", "皮卡皮！（明天再加油）"],
+        tired: ["皮卡……（辛苦了，靠著我休息）", "啾……（今天早點充電吧）"],
+        goal: ["皮～卡～啾！！（目標達成！大勝利！）", "皮卡皮卡！（今天的道館，攻略完成！）"],
+        up: ["皮卡皮卡啾！（我們的感情升級了！）"],
+        bond: [
+            ["皮卡！（我記住你了！）", "皮卡皮～（今天可以坐你肩膀上嗎？）", "啾！（你是個好訓練家）"],
+            ["皮卡皮卡！（不用球，我也會跟著你走）", "皮卡啾！（我們的默契越來越好了）", "啾～（只有你可以摸我的臉頰）"],
+            ["皮卡！（跟你一起，什麼對手我都不怕）", "皮～卡～啾！（這一發，為了你！）", "皮卡皮。（你的努力，我最清楚）"],
+            ["皮卡皮……（你是我最好的夥伴）", "皮卡啾！（冠軍賽，一起上吧！）", "啾～（不管去哪裡，都帶著我喔）"]
+        ]
+    )
+
+    static let rezeStudy = PetStudyLines(
+        focus: ["那我安靜看著你囉。開始。", "這段時間你只能看書，不能看我喔。", "來，認真一下給我看。"],
+        focusEnd: ["時間到～過來休息一下嘛。", "辛苦啦。剛剛的你，滿厲害的喔。", "欸，現在可以理我了吧？"],
+        back: ["休息夠了嗎？我等你喔。", "回來啦，剛剛念到哪裡了？", "再來一輪嘛，我陪你。"],
+        askMood: ["今天過得怎麼樣？說給我聽聽。"],
+        good: ["真好。看你開心，我也想笑了。", "那今天值得慶祝一下呢。"],
+        soso: ["平平淡淡也不錯呀。", "那明天我們找點開心的事。"],
+        tired: ["辛苦了。今天就到這裡，好不好？", "過來坐一下。不用說話也可以。"],
+        goal: ["哇，真的念完今天的份了。要獎勵嗎？", "說到做到的人，最迷人了。"],
+        up: ["欸，你有沒有發現？我們變得更熟了呢。"],
+        bond: [
+            ["你又來找我啦？我有一點開心耶。", "你的老位子，我幫你留著了。", "我好像越來越了解你了，怎麼辦。"],
+            ["欸，我今天一直在想你什麼時候會來。", "你教我的東西，我都有記得喔。", "跟你待在一起，時間過得好快呢。"],
+            ["我很少這樣等一個人的。你要負責喔。", "難過的話不用忍，這裡只有我。", "等你考完，我們去看海吧。先約好囉。"],
+            ["要是可以一直像現在這樣就好了。你念書，我在旁邊。", "不管別人怎麼說，我知道你有多努力。", "遇到你，是我最幸運的事。……這次沒有騙你。"]
+        ]
+    )
+
+    static let anyoneStudy = PetStudyLines(
+        focus: ["開始計時，我會安靜陪你。", "時間我幫你看，專心念就好。", "這一輪一起加油！"],
+        focusEnd: ["時間到！休息一下吧。", "念完一輪了，好厲害！", "起來走一走，喝口水！"],
+        back: ["休息完了，再來一輪嗎？", "回來囉，我等你。", "準備好就開始下一輪吧！"],
+        askMood: ["今天過得怎麼樣？"],
+        good: ["太好了！我也很開心。", "把今天的感覺記下來！"],
+        soso: ["普通的一天也很好。", "有往前走就很棒了。"],
+        tired: ["辛苦了，今天早點休息。", "累了就停一下，沒關係。"],
+        goal: ["今天的目標達成了！太棒了！", "完成！今天的你好厲害！"],
+        up: ["我們又更熟一點了！"],
+        bond: [
+            ["我們好像越來越熟了。", "我記得你上次也很努力。", "看到你來，我就放心了。"],
+            ["有你在的每一天，我都很期待。", "我們是好搭檔！", "你的字，我一眼就認得出來。"],
+            ["你努力的樣子，我全部都記得。", "不管多難，我都陪你。", "你已經走了好遠，回頭看看吧。"],
+            ["能陪你走到這裡，我好開心。", "你是我最棒的夥伴。", "以後也請多多指教！"]
+        ]
     )
 }

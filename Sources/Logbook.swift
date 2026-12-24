@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 // Logbook.swift（v12.15.13）：日誌（照 GUGA 的 My Logbook）。首頁右上角的月曆鈕，右邊滑出一個面板：
-// 上面是月曆（有改過東西的日子底下有點），下面是那一天：自己寫的日誌條、改過的筆記本和頁面（點了直接打開、跳到那一頁）。
+// 上面是月曆，三種看法（v12.17.73）：紀錄（有改過東西的日子底下有點）、讀書時間（念越久越深）、心情。
+// 下面是那一天：念了多久、番茄鐘、心情（StudyPage.swift 的 StudyDayCard）、自己寫的日誌條、改過的筆記本和頁面（點了直接打開、跳到那一頁）。
 // 「改過」的紀錄在 ActivityLog（v12.9.5 起開始記；只打開來看不算）
 
 /// 自己寫的日誌條：存在資料位置的 _App資料/日誌.json（{ "2026-11-20": [ { id, text, time } ] }）
@@ -48,6 +49,9 @@ struct LogbookPanel: View {
     @State private var month = Date()                  // 月曆顯示哪一個月（那個月裡的任一天）
     @State private var selected = Date()
     @State private var refresh = 0                     // 寫了日誌條之後重畫
+    @ObservedObject private var study = StudyCenter.shared
+    @ObservedObject private var pet = PetCenter.shared
+    @AppStorage("logbookMode") private var mode = "record"
 
     static let width: CGFloat = 370
     private let orange = Color(red: 0.95, green: 0.42, blue: 0.27)
@@ -75,6 +79,7 @@ struct LogbookPanel: View {
             monthCard
             ScrollView {
                 VStack(spacing: 14) {
+                    StudyDayCard(day: selected)
                     notesCard
                     modifiedCards
                 }
@@ -103,7 +108,8 @@ struct LogbookPanel: View {
 
     private var monthCard: some View {
         let days = gridDays()
-        let active = ActivityLog.activeDays().union(LogNotes.daysWithNotes)
+        let active = mode == "record" ? ActivityLog.activeDays().union(LogNotes.daysWithNotes) : []
+        let exams = Dictionary(pet.data.exams.map { (ActivityLog.dayKey($0.day), $0.name) }, uniquingKeysWith: { a, _ in a })
         let monthIndex = calendar.component(.month, from: month)
         let year = calendar.component(.year, from: month)
         let thisYear = calendar.component(.year, from: Date())
@@ -126,15 +132,29 @@ struct LogbookPanel: View {
             }
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(Color.primary)
+            Picker("看什麼", selection: $mode.animation(.easeInOut(duration: 0.2))) {
+                Text("紀錄").tag("record")
+                Text("讀書時間").tag("time")
+                Text("心情").tag("mood")
+            }
+            .pickerStyle(.segmented)
             let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
             LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(["日", "一", "二", "三", "四", "五", "六"], id: \.self) { d in
                     Text(d).font(.system(size: 15)).foregroundStyle(.secondary)
                 }
                 ForEach(days, id: \.self) { day in
+                    let key = ActivityLog.dayKey(day)
                     dayCell(day, inMonth: calendar.component(.month, from: day) == monthIndex,
-                            marked: active.contains(ActivityLog.dayKey(day)))
+                            marked: active.contains(key), log: study.day(key), exam: exams[key] != nil)
                 }
+            }
+            if let text = monthText(days.filter { calendar.component(.month, from: $0) == monthIndex }) {
+                Text(text)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(18)
@@ -142,7 +162,96 @@ struct LogbookPanel: View {
         .id(refresh)
     }
 
-    private func dayCell(_ day: Date, inMonth: Bool, marked: Bool) -> some View {
+    /// 月曆下面一行：這個月念了多久、心情各幾天
+    private func monthText(_ days: [Date]) -> String? {
+        let logs = days.map { study.day(ActivityLog.dayKey($0)) }
+        if mode == "time" {
+            let read = logs.filter { $0.seconds >= 60 }
+            guard !read.isEmpty else { return "這個月還沒有讀書時間" }
+            let total = read.reduce(0) { $0 + $1.seconds }
+            let goals = read.filter(\.goal).count
+            return "這個月 \(StudyText.long(total))・有念的日子平均 \(StudyText.long(total / Double(read.count)))" + (goals > 0 ? "・達標 \(goals) 天" : "")
+        }
+        if mode == "mood" {
+            let counts = StudyMood.allCases.map { m in (m, logs.filter { $0.mood == m }.count) }
+            guard counts.contains(where: { $0.1 > 0 }) else { return "還沒記過心情。點一天，在下面選" }
+            return counts.map { "\($0.0.face) \($0.1) 天" }.joined(separator: "　")
+        }
+        return nil
+    }
+
+    private func dayCell(_ day: Date, inMonth: Bool, marked: Bool, log: StudyDay, exam: Bool) -> some View {
+        Group {
+            if mode == "time" { timeCell(day, inMonth: inMonth, log: log) }
+            else if mode == "mood" { moodCell(day, inMonth: inMonth, log: log) }
+            else { recordCell(day, inMonth: inMonth, marked: marked) }
+        }
+        .overlay(alignment: .topTrailing) {
+            if exam {                                          // 考試那天
+                Image(systemName: "flag.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.red)
+                    .offset(x: -1, y: -3)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                selected = day
+                if !inMonth { month = day }
+            }
+        }
+    }
+
+    /// 讀書時間：念越久越深，底下寫多久；有念到目標的打勾
+    private func timeCell(_ day: Date, inMonth: Bool, log: StudyDay) -> some View {
+        let isToday = calendar.isDateInToday(day)
+        let isSelected = calendar.isDate(day, inSameDayAs: selected)
+        let shade = StudyText.shade(log.seconds)
+        return VStack(spacing: 2) {
+            Text("\(calendar.component(.day, from: day))")
+                .font(.system(size: 17, weight: isToday ? .heavy : .regular))
+                .foregroundStyle(shade > 0.55 ? Color.white : isToday ? orange : (inMonth ? Color.primary : Color.secondary.opacity(0.6)))
+                .frame(width: 36, height: 36)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(orange.opacity(shade)))
+                .overlay {
+                    if isSelected { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(orange, lineWidth: 2) }
+                }
+            HStack(spacing: 1) {
+                if log.goal { Image(systemName: "checkmark").font(.system(size: 7, weight: .heavy)) }
+                Text(StudyText.short(log.seconds)).font(.system(size: 10, weight: .medium)).monospacedDigit()
+            }
+            .foregroundStyle(log.goal ? Color.green : Color.secondary)
+            .lineLimit(1)
+            .frame(height: 12)
+        }
+        .opacity(inMonth ? 1 : 0.45)
+    }
+
+    /// 心情：底下放那天的表情
+    private func moodCell(_ day: Date, inMonth: Bool, log: StudyDay) -> some View {
+        let isToday = calendar.isDateInToday(day)
+        let isSelected = calendar.isDate(day, inSameDayAs: selected)
+        return VStack(spacing: 1) {
+            Text("\(calendar.component(.day, from: day))")
+                .font(.system(size: 14, weight: isToday ? .heavy : .regular))
+                .foregroundStyle(isToday ? orange : (inMonth ? Color.primary : Color.secondary.opacity(0.6)))
+                .frame(height: 18)
+            ZStack {
+                Circle().fill(Color(uiColor: .systemGray6)).frame(width: 26, height: 26).opacity(log.mood == nil ? 1 : 0)
+                Text(log.mood?.face ?? "").font(.system(size: 23))
+            }
+            .frame(height: 29)
+        }
+        .frame(width: 40, height: 50)
+        .overlay {
+            if isSelected { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(orange, lineWidth: 2) }
+        }
+        .opacity(inMonth ? 1 : 0.4)
+    }
+
+    private func recordCell(_ day: Date, inMonth: Bool, marked: Bool) -> some View {
         let isToday = calendar.isDateInToday(day)
         let isSelected = calendar.isDate(day, inSameDayAs: selected)
         return VStack(spacing: 2) {
@@ -160,14 +269,6 @@ struct LogbookPanel: View {
             Circle()
                 .fill(marked ? (inMonth ? orange : orange.opacity(0.4)) : Color.clear)
                 .frame(width: 5, height: 5)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            withAnimation(.easeInOut(duration: 0.15)) {
-                selected = day
-                if !inMonth { month = day }
-            }
         }
     }
 

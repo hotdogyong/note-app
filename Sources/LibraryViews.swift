@@ -1205,7 +1205,7 @@ struct SettingsSheet: View {
                         Label("寵物", systemImage: "pawprint.fill")        // v12.17.71
                     }
                 } footer: {
-                    Text("養哪一隻、考試倒數、每天複習一頁、多久叫你休息。")
+                    Text("養哪一隻、番茄鐘、每天的目標、考試倒數、每天複習一頁。")
                 }
                 StorageCheckSection()                            // 儲存空間（檢查用，v12.9.6）
                 RemoteAccessSection()                            // 讓 Mac 上的 Claude 連進來（v12.17.0）

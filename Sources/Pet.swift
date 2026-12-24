@@ -89,6 +89,8 @@ struct PetSay: Identifiable {
     var choices: [Choice] = []
     /// 幾秒後自己收起來
     var seconds: Double = 7
+    /// 幾顆按鈕一樣重要（選心情）：不要把第一顆塗滿
+    var equal = false
 }
 
 @MainActor
@@ -231,6 +233,7 @@ final class PetCenter: ObservableObject {
             host = view
         }
         view.pet.show(sheet, height: Self.heights[min(max(data.size, 0), 2)])
+        showClock()
         placeChanged(animated: false)
         if !data.introduced, SelfTest.scene == nil {
             data.introduced = true
@@ -257,8 +260,14 @@ final class PetCenter: ObservableObject {
         let dark = place == "note" && UserDefaults.standard.string(forKey: "notebookBackdrop") != "light"
         host.overrideUserInterfaceStyle = dark ? .dark : .unspecified
         nextWalk = Self.now() + 12
+        host.setInset(sideWidth)
         host.settle(spot: data.spots[place].flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }, place: place, animated: animated)
     }
+
+    private var sideWidth: CGFloat { library?.logbookOpen == true && library?.openNotebook == nil ? LogbookPanel.width : 0 }
+
+    /// 首頁的日誌面板打開、收起來
+    func roomChanged() { host?.setInset(sideWidth) }
 
     // MARK: 換一隻、加一隻
 
@@ -394,7 +403,20 @@ final class PetCenter: ObservableObject {
             if now - Self.penAt > 25 { host.goBack() }         // 停筆了，走回原本站的地方
             return
         }
+        let study = StudyCenter.shared
+        if study.focusing {                                    // 番茄鐘：安靜陪著念，不走動、不說話
+            host.pet.stay(place == "note" && now - Self.penAt < 5 ? .running : .review)
+            return
+        }
         let quiet = now - max(Self.penAt, Self.readAt, touchedAt)
+        if waitingGoal || waitingUp, !host.isTalking, now - max(Self.penAt, Self.readAt) > 6 {
+            celebrate()
+            return
+        }
+        if moodDue, !host.isTalking, quiet > 20, quiet < 300 {
+            askMood()
+            return
+        }
         if place == "note", now - Self.penAt < 5 {
             host.pet.stay(.running)
         } else if place == "note", now - Self.readAt < 6 {
@@ -408,7 +430,7 @@ final class PetCenter: ObservableObject {
         }
         guard quiet < 300, !host.isTalking, place == "home" || quiet > 12 else { return }
         // 沒事時自己走一走、做點小動作（筆記本裡：停筆、停止翻頁之後才動）
-        if now > nextWalk, place == "home" || data.walkInNote {
+        if now > nextWalk, place == "home" || data.walkInNote || study.resting {
             nextWalk = now + Double.random(in: 12 ... 30)
             host.wander()
         } else if now > nextPlay {
@@ -423,6 +445,7 @@ final class PetCenter: ObservableObject {
         guard last > 0 else { return }
         if last - lastWork > 300 { workStart = last }
         lastWork = last
+        if StudyCenter.shared.clock != nil { workStart = last }    // 開著番茄鐘：什麼時候休息由它說
         let minutes = data.restMinutes
         if minutes > 0, now - last < 20, last - workStart >= Double(minutes) * 60 {
             workStart = last                               // 再念一輪才再提醒
@@ -466,9 +489,22 @@ final class PetCenter: ObservableObject {
         return PetTalk.fill(next, me: me)
     }
 
-    /// 自己開口（「會說話」關掉就不說）
+    /// 越熟越多的話；剛解鎖的先說
+    private func bondLine() -> String? {
+        let level = StudyCenter.shared.bondLevel
+        let groups = voice.study.bond.prefix(max(level - 1, 0))
+        guard let newest = groups.last else { return nil }
+        let key = (data.current ?? "") + "/bond\(level)"
+        var bag = bags[key] ?? []
+        if bag.isEmpty { bag = groups.dropLast().flatMap { $0 }.shuffled() + newest.shuffled() }
+        let next = bag.popLast()
+        bags[key] = bag
+        return next.map { PetTalk.fill($0, me: me) }
+    }
+
+    /// 自己開口（「會說話」關掉就不說；番茄鐘在跑也不說）
     private func speak(_ say: PetSay) {
-        guard data.talk else { return }
+        guard data.talk, !StudyCenter.shared.focusing else { return }
         self.say(say)
     }
 
@@ -486,7 +522,7 @@ final class PetCenter: ObservableObject {
     /// 好事：跳一下
     func cheer(_ text: String) {
         guard let host = host, !host.isHidden else { return }
-        host.pet.play(.jump, times: 2)
+        if !StudyCenter.shared.focusing { host.pet.play(.jump, times: 2) }
         speak(PetSay(text: text, seconds: 6))
     }
 
@@ -540,10 +576,149 @@ final class PetCenter: ObservableObject {
         host.pet.play([PetAction.wave, .jump].randomElement() ?? .wave, times: 1)
         let pages = todayPages
         let kind = PetTalk.kind(hour: Calendar.current.component(.hour, from: Date()), pages: pages, daysLeft: nextExam?.days, roll: Double.random(in: 0 ..< 1))
-        let small = [countdown(), todayText(pages)].compactMap { $0 }.joined(separator: "・")
-        var choices: [PetSay.Choice] = [.init(title: "複習一頁") { [weak self] in Task { await self?.bringPage(asked: true) } }]
+        let study = StudyCenter.shared
+        let read = study.day(ActivityLog.dayKey(Date())).seconds
+        let small = [countdown(), read >= 60 ? "今天念了 \(StudyText.long(read))" : todayText(pages)].compactMap { $0 }.joined(separator: "・")
+        let words = kind != .night && Double.random(in: 0 ..< 1) < 0.3 ? bondLine() ?? line(kind) : line(kind)
+        if study.clock != nil {                                // 番茄鐘在跑：說一句就好，按鈕是番茄鐘的
+            say(PetSay(text: words, small: small, choices: clockChoices(), seconds: SelfTest.scene == nil ? 7 : 200))
+            return
+        }
+        var choices: [PetSay.Choice] = [.init(title: "番茄鐘") { [weak self] in self?.pickMode() }]
+        choices.append(.init(title: "複習一頁") { [weak self] in Task { await self?.bringPage(asked: true) } })
         choices.append(.init(title: data.exams.isEmpty ? "考試倒數、換一隻" : "換一隻、設定") { PetPage.present() })
-        say(PetSay(text: line(kind), small: small, choices: choices, seconds: SelfTest.scene == nil ? 10 : 200))   // 自動測試：留著給截圖拍
+        say(PetSay(text: words, small: small, choices: choices, seconds: SelfTest.scene == nil ? 10 : 200))   // 自動測試：留著給截圖拍
+    }
+
+    // MARK: 番茄鐘、目標、心情（v12.17.73）
+
+    /// 看得到（沒關掉、筆記本裡沒藏起來）
+    var visible: Bool { host.map { !$0.isHidden } ?? false }
+
+    /// 腳邊的倒數照現在的時間更新
+    func showClock() {
+        guard let host = host else { return }
+        guard let c = StudyCenter.shared.clock else {
+            host.setClock(nil)
+            return
+        }
+        let now = StudyCenter.now()
+        host.setClock(PetClock.State(text: c.text(now), left: c.left(now) / max(c.total, 1), kind: !c.running ? .paused : c.phase == .focus ? .focus : .rest))
+    }
+
+    /// 選要念多久
+    func pickMode() {
+        let study = StudyCenter.shared
+        var choices = study.saved.modes.prefix(4).map { mode in PetSay.Choice(title: mode.title) { study.start(mode) } }
+        choices.append(.init(title: "調時間") { StudyPage.present() })
+        say(PetSay(text: "要念多久？", small: "念書／休息（分鐘）", choices: choices, seconds: 30, equal: true))
+    }
+
+    func studyStarted() {
+        touchedAt = Self.now()
+        host?.pet.play(.jump, times: 1)
+        if let c = StudyCenter.shared.clock {
+            say(PetSay(text: line(.focus), small: "念 \(c.mode.focus) 分鐘，再休息 \(c.mode.rest) 分鐘", seconds: 5))
+        }
+        showClock()
+    }
+
+    /// 點腳邊的倒數
+    func clockTapped() {
+        touchedAt = Self.now()
+        let study = StudyCenter.shared
+        guard let c = study.clock else { return }
+        let left = Int(c.left(StudyCenter.now()).rounded(.up))
+        let what = !c.running ? "暫停中" : c.phase == .focus ? "專心念書" : "休息中"
+        say(PetSay(text: "\(what)，還有 \(left / 60) 分 \(left % 60) 秒", choices: clockChoices(), seconds: SelfTest.scene == nil ? 8 : 200, equal: true))
+    }
+
+    private func clockChoices() -> [PetSay.Choice] {
+        let study = StudyCenter.shared
+        guard let c = study.clock else { return [] }
+        if c.phase == .rest {
+            return [.init(title: "不休息了，開始念") { study.start(c.mode) }, .init(title: "結束") { study.stop() }]
+        }
+        return [c.running ? .init(title: "暫停") { study.pause() } : .init(title: "繼續") { study.resume() },
+                .init(title: "多 5 分鐘") { study.add(minutes: 5) }, .init(title: "結束") { study.stop() }]
+    }
+
+    /// 念完一輪
+    func focusDone(_ c: StudyClock, count: Int) {
+        touchedAt = Self.now()
+        let goal = waitingGoal
+        waitingGoal = false
+        let study = StudyCenter.shared
+        let total = StudyText.long(study.day(ActivityLog.dayKey(StudyCenter.now())).seconds)
+        let small = goal ? "今天的目標達成，念了 \(total)・休息 \(c.mode.rest) 分鐘" : "念完 \(Int(c.total / 60)) 分鐘・今天第 \(max(count, 1)) 輪・休息 \(c.mode.rest) 分鐘"
+        if goal { host?.celebrate() } else { host?.pet.play(.jump, times: 3) }
+        say(PetSay(text: line(goal ? .goal : .focusEnd), small: small, choices: [
+            .init(title: "好") {},
+            .init(title: "再念 5 分鐘") { study.again(5) },
+            .init(title: "跳過休息") { study.start(c.mode) },
+        ], seconds: SelfTest.scene == nil ? 60 : 200))
+    }
+
+    /// 休息完了：問要不要下一輪，不自己開始（人可能還沒回來）
+    func restDone(_ c: StudyClock) {
+        touchedAt = Self.now()
+        host?.pet.play(.wave, times: 4)
+        say(PetSay(text: line(.back), small: "休息時間結束", choices: [
+            .init(title: "開始下一輪 \(c.mode.title)") { StudyCenter.shared.start(c.mode) },
+            .init(title: "先到這裡") { [weak self] in self?.askMoodIfEvening() },
+        ], seconds: SelfTest.scene == nil ? 180 : 200))
+    }
+
+    /// 念到今天的目標、更熟了：等牠可以說話的時候再慶祝，不打斷念書
+    func goalReached() { waitingGoal = true }
+    func closer() { waitingUp = true }
+    private var waitingGoal = false
+    private var waitingUp = false
+
+    func celebrate() {
+        let study = StudyCenter.shared
+        if waitingGoal {
+            waitingGoal = false
+            host?.celebrate()
+            speak(PetSay(text: line(.goal), small: "今天的目標達成：念了 \(StudyText.long(study.day(ActivityLog.dayKey(StudyCenter.now())).seconds))", seconds: SelfTest.scene == nil ? 10 : 200))
+        } else if waitingUp {
+            waitingUp = false
+            host?.celebrate()
+            speak(PetSay(text: line(.up), small: "跟\(name)：\(PetTalk.bondNames[study.bondLevel - 1])・多了新的話", seconds: SelfTest.scene == nil ? 10 : 200))
+        }
+    }
+
+    // 心情：晚上 8 點以後、今天有念書、還沒記過，問一次
+
+    private var moodDue: Bool {
+        let study = StudyCenter.shared
+        guard data.talk, study.saved.askMood, study.clock == nil, Calendar.current.component(.hour, from: Date()) >= 20 else { return false }
+        let today = ActivityLog.dayKey(Date())
+        guard study.saved.asked != today else { return false }
+        let day = study.day(today)
+        return day.mood == nil && day.seconds >= 60
+    }
+
+    private func askMoodIfEvening() { if moodDue { askMood() } }
+
+    func askMood() {
+        let study = StudyCenter.shared
+        let today = ActivityLog.dayKey(StudyCenter.now())
+        study.saved.asked = today
+        host?.pet.play(.wave, times: 1)
+        say(PetSay(text: line(.askMood), small: "會記進日誌，之後可以改", choices: StudyMood.allCases.map { mood in
+            .init(title: "\(mood.face) \(mood.title)") { [weak self] in
+                study.setMood(mood, day: today)
+                self?.answer(mood)
+            }
+        }, seconds: SelfTest.scene == nil ? 40 : 200, equal: true))
+    }
+
+    /// 選了心情：照心情回一句
+    func answer(_ mood: StudyMood) {
+        touchedAt = Self.now()
+        if mood == .good { host?.pet.play(.jump, times: 2) } else { host?.pet.heart() }
+        say(PetSay(text: line(mood == .good ? .good : mood == .soso ? .soso : .tired), seconds: 6))
     }
 
     /// 被甩出去、撞到邊

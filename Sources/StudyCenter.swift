@@ -1,0 +1,356 @@
+import SwiftUI
+import UIKit
+@preconcurrency import UserNotifications
+
+// StudyCenter.swift（v12.17.73）：番茄鐘計時、記讀書時間、時間到的通知。
+// 算時間的規則在 StudyLog.swift；倒數畫在寵物腳邊（PetView.swift 的 PetClock），行事曆在 Logbook.swift。
+// ・倒數只記「幾點結束」：切到別的 App、鎖螢幕、App 被關掉再打開都接得回來；人不在 App 裡由 iPad 的通知提醒。
+// ・讀書時間每秒加一次在記憶體，30 秒、離開 App、有事發生時才寫檔。
+
+@MainActor
+final class StudyCenter: NSObject, ObservableObject {
+    static let shared = StudyCenter()
+
+    struct Saved: Codable, Sendable {
+        var modes = StudyMode.starters
+        /// 每天想念幾分鐘；0＝不要目標
+        var goal = 240
+        /// 時間到響一聲
+        var sound = true
+        /// 休息完自動開始下一輪
+        var autoNext = false
+        /// 晚上問今天的心情；哪一天問過了
+        var askMood = true
+        var asked = ""
+        var clock: StudyClock?
+        /// 正在跑的這一輪，已經算進讀書時間的秒數
+        var credited = 0.0
+        /// 每一隻寵物陪你念了幾秒（越久越熟，換一隻各算各的）
+        var bonds: [String: Double] = [:]
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T { ((try? c.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback }
+            modes = get(.modes, StudyMode.starters)
+            goal = get(.goal, 240)
+            sound = get(.sound, true)
+            autoNext = get(.autoNext, false)
+            askMood = get(.askMood, true)
+            asked = get(.asked, "")
+            clock = (try? c.decodeIfPresent(StudyClock.self, forKey: .clock)) ?? nil
+            credited = get(.credited, 0)
+            bonds = get(.bonds, [:])
+        }
+    }
+
+    /// 設定（改了就存）
+    @Published var saved = Saved() { didSet { if booted, !quiet { saveSettings() } } }
+    @Published private(set) var clock: StudyClock?
+    /// 紀錄變了（行事曆重畫用；每秒加時間不算）
+    @Published private(set) var version = 0
+    /// 通知被關掉了：切到別的 App 時提醒不到
+    @Published private(set) var muted = false
+
+    private var days: [String: StudyDay] = [:]
+    private var credited = 0.0
+    private var bonds: [String: Double] = [:]
+    private weak var library: LibraryModel?
+    private var booted = false
+    private var quiet = false
+    private var dirty = false
+    private var timer: Timer?
+    private var lastTick = Date()
+    private var lastSave = Date()
+
+    private static var daysFile: URL { Store.systemDir.appendingPathComponent("讀書紀錄.json") }
+    private static var settingsFile: URL { Store.systemDir.appendingPathComponent("番茄鐘.json") }
+
+    /// 自動測試：把時間往後撥
+    static var shift: TimeInterval = 0
+    static func now() -> Date { Date().addingTimeInterval(shift) }
+
+    private var testing: Bool { SelfTest.scene != nil }
+
+    func boot(_ library: LibraryModel) {
+        self.library = library
+        guard !booted, !testing || SelfTest.scene?.hasPrefix("pet") == true else { return }
+        if !testing {
+            if let d = Store.decodeKeeping([String: StudyDay].self, Self.daysFile) { days = d }
+            if let s = Store.decodeKeeping(Saved.self, Self.settingsFile) { saved = s }
+            clock = saved.clock
+            credited = saved.credited
+            bonds = saved.bonds
+        }
+        booted = true
+        lastTick = Self.now()
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { StudyCenter.shared.saveNow() }
+        }
+        center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                StudyCenter.shared.tick()
+                StudyCenter.shared.checkPermission()
+            }
+        }
+        if !testing { UNUserNotificationCenter.current().delegate = self }
+        let t = Timer(timeInterval: 1, repeats: true) { _ in
+            MainActor.assumeIsolated { StudyCenter.shared.tick() }
+        }
+        t.tolerance = 0.15
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+        checkPermission()
+        version += 1
+    }
+
+    // MARK: 紀錄
+
+    func day(_ key: String) -> StudyDay { days[key] ?? StudyDay() }
+    private var today: String { ActivityLog.dayKey(Self.now()) }
+
+    func setMood(_ mood: StudyMood?, day key: String) {
+        days[key, default: StudyDay()].mood = mood
+        changed()
+    }
+
+    private func add(_ seconds: Double, book: String) {
+        guard seconds > 0 else { return }
+        let key = today
+        days[key, default: StudyDay()].books[book, default: 0] += seconds
+        dirty = true
+        // 念到今天的目標
+        if saved.goal > 0, let day = days[key], !day.goal, day.seconds >= Double(saved.goal) * 60 {
+            days[key]?.goal = true
+            version += 1
+            PetCenter.shared.goalReached()
+        }
+        // 陪著念的那一隻：越來越熟
+        if let pet = pet {
+            let before = PetTalk.bondLevel(bonds[pet] ?? 0)
+            bonds[pet, default: 0] += seconds
+            if PetTalk.bondLevel(bonds[pet] ?? 0) > before { PetCenter.shared.closer() }
+        }
+    }
+
+    /// 現在陪著的那一隻；寵物關掉就沒有
+    private var pet: String? { PetCenter.shared.data.on ? PetCenter.shared.data.current : nil }
+    func bond(_ id: String) -> Double { bonds[id] ?? 0 }
+    var bondLevel: Int { pet.map { PetTalk.bondLevel(bond($0)) } ?? 1 }
+
+    private func changed() {
+        dirty = true
+        version += 1
+        saveNow()
+    }
+
+    private func saveSettings() {
+        guard !testing else { return }
+        Store.encodeLater(saved, to: Self.settingsFile)
+    }
+
+    private func saveNow() {
+        lastSave = Self.now()
+        guard booted, !testing else { return }
+        if dirty {
+            dirty = false
+            Store.encodeLater(days, to: Self.daysFile)
+        }
+        guard saved.clock != clock || saved.credited != credited || saved.bonds != bonds else { return }
+        quiet = true                                           // 只是把正在跑的那一輪一起存，不用再繞一圈
+        saved.clock = clock
+        saved.credited = credited
+        saved.bonds = bonds
+        quiet = false
+        saveSettings()
+    }
+
+    // MARK: 每一秒
+
+    /// 正在念（沒暫停、不是休息）
+    var focusing: Bool { clock?.phase == .focus && clock?.running == true }
+    var resting: Bool { clock?.phase == .rest && clock?.running == true }
+
+    private func tick() {
+        guard booted else { return }
+        let now = Self.now()
+        let gap = now.timeIntervalSince(lastTick)
+        lastTick = now
+        let open = library?.openNotebook?.id.uuidString
+        if let c = clock, c.phase == .focus, c.running {
+            // 切出去、鎖螢幕很久才回來：那段時間不知道在念哪一本，算「沒開筆記本」
+            let done = c.done(now)
+            add(done - credited, book: gap > 90 ? "" : open ?? "")
+            credited = max(credited, done)
+        } else if gap > 0, gap < 3, let open = open, UIApplication.shared.applicationState == .active,
+                  PetCenter.now() - max(PetCenter.penAt, PetCenter.readAt) < 120 {
+            add(gap, book: open)                               // 沒開番茄鐘：真的在寫、在翻才算
+        }
+        let next = StudyClock.advance(clock, now: now)
+        if !next.events.isEmpty {
+            clock = next.clock
+            for e in next.events {
+                if case .focusDone(let c) = e { record(c, at: c.end, done: true) }
+            }
+            if clock == nil { credited = 0 }
+            changed()
+            switch next.events.last {
+            case .focusDone(let c): PetCenter.shared.focusDone(c, count: day(today).fullRounds)
+            case .restDone(let c):
+                if saved.autoNext, next.events.count == 1, UIApplication.shared.applicationState == .active {
+                    start(c.mode)
+                } else {
+                    PetCenter.shared.restDone(c)
+                }
+            case nil: break
+            }
+        }
+        PetCenter.shared.showClock()
+        if dirty, now.timeIntervalSince(lastSave) > 30 {
+            version += 1
+            saveNow()
+        }
+    }
+
+    private func record(_ c: StudyClock, at end: Date, done: Bool) {
+        let seconds = c.done(end)
+        guard seconds >= 60 else { return }                    // 一分鐘都不到：按錯的，不記
+        let key = ActivityLog.dayKey(c.began)
+        var day = days[key] ?? StudyDay()
+        let round = StudyRound(id: c.round, start: c.began, focus: c.mode.focus + c.added, seconds: seconds, done: done, book: c.book)
+        if let i = day.rounds.firstIndex(where: { $0.id == c.round }) { day.rounds[i] = round } else { day.rounds.append(round) }
+        days[key] = day
+        last = c
+    }
+
+    /// 剛念完的那一輪（「再念 5 分鐘」用）
+    private var last: StudyClock?
+
+    // MARK: 開始、暫停、結束
+
+    func start(_ mode: StudyMode) {
+        if clock != nil { stop() }
+        askPermission()
+        credited = 0
+        lastTick = Self.now()
+        clock = .focus(mode, now: Self.now(), book: library?.openNotebook?.id.uuidString)
+        changed()
+        schedule()
+        PetCenter.shared.studyStarted()
+    }
+
+    func pause() {
+        tick()
+        clock?.pause(Self.now())
+        changed()
+        schedule()
+        PetCenter.shared.showClock()
+    }
+
+    func resume() {
+        clock?.resume(Self.now())
+        lastTick = Self.now()
+        changed()
+        schedule()
+        PetCenter.shared.showClock()
+    }
+
+    func add(minutes: Int) {
+        clock?.add(minutes)
+        changed()
+        schedule()
+        PetCenter.shared.showClock()
+    }
+
+    /// 提早結束：念了多久照樣記下來
+    func stop() {
+        tick()
+        if let c = clock, c.phase == .focus { record(c, at: Self.now(), done: false) }
+        clock = nil
+        credited = 0
+        changed()
+        schedule()
+        PetCenter.shared.showClock()
+    }
+
+    /// 時間到了但還想把這題寫完：接著同一輪再念幾分鐘
+    func again(_ minutes: Int) {
+        guard let c = last else { return }
+        credited = c.total
+        lastTick = Self.now()
+        clock = c.again(minutes, now: Self.now())
+        changed()
+        schedule()
+        PetCenter.shared.showClock()
+    }
+
+    // MARK: 通知（人在別的 App、鎖螢幕時）
+
+    private static let ids = ["study-focus", "study-rest"]
+
+    private func askPermission() {
+        guard !testing else { return }                         // 詢問視窗會擋住後面的測試
+        Task { @MainActor in
+            let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+            muted = !ok
+            if ok { schedule() }                               // 第一次：按了允許之後才排得進去
+        }
+    }
+
+    func checkPermission() {
+        guard !testing else { return }
+        Task { @MainActor in
+            let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            muted = status == .denied
+        }
+    }
+
+    /// 照現在的倒數重新排：念完一個、休息完一個
+    private func schedule() {
+        guard !testing else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: Self.ids)
+        center.removeDeliveredNotifications(withIdentifiers: Self.ids)
+        guard let c = clock, c.running else { return }
+        let left = c.left(Self.now())
+        let name = PetCenter.shared.name
+        if c.phase == .focus {
+            note(Self.ids[0], after: left, title: "\(name)：念完 \(Int(c.total / 60)) 分鐘了", text: PetCenter.shared.line(.focusEnd))
+            note(Self.ids[1], after: left + Double(c.mode.rest) * 60, title: "\(name)：休息時間結束", text: PetCenter.shared.line(.back))
+        } else {
+            note(Self.ids[1], after: left, title: "\(name)：休息時間結束", text: PetCenter.shared.line(.back))
+        }
+    }
+
+    private func note(_ id: String, after seconds: Double, title: String, text: String) {
+        guard seconds > 0.5 else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = text
+        if saved.sound { content.sound = .default }
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { _ in }
+    }
+
+    // MARK: 自動測試
+
+    func testSkip(_ seconds: Double) {
+        Self.shift += seconds
+        tick()
+    }
+
+    func testFill(_ made: [String: StudyDay], bond seconds: Double = 0) {
+        days = made
+        if let pet = pet { bonds[pet] = seconds }
+        version += 1
+    }
+}
+
+extension StudyCenter: UNUserNotificationCenterDelegate {
+    /// App 開著的時候時間到：寵物看得到就只響一聲（牠自己會說），看不到才跳橫幅
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        await MainActor.run { PetCenter.shared.visible ? [.sound] : [.banner, .sound] }
+    }
+}

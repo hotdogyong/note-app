@@ -13,6 +13,10 @@ enum PetSelfTest {
         case "petnote": note(library)
         case "petpage": page()
         case "petnet": net()
+        case "petclock": clock(library)
+        case "petclocknote": clockNote(library)
+        case "petlog", "petmood": log(library, mood: scene == "petmood")
+        case "petstudy": study()
         default: break
         }
     }
@@ -183,6 +187,165 @@ enum PetSelfTest {
             } else {
                 out.append("複習的泡泡沒有出來")
             }
+            report(out)
+        }
+    }
+
+    // MARK: 番茄鐘、目標、心情（v12.17.73）
+
+    private static func orange() async -> String { await add("kaguya-2", "輝夜姬", UIColor(red: 1, green: 0.86, blue: 0.6, alpha: 1)) }
+
+    private static func ok(_ good: Bool) -> String { good ? "對" : "不對" }
+
+    private static func clock(_ library: LibraryModel) {
+        Task { @MainActor in
+            var out = [await orange()]
+            await wait(3)
+            guard let host = PetCenter.shared.host else { report(out + ["寵物沒有出來"]); return }
+            let study = StudyCenter.shared
+            let key = ActivityLog.dayKey(Date())
+            PetCenter.shared.data.exams = [PetExam(name: "台大物理所", day: Calendar.current.date(byAdding: .day, value: 31, to: Date()) ?? Date())]
+            PetCenter.shared.pickMode()
+            await wait(0.6)
+            out.append("選時間：「\(host.testText)」：\(ok(host.testText.contains("多久")))")
+            host.testChoose(0)
+            await wait(0.8)
+            out.append("開始：「\(host.testText)」，倒數 \(host.testClock?.text ?? "沒有")：\(ok(study.focusing && host.testClock?.text == "25 分"))")
+            study.testSkip(7 * 60)
+            out.append("7 分鐘後：\(host.testClock?.text ?? "沒有")，今天 \(StudyText.long(study.day(key).seconds))：\(ok(host.testClock?.text == "18 分" && abs(study.day(key).seconds - 420) < 5))")
+            study.pause()
+            study.testSkip(600)
+            out.append("暫停 10 分鐘：\(host.testClock?.text ?? "沒有")，今天 \(StudyText.long(study.day(key).seconds))：\(ok(host.testClock?.text == "暫停" && study.day(key).seconds < 430))")
+            study.resume()
+            study.add(minutes: 5)
+            out.append("繼續、多 5 分鐘：\(host.testClock?.text ?? "沒有")：\(ok(host.testClock?.text == "23 分"))")
+            study.testSkip(22.5 * 60)
+            out.append("最後一分鐘跳秒：\(host.testClock?.text ?? "沒有")：\(ok(host.testClock?.text.hasSuffix("秒") == true))")
+            study.testSkip(60)
+            await wait(0.8)
+            out.append("念完：「\(host.testText)」，倒數 \(host.testClock?.text ?? "沒有")，記了 \(study.day(key).fullRounds) 輪、\(StudyText.long(study.day(key).seconds))：\(ok(study.resting && study.day(key).fullRounds == 1 && abs(study.day(key).seconds - 1800) < 5))")
+            host.testChoose(1)                                 // 再念 5 分鐘
+            out.append("再念 5 分鐘：\(host.testClock?.text ?? "沒有")：\(ok(study.focusing && host.testClock?.text == "5 分"))")
+            study.testSkip(300)
+            out.append("還是同一輪：\(study.day(key).rounds.count) 輪、\(Int((study.day(key).rounds.first?.seconds ?? 0) / 60)) 分鐘：\(ok(study.day(key).rounds.count == 1 && Int((study.day(key).rounds.first?.seconds ?? 0) / 60) == 35))")
+            await wait(0.6)
+            study.testSkip(301)
+            await wait(0.8)
+            out.append("休息完：「\(host.testText)」，沒有自己開始：\(ok(study.clock == nil && host.testClock == nil))")
+            // 目標、變熟
+            study.saved.goal = 60
+            study.start(StudyMode(focus: 50, rest: 10))
+            study.testSkip(50 * 60)
+            await wait(0.8)
+            out.append("念到目標：「\(host.testText)」：\(ok(study.day(key).goal))")
+            study.testFill([key: study.day(key)], bond: 3 * 3600 - 30)
+            host.testChoose(2)                                 // 跳過休息
+            study.testSkip(90)
+            out.append("念滿 3 小時：第 \(study.bondLevel) 級（\(PetTalk.bondNames[study.bondLevel - 1])）：\(ok(study.bondLevel == 2))")
+            study.stop()
+            PetCenter.shared.celebrate()
+            await wait(0.8)
+            out.append("變熟：「\(host.testText)」，愛心 \(host.pet.hearts) 顆")
+            // 留給截圖：念到一半，點一下倒數
+            study.start(StudyMode(focus: 25, rest: 5))
+            study.testSkip(7 * 60)
+            host.close()
+            await wait(0.6)
+            PetCenter.shared.clockTapped()
+            await wait(1)
+            let now = host.testState
+            if let c = host.testClock?.frame, let w = host.window, let b = now.bubble {
+                out.append("倒數 \(text(c))，在畫面裡：\(ok(w.bounds.contains(c)))；沒蓋到牠：\(ok(!c.intersects(now.pet.insetBy(dx: 3, dy: 0))))；沒蓋到泡泡：\(ok(!c.intersects(b.insetBy(dx: PetBubble.edge, dy: PetBubble.edge))))")
+                let hit = w.hitTest(host.convert(CGPoint(x: c.midX, y: c.midY), to: nil), with: nil)
+                out.append("點得到倒數：\(ok(hit is PetSprite))")
+            } else {
+                out.append("不對：倒數或泡泡沒有出來")
+            }
+            report(out)
+        }
+    }
+
+    private static func clockNote(_ library: LibraryModel) {
+        library.openNotebook = library.addNotebook(in: nil, title: "今天的筆記")
+        Task { @MainActor in
+            var out = [await orange()]
+            await wait(5)
+            guard let host = PetCenter.shared.host else { report(out + ["寵物沒有出來"]); return }
+            let study = StudyCenter.shared
+            study.start(StudyMode(focus: 50, rest: 10))
+            study.testSkip(13 * 60)
+            host.close()
+            await wait(1)
+            let book = library.openNotebook?.id.uuidString ?? ""
+            let key = ActivityLog.dayKey(Date())
+            out.append("算在這一本：\(StudyText.long(study.day(key).books[book] ?? 0))、沒開筆記本 \(StudyText.long(study.day(key).books[""] ?? 0))（切出去 13 分鐘算沒開）")
+            let start = host.testState.pet
+            if let c = host.testClock?.frame {
+                out.append("倒數 \(text(c))")
+                PetCenter.pen(at: host.convert(CGPoint(x: c.maxX + 12, y: c.minY - 10), to: nil))
+                await wait(1.6)
+                let ran = host.testState.pet
+                out.append("寫到倒數旁邊也會跑開：\(ok(hypot(ran.midX - start.midX, ran.midY - start.midY) > 100))")
+                host.goBack()
+                await wait(4)
+            }
+            report(out)
+        }
+    }
+
+    /// 假的一個月：讀書時間、心情、番茄鐘（日誌面板的三種看法）
+    private static func fake(_ library: LibraryModel) {
+        let titles = ["量子力學", "線性代數", "電磁學"]
+        let ids = titles.map { library.addNotebook(in: nil, title: $0).id.uuidString }
+        var days: [String: StudyDay] = [:]
+        let calendar = Calendar.current
+        let hours: [Double] = [2.6, 5.2, 4.1, 0, 3.3, 6.4, 1.2, 4.6, 0.6, 7.5, 3.9, 0, 5.8, 4.4, 2.1, 3.7, 6.9, 0.4, 4.9, 5.5, 3.1, 0, 4.2, 2.8, 6.1]
+        for (i, h) in hours.enumerated() where h > 0 {
+            guard let date = calendar.date(byAdding: .day, value: -i, to: Date()) else { continue }
+            var day = StudyDay()
+            day.books = [ids[i % 3]: h * 2100, ids[(i + 1) % 3]: h * 1100, "": h * 400]
+            day.goal = h >= 4
+            day.mood = i == 0 ? nil : StudyMood(rawValue: [2, 1, 2, 0, 1, 1, 2][i % 7])
+            day.rounds = (0 ..< Int(h * 1.4)).map { n in StudyRound(start: date, focus: 25, seconds: n == 1 ? 700 : 1500, done: n != 1) }
+            days[ActivityLog.dayKey(date)] = day
+        }
+        StudyCenter.shared.saved.goal = 240
+        StudyCenter.shared.testFill(days, bond: 14 * 3600)
+        PetCenter.shared.data.exams = [PetExam(name: "台大物理所", day: calendar.date(byAdding: .day, value: 5, to: Date()) ?? Date())]
+    }
+
+    private static func log(_ library: LibraryModel, mood: Bool) {
+        UserDefaults.standard.set(mood ? "mood" : "time", forKey: "logbookMode")
+        fake(library)
+        Task { @MainActor in
+            var out = [await orange()]
+            await wait(2.5)
+            library.logbookOpen = true
+            await wait(3)
+            guard let host = PetCenter.shared.host, let w = host.window else { report(out + ["寵物沒有出來"]); return }
+            let pet = host.testState.pet
+            out.append("站在 \(text(pet))，沒擋到日誌面板：\(ok(pet.maxX <= w.bounds.maxX - LogbookPanel.width + 2))")
+            if mood {
+                PetCenter.shared.askMood()
+                await wait(1)
+                out.append("問心情：「\(host.testText)」")
+                host.testChoose(0)
+                await wait(0.8)
+                out.append("選很順：「\(host.testText)」，記下來了：\(ok(StudyCenter.shared.day(ActivityLog.dayKey(Date())).mood == .good))")
+                PetCenter.shared.askMood()
+                await wait(1)
+            }
+            report(out)
+        }
+    }
+
+    private static func study() {
+        Task { @MainActor in
+            var out = [await orange()]
+            await wait(1)
+            StudyPage.present()
+            await wait(2.5)
+            out.append("設定：\(StudyCenter.shared.saved.modes.map(\.title).joined(separator: "、"))、目標 \(StudyCenter.shared.saved.goal) 分鐘")
             report(out)
         }
     }

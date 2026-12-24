@@ -46,6 +46,15 @@ func item(_ s: String, _ look: [String: Any] = [:], href: String? = nil) -> [Str
 ck(NotionParser.prose([item("一 "), item("二", ["bold": true, "color": "yellow_background"]), item("三", ["italic": true, "color": "red"]), item("x=1", ["code": true]),
                        item("課本", href: "https://a.b/c"), item("另一頁", href: "/abc"), item("\n\n\n花了 $5 和 $6\n")])
    == "一 ==**二**==*三*`x=1`[課本](https://a.b/c)[另一頁](https://www.notion.so/abc)\n\n花了 ＄5 和 ＄6", "文字欄位的格式")
+// 內文開頭又寫一次標題：不要重複；只是像標題的不動
+ck(row("q1").text(f, body: "#### 位能井變窄會怎樣\n內文") == "### 位能井變窄會怎樣\n內文" && row("q1").text(f, body: "#### 位能井\n內文") == "### 位能井變窄會怎樣\n#### 位能井\n內文"
+   && row("q1").text(f, body: "#### 位能井變窄會怎樣") == "### 位能井變窄會怎樣", "內文開頭又是標題的只留一次")
+// 列裡的欄位編號寫法跟欄位表不一樣（沒編碼過）：用名稱對
+let odd: [String: Any] = ["object": "page", "id": "1d3e07ac-5b1f-80c2-9f4e-0000000000aa", "last_edited_time": "2026-12-01T00:00:00.000Z", "properties": [
+    "主題": ["id": ":UPp", "type": "select", "select": ["id": "x", "name": "電磁學", "color": "red"]] as [String: Any],
+    "相關": ["id": "r|el", "type": "relation", "relation": [["id": "1d3e07ac-5b1f-80c2-9f4e-0000000000bb"]], "has_more": true] as [String: Any]] as [String: Any]]
+let same = NotionParse.row(odd, fields: f)
+ck(same?.first(NotionFake.topicField)?.name == "電磁學" && same?.links[NotionFake.linkField]?.count == 1 && same?.more == [NotionFake.linkField], "欄位編號寫法不一樣也對得起來")
 // 關聯太多：先給一個、另外再拿
 fake.relationCap = 1
 let few = Rows()

@@ -143,7 +143,8 @@ struct NotionRow: Identifiable, Hashable, Sendable {
             guard let t = texts[f.id], !t.isEmpty else { return nil }
             return list.count == 1 ? t : "**" + NotionText.plain(f.name) + "**" + (t.contains("\n") ? "\n" : "　") + t
         }
-        if !body.isEmpty { parts.append(body) }
+        let rest = NotionText.withoutTitle(body, title: title)
+        if !rest.isEmpty { parts.append(rest) }
         return NotionText.compose(title: title, body: parts.joined(separator: "\n\n"))
     }
 
@@ -275,7 +276,7 @@ actor NotionClient {
         var cursor: String?
         repeat {
             let q = "page_size=100" + (cursor.map { "&start_cursor=" + Self.queryValue($0) } ?? "")
-            let part = try NotionParse.list(try await send("GET", "pages/" + page + "/properties/" + field, query: q)) { item in
+            let part = try NotionParse.list(try await send("GET", "pages/" + page + "/properties/" + Self.queryValue(field), query: q)) { item in
                 ((item["relation"] as? [String: Any])?["id"] as? String).map(NotionParse.id)
             }
             out += part.items
@@ -472,8 +473,10 @@ enum NotionParse {
         var r = NotionRow(id: self.id(id), url: d["url"] as? String, created: d["created_time"] as? String ?? "",
                           edited: d["last_edited_time"] as? String ?? "", title: "", plain: "", icon: emoji(d["icon"]))
         let props = d["properties"] as? [String: Any] ?? [:]
-        for case let p as [String: Any] in props.values {
-            guard let type = p["type"] as? String, let key = p["id"] as? String else { continue }
+        for (name, value) in props {
+            guard let p = value as? [String: Any], let type = p["type"] as? String, let own = p["id"] as? String else { continue }
+            // 文件沒保證這裡的編號跟欄位表的寫法一樣（有沒有編碼過）：對不上就用名稱對
+            let key = (fields.first { $0.id == own } ?? fields.first { $0.name == name })?.id ?? own
             switch type {
             case "title":
                 r.title = rich(p["title"])

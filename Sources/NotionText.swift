@@ -49,6 +49,15 @@ enum NotionText {
         return b.isEmpty ? head : head + "\n" + b
     }
 
+    /// 內文開頭就是標題自己（小標題那一行）：拿掉，不然標題會出現兩次
+    static func withoutTitle(_ body: String, title: String) -> String {
+        let t = title.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        let end = body.firstIndex(of: "\n") ?? body.endIndex
+        let first = body[..<end]
+        guard !t.isEmpty, first.hasPrefix("#"), first.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces) == t else { return body }
+        return body[end...].trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// 文字的指紋：存起來，之後比對原文有沒有真的改過
     static func stamp(_ text: String) -> String {
         var h: UInt64 = 0xcbf2_9ce4_8422_2325

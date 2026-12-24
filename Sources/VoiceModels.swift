@@ -147,12 +147,18 @@ final class VoiceModels: ObservableObject {
         setBusy(id, false)
         phase[id] = Phase.none
         problem[id] = why
+        Self.tell("語音模型：" + why)
     }
+
+    /// 下載好了、失敗了：開著的筆記本跳一行提示
+    static let news = Notification.Name("VoiceModelNews")
+    private static func tell(_ text: String) { NotificationCenter.default.post(name: news, object: text) }
 
     /// 下載完：核對內容（1.5 GB 大約要幾秒），對了才放進去
     fileprivate func arrived(_ id: String, _ part: URL) {
         guard let s = Self.all.first(where: { $0.id == id }) else { return }
         setBusy(id, false)
+        problem[id] = nil
         phase[id] = .checking
         Task {
             let ok = await Task.detached(priority: .userInitiated) { Self.sha256(part) == s.sha256 }.value
@@ -164,10 +170,13 @@ final class VoiceModels: ObservableObject {
                 phase[id] = .ready
                 chosen = id                                               // 剛下載的就是要用的
                 VoiceGuard.reset()
+                Self.tell("語音模型下載好了，按麥克風就會用新的")
             } catch {
                 try? FileManager.default.removeItem(at: part)
                 phase[id] = Phase.none
-                problem[id] = (error as? DriveError)?.message ?? error.localizedDescription
+                let why = (error as? DriveError)?.message ?? error.localizedDescription
+                problem[id] = why
+                Self.tell("語音模型：" + why)
             }
         }
     }
@@ -216,19 +225,27 @@ final class VoiceModels: ObservableObject {
 
     private static let askedKey = "asrAsked"
 
-    /// 還沒有新模型：問一次。選「先用舊的」就不再問（設定裡隨時可以下載）
-    func askIfNeeded() {
-        guard usable == nil, !downloading, !UserDefaults.standard.bool(forKey: Self.askedKey) else { return }
+    /// 還沒有新模型：問一次。選「先用舊的」就不再問（設定裡隨時可以下載）。
+    /// 有跳出來問就回 true，等使用者選了才叫 then（true＝先用舊的、false＝去下載了）
+    func askIfNeeded(_ then: @escaping @MainActor (Bool) -> Void) -> Bool {
+        guard usable == nil, !downloading, !UserDefaults.standard.bool(forKey: Self.askedKey) else { return false }
         let free = Store.freeSpace().map { "\n這台 iPad 還有 \(Self.gb($0)) 可以用。" } ?? ""
         let alert = UIAlertController(
             title: "換成新的語音輸入？",
             message: "新的模型聽國語夾英文術語準很多，整個在 iPad 上跑，不用網路、不會上傳。要先下載一次，下載時可以繼續寫筆記。\(free)",
             preferredStyle: .alert)
         for s in Self.all {
-            alert.addAction(UIAlertAction(title: "下載\(s.title)　\(s.sizeText)", style: .default) { [weak self] _ in self?.download(s) })
+            alert.addAction(UIAlertAction(title: "下載\(s.title)　\(s.sizeText)", style: .default) { [weak self] _ in
+                self?.download(s)
+                then(false)
+            })
         }
-        alert.addAction(UIAlertAction(title: "先用舊的", style: .cancel) { _ in UserDefaults.standard.set(true, forKey: Self.askedKey) })
+        alert.addAction(UIAlertAction(title: "先用舊的", style: .cancel) { _ in
+            UserDefaults.standard.set(true, forKey: Self.askedKey)
+            then(true)
+        })
         Presenter.present(alert)
+        return true
     }
 }
 
@@ -250,6 +267,7 @@ private final class VoiceModelDownloader: NSObject, URLSessionDownloadDelegate, 
     private let lock = NSLock()
     private var tasks: [String: URLSessionDownloadTask] = [:]
     private var shown: [String: Date] = [:]
+    private var again = Set<String>()                          // 網站不給、已經自動從頭來過一次的
     private var session: URLSession!
 
     override init() {
@@ -262,10 +280,11 @@ private final class VoiceModelDownloader: NSObject, URLSessionDownloadDelegate, 
 
     private func resumeFile(_ id: String) -> URL { VoiceModels.dir.appendingPathComponent(id + ".接著下載") }
 
-    func start(_ s: VoiceModelSpec) {
+    func start(_ s: VoiceModelSpec, retry: Bool = false) {
         guard let url = URL(string: s.url) else { return }
+        if !retry { lock.lock(); again.remove(s.id); lock.unlock() }
         let task: URLSessionDownloadTask
-        if let data = try? Data(contentsOf: resumeFile(s.id)) {             // 上次斷掉的地方接著下載
+        if !retry, let data = try? Data(contentsOf: resumeFile(s.id)) {             // 上次斷掉的地方接著下載
             try? FileManager.default.removeItem(at: resumeFile(s.id))
             task = session.downloadTask(withResumeData: data)
         } else {
@@ -313,6 +332,11 @@ private final class VoiceModelDownloader: NSObject, URLSessionDownloadDelegate, 
         guard let id = downloadTask.taskDescription, let s = VoiceModels.spec(id) else { return }
         let code = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 || code == 206 else {
+            // 接著下載用的是上次的網址，過一小時就失效（403）：自動從頭下載一次
+            lock.lock()
+            let first = (400 ..< 500).contains(code) && again.insert(id).inserted
+            lock.unlock()
+            if first { start(s, retry: true); return }
             Task { @MainActor in VoiceModels.shared.failed(id, "下載不了（網站回 \(code)），等一下再試") }
             return
         }
@@ -330,7 +354,9 @@ private final class VoiceModelDownloader: NSObject, URLSessionDownloadDelegate, 
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let id = task.taskDescription else { return }
-        lock.lock(); tasks[id] = nil; lock.unlock()
+        lock.lock()
+        if tasks[id] === task { tasks[id] = nil }              // 已經換成重新下載的那個就不要動
+        lock.unlock()
         guard let e = error as NSError? else { return }
         if let data = e.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { try? data.write(to: resumeFile(id)) }
         if e.code == NSURLErrorCancelled { return }
@@ -443,7 +469,7 @@ private struct VoiceModelRow: View {
     }
 
     @ViewBuilder private var control: some View {
-        switch models.phase[spec.id] ?? .none {
+        switch models.phase[spec.id] ?? VoiceModels.Phase.none {
         case .none:
             Button("下載") { models.download(spec) }.buttonStyle(.borderedProminent)
         case .downloading:

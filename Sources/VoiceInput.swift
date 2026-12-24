@@ -45,6 +45,7 @@ final class VoiceInput {
     private var observers: [NSObjectProtocol] = []
     private var recent: [String] = []                       // 剛剛講過的術語
     private var fixed = "", live = "", base = 0, cuts: [Int] = []   // 內建辨識的即時字；base＝已經換成正式文字的長度
+    private var talking = false                             // 現在有沒有人在講話
     /// 自動測試：不開麥克風，改餵這幾段聲音
     var testAudio: [[Float]]?
     var testModel: String?
@@ -171,11 +172,12 @@ final class VoiceInput {
         let made = try? await Task.detached(priority: .userInitiated) {
             VoiceFeed(try VoiceSplitter(modelPath: vad, pause: pause),
                       onSpeaking: { on in Task { @MainActor in VoiceInput.shared.speaking(on) } },
-                      onCut: { Task { @MainActor in VoiceInput.shared.cut() } })
+                      onCut: { Task { @MainActor in VoiceInput.shared.cut() } },
+                      onBroken: { why in Task { @MainActor in VoiceInput.shared.splitterBroke(why) } })
         }.value
         guard running, let feed = made else { return !running }
         self.feed = feed
-        (fixed, live, base, cuts, recent) = ("", "", 0, [], [])
+        (fixed, live, base, cuts, recent, talking) = ("", "", 0, [], [], false)
         if let audio = testAudio {
             for pcm in audio { feed.push(pcm); feed.push([Float](repeating: 0, count: 16000)) }
         } else {
@@ -226,7 +228,10 @@ final class VoiceInput {
             }
         })
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { if VoiceInput.shared.running { VoiceInput.shared.onInterrupted?() } }
+            MainActor.assumeIsolated {
+                VoiceGuard.ended()                                  // 在背景被系統關掉很平常，不算模型的錯
+                if VoiceInput.shared.running { VoiceInput.shared.onInterrupted?() }
+            }
         })
         // 退到背景就不能用顯示卡：先停，回來再從那一句重新聽
         observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
@@ -251,14 +256,17 @@ final class VoiceInput {
         } catch {
             VoiceGuard.ended()
             VoiceLog.note("載入失敗：\(error.localizedDescription)")
-            await modelFailed()
+            await useBuiltIn("新模型載入失敗，改用內建的辨識", keep: true)
             return
         }
         let pick = await picking.value
         if running { onStatus?("聽寫中　講完一句停一下") }
+        var firstOne = true
         for await clip in feed.clips {
             onStatus?("整理這一句…")
             var text = ""
+            if firstOne { VoiceGuard.begin(mode) }                  // 第一次真的聽一句，記憶體用最多：這時候被系統關掉也要記得
+            defer { if firstOne { VoiceGuard.ended(); firstOne = false } }
             do {
                 let h = try await engine.hear(clip, pick: pick, recent: recent)
                 VoiceLog.add(h)
@@ -273,7 +281,10 @@ final class VoiceInput {
                 VoiceLog.note("這一句聽不出來：\(error.localizedDescription)")
                 text = preview(upTo: cuts.first)                    // 至少留下內建辨識聽到的
             }
-            let end = cuts.isEmpty ? (fixed + live).count : cuts.removeFirst()
+            // 沒有人在講、後面也沒有排隊的：晚一點才跑出來的即時字尾巴也一起收掉
+            let all = (fixed + live).count
+            let end = cuts.count > 1 || talking ? (cuts.first ?? all) : all
+            if !cuts.isEmpty { cuts.removeFirst() }
             base = max(base, end)
             if !text.isEmpty { onFinal?(text) }
             onPartial?(preview(upTo: nil))
@@ -281,8 +292,8 @@ final class VoiceInput {
         }
     }
 
-    /// 新模型載入失敗：同一次就換成內建的辨識，不用使用者重按
-    private func modelFailed() async {
+    /// 新模型不能用：同一次就換成內建的辨識，不用使用者重按。keep：已經講的，用即時字留下來
+    private func useBuiltIn(_ why: String, keep: Bool) async {
         audio.inputNode.removeTap(onBus: 0)
         audio.stop()
         previewTask?.cancel()
@@ -290,10 +301,11 @@ final class VoiceInput {
         analyzer = nil
         feed?.finish()
         feed = nil
-        let heard = preview(upTo: nil)                              // 載入中講的：用即時字
-        if !heard.isEmpty { onFinal?(heard) }
+        VoiceEngine.shared.release(after: 60)
+        let heard = preview(upTo: nil)
+        if keep, !heard.isEmpty { onFinal?(heard) }
         guard running else { return }
-        onStatus?("新模型載入失敗，改用內建的辨識")
+        onStatus?(why)
         if await startAnalyzer() { return }
         if running { await startRecognizer() }
     }
@@ -333,9 +345,23 @@ final class VoiceInput {
 
     fileprivate func cut() { cuts.append((fixed + live).count) }
 
+    /// 斷句的小模型出錯：再等也不會有字出來，換成內建的辨識（前面講完的照樣會聽完）
+    fileprivate func splitterBroke(_ why: String) {
+        guard running, feed != nil else { return }
+        VoiceLog.note("斷句出錯：\(why)")
+        Task { await useBuiltIn("斷句出錯，改用內建的辨識", keep: false) }
+    }
+
     fileprivate func speaking(_ on: Bool) {
+        talking = on
         guard running, on, preview(upTo: nil).isEmpty else { return }
         onPartial?("…")
+    }
+
+    /// 用內建辨識的時候，順便講新模型的狀況
+    private static var modelHint: String {
+        let models = VoiceModels.shared
+        return models.downloading ? "；新的模型還在下載" : (models.usable == nil ? "；新的模型還沒下載" : "")
     }
 
     // MARK: 內建的：SpeechAnalyzer（iPadOS 26）
@@ -398,8 +424,8 @@ final class VoiceInput {
             fail("語音辨識開不起來：\(error.localizedDescription)")
             return true
         }
-        engineName = "裝置上的新模型"
-        onStatus?("聽寫中（\(engineName)）")
+        engineName = "iPad 內建的辨識"
+        onStatus?("聽寫中（\(engineName)\(Self.modelHint)）")
         return true
     }
 
@@ -437,8 +463,8 @@ final class VoiceInput {
             fail("麥克風開不起來：\(error.localizedDescription)")
             return
         }
-        engineName = "舊的辨識"
-        onStatus?("聽寫中（\(engineName)）")
+        engineName = "iPad 內建的舊辨識"
+        onStatus?("聽寫中（\(engineName)\(Self.modelHint)）")
     }
 
     /// 舊的辨識器回報（在別的執行緒）：換回主執行緒處理
@@ -550,6 +576,8 @@ private final class VoiceFeed: @unchecked Sendable {
     private let splitter: VoiceSplitter                        // 只在 queue 上碰
     private let onSpeaking: @Sendable (Bool) -> Void
     private let onCut: @Sendable () -> Void
+    private let onBroken: @Sendable (String) -> Void
+    private var broken = false                                 // 只在 queue 上碰
     private let lock = NSLock()
     private var input: AVAudioFormat?
     private var converter: AVAudioConverter?
@@ -557,10 +585,12 @@ private final class VoiceFeed: @unchecked Sendable {
     private var finished = false
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)
 
-    init(_ splitter: VoiceSplitter, onSpeaking: @escaping @Sendable (Bool) -> Void, onCut: @escaping @Sendable () -> Void) {
+    init(_ splitter: VoiceSplitter, onSpeaking: @escaping @Sendable (Bool) -> Void, onCut: @escaping @Sendable () -> Void,
+         onBroken: @escaping @Sendable (String) -> Void) {
         self.splitter = splitter
         self.onSpeaking = onSpeaking
         self.onCut = onCut
+        self.onBroken = onBroken
         (clips, out) = AsyncStream<VoiceClip>.makeStream()
     }
 
@@ -610,10 +640,17 @@ private final class VoiceFeed: @unchecked Sendable {
 
     func push(_ pcm: [Float]) {
         queue.async {
+            guard !self.broken else { return }
             let before = self.splitter.speaking
-            for clip in (try? self.splitter.feed(pcm)) ?? [] {
-                self.onCut()
-                self.out.yield(clip)
+            do {
+                for clip in try self.splitter.feed(pcm) {
+                    self.onCut()
+                    self.out.yield(clip)
+                }
+            } catch {
+                self.broken = true
+                self.onBroken(error.localizedDescription)
+                return
             }
             if before != self.splitter.speaking { self.onSpeaking(!before) }
         }

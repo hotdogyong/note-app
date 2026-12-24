@@ -156,16 +156,7 @@ struct SoundIndex: Sendable {
         guard c.count >= 2 else { return s }
         let sounds = c.map { Syllable($0) }
         let (starts, ends) = Self.wordEdges(s, count: c.count)
-        var locked = [Bool](repeating: false, count: c.count)      // 本來就對的詞、改過的地方不再動
-        for e in entries {
-            var i = 0
-            while i + e.chars.count <= c.count {
-                if Array(c[i ..< i + e.chars.count]) == e.chars {
-                    for k in i ..< i + e.chars.count { locked[k] = true }
-                    i += e.chars.count
-                } else { i += 1 }
-            }
-        }
+        var locked = right(c)                                      // 本來就對的詞、改過的地方不再動
         for e in entries {
             let n = e.chars.count
             guard n <= c.count else { continue }
@@ -176,7 +167,8 @@ struct SoundIndex: Sendable {
                 guard starts.contains(i), ends.contains(i + n), zip(r, e.sounds).allSatisfy({ sounds[$0]?.plain == $1.plain }) else { continue }
                 let diff = r.filter { c[$0] != e.chars[$0 - i] }
                 guard !diff.isEmpty, diff.allSatisfy({ !locked[$0] }) else { continue }
-                if diff.contains(where: { Self.plainWords.contains(c[$0]) }), Self.restIsWord(r, without: diff, starts: starts, ends: ends) { continue }
+                // 五個字以上整串同音不會是碰巧（其一直分解＝奇異值分解）；短的不敢直接改，交給 similar 再聽一次
+                if n < 5, diff.contains(where: { Self.plainWords.contains(c[$0]) }), Self.restIsWord(r, without: diff, starts: starts, ends: ends) { continue }
                 if n == 2 {
                     let sameTone = zip(r, e.sounds).allSatisfy { sounds[$0]?.toned == $1.toned }
                     let isWord = !(starts.contains(i + 1))          // 斷詞覺得這兩個字是一個詞
@@ -188,6 +180,21 @@ struct SoundIndex: Sendable {
             }
         }
         return String(c)
+    }
+
+    /// 哪些字在「本來就寫對的詞」裡面
+    private func right(_ c: [Character]) -> [Bool] {
+        var out = [Bool](repeating: false, count: c.count)
+        for e in entries {
+            var i = 0
+            while i + e.chars.count <= c.count {
+                if c[i] == e.chars[0], Array(c[i ..< i + e.chars.count]) == e.chars {
+                    for k in i ..< i + e.chars.count { out[k] = true }
+                    i += e.chars.count
+                } else { i += 1 }
+            }
+        }
+        return out
     }
 
     /// 斷詞的邊界（第幾個字開始、結束）
@@ -229,8 +236,9 @@ struct SoundIndex: Sendable {
         guard sounds.count >= 2 else { return [] }
         let (starts, ends) = Self.wordEdges(s, count: chars.count)
         // 斷詞斷成單獨一個字、又不是平常會單獨用的字：那裡多半聽錯了
-        let odd = chars.indices.filter { starts.contains($0) && ends.contains($0 + 1) && sounds[$0] != nil && !Self.plainWords.contains(chars[$0]) }
-        guard !odd.isEmpty else { return [] }
+        //（已經寫對的詞裡面的字不算：拉普拉斯方程的「斯」）
+        let fine = right(chars)
+        let odd = chars.indices.filter { !fine[$0] && starts.contains($0) && ends.contains($0 + 1) && sounds[$0] != nil && !Self.plainWords.contains(chars[$0]) }
         var found: [(String, Double)] = []
         for e in entries where !s.contains(e.text) {
             let n = e.sounds.count
@@ -244,7 +252,9 @@ struct SoundIndex: Sendable {
                     if d >= best { break }
                 }
                 // 那一段本來就是詞庫裡的另一個詞（線積分／面積分）：不算聽錯
-                if d < best, odd.contains(where: { $0 >= i && $0 < i + n }), !known.contains(String(chars[i ..< i + n])) { best = d }
+                // 三個字以上整串同音、repair 又不敢直接改的（化學是＝化學勢）：也再聽一次
+                guard d < best, !known.contains(String(chars[i ..< i + n])) else { continue }
+                if odd.contains(where: { $0 >= i && $0 < i + n }) || (d == 0 && n >= 3 && !(i ..< i + n).allSatisfy { fine[$0] }) { best = d }
             }
             if best <= most { found.append((e.text, best / Double(n) - Double(n) * 0.01)) }
         }
@@ -315,10 +325,10 @@ struct EnglishIndex: Sendable {
         for part in rest.split(whereSeparator: { Syllable.isHan($0) || "，。、！？,.!?；：$".contains($0) }) {
             runs.append(Self.words(String(part)))
         }
-        var found: [(String, Double)] = []
+        var found: [(text: String, score: Double, at: ClosedRange<Int>)] = []
         for e in entries where !low.contains(e.text.lowercased()) {
-            var best = 1.0
-            for w in runs where !w.isEmpty {
+            var best = 1.0, at = 0 ... 0
+            for (r, w) in runs.enumerated() where !w.isEmpty {
                 for a in 0 ..< w.count {
                     for b in a ..< min(w.count, a + e.words + 1) {
                         let text = w[a ... b].joined()
@@ -328,13 +338,17 @@ struct EnglishIndex: Sendable {
                         let sound = Double(Self.distance(k, e.key)) / Double(e.key.count)
                         guard sound < 0.51 else { continue }
                         let spell = Double(Self.distance(Self.letters(text), e.letters)) / Double(e.letters.count)
-                        best = min(best, (sound + spell) / 2)
+                        // 子音幾乎一樣的，拼字差多一點也算（Grafix＝Griffiths）
+                        let score = sound <= 0.2 && spell <= 0.6 ? min((sound + spell) / 2, 0.36) : (sound + spell) / 2
+                        if score < best { best = score; at = r * 1000 + a ... r * 1000 + b }
                     }
                 }
             }
-            if best <= 0.36 { found.append((e.text, best)) }
+            if best <= 0.36 { found.append((e.text, best, at)) }
         }
-        return found.sorted { $0.1 < $1.1 }.prefix(limit).map(\.0)
+        // 「clubs golden」像 Clebsch-Gordan，裡面的 golden 就不要再拿去當 Goldstein
+        let kept = found.filter { x in !found.contains { $0.score <= x.score && $0.at != x.at && $0.at.lowerBound <= x.at.lowerBound && $0.at.upperBound >= x.at.upperBound } }
+        return kept.sorted { $0.score < $1.score }.prefix(limit).map(\.text)
     }
 
     static func distance(_ a: [Character], _ b: [Character]) -> Int {

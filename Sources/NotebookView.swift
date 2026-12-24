@@ -1204,6 +1204,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         NotificationCenter.default.addObserver(self, selector: #selector(drawingRecovered(_:)),
                                                name: Store.drawingRecovered, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(memoryTrimmed), name: MemoryTrim.trimmed, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(voiceModelNews(_:)), name: VoiceModels.news, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardFrameChanged(_:)),
                                                name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         rebuild()
@@ -2606,7 +2607,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         voiceLastBox = nil
         voiceTyped = nil
         let voice = VoiceInput.shared
-        VoiceModels.shared.askIfNeeded()                    // 還沒下載新的語音模型：問一次（v12.17.70）
         (voice.near, voice.book) = voiceContext(mode)
         if case .notes = mode { voice.pause = 0.95 } else { voice.pause = 0.75 }
         voice.onInterrupted = { [weak self] in
@@ -2631,7 +2631,20 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         layoutVoiceBar()
         bringSubviewToFront(voiceBar)
         textBar.setVoice(true)
-        Task { await voice.start() }
+        // 還沒下載新的語音模型：先問一次，選了才開麥克風（v12.17.70）
+        let asking = VoiceModels.shared.askIfNeeded { [weak self] old in
+            guard let self = self, self.voiceMode != nil else { return }
+            if old { Task { await voice.start() }; return }
+            self.stopVoice()
+            self.showMessage("arrow.down.circle", VoiceModels.shared.problem.values.first ?? "語音模型下載中（設定裡看得到進度），好了會跳提示")
+        }
+        if asking { voiceBar.show(status: "先選要用哪一種") } else { Task { await voice.start() } }
+    }
+
+    /// 語音模型下載好了、下載失敗（VoiceModels）
+    @objc private func voiceModelNews(_ note: Notification) {
+        guard window != nil, !model.embedded, let text = note.object as? String else { return }
+        showMessage("waveform", text)
     }
 
     /// 語音用（v12.17.70）：這附近寫過的字、整本寫過的字，拿來挑可能會講到的術語（只在 iPad 上用）
@@ -2712,7 +2725,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard !text.isEmpty, let mode = voiceMode else { return }
         switch mode {
         case .box(let id, let pageID):
-            guard let tv = pageViews[pageID]?.textViews[id] else { return }
+            guard let tv = pageViews[pageID]?.textViews[id] else {
+                // 講話時捲到很遠的頁，方塊不在畫面上：直接寫進資料，那一句才不會不見（v12.17.70）
+                var texts = model.texts(of: pageID)
+                guard let i = texts.firstIndex(where: { $0.id == id }) else { return }
+                let old = texts[i].text
+                texts[i].text = old + (old.last.map { $0.isLetter || $0.isNumber || $0 == "$" } ?? false ? "，" : "") + text
+                setTextsRecorded(texts, pageID: pageID)
+                return
+            }
             if activeText !== tv { activate(tv, edit: true) }
             if !tv.textView.isFirstResponder { tv.textView.becomeFirstResponder() }
             let before = tv.textView.text ?? ""
@@ -2740,21 +2761,22 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 }
             }
         case .notes(let pageID, let x, let y):
-            guard let pv = pageViews[pageID] else { return }
+            guard let page = model.page(pageID) else { return }
+            let pv = pageViews[pageID]                          // 講話時捲到很遠的頁就是 nil：一樣寫進資料（v12.17.70；以前那一句會不見）
             // 太長的話換行：最寬到畫面的一半（白板放大縮小時也不會伸到筆盒底下）
-            let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
-            let gap = 14 * pageScaleFactor(pv.page.spec)
+            let s = max((pv?.bounds.width ?? bounds.width) / max(page.spec.width, 1), 0.0001)
+            let gap = 14 * pageScaleFactor(page.spec)
             // v12.16.2：上一句的方塊已經排在畫面上了，用它真正的外框決定這一句放哪（以前用估的，兩行的方塊會被下一個疊到）
             var top = y
             var below = false                               // 接在上一句下面：位置就是方塊的上緣，不用再往上挪
             if let last = voiceLastBox, let prevBox = model.texts(of: pageID).first(where: { $0.id == last }) {
                 // 剛放上去的方塊會晚一點才換行：估的高度和畫出來的高度取大的，才不會疊到
-                var bottom = PageRenderer.textFrameRect(prevBox, page: pv.page).maxY
-                if let prev = pv.textViews[last] { bottom = max(bottom, prev.linkRect.maxY) }
+                var bottom = PageRenderer.textFrameRect(prevBox, page: page).maxY
+                if let prev = pv?.textViews[last] { bottom = max(bottom, prev.linkRect.maxY) }
                 top = max(top, bottom + gap)
                 below = true
             }
-            let box = voiceNoteBox(text, at: CGPoint(x: x, y: top), page: pv.page, maxWidth: bounds.width * 0.5 / s,
+            let box = voiceNoteBox(text, at: CGPoint(x: x, y: top), page: page, maxWidth: bounds.width * 0.5 / s,
                                    topEdge: below)
             var texts = model.texts(of: pageID)
             texts.append(box)
@@ -2762,14 +2784,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             voiceLastBox = box.id
             VoiceLearn.record(box: box.id, inserted: text, fullText: text)
             if aiOn {
-                pv.textViews[box.id]?.alpha = 0.45                  // 整理中：淡淡的
+                pv?.textViews[box.id]?.alpha = 0.45                 // 整理中：淡淡的
                 let maxW = bounds.width * 0.5 / s
                 Task { [weak self] in
                     let polished = await VoicePolish.polish(base)
                     self?.voiceReplaceNote(box.id, pageID: pageID, old: text, new: polished ?? text, maxWidth: maxW)
                 }
             }
-            let frame = PageRenderer.textFrameRect(box, page: pv.page)
+            let frame = PageRenderer.textFrameRect(box, page: page)
             voiceMode = .notes(pageID: pageID, x: x, y: frame.maxY + gap)
             reveal(pageID: pageID, pageRect: frame)
         }
@@ -11279,7 +11301,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 場景 voicemodel、voiceask（v12.17.70）：設定裡的模型那一段、第一次按麥克風時的詢問
     func selfTestVoiceModel(ask: Bool) {
         if ask {
-            VoiceModels.shared.askIfNeeded()
+            startVoiceNotes(at: CGPoint(x: bounds.midX, y: bounds.midY))       // 真的按「語音」：先問、還不開麥克風
             return
         }
         VoiceModels.shared.fakeForScreenshot()

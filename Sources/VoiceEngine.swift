@@ -168,7 +168,10 @@ final class VoiceEngine: @unchecked Sendable {
 
     private func open(_ path: String, cpu: Bool) throws -> String {
         let key = path + (cpu ? "#cpu" : "")
-        if loaded == key, session != nil { return backend }
+        if loaded == key, session != nil {
+            state.withLock { $0.last = Date() }                  // 又開始用了：上次排的「三分鐘後放掉」不算
+            return backend
+        }
         close()
         source = (path, cpu)
         let m = try Model(path: path, options: ModelOptions(backend: cpu ? .cpuAccel : .auto))

@@ -36,7 +36,7 @@ final class StudyCenter: NSObject, ObservableObject {
         var snackTime = 0.0
         /// 番茄鐘念到一半離開 App（v12.17.74）：0 回來問我、1 都算（看紙本課本）、2 都不算；離開 5 分鐘叫我回來
         var awayRule = 0
-        var awayCall = false
+        var awayCall = true
         /// 離開的時間（App 被關掉也接得起來）；在 App 裡是 0
         var leftAt = 0.0
 
@@ -60,7 +60,7 @@ final class StudyCenter: NSObject, ObservableObject {
             snacks = get(.snacks, 3)
             snackTime = get(.snackTime, 0)
             awayRule = get(.awayRule, 0)
-            awayCall = get(.awayCall, false)
+            awayCall = get(.awayCall, true)
             leftAt = get(.leftAt, 0)
         }
     }

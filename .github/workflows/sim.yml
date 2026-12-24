@@ -122,9 +122,9 @@ jobs:
           stamp install; lim 180 xcrun simctl install "$U" "$APP"
           for scene in ${SCENES:-$(cat ci/scenes.txt)}; do
             stamp "scene $scene"
-            lim 30 xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
+            lim 30 xcrun simctl terminate "$U" com.yuan.noteapp.notion >/dev/null 2>&1
             # --console-pty：App 印出來的字、Swift 的錯誤訊息都存進 launch.txt（閃退時看得到原因）
-            ( xcrun simctl launch --console-pty "$U" com.yuan.noteapp -selftest "$scene" > "shots/$scene.launch.txt" 2>&1 & )
+            ( xcrun simctl launch --console-pty "$U" com.yuan.noteapp.notion -selftest "$scene" > "shots/$scene.launch.txt" 2>&1 & )
             # 等 App 的主執行緒真的跑了 16 秒（印「畫面好了」）；機器停住的時間不算，最多 150 秒（2026-12-24；以前照時鐘等 20 秒，會截到動畫一半）
             sleep 10
             for i in $(seq 1 70); do grep -q "畫面好了" "shots/$scene.launch.txt" && break; sleep 2; done
@@ -149,7 +149,7 @@ jobs:
           done
           # 當掉的報告（App 閃退時看是哪一行）
           stamp done
-          lim 30 xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
+          lim 30 xcrun simctl terminate "$U" com.yuan.noteapp.notion >/dev/null 2>&1
           sleep 2
           for f in shots/*.launch.txt; do tail -c 20000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
           find ~/Library/Logs/DiagnosticReports -name '*.ips' -mmin -60 2>/dev/null | while read -r f; do

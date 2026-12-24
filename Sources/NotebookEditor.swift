@@ -3704,7 +3704,7 @@ struct BoardToolbarButtons: View {
                 } label: {
                     Label("從 Notion 放想法", systemImage: "square.grid.2x2")
                 }
-                if model.notebook.notion != nil {
+                if model.notebook.notion?.placed.isEmpty == false {          // 匯入過、沒有整批收回
                     Button {
                         model.documentView?.checkNotionUpdates()
                     } label: {

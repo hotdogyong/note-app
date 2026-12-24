@@ -436,9 +436,12 @@ final class NotionPicker: ObservableObject {
         work = nil
     }
 
+    /// 要畫成線的關聯欄位（不畫線就不用拿）
+    private var lineFields: [String] { links ? NotionField.lines(fields).map(\.id) : [] }
+
     private func ready(_ r: NotionRow) -> Bool {
         guard let c = cards[r.id] else { return false }
-        return c.row.edited == r.edited && !(links && hasRelations && !c.row.more.isEmpty)
+        return c.row.edited == r.edited && c.row.more.isDisjoint(with: lineFields)
     }
 
     private func fetch(_ list: [NotionRow]) {
@@ -447,7 +450,7 @@ final class NotionPicker: ObservableObject {
         problem = nil                                        // misses 先不清：提示正在關掉，清了會閃一下「有 0 個」
         checker?.cancel()                                    // 讓路給要放的
         let need = list.filter { !ready($0) }
-        let relations = links ? fields.filter { $0.kind == .relation }.map(\.id) : []
+        let relations = lineFields
         let total = list.count, have = total - need.count
         step(have, of: total, start: true)
         runner = Task { [weak self] in

@@ -307,6 +307,7 @@ enum NotionScenes {
         let q1 = box("q1", view), q6 = box("q6", view), q4 = box("q4", view)
         list.check(q1?.notion?.tags == ["問題", "推導"] && q6?.notion?.images == 2 && q4?.notion?.tags == ["推導", "重要", "講過了"] && q1?.text.contains("推導") == false,
                    "其他標籤寫在小字：\(q6?.notion?.note ?? "")")
+        list.check(box("n1", view)?.text.contains("老師說**對稱破缺**解釋不了這種相變") == true, "寫在資料庫文字欄位的也帶過來")
         list.check(q1?.notion?.url == "https://www.notion.so/" + NotionFake.page("q1") && q1?.url == nil, "有原文連結")
         list.check(fake.count("/markdown") == 25 && fake.count("/properties/") == 2 && fake.most <= 4, "只抓勾的 \(fake.count("/markdown")) 篇、同時最多 \(fake.most) 個")
         list.check(before.texts.allSatisfy { after.texts.contains($0) } && before.images == after.images && before.strokes == after.strokes, "原本的東西都沒動")

@@ -1,7 +1,7 @@
 import UIKit
 
 // NotionSelfTest.swift：Notion 匯入分支的自動測試（平常使用時什麼都不會做；怎麼跑看 SelfTest.swift）
-//   peek     只顯示標題和前幾行（這個檔）
+//   peek     只顯示標題和前幾行（這個檔）；peekbar：選取長方塊時工具列上的按鈕
 //   notion…  從 Notion 匯入（NotionScenes.swift，用假的 Notion：NotionFake.swift）
 //   不碰畫面的部分在 Mac 上測：tools/notion-test/run.sh
 
@@ -22,6 +22,8 @@ enum NotionSelfTest {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             if scene.hasPrefix("notion") {
                 await NotionScenes.run(scene, view)
+            } else if scene == "peekbar" {
+                NotionScenes.finish(await view.selfTestPeekBar())
             } else {
                 await view.selfTestPeek { SelfTest.show($0) }
             }
@@ -58,6 +60,32 @@ final class CheckList {
 }
 
 extension NotebookView {
+    /// 選取自己打的長方塊：工具列看得到「只顯示前幾行」的按鈕
+    func selfTestPeekBar() async -> CheckList {
+        let list = CheckList("peekbar")
+        guard let pv = boardPV, let see = boardVisibleRect() else {
+            list.check(false, "沒有白板")
+            return list
+        }
+        var b = TextBox()
+        b.text = "### 這週要弄懂的\n把位能井的寬度慢慢變小、同時把深度加深，讓兩個的乘積固定，最後會變成 $\\delta$ 位能，束縛態只剩**一個**。\n\n- 斜率差 $\\Delta\\psi'$\n- 能量 $E=-\\frac{m\\alpha^2}{2\\hbar^2}$\n- 為什麼不管多淺都有一個"
+        b.markdown = true
+        b.fontSize = 17
+        b.fixedWidth = 290
+        b.width = 290
+        b.x = see.midX - 160
+        b.y = see.midY - 60
+        b.rgba = defaultTextRGBA(pdf: false)
+        b.peek = 2
+        setTextsRecorded([b], pageID: pv.page.id)
+        let ready = await NotionSelfTest.wait(30) { self.remoteMeasured(pv.page.id)[b.id] != nil }
+        list.check(ready && TextPeek.worthIt(b, pageWidth: wrapPageWidth), "方塊排好、收得起來")
+        if let tv = pv.textViews[b.id] { activate(tv, edit: false) }
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        list.check(activeText?.box.id == b.id && activeText?.isTyping == false, "選取了，沒有在打字")
+        return list
+    }
+
     /// 只顯示標題和前幾行（TextPeek）：收起、展開、蓋住下面、打字、匯出
     func selfTestPeek(done: @escaping @MainActor (String) -> Void) async {
         guard let pv = boardPV else { done("沒有白板"); return }

@@ -12,7 +12,7 @@ let c = NotionClient(key: "test", transport: fake.transport, onWait: { n in wait
 let list = try await c.sources()
 ck(list.map(\.name) == ["想法", "讀書紀錄", "考古題"] && list[0].shown == "💡 想法" && list[2].icon == nil, "三個資料庫")
 let (s, f) = try await c.open(NotionFake.source)
-ck(s.name == "想法" && f.map(\.name) == ["想法", "主題", "類型", "講過了", "相關", "寫的時間"], "欄位 \(f.map(\.name))")
+ck(s.name == "想法" && f.prefix(4).map(\.name) == ["想法", "主題", "類型", "講過了"] && Set(f.map(\.name)) == ["想法", "主題", "類型", "講過了", "相關", "被誰相關", "一句話", "寫的時間"], "欄位 \(f.map(\.name))")
 ck(f[1].options.count == 5 && f[4].kind == .relation && f[4].target == NotionParse.id(NotionFake.source) && !f[5].isTag, "選項、關聯指到哪裡")
 final class Rows: @unchecked Sendable { var r: [NotionRow] = []; var n = 0 }
 let all = Rows()
@@ -26,6 +26,26 @@ ck(row("q1").first(NotionFake.topicField) == NotionOption(name: "量子力學", 
 ck(row("q4").tagNames(f, grouped: NotionFake.kindField) == ["量子力學", "重要", "講過了"], "照類型分：第一個標籤是那一群，其他寫在下面 \(row("q4").tagNames(f, grouped: NotionFake.kindField))")
 ck(row("q1").links[NotionFake.linkField] == [NotionFake.page("q2")] && row("t1").links[NotionFake.linkField]?.count == 3 && row("t1").more.isEmpty, "關聯")
 ck(row("q1").created == "2026-10-03T02:10:00.000Z", "什麼時候寫的")
+// 自己連自己的雙向關聯在 Notion 裡是兩個欄位：只看一個（留自己取名的那個），不然每條線都變成互相指
+let link = f.first { $0.name == "相關" }!, back = f.first { $0.name == "被誰相關" }!
+ck(link.twin == back.id && back.twin == link.id && NotionField.lines(f).map(\.name) == ["相關"], "雙向關聯兩個欄位認得出來是一對，只看「相關」")
+ck(row("q4").links[NotionFake.backField] == [NotionFake.page("t1")] && row("q4").links[NotionFake.linkField] == nil, "另一邊的欄位內容是反過來的")
+func rel(_ id: String, _ name: String, _ twin: String? = nil) -> NotionField { NotionField(id: id, name: name, kind: .relation, target: "x", twin: twin) }
+ck(NotionField.lines([rel("a", "Parent item", "b"), rel("b", "Sub-item", "a")]).map(\.name) == ["Sub-item"]
+   && NotionField.lines([rel("a", "上層", "b"), rel("b", "下層", "a")]).map(\.name) == ["下層"], "上層、下層：留下層（箭頭由上往下）")
+ck(NotionField.lines([rel("a", "前置"), rel("b", "延伸閱讀")]).count == 2 && NotionField.lines([rel("a", "相關", "a")]).count == 1, "兩個不相干的關聯都要；自己跟自己一對的也留著")
+// 文字欄位：放在內文前面；只有一個就不寫欄位名
+let n1 = row("n1")
+ck(n1.text(f, body: "") == "### 今天上課聽到的：拓樸相變\n老師說**對稱破缺**解釋不了這種相變，要看渦旋（$T_{KT}$ 是什麼？）", "寫在文字欄位的：\(n1.text(f, body: ""))")
+ck(row("q1").texts.isEmpty && row("q1").text(f, body: "內文") == "### 位能井變窄會怎樣\n內文", "沒寫的不多東西")
+let two = f + [NotionField(id: "src", name: "來源", kind: .text)]
+var both = n1
+both.texts["src"] = "課本\n第 3 章"
+ck(both.text(two, body: "內文") == "### 今天上課聽到的：拓樸相變\n**一句話**　" + n1.texts[NotionFake.noteField]! + "\n\n**來源**\n課本\n第 3 章\n\n內文", "兩個以上的寫欄位名：\(both.text(two, body: "內文"))")
+func item(_ s: String, _ look: [String: Any] = [:], href: String? = nil) -> [String: Any] { ["type": "text", "plain_text": s, "annotations": look, "href": href ?? NSNull()] }
+ck(NotionParser.prose([item("一 "), item("二", ["bold": true, "color": "yellow_background"]), item("三", ["italic": true, "color": "red"]), item("x=1", ["code": true]),
+                       item("課本", href: "https://a.b/c"), item("另一頁", href: "/abc"), item("\n\n\n花了 $5 和 $6\n")])
+   == "一 ==**二**==*三*`x=1`[課本](https://a.b/c)[另一頁](https://www.notion.so/abc)\n\n花了 ＄5 和 ＄6", "文字欄位的格式")
 // 關聯太多：先給一個、另外再拿
 fake.relationCap = 1
 let few = Rows()

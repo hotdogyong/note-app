@@ -11,7 +11,7 @@ struct NotionCard: Sendable {
     var row: NotionRow
     var body: NotionBody
 
-    var text: String { NotionText.compose(title: row.title, body: body.text) }
+    func text(_ fields: [NotionField]) -> String { row.text(fields, body: body.text) }
 }
 
 /// 怎麼分群
@@ -135,12 +135,12 @@ extension NotebookView {
         for c in cards {
             var b = style
             b.id = UUID()
-            b.text = c.text
+            b.text = c.text(plan.fields)
             b.peek = plan.rows
             var field: String?
             if case .field(let f) = plan.group { field = f }
             b.notion = NotionRef(page: c.row.id, source: plan.source.id, url: c.row.url, edited: NotionParse.settled(c.row.edited, now: now),
-                                 stamp: NotionText.stamp(c.text), tags: c.row.tagNames(plan.fields, grouped: field), group: field,
+                                 stamp: NotionText.stamp(b.text), tags: c.row.tagNames(plan.fields, grouped: field), group: field,
                                  images: c.body.images == 0 ? nil : c.body.images)
             boxes[c.row.id] = b
         }
@@ -326,7 +326,7 @@ extension NotebookView {
     /// 關聯變成連線：兩邊都在白板上才畫；互相指的只畫一條（沒有箭頭），單向的有箭頭。已經有線的不再畫
     private func notionLinks(_ rows: [NotionRow], plan: NotionPlan, fresh: Set<String>, owners: [String: UUID], place: [String: CGRect], old: [BoxLink]) -> [BoxLink] {
         struct Pair: Hashable { var a: String; var b: String }
-        let fields = plan.fields.filter { $0.kind == .relation }
+        let fields = NotionField.lines(plan.fields)
         let named = fields.count > 1                           // 好幾種關聯才寫是哪一種
         var out: [BoxLink] = []
         var index: [Pair: Int] = [:]
@@ -486,7 +486,7 @@ enum NotionChecker {
         var news: [NotionNews] = []
         for (row, body) in zip(suspects, bodies) {
             guard let body, let box = now[row.id], let ref = box.notion else { continue }
-            let text = NotionText.compose(title: row.title, body: body.text)
+            let text = row.text(fields, body: body.text)
             let stamp = NotionText.stamp(text)
             let edited = NotionParse.settled(row.edited, now: time)               // 才剛改的：下次還要再看一次
             if stamp == ref.stamp || stamp == ref.kept {

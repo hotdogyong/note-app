@@ -996,6 +996,40 @@ struct NotionParser {
         return out
     }
 
+    /// 資料庫的文字欄位（rich_text：一段一段的 JSON）→ 方塊的 Markdown。
+    /// 粗體、斜體、底線、刪除線、螢光底色、程式碼、連結、公式都帶；空行最多留一行
+    static func prose(_ items: [[String: Any]]) -> String {
+        var runs: [Run] = []
+        for item in items {
+            let look = item["annotations"] as? [String: Any] ?? [:]
+            func on(_ key: String) -> Bool { look[key] as? Bool == true }
+            let color = look["color"] as? String ?? ""
+            let style = Style(bold: on("bold"), italic: on("italic"), strike: on("strikethrough"), under: on("underline"),
+                              mark: color.hasSuffix("_background") || color.hasSuffix("_bg"))
+            let text = item["plain_text"] as? String ?? ""
+            if item["type"] as? String == "equation", let e = (item["equation"] as? [String: Any])?["expression"] as? String {
+                let m = oneLineMath(e)
+                if !m.isEmpty { runs.append(Run(text: "$" + m + "$", style: style, kind: .solid)) }
+            } else if on("code") {
+                runs.append(Run(text: code(text, cell: false), style: style, kind: .solid))
+            } else if let url = item["href"] as? String, !url.isEmpty {
+                let name = safe(text.components(separatedBy: .newlines).joined(separator: " "), cell: false)
+                runs.append(Run(text: link(name.isEmpty ? host(url) : name, url.hasPrefix("/") ? "https://www.notion.so" + url : url), style: style, kind: .link))
+            } else if !text.isEmpty {
+                runs.append(Run(text: text, style: style, kind: .text))
+            }
+        }
+        var out: [String] = []
+        for line in assemble(runs, cell: false).components(separatedBy: "\n") {
+            if line.trimmingCharacters(in: .whitespaces).isEmpty {
+                if out.last?.isEmpty == false { out.append("") }
+            } else {
+                out.append(line)
+            }
+        }
+        return out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private func oneLine(_ s: String) -> String {
         s.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
     }

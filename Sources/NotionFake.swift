@@ -16,6 +16,7 @@ final class NotionFake: @unchecked Sendable {
         var edited: String
         var done = false
         var icon: String?
+        var note = ""                        // 文字欄位「一句話」（**粗體**、$公式$）
     }
 
     /// 故意出的狀況
@@ -31,6 +32,8 @@ final class NotionFake: @unchecked Sendable {
     static let kindField = "Kq%5Ez"
     static let doneField = "dOnE"
     static let linkField = "r%7Cel"
+    static let backField = "b%3Aak"          // 雙向關聯的另一邊（Notion 自動多出來的欄位）
+    static let noteField = "n0te"
     static let topics = [("量子力學", "blue"), ("電磁學", "red"), ("熱統計", "orange"), ("數學方法", "green"), ("力學", "purple")]
     static let kinds = [("問題", "yellow"), ("類比", "pink"), ("推導", "purple"), ("重要", "red"), ("待查", "gray")]
 
@@ -159,16 +162,20 @@ final class NotionFake: @unchecked Sendable {
         ["object": "list", "results": items, "next_cursor": next ?? NSNull(), "has_more": next != nil, "type": type, type: [String: Any]()]
     }
 
-    /// 一段一段的文字：$…$ 是公式
+    /// 一段一段的文字：**…** 是粗體、$…$ 是公式
     private static func rich(_ s: String) -> [[String: Any]] {
-        s.components(separatedBy: "$").enumerated().compactMap { i, part -> [String: Any]? in
-            guard !part.isEmpty else { return nil }
-            let look: [String: Any] = ["bold": false, "italic": false, "strikethrough": false, "underline": false, "code": false, "color": "default"]
-            if i % 2 == 1 {
-                return ["type": "equation", "equation": ["expression": part], "annotations": look, "plain_text": part, "href": NSNull()]
+        var out: [[String: Any]] = []
+        for (k, piece) in s.components(separatedBy: "**").enumerated() {
+            let look: [String: Any] = ["bold": k % 2 == 1, "italic": false, "strikethrough": false, "underline": false, "code": false, "color": "default"]
+            for (i, part) in piece.components(separatedBy: "$").enumerated() where !part.isEmpty {
+                if i % 2 == 1 {
+                    out.append(["type": "equation", "equation": ["expression": part], "annotations": look, "plain_text": part, "href": NSNull()])
+                } else {
+                    out.append(["type": "text", "text": ["content": part, "link": NSNull()] as [String: Any], "annotations": look, "plain_text": part, "href": NSNull()])
+                }
             }
-            return ["type": "text", "text": ["content": part, "link": NSNull()] as [String: Any], "annotations": look, "plain_text": part, "href": NSNull()]
         }
+        return out
     }
 
     private static func options(_ list: [(String, String)]) -> [String: Any] {
@@ -192,7 +199,12 @@ final class NotionFake: @unchecked Sendable {
             "主題": property("主題", topicField, "select", options(topics)),
             "類型": property("類型", kindField, "multi_select", options(kinds)),
             "講過了": property("講過了", doneField, "checkbox"),
-            "相關": property("相關", linkField, "relation", ["database_id": "248104cd-477e-80fd-b757-e945d38000bd", "data_source_id": Self.source, "type": "dual_property", "dual_property": [String: Any]()]),
+            // 自己連自己的雙向關聯：兩個欄位，內容反過來
+            "相關": property("相關", linkField, "relation", ["database_id": "248104cd-477e-80fd-b757-e945d38000bd", "data_source_id": Self.source, "type": "dual_property",
+                                                       "dual_property": ["synced_property_id": "b:ak", "synced_property_name": "被誰相關"]]),
+            "被誰相關": property("被誰相關", backField, "relation", ["database_id": "248104cd-477e-80fd-b757-e945d38000bd", "data_source_id": Self.source, "type": "dual_property",
+                                                           "dual_property": ["synced_property_id": linkField, "synced_property_name": "相關"]]),
+            "一句話": property("一句話", noteField, "rich_text"),
             "寫的時間": property("寫的時間", "CrTm", "created_time")
         ]),
          source("31b204cd-477e-80af-bc30-000bd28de8aa", "讀書紀錄", "📚", ["名稱": property("名稱", "title", "title")]),
@@ -203,13 +215,17 @@ final class NotionFake: @unchecked Sendable {
         func tag(_ name: String, _ list: [(String, String)]) -> [String: Any] {
             ["id": "x", "name": name, "color": list.first { $0.0 == name }?.1 ?? "default"]
         }
-        let some = i.links.prefix(relationCap)
+        let cap = relationCap
+        let some = i.links.prefix(cap)
+        let back = lock.withLock { ideas }.filter { $0.links.contains(i.key) }.map(\.key)
         let all: [String: [String: Any]] = [
             "想法": ["id": "title", "type": "title", "title": Self.rich(i.title)],
             "主題": ["id": Self.topicField, "type": "select", "select": i.topic.map { tag($0, Self.topics) } ?? NSNull()],
             "類型": ["id": Self.kindField, "type": "multi_select", "multi_select": i.kinds.map { tag($0, Self.kinds) }],
             "講過了": ["id": Self.doneField, "type": "checkbox", "checkbox": i.done],
-            "相關": ["id": Self.linkField, "type": "relation", "relation": some.map { ["id": Self.long($0)] }, "has_more": some.count < i.links.count]
+            "一句話": ["id": Self.noteField, "type": "rich_text", "rich_text": Self.rich(i.note)],
+            "相關": ["id": Self.linkField, "type": "relation", "relation": some.map { ["id": Self.long($0)] }, "has_more": some.count < i.links.count],
+            "被誰相關": ["id": Self.backField, "type": "relation", "relation": back.prefix(cap).map { ["id": Self.long($0)] }, "has_more": back.count > cap]
         ]
         let shown = all.filter { wanted.isEmpty ? $0.value["id"] as? String == "title" : wanted.contains($0.value["id"] as? String ?? "") }
         return ["object": "page", "id": Self.long(i.key), "created_time": i.created, "last_edited_time": i.edited, "in_trash": false, "is_archived": false,
@@ -223,12 +239,12 @@ final class NotionFake: @unchecked Sendable {
 
 extension NotionFake {
     private static func idea(_ key: String, _ day: String, _ title: String, _ topic: String?, _ kinds: [String], _ links: [String] = [], done: Bool = false,
-                             icon: String? = nil, _ body: String) -> Idea {
+                             icon: String? = nil, note: String = "", _ body: String) -> Idea {
         let time = "2026-" + day + ":00.000Z"
-        return Idea(key: key, title: title, topic: topic, kinds: kinds, links: links, body: body, created: time, edited: time, done: done, icon: icon)
+        return Idea(key: key, title: title, topic: topic, kinds: kinds, links: links, body: body, created: time, edited: time, done: done, icon: icon, note: note)
     }
 
-    /// 25 個：四個主題、好幾個類型、沒有主題的、沒有標題的、沒有內文的、有公式、表格、程式碼、提示框、收合、圖片
+    /// 25 個：四個主題、好幾個類型、沒有主題的、沒有標題的、頁面是空的只寫在文字欄位的、有公式、表格、程式碼、提示框、收合、圖片
     static let ideas: [Idea] = [
         idea("q1", "10-03T02:10", "位能井變窄會怎樣", "量子力學", ["問題", "推導"], ["q2"], """
         把位能井的寬度慢慢變小、同時把深度加深，讓兩個的乘積固定，最後會變成 $\\delta$ 位能，束縛態只剩<b>一個</b>。
@@ -378,7 +394,8 @@ extension NotionFake {
         idea("m5", "12-01T03:10", "圓柱座標的拉普拉斯方程什麼時候會跑出貝索函數、什麼時候只有對數", "數學方法", ["問題"], [], """
         看 $z$ 方向有沒有變化。沒有的話徑向只剩 $\\ln s$ 和 $s^{\\pm n}$。
         """),
-        idea("n1", "12-05T10:00", "今天上課聽到的：拓樸相變", nil, ["待查"], [], icon: "🌀", ""),
+        idea("n1", "12-05T10:00", "今天上課聽到的：拓樸相變", nil, ["待查"], [], icon: "🌀",
+             note: "老師說**對稱破缺**解釋不了這種相變，要看渦旋（$T_{KT}$ 是什麼？）", ""),
         idea("n2", "12-09T22:15", "", nil, [], [], """
         突然想到：守恆律都對應一個對稱，那<i>資訊守恆</i>對應什麼？
         """)

@@ -93,15 +93,32 @@ struct NotionOption: Hashable, Codable, Sendable {
 }
 
 struct NotionField: Identifiable, Hashable, Sendable {
-    enum Kind: String, Hashable, Sendable { case title, select, multi, status, checkbox, relation, other }
+    enum Kind: String, Hashable, Sendable { case title, select, multi, status, checkbox, relation, text, other }
     var id: String               // Notion 已經編碼過的欄位編號，照原樣用
     var name: String
     var kind: Kind
     var options: [NotionOption] = []
     var target: String?          // relation 指到哪個資料庫
+    var twin: String?            // 同一個資料庫的雙向關聯：另一邊的欄位編號
 
     /// 可以拿來分群、篩選
     var isTag: Bool { kind == .select || kind == .multi || kind == .status || kind == .checkbox }
+
+    /// 要畫成線的關聯欄位。同一個資料庫的雙向關聯在 Notion 裡是兩個欄位（例如「上層」「下層」），
+    /// 內容一樣只是反過來 → 只看一個，不然每條線都變成互相指。留哪一個：不是「上層」的（箭頭由上往下）、名字比較短的（自動多出來的那個名字比較長）
+    static func lines(_ fields: [NotionField]) -> [NotionField] {
+        let up = ["parent", "上層", "父", "母"]
+        let list = fields.enumerated().filter { $0.element.kind == .relation }.sorted { a, b in
+            func rank(_ f: (offset: Int, element: NotionField)) -> (Int, Int, Int) {
+                let name = f.element.name.lowercased()
+                return (up.contains { name.contains($0) } ? 1 : 0, name.count, f.offset)
+            }
+            return rank(a) < rank(b)
+        }
+        var out: [NotionField] = []
+        for (_, f) in list where !out.contains(where: { $0.id == f.twin || $0.twin == f.id }) { out.append(f) }
+        return out
+    }
 }
 
 /// 一列＝一個想法（還沒有內文）
@@ -116,6 +133,19 @@ struct NotionRow: Identifiable, Hashable, Sendable {
     var tags: [String: [NotionOption]] = [:]     // 欄位編號 → 選到的
     var links: [String: [String]] = [:]          // relation 欄位編號 → 指到的頁面
     var more: Set<String> = []                   // 關聯太多、要另外再拿的欄位
+    var texts: [String: String] = [:]            // 文字欄位（例如「說明」）寫的東西，已經換成方塊的格式
+
+    /// 方塊裡的字：標題、資料庫的文字欄位、頁面內文。
+    /// 有人把想法直接寫在文字欄位裡、頁面是空的 → 沒帶就只剩標題。只有一個文字欄位就不寫欄位名
+    func text(_ fields: [NotionField], body: String) -> String {
+        let list = fields.filter { $0.kind == .text }
+        var parts = list.compactMap { f -> String? in
+            guard let t = texts[f.id], !t.isEmpty else { return nil }
+            return list.count == 1 ? t : "**" + NotionText.plain(f.name) + "**" + (t.contains("\n") ? "\n" : "　") + t
+        }
+        if !body.isEmpty { parts.append(body) }
+        return NotionText.compose(title: title, body: parts.joined(separator: "\n\n"))
+    }
 
     /// 某個欄位的第一個標籤（放哪一群）
     func first(_ field: String) -> NotionOption? { tags[field]?.first }
@@ -383,6 +413,7 @@ enum NotionParse {
     static func fields(_ data: Data) throws -> [NotionField] {
         guard let d = object(data), let props = d["properties"] as? [String: Any] else { throw NotionError.other("Notion 的欄位看不懂") }
         var out: [NotionField] = []
+        var twins: [String: (id: String, name: String)] = [:]           // 雙向關聯：另一邊是誰
         for (key, value) in props {
             guard let p = value as? [String: Any], let id = p["id"] as? String, let type = p["type"] as? String else { continue }
             let name = p["name"] as? String ?? key
@@ -393,16 +424,28 @@ enum NotionParse {
             case "select": f.kind = .select
             case "multi_select": f.kind = .multi
             case "status": f.kind = .status
+            case "rich_text": f.kind = .text
             case "checkbox":
                 f.kind = .checkbox
                 f.options = [NotionOption(name: name, color: "green"), NotionOption(name: "沒有" + name, color: "default")]
             case "relation":
                 f.kind = .relation
                 f.target = (config["data_source_id"] as? String).map(self.id)
+                if let two = config["dual_property"] as? [String: Any], let mine = d["id"] as? String, f.target == self.id(mine) {
+                    twins[id] = (two["synced_property_id"] as? String ?? "", two["synced_property_name"] as? String ?? "")
+                }
             default: break
             }
             if let options = config["options"] as? [[String: Any]] { f.options = options.compactMap(option) }
             out.append(f)
+        }
+        // 文件沒寫另一邊的編號有沒有編碼過：兩種都比，再不行就比名字
+        for i in out.indices {
+            guard let t = twins[out[i].id] else { continue }
+            out[i].twin = out.first { o in
+                o.id != out[i].id && o.kind == .relation
+                    && ((!t.id.isEmpty && (o.id == t.id || o.id.removingPercentEncoding == t.id.removingPercentEncoding)) || (!t.name.isEmpty && o.name == t.name))
+            }?.id
         }
         func rank(_ f: NotionField) -> Int {
             switch f.kind {
@@ -412,7 +455,8 @@ enum NotionParse {
             case .status: return 3
             case .checkbox: return 4
             case .relation: return 5
-            case .other: return 6
+            case .text: return 6
+            case .other: return 7
             }
         }
         return out.sorted { rank($0) != rank($1) ? rank($0) < rank($1) : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -441,6 +485,9 @@ enum NotionParse {
                 if !list.isEmpty { r.tags[key] = list }
             case "checkbox":
                 if let on = p["checkbox"] as? Bool, let f = fields.first(where: { $0.id == key }), f.options.count == 2 { r.tags[key] = [f.options[on ? 0 : 1]] }
+            case "rich_text":
+                let t = NotionParser.prose(p["rich_text"] as? [[String: Any]] ?? [])
+                if !t.isEmpty { r.texts[key] = t }
             case "relation":
                 let list = (p["relation"] as? [[String: Any]] ?? []).compactMap { ($0["id"] as? String).map(self.id) }
                 if !list.isEmpty { r.links[key] = list }

@@ -1,0 +1,57 @@
+Processes: 612 total, 104 running, 4 stuck, 504 sleeping, 2127 threads 
+2026/12/24 19:18:55
+Load Avg: 239.24, 265.25, 184.16 
+CPU usage: 49.74% user, 50.14% sys, 0.10% idle 
+SharedLibs: 53M resident, 14M data, 13M linkedit.
+MemRegions: 56616 total, 211M resident, 44M private, 411M shared.
+PhysMem: 6459M used (2771M wired, 1823M compressor), 698M unused.
+VM: 276T vsize, 57G framework vsize, 803(0) swapins, 30768(0) swapouts.
+Networks: packets: 421737/566M in, 43752/9517K out.
+Disks: 669528/20G read, 213145/7588M written.
+
+PID    COMMAND          %CPU MEM  
+11331  SimRenderServer  0.0  4527M
+11358  SimMetalHost     0.0  179M 
+11431  SpringBoard      0.0  97M  
+1058   Runner.Worker    0.0  86M  
+1050   Runner.Listener  0.0  77M  
+178    WindowServer     0.0  63M  
+11360  SimMetalHost     0.0  59M  
+5326   Siri AI          0.0  50M  
+1412   diskimagesiod    0.0  48M  
+229    syspolicyd       0.0  32M  
+11627  NewsToday2       0.0  31M  
+123    mds              0.0  30M  
+411    Finder           0.0  27M  
+409    ControlCenter    0.0  26M  
+1421   diskimagesiod    0.0  24M  
+11514  WidgetRenderer_D 0.0  24M  
+11488  PosterBoard      0.0  24M  
+276    softwareupdated  0.0  23M  
+11436  backboardd       0.0  23M  
+1405   diskimagesiod    0.0  22M  
+11516  MercuryPosterExt 0.0  22M  
+11613  CalendarWidgetEx 0.0  22M  
+1440   diskimagesiod    0.0  22M  
+11520  Spotlight        0.0  21M  
+1      launchd          0.0  21M  
+408    Dock             0.0  20M  
+11639  RemindersWidgetE 0.0  20M  
+497    spindump         0.0  19M  
+11480  chronod          0.0  19M  
+1042   provjobd20564485 0.0  18M  
+165    loginwindow      0.0  17M  
+425    com.apple.dock.e 0.0  17M  
+94     logd             0.0  16M  
+11484  callservicesd    0.0  16M  
+1563   DeviceFS         0.0  15M  
+11512  DockFolderViewSe 0.0  15M  
+331    MenuBarAgent     0.0  15M  
+11482  InputUI          0.0  15M  
+11731  PhotosReliveWidg 0.0  14M  
+458    TextInputMenuAge 0.0  14M  
+352    chronod          0.0  14M  
+11574  EmojiPosterExten 0.0  14M  
+1551   CoreDeviceServic 0.0  14M  
+376    callservicesd    0.0  13M  
+11383  launchd_sim      0.0  13M  

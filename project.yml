@@ -33,6 +33,7 @@ targets:
       path: Support/Info.plist
       properties:
         CFBundleDisplayName: Notee
+        CFBundleName: Notee                      # 系統詢問視窗上的名稱（「Notee」想要使用 accounts.google.com 登入）（v12.17.70）
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}

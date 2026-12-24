@@ -1,7 +1,7 @@
 # CLAUDE.md：筆記 App（note-app）
 
 這份是給 Claude Code 讀的工作說明。每次開新的對話都會先讀這裡，請照做。
-最後整理：2026-11-22（從 claude.ai「筆記軟體」專案的 Cowork 對話搬過來，那時做到 v12.15.13）。
+最後整理：2026-12-24（從 claude.ai「筆記軟體」專案的 Cowork 對話搬過來，那時做到 v12.15.13）。
 
 ## 1. 這是什麼
 
@@ -73,6 +73,8 @@
 - 截圖在 `ci-shots` 分支：`git fetch origin ci-shots`，再用 `git show origin/ci-shots:<場景>.jpg > /tmp/<場景>.jpg` 拿出來看（要看圖就讀那個檔）。`status.txt` 寫是哪個 commit 的。
 - 場景的程式在 `Sources/SelfTest.swift`：`run()` 依場景名稱建好筆記本或白板，`notebookOpened(view)` 打開後做事；`SelfTest.show(text)` 會在畫面上顯示一段結果文字（截圖看得到）。`SelfTest.sceneDone` 防止浮動視窗裡的筆記本又觸發一次。
 - 現有場景（挑相關的放進 scenes.txt）：board、notebook、home、pinhome、logbook、notetools、textsel、cardtitle、pagepos、undoink、clip、winsplit、winfull、pills、tidytree、textzone、importdoc、subboard、linkedit、texttidy、textlinks、textstyle、markdown、cards、outline、pdfoutline、boardimage、manypens、frame、tiles、tilestore、tiledboard、collapsed、strokesN（例如 strokes66000）；v12.17.69 加的：inkheavy（8000 筆，選幾百筆移動、複製、刪除、上一步）、pageflip（120 頁快速翻頁）、pdfink（PDF 頁螢光筆分層）、filesafe（檔案壞掉、存不進去）、zoom300、cardperf（卡片封面）、boardimage（一次放 14 張大照片）。
+- `googleset`（設定裡備份那一段）、`googlelogin`（真的按登入，看跳出什麼；v12.17.70）。
+- 語音（v12.17.70）：`voicefile`（`ci/voice/*.flac` 餵進去走完整段流程；workflow 會先下載小模型，要手動分批跑：`-f scenes="board voicefile"`）、`voicemodel`（設定裡的模型）、`voiceask`（第一次按麥克風的詢問）、`voicewords`（語音詞庫的畫面）、`voicemath`、`voicepolish`、`voice`。模擬器會跳麥克風權限的詢問、擋住後面的場景，所以測試一律不要真的開麥克風。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
 ### 4.5 做完一版
@@ -113,6 +115,13 @@
 | `RemoteTools.swift` | 進階工具：批次 batch、實際大小 measure、放圖 images、搜尋 search、打開跳頁 open、手寫辨識 ocr |
 | `HTMLCard.swift` | HTML 卡片（貼上 Claude 回覆的 HTML／SVG）：認 HTML、外殼 CSS、排版拍照、浮動視窗 |
 | `Backup.swift` | 備份到選的資料夾（Google 雲端硬碟）：zip、每天自動、匯出一份 |
+| `GoogleDrive.swift` | Google 雲端硬碟直接上傳：登入（PKCE）、背景上傳；編號寫在 `builtInClientID`（不是密碼） |
+| `VoiceInput.swift` | 語音輸入：麥克風、`VoiceFeed`（轉 16 kHz、斷句、排隊）、黑色膠囊、語音詞庫 `VoiceWords`；沒有新模型時走內建辨識 |
+| `VoiceEngine.swift` | 新語音引擎（v12.17.70）：斷句 `VoiceSplitter`（Silero）、`VoiceEngine`（Qwen3-ASR，用 transcribe.cpp 跑）、再聽一次 |
+| `VoiceText.swift` | 聽完之後的文字：轉繁體 `HantTable`、同音字改回術語 `SoundIndex`、挑詞 `VoicePick`、兩次聽的合併 `merge`（只用 Foundation，可在 Mac 上單獨編譯測試） |
+| `VoiceModels.swift` | 語音模型的下載（背景、可接著下載、核對 SHA-256）、設定畫面、`VoiceGuard`（載入時閃退過就換保守的方式） |
+| `VoicePolish.swift`、`SpokenMath.swift` | 改口、贅字的規則、需要時才叫 Apple 智慧；口述數學式轉 LaTeX |
+| `Vendor/TranscribeCpp/` | transcribe.cpp v0.6.0 的 Swift 介面（原封不動）；編好的程式庫從它的 GitHub release 下載、核對 checksum |
 
 ## 5.1 直接讀寫使用者 iPad 上的筆記（v12.17.0 起）
 
@@ -142,13 +151,27 @@
 - 頁面反相是在頁面上蓋一層白色 `differenceBlendMode`，只是顯示。
 - 匯出、縮圖裡的便利貼：展開會擋到課本（看那一塊的像素＋PDF 的字）、筆跡、其他方塊、圖片就畫成小圖示。
 - 排好的圖（數學式、Markdown）不可以每個方塊都整張留著：白板 800 多個方塊會吃 4 GB 閃退（v12.17.66）。只要大小就用 `MathRenderer.size`，要圖用 `load(level:)`，離畫面遠的放掉。
+- transcribe.cpp 的程式庫是動態的（`CTranscribe.framework`）：安裝檔裡一定要有 `Frameworks/CTranscribe.framework`，不然一打開就閃退（build.yml 打包時會檢查）。
+- 語音模型用顯示卡跑，App 退到背景時不可以再送工作：`willResignActive` 先 `pause()`，回來再從那一句重聽。顯示卡出過一次錯，那個模型就一直是壞的，要整個重新載入。
+- 換麥克風（接耳機）時 `AVAudioEngine` 要整個換新的，不然會拿舊麥克風的格式去裝、直接當掉；而且不可以在 `AVAudioEngineConfigurationChange` 的通知裡面直接拆掉它（官方說會卡死），要換一拍。
+- 語音的詞庫不可以整份給模型：275～300 個詞一次給，一句慢十倍、一般的句子變差；每句只挑用得到的（`VoicePick`）。
+- 這台 Mac 不能編整個 App，但只用 Foundation 的檔案（VoiceText、SpokenMath…）可以用 `swiftc` 編來測；直接編會報 `redefinition of module 'SwiftBridging'`，要用 `-vfsoverlay` 把重複的那個 modulemap 蓋成空的。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
 ## 7. 目前狀態（2026-12-24）
 
-- **做到一半：分支 `wip/12.17.70`（還沒推 main、還沒改版本號）**
-  - Google 登入（使用者要「像平常網站一樣直接出登入畫面」）：`GoogleDrive.builtInClientID` 填上編號後，設定裡只剩一顆「用 Google 帳號登入」。**還缺編號**：使用者的 Google 帳號在 https://console.cloud.google.com/auth/overview/personal 建（個人模式、類型 iOS、bundle ID `com.yuan.noteapp`），再到 API 程式庫啟用 Google Drive API。編號不是密碼，可以寫進 repo。個人模式只有建立的那個帳號登得進來，不會 7 天失效、不會出現「尚未驗證」。登入、密碼由使用者自己來；建編號、同意條款要他先說好。
-  - 語音輸入（使用者：效果太爛、不想用）：**還在討論，他選定之前不要改功能。** 現在用的 SpeechTranscriber 一次只聽一種語言（夾英文聽不懂），也不看詞庫；DictationTranscriber 沒有台灣國語，不要換過去。雲端比較過（60 句台大機器學習課堂錄音＋30 句電腦念的物理句，分支 `proto/voice-bench`）：`Maxkuo/Qwen3-ASR-0.6B-zh-TW` 最好，GGUF Q6_K（0.69 GB）用 transcribe.cpp 跑，課堂錯字率 4.3%（Breeze ASR 25 是 7.5、Whisper v3 是 11.4），物理名詞聽對 71%，給詞庫後 87%。約三分之一的句子會夾簡體，要轉繁；全靜音加詞庫會吐 `<asr_text>`，要濾掉。**詞庫不能整份給**：275～300 個詞一次給，雲端 CPU 一句從 0.8 秒變 10 秒，一般句子錯字率 4.3 → 5.5%；要照這一本筆記挑幾十個。Apple 的引擎在雲端跑不了，沒有比到；iPad 上的速度沒量過。
+- **v12.17.70 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.70.ipa`**（使用者：Google 要像平常網站一樣直接出登入畫面；語音「上一版真的太慘」「直接換了沒關係」「最主要還是看效果」）：
+  - Google 登入：編號（使用者 2026-12-24 自己在 Google Cloud 建的，個人模式）寫進 App，設定裡只剩一顆「用 Google 帳號登入」，按了先跳系統的「要用 accounts.google.com 登入」（名稱是 `CFBundleName`，這版改成 Notee），按繼續就是 Google 的登入頁。不登入直接問 Google 確認過編號和回呼都認得；實際登入、上傳只能實機測。只有建立編號的那個帳號登得進來。
+  - 語音換成在 iPad 上跑的 Qwen3-ASR 台灣國語微調版（Maxkuo，CC BY-SA 4.0，要標示出處），用 transcribe.cpp 跑。設定 → 語音輸入的模型：大的 1.5 GB（建議）、小的 0.7 GB；第一次按麥克風會問一次。還沒下載、載入失敗就用內建辨識。
+  - 流程：麥克風 → Silero 斷句（停 0.75 秒；一句一個方塊時 0.95 秒）→ 第一次聽（給附近寫過的術語，最多 24 個）→ 轉繁 → 同音字改回術語 → 需要的話帶著提示再聽一次（`VoicePick.second`：斷詞斷不出來又像某個術語、三個字以上整串同音但不敢直接改、像在念數學式就給整段念法「sin 平方 theta」、「英文＋第幾章、第幾題」給課本作者的名字）→ 合併（第一次就聽對的術語不准改；數學式是兩次整句選一個，`SpokenMath.better`）→ 使用者詞庫的「聽錯 → 正確」→ 贅字、改口 → 口述數學式。內建辨識只拿來顯示邊講邊出來的字。
+  - 內建常用詞 `tools/voice_glossary.txt`（約 550 個，寫法照使用者筆記的譯名）；簡轉繁 `tools/s2t.txt`（OpenCC，Apache 2.0）。
+  - Apple 智慧只在規則處理不了的句子才叫（`VoicePolish.worthIt`），改壞了不用（`sane`）。使用者的 iPad 有沒有開、好不好用沒測過。
+  - 成績（電腦念的句子，不是使用者的聲音；錯字率／術語聽對／整句全對）：封存到最後才跑一次的 40 句——大的 2.6%／93%／83%、小的 2.4%／93%／78%；加上回音和雜音——大的 5.1%／87%／68%、小的 8.6%／79%／60%。真人課堂錄音 60 句：大的 5.2%、小的 4.5～6.9%。之後又改過挑詞的規則（同音但不敢直接改的再聽一次、寫對的詞不算怪、念數學式的整句再聽一次、「英文＋第幾章」帶課本作者的名字），一般句子要重聽的從約 20% 降到 8%；同樣那 40 句再跑變成大的 1.4%／97%／93%、小的 1.4%／95%／85%（看過答案才改的規則，不算獨立驗收）。口述數學式 18 句兩個模型都對 16 句（不算大小寫，用聽的分不出 E 和 e）。
+  - 剩下的錯多半是模型本身：講英文 boundary condition 偶爾自己翻成「邊界條件」、「秩」聽成「至」、少一個「的」。
+  - 第一次載入要現場編譯顯示卡的程式（推測十幾秒，之後系統會記住）→ 下載完就先載入一次（`VoiceModels.warmUp`）。
+  - 使用者說聽錯：請他打開「讓 Claude 連進來」再講幾句，讀 `/perf` 的 `voice`（最近 30 句：第一次、第二次聽到什麼、給了哪些詞、花多久；只在記憶體）。
+  - 比較用的分支 `proto/voice-bench`（考題、跑分程式；真人課堂錄音 60 句＋電腦念的物理句）。Apple 的引擎在雲端跑不了，沒有比到。
+  - 實機要測：Google 登入和上傳；下載模型（退到背景會不會繼續）；第一句等多久、之後一句等多久；中英夾雜、數學式、離遠一點；講到一半切出去再回來；記憶體夠不夠（大白板開著時）。
 
 - **v12.17.69 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.69.ipa`**（使用者：筆跡多、圖多時的效能；整個 App 檢查有沒有要修的；白板最多放大到 300%）：
   - 白板最多 300%（`NotebookView.maxZoom`）。

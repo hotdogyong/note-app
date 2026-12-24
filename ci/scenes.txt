@@ -1,10 +1,8 @@
 board
 home
-inkheavy
-pageflip
-pdfink
-zoom300
-boardimage
-cardperf
-filesafe
-templates
+voicemath
+voicepolish
+voice
+voicemodel
+notebook
+googlelogin

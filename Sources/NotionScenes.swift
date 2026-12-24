@@ -13,6 +13,7 @@ import UIKit
 //   notionerror     抓不到、取消、沒網路、太頻繁、金鑰不對
 //   notionsetup     還沒連上：步驟；notionsettings：設定裡的樣子（連上了）
 //   notiondark      深色外觀的新舊比對（notionwork 也是深色）
+//   notionmany      一次放 150 個：要多久、記憶體、放好後縮放和捲動順不順
 
 @MainActor
 enum NotionScenes {
@@ -32,6 +33,7 @@ enum NotionScenes {
         case "notionerror": await trouble(view, fake, list)
         case "notionsetup": await setup(view, list)
         case "notionsettings": await settings(list)
+        case "notionmany": await many(view, list)
         case "notiondark":
             dark()
             if await changed(view, fake, list) {
@@ -116,8 +118,8 @@ enum NotionScenes {
         return await placed(p, view)
     }
 
-    private static func placed(_ p: NotionPicker, _ view: NotebookView) async -> String? {
-        _ = await NotionSelfTest.wait(100) { p.finished != nil || (p.work == nil && (p.problem != nil || p.asking)) }
+    private static func placed(_ p: NotionPicker, _ view: NotebookView, most: Double = 100) async -> String? {
+        _ = await NotionSelfTest.wait(most) { p.finished != nil || (p.work == nil && (p.problem != nil || p.asking)) }
         guard let said = p.finished else { return nil }
         _ = await NotionSelfTest.wait(6) { view.model.notionPick == nil }
         await pause(0.9)
@@ -508,6 +510,45 @@ enum NotionScenes {
         }
         view.showNotionIdea(NotionFake.page("e1"))
         await pause(1)
+    }
+
+    // MARK: 一大批
+
+    private static func many(_ view: NotebookView, _ list: CheckList) async {
+        let fake = NotionFake(NotionFake.many(150))
+        NotionLink.fake = fake.transport
+        guard let p = await open(view, list) else { return }
+        p.toggleAll()
+        list.check(p.rows.count == 150 && p.longWait != nil, "150 個，分 \(fake.count("/query")) 批讀完：" + (p.longWait ?? "沒說要多久"))
+        let start = Date()
+        p.place()
+        let said = await placed(p, view, most: 140)
+        list.check(said != nil, String(format: "放上去（%.0f 秒）：", Date().timeIntervalSince(start)) + (said ?? p.problem ?? "沒有回應"))
+        guard said != nil, let pv = view.boardPV else { return }
+        list.note(String(format: "記憶體 %.0f MB", PerfLog.footprintMB()))
+        func time(_ work: () -> Void) -> Double {
+            let t = CACurrentMediaTime()
+            work()
+            return (CACurrentMediaTime() - t) * 1000
+        }
+        let links = state(view).links.count
+        let one = time { pv.layoutLinks() }, two = time { pv.layoutLinks() }
+        list.check(two < 40, String(format: "\(links) 條線重排一次 %.1f、%.1f ms", one, two))
+        var zooms: [String] = []
+        for percent in [0.5, 0.3, 0.7] as [CGFloat] {
+            zooms.append(String(format: "%.0f%% %.0f ms", percent * 100, time { view.selfTestZoom(percent: percent); view.layoutIfNeeded() }))
+        }
+        list.note("縮放放手：" + zooms.joined(separator: "、"))
+        let frames = await withCheckedContinuation { (c: CheckedContinuation<[Double], Never>) in
+            view.selfTestScroll(seconds: 3, speed: 30) { probe in
+                let list = probe.frames
+                c.resume(returning: list)
+            }
+        }
+        let slow = frames.filter { $0 > 25 }.count
+        list.note(String(format: "捲動 3 秒：%d 格，超過 25 ms 的 %d 格，最久 %.0f ms；捲完記憶體 %.0f MB", frames.count, slow, frames.max() ?? 0, PerfLog.footprintMB()))
+        showAll(view)
+        await pause(2)
     }
 
     // MARK: 面板

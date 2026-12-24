@@ -401,6 +401,19 @@ extension NotionFake {
         """)
     ]
 
+    /// 一大批（量速度用）：25 個重複好幾次，標題加上編號，每個都要重新排版
+    static func many(_ n: Int) -> [Idea] {
+        (0 ..< n).map { k in
+            let round = k / ideas.count
+            var i = ideas[k % ideas.count]
+            func key(_ old: String) -> String { ideas.firstIndex { $0.key == old }.map { "x\(round * ideas.count + $0)" } ?? old }
+            i.key = "x\(k)"
+            if !i.title.isEmpty { i.title += "（\(k + 1)）" }
+            i.links = i.links.map(key)
+            return i
+        }
+    }
+
     /// 後來才寫的（再匯入時要先勾起來）
     static let later: [Idea] = [
         idea("a1", "12-20T08:00", "絕熱定理的鐘擺例子", "量子力學", ["類比"], ["q4"], """

@@ -118,7 +118,8 @@ Notee 只需要「讀」。下面這把金鑰只給讀的權限，它不能改 N
 - 出錯：某一篇讀不到、抓到一半取消、沒網路、Notion 說太頻繁、金鑰不對
 - 展開收起：公式、表格、條列不會切一半；打字時是全文；匯出的圖照收起來的樣子
 - 內文轉換、限速、分頁、雙向關聯等純文字的部分在 Mac 上測了 135 項
-- 原本的功能抽測：模板、長方塊輸入、引用、數學式間距、切割、大白板、上一步、區塊點選、拉線、Claude 連線、封面、首頁
+- 面板、進度、設定、新舊比對：淺色、深色外觀都看過
+- 原本的功能抽測 12 個場景，結果跟正式版一樣：模板、長方塊輸入、引用、數學式間距、切割、大白板、上一步、區塊點選、拉線、Claude 連線、封面、首頁
 
 &nbsp;
 
@@ -146,6 +147,7 @@ Notee 只需要「讀」。下面這把金鑰只給讀的權限，它不能改 N
 | `NotionCompare.swift`、`NotionDiff.swift` | 新舊比對 |
 | `NotionLink.swift` | 貼金鑰、測試、斷開；設定裡的步驟 |
 | `PeekText.swift`、`TextPeek.swift` | 方塊只顯示標題和前幾行：切在哪裡、展開收起、小字列 |
+| `TextLinks.swift` 的 `BoxLink.under`、`BoxLinkPath.passUnder` | 線從方塊底下經過（目前只有關聯線用，自己畫的線不變） |
 | `NotionFake.swift`、`NotionScenes.swift`、`NotionSelfTest.swift` | 假的 Notion、自動測試場景 |
 | `tools/notion-test/run.sh` | 不碰畫面的部分直接在 Mac 上測（約 40 秒） |
 

@@ -1,3 +1,10 @@
+board
 home
-pastehtml
-dropfile
+inkheavy
+pageflip
+pdfink
+zoom300
+boardimage
+cardperf
+filesafe
+templates

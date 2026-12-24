@@ -1,0 +1,46 @@
+{ 542.04 323.41 160.63 }
+%CPU RSS  %CPU    RSS COMM
+72.9 43856 diskimagesiod
+66.0 5056 diagnosticd
+45.6 82480 diagnosticd
+15.9 928  15.9    928 find
+9.6 45504 apsd
+7.9 368   7.9    368 diskutil
+7.1 6560 storagekitd
+6.1 7152 audioaccessoryd
+5.6 4688 cfprefsd
+5.3 276288 UnityPoster
+3.9 245056 EmojiPosterExtension
+3.6 241712 KaleidoscopePoster
+3.5 274848   3.5 274848 (CollectionsPoste)
+3.2 10768 launchd
+2.9 244176 KaleidoscopePoster
+2.9 10112 airportd
+2.5 6032 authd
+2.4 81488 jetpackassetd
+2.2 295408 MercuryPosterExtension
+2.1 6304 SimRenderServer
+1.9 42640 trustd
+1.8 70576 managedassetsd
+1.8 82800 locationd
+1.7 4608 cfprefsd
+1.6 1552   1.6   1552 sed
+1.5 1536   1.5   1536 sed
+1.5 8752 bluetoothd
+1.3 237024 GradientPosterExtension
+1.3 227104 SpringBoard
+1.3 3888 secd
+1.3 246576   1.3 246576 (RhizomePoster)
+1.2 1536   1.2   1536 grep
+1.2 7712 trustd
+1.1 1552 bash
+1.0 255472 PridePosterExtension
+1.0 4944 syspolicyd
+0.8 156048 InputUI
+0.7 14752 logd
+0.7 57744 securityd
+0.6 251024 PridePosterExtension
+0.6 225648 EmojiPosterExtension
+0.5 12896   0.5  12896 launchd_sim
+0.4 4512 ControlCenter
+0.4 126352 amsengagementd

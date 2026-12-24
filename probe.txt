@@ -1,0 +1,42 @@
+com.apple.CoreSimulator.SimRuntime.iOS-27-0：337 個服務，關 149 個
+03:49:31 1. 開機前先寫好清單（照 Mac 放的位置猜）
+寫了 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/com.apple.xpc.launchd 149
+/Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data:
+total 0
+drwxrwxr-x  6 runner  staff  192 Dec 24 03:49 .
+drwxr-xr-x@ 4 runner  staff  128 Dec 16 12:34 ..
+drwxrwxr-x  6 runner  staff  192 Dec 16 12:34 Library
+drwxrwxr-x  6 runner  staff  192 Sep  3 09:58 Media
+drwxr-xr-x  2 runner  staff   64 Dec 24 03:49 tmp
+drwxr-xr-x  5 runner  staff  160 Dec 24 03:49 var
+
+/Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var:
+total 0
+drwxr-xr-x  5 runner  staff  160 Dec 24 03:49 .
+drwxrwxr-x  6 runner  staff  192 Dec 24 03:49 ..
+drwxr-xr-x  3 runner  staff   96 Dec 24 03:49 db
+drwxr-xr-x  3 runner  staff   96 Dec 16 12:34 run
+drwxr-xr-x  3 runner  staff   96 Dec 16 12:34 spool
+
+/Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db:
+total 0
+drwxr-xr-x  3 runner  staff   96 Dec 24 03:49 .
+drwxr-xr-x  5 runner  staff  160 Dec 24 03:49 ..
+drwxr-xr-x  5 runner  staff  160 Dec 24 03:49 com.apple.xpc.launchd
+03:53:36 開機前寫好清單：正在跑 137 個（該關的還在跑 96 個），負載 { 415.87 207.50 92.56 }
+03:53:43 登記不要開的 0 個
+03:53:43 2. 用指令登記一個，找它寫在哪裡
+Warning: Please switch to user/foreground/com.apple.remindd service identifier (rdar://78126471)
+03:53:50 登記之後
+找到 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/5F/70313F227733D6B5E49393DA460D82
+-rw-r--r--  1 runner  staff  15459 Dec 24 03:53 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/5F/70313F227733D6B5E49393DA460D82
+找到 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/F5/63B69F432C33A183ED635D0E0CBAF9
+-rw-r--r--  1 runner  staff  31473 Dec 24 03:53 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/F5/63B69F432C33A183ED635D0E0CBAF9
+找到 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/19/D4E48F81943D3B8C200F888C4A2FDF
+-rw-r--r--  1 runner  staff  265819 Dec 24 03:53 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/19/D4E48F81943D3B8C200F888C4A2FDF
+找到 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/62/586F05BE813100911BCCC6D9FB560D
+-rw-r--r--  1 runner  staff  497268 Dec 24 03:53 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/62/586F05BE813100911BCCC6D9FB560D
+找到 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/54/0E81C230783584A93B3C4A92539686
+-rw-r--r--  1 runner  staff  18336 Dec 24 03:53 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/54/0E81C230783584A93B3C4A92539686
+找到 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/0F/33DE2752163D58AF8FFFA9EF85FFAE
+-rw-r--r--  1 runner  staff  19610 Dec 24 03:53 /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/db/uuidtext/0F/33DE2752163D58AF8FFFA9EF85FFAE

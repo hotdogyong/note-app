@@ -1,0 +1,57 @@
+Processes: 679 total, 97 running, 11 stuck, 571 sleeping, 2339 threads 
+2026/12/24 10:00:52
+Load Avg: 214.51, 243.21, 135.09 
+CPU usage: 38.27% user, 61.72% sys, 0.0% idle 
+SharedLibs: 223M resident, 53M data, 53M linkedit.
+MemRegions: 60848 total, 771M resident, 265M private, 626M shared.
+PhysMem: 7064M used (1734M wired, 893M compressor), 93M unused.
+VM: 307T vsize, 57G framework vsize, 0(0) swapins, 68(0) swapouts.
+Networks: packets: 841533/1186M in, 38730/6964K out.
+Disks: 577582/15G read, 152808/6903M written.
+
+PID    COMMAND          %CPU MEM 
+11703  SimRenderServer  0.0  230M
+11721  SimMetalHost     0.0  195M
+1050   Runner.Worker    0.0  95M 
+11770  SpringBoard      0.0  83M 
+4496   ValidUpdater     0.0  80M 
+1041   Runner.Listener  0.0  78M 
+166    WindowServer     0.0  64M 
+5371   Siri AI          0.0  52M 
+1386   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+223    syspolicyd       0.0  31M 
+391    ControlCenter    0.0  28M 
+393    Finder           0.0  27M 
+258    softwareupdated  0.0  23M 
+11965  NewsToday2       0.0  23M 
+11861  WidgetRenderer_D 0.0  23M 
+1380   diskimagesiod    0.0  22M 
+11866  MercuryPosterExt 0.0  22M 
+1406   diskimagesiod    0.0  22M 
+1395   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+390    Dock             0.0  21M 
+11868  Spotlight        0.0  21M 
+11822  PosterBoard      0.0  20M 
+164    loginwindow      0.0  20M 
+11813  chronod          0.0  18M 
+11775  backboardd       0.0  18M 
+407    com.apple.dock.e 0.0  18M 
+11977  CalendarWidgetEx 0.0  17M 
+1032   provjobd14086046 0.0  17M 
+94     logd             0.0  17M 
+11887  RemindersWidgetE 0.0  16M 
+11722  SimMetalHost     0.0  16M 
+439    TextInputMenuAge 0.0  16M 
+11859  DockFolderViewSe 0.0  16M 
+1460   DeviceFS         0.0  15M 
+348    MenuBarAgent     0.0  15M 
+384    chronod          0.0  15M 
+11816  callservicesd    0.0  15M 
+336    WindowManager    0.0  14M 
+482    siriactionsd     0.0  14M 
+474    AccessibilityUIS 0.0  14M 
+1437   CoreDeviceServic 0.0  14M 
+11814  InputUI          0.0  14M 
+368    callservicesd    0.0  14M 

@@ -946,16 +946,14 @@ extension TextStyleDefault {
     @MainActor
     static func presentEditor(dark: Bool, done: @escaping () -> Void) {
         let s = load(dark: dark)
-        var holder: UIViewController?
+        weak var holder: UIViewController?                       // v12.17.69：以前互相抓著，每打開一次就留一份在記憶體
         let panel = TextStylePanel(fill: s.fill, mode: s.fillMode ?? 2, shape: s.shape ?? 1, dark: dark,
-                                   editingDefault: true, close: {
-                                       holder?.dismiss(animated: true)
-                                       done()
-                                   }) { fill, mode, shape in
+                                   editingDefault: true, close: { holder?.dismiss(animated: true) }) { fill, mode, shape in
             TextTemplates.defaultID = nil
             save(TextStyleDefault(fill: fill, fillMode: mode, shape: shape), dark: dark)
         }
-        let vc = UIHostingController(rootView: panel)
+        // 按完成、往下滑關掉都要更新外面那一列（以前往下滑關掉，外面還顯示舊的）
+        let vc = UIHostingController(rootView: panel.onDisappear(perform: done))
         vc.modalPresentationStyle = .formSheet
         vc.preferredContentSize = CGSize(width: 340, height: 680)
         holder = vc

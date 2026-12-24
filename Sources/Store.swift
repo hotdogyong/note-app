@@ -596,8 +596,8 @@ enum Store {
     }
 
     /// 要讓使用者知道的事：跳一個視窗（同樣的話這次開 App 只說一次）
-    static func tell(_ title: String, _ message: String) {
-        guard told[title] == nil else { return }
+    static func tell(_ title: String, _ message: String, always: Bool = false) {
+        guard always || told[title] == nil else { return }
         told[title] = message
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 800_000_000)    // 剛開 App 時畫面還沒好，等一下

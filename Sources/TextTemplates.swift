@@ -79,14 +79,20 @@ enum TextTemplates {
     static let key = "textDefaultTemplates"
     static let defaultKey = "textDefaultTemplateID"
 
-    /// 第一次用：先放三個常用的，使用者可以改、刪
-    static let starters: [TextTemplate] = [
-        TextTemplate(name: "標題", fill: nil, fillMode: nil, shape: nil, fontSize: 28, bold: true,
-                     underlineStyle: 3, underlineRGB: [1.0, 0.85, 0.2]),
-        TextTemplate(name: "藍框", fill: TextBoxStyle.linkedFill, fillMode: 2, shape: 1, fontSize: 16, bold: false),
-        TextTemplate(name: "重點", fill: TextBoxStyle.palette[7], fillMode: 0, shape: 1, fontSize: 18, bold: true,
-                     rgba: [0, 0, 0, 1])
-    ]
+    /// 第一次用：先放三個常用的，使用者可以改、刪。
+    /// 編號要固定（v12.17.69）：以前每次開 App 都換新的編號，把這三個設成新方塊的預設，重開 App 就失效
+    static let starters: [TextTemplate] = {
+        var list = [
+            TextTemplate(name: "標題", fill: nil, fillMode: nil, shape: nil, fontSize: 28, bold: true,
+                         underlineStyle: 3, underlineRGB: [1.0, 0.85, 0.2]),
+            TextTemplate(name: "藍框", fill: TextBoxStyle.linkedFill, fillMode: 2, shape: 1, fontSize: 16, bold: false),
+            TextTemplate(name: "重點", fill: TextBoxStyle.palette[7], fillMode: 0, shape: 1, fontSize: 18, bold: true,
+                         rgba: [0, 0, 0, 1])
+        ]
+        let ids = ["5B1F0A10-6E0C-4C59-9A51-0B7D2F3E0001", "5B1F0A10-6E0C-4C59-9A51-0B7D2F3E0002", "5B1F0A10-6E0C-4C59-9A51-0B7D2F3E0003"]
+        for (i, id) in ids.enumerated() { list[i].id = UUID(uuidString: id) ?? list[i].id }
+        return list
+    }()
 
     static var all: [TextTemplate] {
         get {

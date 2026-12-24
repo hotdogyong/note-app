@@ -491,12 +491,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 貼上 YouTube 連結：先查標題、縮圖（最多幾秒），畫成卡片貼在 p
     func placeVideoCard(_ url: URL, at p: CGPoint) {
+        guard let pv = pasteTarget(p) else { return }
+        let pageID = pv.page.id
+        let center = pagePoint(p, on: pv)                        // 等網路的時候捲走了，也放在剛剛按的地方（v12.17.69）
         showMessage("play.rectangle", "讀取影片資訊…")
         Task { @MainActor [weak self] in
             let info = await YouTube.info(url)
-            guard let self = self else { return }
+            guard let self = self, await self.stillOpen() else { return }      // 已經離開那一本：連結還在剪貼簿，回去再貼一次
             let image = YouTube.cardImage(title: info?.title, thumb: info?.thumb, url: url)
-            self.pasteImage(image, at: p, url: url.absoluteString)
+            guard let file = Store.saveImage(image, pageID: pageID) else { return }
+            self.placeImage(file: file, size: image.size, pageID: pageID, center: center, url: url.absoluteString)
             self.showMessage("play.rectangle", info == nil ? "沒網路：先放網址卡片，點了照樣能播" : "點卡片播放；長按可以移動、拉大小")
         }
     }
@@ -1062,6 +1066,22 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 開著的筆記本畫面（v12.17.0：Mac 上的 Claude 連進來時，改打開中的那本要走畫面，不然會被畫面存檔蓋掉）
     static let openViews = NSHashTable<NotebookView>.weakObjects()
+    private let born = CACurrentMediaTime()
+
+    /// 這是關掉的舊畫面，同一本（同一個分冊）已經重新打開了（v12.17.69）：不可以再存檔，舊的資料會把新的改動蓋掉
+    var isReplaced: Bool {
+        Self.openViews.allObjects.contains { other in
+            other !== self && other.window != nil && other.born > born
+                && other.model.meta.id == model.meta.id && other.model.chapter == model.chapter
+        }
+    }
+
+    /// 背景的事（讀照片、HTML 排版、查 YouTube）做完，要放回這一本之前問：還開著嗎（v12.17.69）。
+    /// 相機是蓋滿整個畫面的，收起來之前這個畫面暫時不在視窗上，最多等 3 秒
+    func stillOpen() async -> Bool {
+        for _ in 0 ..< 60 where window == nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+        return window != nil && !isReplaced
+    }
 
     init(model: NotebookModel) {
         self.model = model
@@ -4802,7 +4822,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             // 沒排好就只能估高度，下面的卡片會疊到框上（第一次用要先下載排版程式，8 秒不夠）
             await RemoteAPI.renderMath(boxes, wrap: textWrapWidth(page.spec), timeout: 25)
             if SelfTest.scene != nil { print("貼整則回覆：數學式排完，放上去") }
-            guard let self = self, self.model.location(of: page.id) != nil else { return }
+            guard let self = self, await self.stillOpen(), self.model.location(of: page.id) != nil else {
+                Store.tell("剛剛貼的回覆沒有放進去", "排版還沒好就離開了那一本。內容還在剪貼簿裡，回去再貼一次就好。", always: true)
+                return
+            }
             self.endTextSelection()
             self.dismissShapeEditor()
             var y = start.y
@@ -5803,11 +5826,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let pv = pasteTarget(spot) else { return }
         // 位置先換成頁面座標：背景在讀的時候捲走、縮放了，也會放在選的那個地方
         let pageID = pv.page.id
-        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
-        let base = spot.map { vp -> CGPoint in
-            let local = pv.convert(vp, from: self)
-            return CGPoint(x: local.x / s, y: local.y / s)
-        }
+        let base = spot.map { pagePoint($0, on: pv) }
+        let step = isBoard ? PaperRenderer.gridUnit * 12 : 36 / max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
         if sources.count > 3 { showMessage("photo.on.rectangle", "正在讀 \(sources.count) 張圖…") }
         Task { @MainActor [weak self] in
             var ready: [(file: String, size: CGSize)] = []
@@ -5820,14 +5840,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 }.value
                 if let made = made { ready.append(made) }
             }
-            // 相機是蓋滿整個畫面的，完全收起來之前這個畫面暫時不在視窗上：等它回來（最多 3 秒）
-            for _ in 0 ..< 60 where self?.window == nil { try? await Task.sleep(nanoseconds: 50_000_000) }
-            guard let self = self, self.window != nil, self.model.page(pageID) != nil else {
-                Store.tell("剛剛選的圖沒有放進去", "圖還沒讀完就離開了那一本，請回去再選一次。")
+            guard let self = self, await self.stillOpen(), self.model.page(pageID) != nil else {
+                Store.tell("剛剛選的圖沒有放進去", "圖還沒讀完就離開了那一本，請回去再選一次。", always: true)
                 return
             }
-            self.placePicked(ready, pageID: pageID, base: base, step: self.isBoard ? PaperRenderer.gridUnit * 12 : 36 / s,
-                             failed: sources.count - ready.count + unreadable)
+            self.placePicked(ready, pageID: pageID, base: base, step: step, failed: sources.count - ready.count + unreadable)
         }
     }
 
@@ -7498,12 +7515,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var viewPoint = viewPoint
         if viewPoint == nil, isBoard { viewPoint = CGPoint(x: bounds.midX, y: bounds.midY) }   // 白板：沒指定位置就貼在畫面中間
         guard let pv = pasteTarget(viewPoint), let file = Store.saveImage(image, pageID: pv.page.id) else { return }
+        placeImage(file: file, size: image.size, pageID: pv.page.id, center: viewPoint.map { pagePoint($0, on: pv) }, url: url)
+    }
+
+    /// 畫面上的一點 → 那一頁的頁面座標
+    private func pagePoint(_ p: CGPoint, on pv: NotePageView) -> CGPoint {
         let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
-        let center = viewPoint.map { vp -> CGPoint in
-            let local = pv.convert(vp, from: self)
-            return CGPoint(x: local.x / s, y: local.y / s)
-        }
-        placeImage(file: file, size: image.size, pageID: pv.page.id, center: center, url: url)
+        let local = pv.convert(p, from: self)
+        return CGPoint(x: local.x / s, y: local.y / s)
     }
 
     /// 要貼在哪一頁：那個位置底下的頁，沒有就是目前這一頁
@@ -8701,6 +8720,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         lines.append("按一次上一步：剩 \(left) 張（應該 3）")
         history.redo()
         ok = ok && left == 3 && model.images(of: id).count == 17
+        // 同一本又重新打開了：舊的畫面不可以再存檔（v12.17.69）
+        func saved() -> Int { Store.loadNotebook(model.meta.id).rows.first?.pages.first?.images?.count ?? -1 }
+        let now = model.images(of: id)
+        let newer = NotebookView(model: NotebookModel(meta: model.meta))
+        window?.insertSubview(newer, at: 0)
+        let before = saved()
+        model.setImages([], pageID: id)
+        let after = saved()
+        newer.removeFromSuperview()
+        model.setImages(now, pageID: id)                       // 新的關掉了：可以存
+        let safe = before == 17 && after == 17 && saved() == 17
+        lines.append("同一本重新打開後，舊畫面再存檔：檔案裡 \(before) → \(after) 張" + (safe ? "，沒有蓋掉" : "（不對）"))
+        ok = ok && safe
         lines.append(ok ? "放圖：全部正確" : "放圖：有不對的")
         // 以前的做法：主執行緒解開、縮小、編碼
         let t2 = CACurrentMediaTime()

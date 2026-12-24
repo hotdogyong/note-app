@@ -1080,6 +1080,8 @@ final class NotebookModel: ObservableObject {
     var displayTitle: String { chapter.map { Chapters.caption(meta, $0) } ?? meta.title }
 
     func save() {
+        // 關掉之後才回來的事（語音整理、Markdown 頁量高度…）：同一本已經重新打開了，這份是舊的，不可以再存（v12.17.69）
+        if let view = documentView, view.isReplaced { return }
         guard chapter != nil else { Store.saveNotebook(notebook, id: meta.id); return }
         let full = Store.loadNotebook(meta.id)
         let merged = Chapters.merge(notebook, into: full, oldRows: chapterRows, fallbackAt: chapterAt)

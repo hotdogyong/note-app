@@ -748,7 +748,10 @@ extension NotebookView {
         Task { @MainActor [weak self] in
             let image = await HTMLCardRenderer.shared.snapshot(source, dark: dark)
             if SelfTest.scene != nil { print("放 HTML 卡片：\(image.map { "拍到 \($0.size)" } ?? "沒拍到") \(HTMLCardRenderer.shared.steps)") }
-            guard let self = self else { return }
+            guard let self = self, await self.stillOpen() else {
+                Store.tell("剛剛的 HTML 沒有放進去", "排版還沒好就離開了那一本，請回去再放一次。", always: true)
+                return
+            }
             guard let image = image else {
                 self.showMessage("exclamationmark.triangle", "這段 HTML 排不出來，沒有放上去（剪貼簿裡還在）")
                 return

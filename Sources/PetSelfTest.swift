@@ -21,6 +21,7 @@ enum PetSelfTest {
         case "petduo": duo(library)
         case "petaway": away()
         case "petsong": songs()
+        case "pettone", "petcut": tones(cut: scene == "petcut")
         case "petgift", "petxmas": gift(xmas: scene == "petxmas")
         case "pethide": hide(library)
         case "petlaser": laser()
@@ -430,6 +431,35 @@ enum PetSelfTest {
         }
     }
 
+    /// 提示音：內附的、自己的（用算出來的聲音當檔案，走一樣的流程）、剪一段
+    private static func tones(cut: Bool) {
+        Task { @MainActor in
+            var out = [await orange()]
+            let study = StudyCenter.shared
+            for one in ToneMaker.builtIn { out.append("\(one.name)：\(ok(ToneBox.shared.sound(one.id) != nil && ToneBox.shared.sound(one.id) != .default))") }
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("測試的聲音.wav")
+            try? ToneMaker.wav(ToneMaker.make("chime") + ToneMaker.make("wood") + ToneMaker.make("alarm")).write(to: file)
+            do {
+                let samples = try await Task.detached { try await ToneMaker.read(file) }.value
+                let part = ToneMaker.cut(samples, from: 2.6, seconds: 1.5)
+                out.append("讀檔 \(String(format: "%.1f", Double(samples.count) / ToneMaker.rate)) 秒、剪 \(part.count) 格：\(ok(abs(samples.count - 321_930) < 3000 && part.count == 66150))")
+                let bad = ToneBox.shared.add(part, name: "剪好的木琴")
+                study.saved.tone = study.saved.tones.last?.id ?? "system"
+                out.append("加自己的：\(bad ?? "好了")、\(ToneBox.name(study.saved.tone))：\(ok(bad == nil && ToneBox.shared.sound(study.saved.tone) != .default))")
+                out.append(await study.testNote())
+                if cut {
+                    Presenter.present(UIHostingController(rootView: ToneCutPage(cut: ToneCut(name: "測試的聲音", samples: samples)) { _ in }))
+                } else {
+                    Presenter.present(UIHostingController(rootView: NavigationStack { TonePage(title: "念完、休息完的聲音", chosen: .constant(study.saved.tone)) }))
+                }
+            } catch {
+                out.append("讀不出來：不對，\((error as? ToneProblem)?.message ?? error.localizedDescription)")
+            }
+            await wait(2.5)
+            report(out)
+        }
+    }
+
     /// 番茄鐘念到一半離開 App
     private static func away() {
         Task { @MainActor in
@@ -753,6 +783,17 @@ enum PetSelfTest {
             do { _ = HomeDragItem(object: "x" as NSString) }
             await wait(1.2)
             out.append("放在別的地方也會收尾：\(ok(HomeDrag.shared.id == nil))")
+            // 只是長按：不出現「放到最後」；拖到一半沒了消息：6 秒後收掉，再拖還接得起來
+            HomeDrag.shared.lift(books[1])
+            await wait(0.5)
+            out.append("只是長按，沒有出現「放到最後」：\(ok(HomeDrag.shared.active == nil))")
+            on(books[1], folder: false).handle(CGPoint(x: 90, y: 90))
+            let shown = HomeDrag.shared.active != nil
+            await wait(HomeDrag.quiet + 1.2)
+            let gone = HomeDrag.shared.active == nil
+            on(books[1], folder: false).handle(CGPoint(x: 90, y: 90))
+            out.append("沒動靜會自己收掉、再拖接得起來：\(ok(shown && gone && HomeDrag.shared.active != nil))")
+            library.clearDrag()
             // 留給截圖：拖著一本，資料夾亮著
             library.springRequest = LibraryModel.SpringRequest(openFolder: nil)
             await wait(1)

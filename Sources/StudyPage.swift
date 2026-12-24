@@ -118,7 +118,12 @@ struct StudyForm: View {
                     Text("都算念書").tag(1)
                     Text("都不算").tag(2)
                 }
-                if study.saved.awayRule != 1 { Toggle("離開 5 分鐘叫我回來", isOn: $study.saved.awayCall) }
+                if study.saved.awayRule != 1 {
+                    Toggle("離開 5 分鐘叫我回來", isOn: $study.saved.awayCall)
+                    if study.saved.awayCall {
+                        NavigationLink { TonePage(title: "叫我回來的聲音", chosen: $study.saved.awayTone, silent: true) } label: { tone("聲音", study.saved.awayTone) }
+                    }
+                }
             } header: {
                 Text("念到一半離開")
             } footer: {
@@ -126,6 +131,9 @@ struct StudyForm: View {
             }
             Section {
                 Toggle("時間到響一聲", isOn: $study.saved.sound)
+                if study.saved.sound {
+                    NavigationLink { TonePage(title: "念完、休息完的聲音", chosen: $study.saved.tone) } label: { tone("聲音", study.saved.tone) }
+                }
                 Toggle("休息完自動開始下一輪", isOn: $study.saved.autoNext)
                 Toggle("晚上問今天的心情", isOn: $study.saved.askMood)
                 if study.muted {
@@ -142,6 +150,14 @@ struct StudyForm: View {
         .navigationTitle("番茄鐘、每天的目標")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { study.checkPermission() }
+    }
+
+    private func tone(_ title: String, _ id: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(ToneBox.name(id)).foregroundStyle(.secondary).lineLimit(1)
+        }
     }
 }
 

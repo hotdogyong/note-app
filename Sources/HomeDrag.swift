@@ -38,6 +38,31 @@ final class HomeDrag: ObservableObject {
     func alive() {
         seen = Date()
         if active != id { active = id }
+        watch()
+    }
+
+    /// 手指停在「放到最後」「回到上一層」上面
+    var onBar = false { didSet { seen = Date() } }
+    private var watching = false
+    static let quiet = 6.0
+
+    /// 保險（使用者：沒在拖，「放到最後」還留在畫面上）：6 秒沒動靜就把那兩塊收掉，再有動靜會回來；一分鐘還沒有就當作結束了
+    private func watch() {
+        guard !watching else { return }
+        watching = true
+        Task { @MainActor [weak self] in
+            while let self = self, self.id != nil {
+                try? await Task.sleep(for: .seconds(0.5))
+                guard !self.onBar else { continue }
+                let idle = Date().timeIntervalSince(self.seen)
+                if idle > 60 { self.end() }
+                if idle > Self.quiet, self.active != nil {
+                    self.rest()
+                    withAnimation(.easeOut(duration: 0.18)) { self.active = nil }
+                }
+            }
+            self?.watching = false
+        }
     }
 
     /// 手指在這一格。into：放進資料夾；wait：停多久才做 act
@@ -82,6 +107,7 @@ final class HomeDrag: ObservableObject {
     func end() {
         rest()
         id = nil
+        onBar = false
         if active != nil { withAnimation(.easeOut(duration: 0.18)) { active = nil } }
     }
 
@@ -224,6 +250,7 @@ struct UpDropBar: View {
                 return true
             }
             .onChange(of: targeted) { _, on in
+                drag.onBar = on
                 guard on else { return }
                 drag.rest()
                 Task { @MainActor in
@@ -264,6 +291,7 @@ struct EndDropZone: View {
                     library.clearDrag()
                     return true
                 }
+                .onChange(of: targeted) { _, on in drag.onBar = on }
         }
     }
 }

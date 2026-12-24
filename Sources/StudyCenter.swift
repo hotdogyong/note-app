@@ -39,6 +39,10 @@ final class StudyCenter: NSObject, ObservableObject {
         /// 番茄鐘念到一半離開 App（v12.17.74）：0 回來問我、1 都算（看紙本課本）、2 都不算；離開 5 分鐘叫我回來
         var awayRule = 0
         var awayCall = true
+        /// 提示音（StudyTone.swift）：念完和休息完的、離開 5 分鐘叫我回來的；自己加的有哪些
+        var tone = "system"
+        var awayTone = "system"
+        var tones: [StudyTone] = []
         /// 離開的時間（App 被關掉也接得起來）；在 App 裡是 0
         var leftAt = 0.0
 
@@ -64,6 +68,9 @@ final class StudyCenter: NSObject, ObservableObject {
             snackTime = get(.snackTime, 0)
             awayRule = get(.awayRule, 0)
             awayCall = get(.awayCall, true)
+            tone = get(.tone, "system")
+            awayTone = get(.awayTone, "system")
+            tones = get(.tones, [])
             leftAt = get(.leftAt, 0)
         }
     }
@@ -161,7 +168,7 @@ final class StudyCenter: NSObject, ObservableObject {
         guard !testing else { return }
         if saved.awayRule == 2 { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: Self.ids) }
         if saved.awayCall, saved.awayRule != 1, let c = clock, c.left(Self.now()) > 330 {
-            note("study-away", after: 300, title: PetCenter.shared.name, text: "離開 5 分鐘了，我還在等你")
+            note("study-away", after: 300, title: PetCenter.shared.name, text: "離開 5 分鐘了，我還在等你", tone: saved.awayTone)
         }
     }
 
@@ -456,12 +463,16 @@ final class StudyCenter: NSObject, ObservableObject {
         }
     }
 
-    private func note(_ id: String, after seconds: Double, title: String, text: String) {
+    /// 換了提示音：排好的通知重新排
+    func toneChanged() { schedule() }
+
+    private func note(_ id: String, after seconds: Double, title: String, text: String, tone: String? = nil) {
         guard seconds > 0.5 else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = text
-        if saved.sound { content.sound = .default }
+        // 離開的那個自己有自己的聲音；念完、休息完的看「時間到響一聲」
+        if let own = tone { content.sound = ToneBox.shared.sound(own) } else if saved.sound { content.sound = ToneBox.shared.sound(saved.tone) }
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { @Sendable error in
             if let e = error { print("通知排不進去：\(e.localizedDescription)") }    // 系統在別的執行緒叫

@@ -41,8 +41,18 @@ enum SelfTest {
     static var windowMode: BoardWindowMode?
     static var otherNotebook: NotebookMeta?            // draftend：寫完隨手記之後換過去的那一本          // winsplit、winfull：新開的浮動視窗一開就是這個樣子
 
+    /// 主執行緒真的跑了 16 秒才印「畫面好了」，sim.yml 等到這行才截圖（v12.17.69）。
+    /// 雲端機器常整台停住一兩分鐘，照時鐘等 20 秒會截到動畫一半；停住的時間在這裡不算
+    private static func startReadyClock() {
+        Task { @MainActor in
+            for _ in 0 ..< 64 { try? await Task.sleep(nanoseconds: 250_000_000) }
+            print("[畫面好了]")
+        }
+    }
+
     static func run(_ library: LibraryModel) {
         Self.library = library
+        if scene != nil { startReadyClock() }
         guard let scene = scene, scene != "home" else { return }
         UserDefaults.standard.set(scene == "collapsed" || scene == "pills", forKey: "tabsCollapsed")   // 只有 collapsed、pills 場景把分頁那一排收起來
         UserDefaults.standard.set(scene == "pills", forKey: "boardLeftToolsHidden")    // pills：白板上面兩個膠囊都收起來（v12.15.1）

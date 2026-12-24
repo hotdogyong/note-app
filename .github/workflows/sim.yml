@@ -122,8 +122,10 @@ jobs:
             lim 30 xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
             # --console-pty：App 印出來的字、Swift 的錯誤訊息都存進 launch.txt（閃退時看得到原因）
             ( xcrun simctl launch --console-pty "$U" com.yuan.noteapp -selftest "$scene" > "shots/$scene.launch.txt" 2>&1 & )
-            sleep 20
-            case "$scene" in scroll*) sleep 25 ;; imageboard) sleep 60 ;; imagetext) sleep 30 ;;
+            # 等 App 的主執行緒真的跑了 16 秒（印「畫面好了」）；機器停住的時間不算，最多 150 秒（2026-12-24；以前照時鐘等 20 秒，會截到動畫一半）
+            sleep 10
+            for i in $(seq 1 70); do grep -q "畫面好了" "shots/$scene.launch.txt" && break; sleep 2; done
+            case "$scene" in
               htmldrop|pastemix|textpaste)                                  # 照時鐘算，最多 6 分鐘；中間每 40 秒記一次 App 停在哪一行、記憶體
                 t0=$SECONDS; n=0
                 while [ $((SECONDS - t0)) -lt 200 ]; do
@@ -134,9 +136,10 @@ jobs:
                   fi
                   sleep 2
                 done; sleep 5 ;;
-              htmlcard|bigboard|linkdrop|remotefit|dropfile|pastehtml|inkheavy|boardimage|pageflip|pdfink|filesafe|zoom300|cardperf|chapters|selresize|undoink|imageink|inkmore|frametap|fracmerge|tiledboard|tilestore|sidemove|clearall|flagcard|cropside|remotemarks|imagesnap|coverperf)      # 機器慢的時候 20 秒跑不完：等 App 印出結果（最多再等 110 秒），再等數學式排好
-                for i in $(seq 1 55); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 12 ;;
-            esac      # 716 頁的捲動量測要比較久（v12.17.37）
+              # 會印結果的場景（SelfTest.show）：等結果出來（最多再等 150 秒），再等數學式排好
+              tilestore|tiledboard|coverperf|boardcover|widebox|inkhit|inkhitboard|templates|clearall|sidemove|editwrap|cropside|pinchjump|inkheavy|zoom300|pageflip|pdfink|cardperf|bigboard|lod8|lod22|cutmd|imagetext|linklabel|inkmore|imageink|imagescale|imagesnap|imageboard|imagesharp|boardimage|textsplit|video|voicepolish|voicemath|voice|htmlcard|pastehtml|pastetable|selresize|fracmerge|dropfile|dropnote|scroll*|flagcard|undoink|drafts|draftpull|draftfull|mindfold|mathpaste|textedge|invert|placemarks|wintuck|texttidy|linkedit|frametap|linkdrop|chapters|remote|remoteboard|remotefit|remotemarks|filesafe|outlinedrag)
+                for i in $(seq 1 75); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 6 ;;
+            esac
             stamp "截圖 $scene"
             lim 60 xcrun simctl io "$U" screenshot "shots/$scene.png" || lim 60 xcrun simctl io "$U" screenshot "shots/$scene.png"
             lim 30 sips -s format jpeg -s formatOptions 70 -Z 1600 "shots/$scene.png" --out "shots/$scene.jpg" >/dev/null 2>&1 && rm -f "shots/$scene.png"

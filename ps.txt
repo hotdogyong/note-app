@@ -1,0 +1,46 @@
+{ 52.84 175.84 154.87 }
+%CPU RSS  %CPU    RSS COMM
+115.9 349120 NoteApp
+28.7 9376  28.7   9376 launchd_sim
+28.3 27104 apsd
+12.3 89584 backboardd
+11.1 436880 SpringBoard
+9.9 26336 provjobd3649836841
+8.2 14192 logd
+7.7 39312 SimMetalHost
+3.3 39984 trustd
+2.9 39792 SimRenderServer
+2.7 48752 InputUI
+2.7 25072 securityd
+2.7 34624 diskimagesiod
+2.5 38288 runningboardd
+1.6 8272 cfprefsd
+1.1 7264 mDNSResponder
+1.0 1568 bash
+1.0 13232 com.apple.CoreSimulator.CoreSimulatorService
+0.8 12736 symptomsd
+0.7 3376 notifyd
+0.6 24048 mediaremoted
+0.5 1584 bash
+0.4 3216 configd_sim
+0.3 5584 fseventsd
+0.2 19136 mobileassetd
+0.2 144208 coreidvd
+0.1 17872 logd
+0.1 35280 Runner.Worker
+0.1 5856 appstoreagent
+0.1 24448 ControlCenter
+0.1 10832 AccessibilityUIServer
+0.1 36096 donotdisturbd
+0.0 10112 NetworkExtensionSubscriber
+0.0 15984 SetStoreUpdateService
+0.0 21568 accessoryupdaterd
+0.0 24016 sirittsd
+0.0 66608 homed
+0.0 10256 ManagedAppsSubscriber
+0.0 150048 AuthenticationServicesAgent
+0.0 11472 DeviceConfigurationSubscriber
+0.0 14272 parsec-fbf
+0.0 52896 assistantd
+0.0 22880 facetimemessagestored
+0.0 15136 AccountSubscriber

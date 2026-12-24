@@ -1,0 +1,60 @@
+03:33:19 A. 開機時指定兩個不要開
+launchd_sim /Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/run/launchd_bootstrap.plist
+03:37:57 A：正在跑 137 個，負載 { 441.20 237.35 110.94 }
+com.apple.homed
+com.apple.PosterBoard
+com.apple.remindd
+com.apple.email.maild
+com.apple.chronod
+com.apple.itunescloudd
+
+	disabled services = (no disabled services)
+/Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data/var/run/launchd_bootstrap.plist
+   13094 /tmp/boot.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AbortOnUnknownIPC</key>
+	<true/>
+	<key>Bootstrap</key>
+	<dict>
+		<key>BinaryOrderPreference</key>
+		<string>arm64</string>
+		<key>CheckedAllocationsPosixSpawnFlagsGlobal</key>
+		<false/>
+		<key>Child</key>
+		<dict>
+			<key>DYLD_ROOT_PATH</key>
+			<string>/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot</string>
+			<key>DYLD_SHARED_CACHE_DIR</key>
+			<string>/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/Caches/com.apple.dyld</string>
+			<key>IPHONE_SHARED_RESOURCES_DIRECTORY</key>
+			<string>/Users/runner/Library/Developer/CoreSimulator/Devices/2A4C13B2-DA79-4D93-9813-EFC7026E7A8C/data</string>
+			<key>IPHONE_SIMULATOR_ROOT</key>
+			<string>/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot</string>
+			<key>LS_ENABLE_BUNDLE_LOCALIZATION_CACHING</key>
+			<string>1</string>
+			<key>PATH</key>
+			<string>/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/usr/bin:/Library/Developer/Cor03:38:40 B. 開著的時候叫它記住不要開
+Warning: Please switch to user/foreground/com.apple.remindd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.chronod service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.itunescloudd service identifier (rdar://78126471)
+
+	disabled services = {
+		"com.apple.remindd" => disabled
+		"com.apple.chronod" => disabled
+		"com.apple.itunescloudd" => disabled
+	}
+03:39:03 C. 關機再開，看有沒有記住
+03:41:28 C：正在跑 130 個，負載 { 281.56 267.83 153.85 }
+com.apple.homed
+com.apple.PosterBoard
+com.apple.email.maild
+
+	disabled services = {
+		"com.apple.remindd" => disabled
+		"com.apple.chronod" => disabled
+		"com.apple.itunescloudd" => disabled
+	}
+03:41:47 完成

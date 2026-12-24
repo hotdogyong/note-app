@@ -83,6 +83,8 @@ struct PetSay: Identifiable {
     }
     let id = UUID()
     var text: String
+    /// 下面一行小字（考試倒數、今天寫了幾頁）
+    var small: String?
     var image: UIImage?
     var choices: [Choice] = []
     /// 幾秒後自己收起來
@@ -234,7 +236,7 @@ final class PetCenter: ObservableObject {
             data.introduced = true
             data.greeted = ActivityLog.dayKey(Date())
             host?.pet.play(.wave, times: 3)
-            say(PetSay(text: "嗨，我是\(name)！點我可以看考試倒數、複習以前寫的，也可以換一隻。按住可以摸我，也可以拖著我走、用力甩出去。",
+            say(PetSay(text: "嗨，我是\(name)！" + line(.hello), small: "點一下會幫你加油，按住可以摸，也可以拖著走、用力甩出去",
                        choices: [.init(title: "考試倒數、換一隻") { PetPage.present() }], seconds: 16))
         }
     }
@@ -425,17 +427,44 @@ final class PetCenter: ObservableObject {
         if minutes > 0, now - last < 20, last - workStart >= Double(minutes) * 60 {
             workStart = last                               // 再念一輪才再提醒
             host?.pet.play(.jump, times: 2)
-            speak(PetSay(text: "念了 \(minutes) 分鐘了，起來走一走、喝口水吧", choices: [.init(title: "好") {}], seconds: 40))
+            speak(PetSay(text: PetTalk.fill(voice.rest, me: me, minutes: minutes), choices: [.init(title: "好") {}], seconds: 40))
         }
         let hour = Calendar.current.component(.hour, from: Date())
         let today = ActivityLog.dayKey(Date())
         if (1 ..< 5).contains(hour), now - last < 20, data.lateDay != today {
             data.lateDay = today
-            speak(PetSay(text: "已經 \(hour) 點多了，早點睡，明天腦袋比較清楚", seconds: 14))
+            speak(PetSay(text: PetTalk.fill(voice.late, me: me, hour: hour), seconds: 14))
         }
     }
 
     // MARK: 說話
+
+    /// 牠的口吻
+    private var voice: PetVoice { PetTalk.voice(data.current ?? "") }
+
+    /// 牠叫自己什麼：輝夜、安妮亞用名字叫自己；使用者改過名字就用改過的
+    private var me: String {
+        guard let own = voice.selfName else { return "我" }
+        guard let id = data.current, let first = Self.starterNames[id], name != first else { return own }
+        return name
+    }
+
+    /// 這一種話還沒說過的（全部說過一輪才會重複）
+    private var bags: [String: [String]] = [:]
+    private(set) var lastLine = ""
+
+    func line(_ kind: PetTalk.Kind) -> String {
+        let key = (data.current ?? "") + "/" + kind.rawValue
+        var bag = bags[key] ?? []
+        if bag.isEmpty {
+            bag = PetTalk.lines(kind, voice).shuffled()
+            if bag.count > 1, bag.last == lastLine { bag.swapAt(0, bag.count - 1) }
+        }
+        let next = bag.popLast() ?? ""
+        bags[key] = bag
+        lastLine = next
+        return PetTalk.fill(next, me: me)
+    }
 
     /// 自己開口（「會說話」關掉就不說）
     private func speak(_ say: PetSay) {
@@ -461,19 +490,24 @@ final class PetCenter: ObservableObject {
         speak(PetSay(text: text, seconds: 6))
     }
 
-    /// 還有幾天：最近的那一場
-    func countdown() -> String? {
+    /// 最近的那一場考試
+    private var nextExam: (exam: PetExam, days: Int)? {
         let today = Calendar.current.startOfDay(for: Date())
-        let next = data.exams.map { (exam: $0, days: Calendar.current.dateComponents([.day], from: today, to: Calendar.current.startOfDay(for: $0.day)).day ?? -1) }
+        return data.exams.map { (exam: $0, days: Calendar.current.dateComponents([.day], from: today, to: Calendar.current.startOfDay(for: $0.day)).day ?? -1) }
             .filter { $0.days >= 0 }.min { $0.days < $1.days }
-        guard let next = next else { return nil }
+    }
+
+    /// 還有幾天
+    func countdown() -> String? {
+        guard let next = nextExam else { return nil }
         let name = next.exam.name.isEmpty ? "考試" : next.exam.name
         return next.days == 0 ? "今天就是\(name)，加油！" : "離\(name)還有 \(next.days) 天"
     }
 
-    private func todayText() -> String {
-        let pages = ActivityLog.entries(on: Date()).values.reduce(0) { $0 + $1.count }
-        return pages == 0 ? "今天還沒開始寫" : "今天改了 \(pages) 頁"
+    private var todayPages: Int { ActivityLog.entries(on: Date()).values.reduce(0) { $0 + $1.count } }
+
+    private func todayText(_ pages: Int) -> String {
+        pages == 0 ? "今天還沒開始寫" : "今天改了 \(pages) 頁"
     }
 
     /// 每天第一次打開
@@ -490,7 +524,7 @@ final class PetCenter: ObservableObject {
             choices.append(.init(title: "接著寫") { [weak self] in self?.open(last.meta, page: last.page) })
         }
         if data.exams.isEmpty { choices.append(.init(title: "設考試倒數") { PetPage.present() }) }
-        speak(PetSay(text: lines.joined(separator: "\n"), choices: choices, seconds: 12))
+        speak(PetSay(text: line(hour < 5 ? .night : .hello), small: lines.joined(separator: "\n"), choices: choices, seconds: 12))
         guard data.review, data.reviewedDay != today else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
             guard let self = self, self.data.reviewedDay != today, self.host?.isTalking == false,
@@ -499,28 +533,31 @@ final class PetCenter: ObservableObject {
         }
     }
 
-    /// 點了牠
+    /// 點了牠：說一句加油的話，再點一下換一句（點泡泡的空白處收起來）
     func tapped() {
         touchedAt = Self.now()
         guard let host = host else { return }
-        if host.isTalking {
-            host.close()
-            return
-        }
         host.pet.play([PetAction.wave, .jump].randomElement() ?? .wave, times: 1)
-        var lines: [String] = []
-        if let left = countdown() { lines.append(left) }
-        lines.append(todayText())
+        let pages = todayPages
+        let kind = PetTalk.kind(hour: Calendar.current.component(.hour, from: Date()), pages: pages, daysLeft: nextExam?.days, roll: Double.random(in: 0 ..< 1))
+        let small = [countdown(), todayText(pages)].compactMap { $0 }.joined(separator: "・")
         var choices: [PetSay.Choice] = [.init(title: "複習一頁") { [weak self] in Task { await self?.bringPage(asked: true) } }]
         choices.append(.init(title: data.exams.isEmpty ? "考試倒數、換一隻" : "換一隻、設定") { PetPage.present() })
-        say(PetSay(text: lines.joined(separator: "\n"), choices: choices, seconds: 12))
+        say(PetSay(text: line(kind), small: small, choices: choices, seconds: 10))
+    }
+
+    /// 被甩出去、撞到邊
+    func tossed(hit: Bool) {
+        touchedAt = Self.now()
+        guard hit || Bool.random() else { return }
+        speak(PetSay(text: line(hit ? .hit : .tossed), seconds: 3))
     }
 
     /// 摸完牠了：偶爾說一句
     func stroked(happy: Bool) {
         touchedAt = Self.now()
-        guard happy, Int.random(in: 0 ..< 3) == 0 else { return }
-        speak(PetSay(text: ["嘿嘿", "再摸一下", "好舒服", "有你在真好", "我陪你念完這一章"].randomElement() ?? "嘿嘿", seconds: 3))
+        guard happy, Bool.random() else { return }
+        speak(PetSay(text: line(.petted), seconds: 3))
     }
 
     func dragged(to spot: CGPoint) {

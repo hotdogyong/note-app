@@ -243,6 +243,7 @@ final class PetBubble: UIView {
     private static let pad: CGFloat = 13
 
     private let label = UILabel()
+    private let small = UILabel()
     private let picture = UIView()
     private var buttons: [UIButton] = []
     private var tail = Tail.down
@@ -263,6 +264,11 @@ final class PetBubble: UIView {
         label.textColor = .label
         label.numberOfLines = 0
         addSubview(label)
+        small.text = say.small
+        small.font = .systemFont(ofSize: 12.5)
+        small.textColor = .secondaryLabel
+        small.numberOfLines = 0
+        addSubview(small)
         if let image = say.image?.cgImage {
             picture.layer.contents = image
             picture.layer.contentsGravity = .resize
@@ -295,9 +301,11 @@ final class PetBubble: UIView {
         let limit = maxWidth - 2 * Self.edge - 2 * Self.pad
         let gap: CGFloat = 8
         let text = label.sizeThatFits(CGSize(width: limit, height: 2000))
+        let hasSmall = !(small.text ?? "").isEmpty
+        let note = hasSmall ? small.sizeThatFits(CGSize(width: limit, height: 2000)) : .zero
         let sizes = buttons.map { $0.intrinsicContentSize }
         let oneLine = sizes.reduce(0) { $0 + $1.width } + gap * CGFloat(max(sizes.count - 1, 0))
-        var width = max(text.width, min(oneLine, limit))
+        var width = max(text.width, note.width, min(oneLine, limit))
         if image != nil { width = limit }
         width = min(ceil(width), limit)
         let left = Self.edge + Self.pad
@@ -312,6 +320,11 @@ final class PetBubble: UIView {
         }
         label.frame = CGRect(x: left, y: y, width: width, height: ceil(text.height))
         y += ceil(text.height)
+        if hasSmall {
+            y += 5
+            small.frame = CGRect(x: left, y: y, width: width, height: ceil(note.height))
+            y += ceil(note.height)
+        }
         if !buttons.isEmpty {
             y += 11
             var x = left
@@ -593,6 +606,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         settleDown(at: end)
         run(to: end, speed: min(max(hypot(v.dx, v.dy) * 0.62, 520), 1500), curve: .easeOut) { [weak self] in
             self?.pet.play(hit ? .failed : .jump, times: 1)
+            PetCenter.shared.tossed(hit: hit)
         }
     }
 

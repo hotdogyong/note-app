@@ -105,9 +105,17 @@ enum PetSelfTest {
             out.append("往右下用力甩：停在 \(text(host.testState.pet))，在畫面裡：\(window.bounds.contains(host.testState.pet) ? "對" : "不對")")
             // 泡泡
             PetCenter.shared.data.exams = [PetExam(name: "台大物理所", day: Calendar.current.date(byAdding: .day, value: 32, to: Date()) ?? Date())]
-            PetCenter.shared.testSay(PetSay(text: "早安！" + (PetCenter.shared.countdown() ?? "（沒有倒數）") + "\n上次寫到《量子力學 上》", choices: [
-                .init(title: "接著寫") {}, .init(title: "換一隻、設定") {},
-            ], seconds: 200))
+            // 點一下：說一句，再點換一句（圖還是小幽靈，口吻用輝夜的）
+            await PetCenter.shared.testAdd(ghost(UIColor(red: 0.72, green: 0.86, blue: 1, alpha: 1)), id: "kaguya-2", name: "輝夜姬")
+            PetCenter.shared.choose("kaguya-2")
+            await wait(1)
+            var said: [String] = []
+            for _ in 0 ..< 4 {
+                PetCenter.shared.tapped()
+                await wait(0.5)
+                said.append(PetCenter.shared.lastLine)
+            }
+            out.append("點 4 下：\(said.joined(separator: "／"))，每次不一樣：\(Set(said).count == 4 && !said.contains("") ? "對" : "不對")；泡泡還在：\(host.isTalking ? "對" : "不對")")
             await wait(1)
             let now = host.testState
             if let b = now.bubble {

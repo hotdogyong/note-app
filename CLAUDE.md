@@ -122,7 +122,7 @@
 | `VoiceText.swift` | 聽完之後的文字：轉繁體 `HantTable`、同音字改回術語 `SoundIndex`、挑詞 `VoicePick`、兩次聽的合併 `merge`（只用 Foundation，可在 Mac 上單獨編譯測試） |
 | `VoiceModels.swift` | 語音模型的下載（背景、可接著下載、核對 SHA-256）、設定畫面、`VoiceGuard`（載入時閃退過就換保守的方式） |
 | `VoiceWordsPage.swift` | 語音詞庫的畫面（v12.17.71）：一個一個的小標籤，加、改、刪、復原；資料在 `VoiceWords`（VoiceInput.swift），存檔還是一行一個 |
-| `Pet.swift`、`PetSheet.swift`、`PetView.swift`、`PetPage.swift` | 寵物（v12.17.71）：要做的事、動作圖和 petdex 下載（不用 UIKit，可在 Mac 上單獨編譯測試）、畫面上的那一隻和泡泡、設定頁；測試在 `PetSelfTest.swift` |
+| `Pet.swift`、`PetSheet.swift`、`PetView.swift`、`PetPage.swift`、`PetTalk.swift`（台詞） | 寵物（v12.17.71）：要做的事、動作圖和 petdex 下載（不用 UIKit，可在 Mac 上單獨編譯測試）、畫面上的那一隻和泡泡、設定頁；測試在 `PetSelfTest.swift` |
 | `VoicePolish.swift`、`SpokenMath.swift` | 改口、贅字的規則、需要時才叫 Apple 智慧；口述數學式轉 LaTeX |
 | `Vendor/TranscribeCpp/` | transcribe.cpp v0.6.0 的 Swift 介面（原封不動）；編好的程式庫從它的 GitHub release 下載、核對 checksum |
 
@@ -170,6 +170,7 @@
   - 網友的圖有壞格（reze 打招呼第二格是一條示意圖）、空白格：`PetSheet.usable` 用同一列前面的格子補，不然播到那裡會閃。
   - 會做的事（`PetCenter`，每秒看一次）：寫字、打字＝忙（running）、翻頁＝看（review）、90 秒沒動＝等（waiting）、5 分鐘＝睡；每天第一次打開打招呼（考試倒數、上次寫到哪）；一天拿一頁以前寫的來複習（隔 1、3、7、14、30、60 天沒動的先挑；`ActivityLog.latest`）；連續念 50 分鐘叫休息；1～5 點還在寫勸一次；存檔、備份失敗會難過，備份好了會跳。首頁會自己走動，筆記本裡不走。
   - 互動（使用者：要可以動、有互動、可以移動）：點＝說話、按住＝摸（冒愛心）、拖＝移動、用力甩＝衝過去（撞到邊會難過）；閒著時自己走、做小動作，筆記本裡走動預設關（`walkInNote`）。
+  - 台詞（`PetTalk.swift`，只用 Foundation）：點一下說一句加油的話、再點換一句（說過一輪才重複），6 隻各有自己的口吻，自己加的用一般口吻；多半是加油，偶爾看情況（今天還沒寫、寫很多、半夜、兩週內要考）；摸、甩、打招呼、叫休息也是牠的口吻；倒數、今天幾頁在下面一行小字。**全部照個性自己寫，不抄原作台詞**；`{我}` 換成牠的名字（輝夜、安妮亞用名字叫自己）。輝夜是《超時空輝夜姬！》的，不是四宮輝夜。
   - `PetHostView` 放在 App 主畫面的同一層、緊接在上面（直接放視窗裡會蓋在設定視窗上面），只有寵物和泡泡接手指，Pencil 一律穿過去；下筆在旁邊（`PetCenter.pen(at:)`）就跑開，停筆 25 秒走回來。換格子是 CALayer 的 `contentsRect` 動畫，系統在背景播。
   - 語音詞庫（`VoiceWordsPage.swift`）：小標籤一個一個，上面加（詞、常聽錯成），點一下改、× 刪、6 秒內可以復原、可以搜尋；改了就存。存檔格式沒變（一行一個，Claude 連線照舊）。刪掉的內建詞記在 `voiceRemovedWords`，改版不會加回來。
   - 修掉：從筆記學到的詞每掃一次就把上次學到的整批丟掉、下一次才又回來（`VoiceLearn.scanNow` 連自己上次的結果也排除）。

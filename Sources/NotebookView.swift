@@ -11515,15 +11515,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let inside = Set(base.indices.filter { f.rect.contains(CGPoint(x: base[$0].midX, y: base[$0].midY)) })
         let moveFrame = ms { try? remoteMoveFrame(f.id, by: CGPoint(x: 0, y: 40)) }
         check(matches(rects(), base, picked: inside, d: CGPoint(x: 0, y: 40)), "搬區塊後位置不對")
-        try? remoteMoveFrame(f.id, by: CGPoint(x: 0, y: -40))
-        check(matches(rects(), base, picked: [], d: .zero), "區塊搬回來後位置不對")
+        // 用上一步回原位。（直接搬回來的話，新位置本來就有的筆也算「在區塊裡」，會跟著一起動：區塊本來的規則）
+        let moveBack = ms { history.undo() }
+        check(matches(rects(), base, picked: [], d: .zero), "搬區塊按上一步，沒有回到原位")
         let fold = ms { try? remoteFrameAction(f.id, collapse: true, fit: false) }
         let folded = pv.canvas.drawing.strokes.count
         check(folded == base.count - inside.count, "收合後剩 \(folded) 筆，應該 \(base.count - inside.count)")
         let open = ms { try? remoteFrameAction(f.id, collapse: false, fit: false) }
         let opened = rects()
         check(opened.count == base.count, "展開後 \(opened.count) 筆")
-        out.append(String(format: "區塊（裡面 %d 筆）：搬 %.0f ms、收合 %.0f ms、展開 %.0f ms", inside.count, moveFrame, fold, open))
+        out.append(String(format: "區塊（裡面 %d 筆）：搬 %.0f ms、上一步 %.0f ms、收合 %.0f ms、展開 %.0f ms",
+                          inside.count, moveFrame, moveBack, fold, open))
         setBoardMarks(frames: boardFrames.filter { $0.id != f.id }, pins: boardPins)
         // 7. 存檔
         let queue = ms { pv.flush() }
@@ -11555,9 +11557,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         run(false) { _ in                                     // 第一輪暖機（檔案讀過一次）
             run(true) { old in
+                _ = PerfLog.report(clear: true)
                 run(false) { new in
                     Self.buildAllForTest = false
                     var out = ["一列三張、每張約 700 筆，每格往下捲 30 點", summary("以前（整列一次建）", old), summary("現在（看得到的先建）", new)]
+                    // 停最久的幾格在做什麼
+                    let hitches = PerfLog.report(clear: false)["hitches"] as? [[String: Any]] ?? []
+                    for h in hitches.sorted(by: { ($0["ms"] as? Int ?? 0) > ($1["ms"] as? Int ?? 0) }).prefix(4) {
+                        out.append("  停 \(h["ms"] as? Int ?? 0) ms：\((h["works"] as? [String] ?? []).joined(separator: "、"))")
+                    }
                     // 停下來之後，附近的頁要全部建好
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
                         guard let self = self else { return }
@@ -11746,7 +11754,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func selfTestZoom(percent: CGFloat) {
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
         captureZoomAnchors(at: c)
-        zoomLive(to: boardZoom100 * percent, at: c)
+        zoomLive(to: clampZoom(boardZoom100 * percent), at: c)      // 跟兩指縮放一樣有上下限
         finishZoom()
     }
 

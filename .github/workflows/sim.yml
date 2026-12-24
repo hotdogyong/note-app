@@ -36,7 +36,7 @@ env:
 jobs:
   sim:
     runs-on: xcode-27
-    timeout-minutes: 38
+    timeout-minutes: 58
     steps:
       - uses: actions/checkout@v4
 
@@ -66,7 +66,7 @@ jobs:
           tail -n 5 simbuild.log
 
       - name: Run scenes and take screenshots
-        timeout-minutes: 24             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
+        timeout-minutes: 44             # 2026-12-19：曾經卡住超過 30 分鐘、整個工作停不下來；卡住也要讓下一步把截圖傳上去
         run: |
           set +e
           case "$BATCH" in *[!a-z0-9]*) echo "批次名稱只能用小寫英文、數字"; exit 1 ;; esac
@@ -89,27 +89,25 @@ jobs:
               rm -rf /tmp/live; mkdir -p /tmp/live; cp shots/*.txt shots/*.jpg /tmp/live/ 2>/dev/null
               for f in $(find ~/Library/Logs/DiagnosticReports -name "*.ips" -mmin -60 2>/dev/null); do head -c 60000 "$f" > "/tmp/live/crash-$(basename "$f" .ips).txt"; done
               LB="ci-live${BATCH:+-$BATCH}"
-              ( cd /tmp/live && echo "commit=$GITHUB_SHA time=$(date -u +%FT%TZ)" > status.txt && vm_stat > vm.txt && git init -q -b "$LB" && git add -A \
+              ( cd /tmp/live && echo "commit=$GITHUB_SHA time=$(date -u +%FT%TZ)" > status.txt && vm_stat > vm.txt && { sysctl -n vm.loadavg; ps -Ao pcpu,rss,comm -r | head -45 | awk '{n = split($0, a, "/"); print $1, $2, a[n]}'; } > ps.txt && git init -q -b "$LB" && git add -A \
                 && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm live \
                 && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$LB" ) >/dev/null 2>&1
             done ) & LIVE=$!
-          # 2026-12-24：機器只有 7 GB 記憶體，編譯留下的程式＋模擬器剛開機的一堆系統服務會塞滿 → 整台停住好幾分鐘。用不到的先關掉
+          # 2026-12-24：機器只有 7 GB 記憶體，編譯留下的程式＋Mac 自己的＋模擬器剛開機的一堆系統服務會塞滿 → 整台停住好幾分鐘。
+          # 用不到的在開機時就不要開（ci/quiet.py 列出來，simctl boot --disabledJob）
           sudo mdutil -a -i off >/dev/null 2>&1
           killall -9 XCBBuildService SWBBuildService SourceKitService ibtoold actool swift-frontend swift-driver >/dev/null 2>&1
-          stamp boot; lim 240 xcrun simctl boot "$U"
+          killall -9 "Siri AI" sirittsd siriinferenced assistantd homed WeatherWidget mediaanalysisd photoanalysisd corespotlightd suggestd >/dev/null 2>&1
+          xcrun simctl help boot > shots/boothelp.txt 2>&1
+          python3 ci/quiet.py "$U" > shots/quiet-list.txt 2> shots/quiet.txt
+          JOBS=(); while read -r L; do JOBS+=("--disabledJob=$L"); done < shots/quiet-list.txt
+          stamp "boot（先關掉 ${#JOBS[@]} 個用不到的服務）"
+          lim 240 xcrun simctl boot "$U" "${JOBS[@]}" 2>> shots/quiet.txt || { stamp "不能先關，照平常開"; lim 240 xcrun simctl boot "$U"; }
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
+          stamp "開好了：負載 $(sysctl -n vm.loadavg)"
           top -l 1 -o mem -n 45 -stats pid,command,cpu,mem > shots/top-boot.txt 2>&1
           lim 40 xcrun simctl spawn "$U" launchctl list > shots/services.txt 2>&1
-          QUIET='intelligence|photoanalysis|mediaanalysis|photolibraryd|suggest|spotlight|searchd|corespeech|siri|assistant|modelcatalog|modelmanager|generative|knowledge|proactive|health|news|stocks|weather|tipsd|podcast|gamed|gamecenter|homed|homeenergy|itunesstored|appstore|storekit|cloudd|bird|translation|maps|geod|navd|fitness|sleepd|wallet|passd|financ|exchangesync|calaccess|remindd|contactsd|accountsd|dmd|mobileasset|parsec|amsaccounts|amsengagement|appleaccount|triald|feedback|diagnostic|analytics|journal|screentime|familycircle|findmy|icloud|nearby|rapport|sharingd|audioaccessory|voicememo|videosubscription|askpermission|replicator|linkd|appintents|textunderstanding|momentsd|coreduet|contextstore|biome|maild|routined|bookmark|peopled|avatarsd|carkitd|nanotimekit|nanoprefsync|sociallayer|fitcore|assetsubscription|AssetCacheLocator|adprivacy|tvremoted|medialibraryd|fileindexer|UsageTracking|clipserviced|cmfsync|dataaccessd|revisiond'
-          stamp "關掉用不到的服務"
-          # 一個要 2 秒多：8 個同時關（100 個約半分鐘）。網域是 system（2026-12-24 試過）
-          P=""; n=0
-          for L in $(awk 'NR > 1 {print $3}' shots/services.txt | grep -iE "$QUIET" | grep -vE '^(UIKitApplication|application)'); do
-            ( lim 20 xcrun simctl spawn "$U" launchctl bootout "system/$L" >/dev/null 2>&1 && echo "關 $L" >> shots/quiet.txt ) & P="$P $!"
-            n=$((n + 1)); [ $((n % 8)) -eq 0 ] && { wait $P; P=""; }
-          done
-          [ -n "$P" ] && wait $P
-          stamp "關好了：$(grep -c '^關 ' shots/quiet.txt 2>/dev/null) 個"
+          stamp "正在跑的服務 $(awk 'NR > 1 && $1 != "-"' shots/services.txt | wc -l | tr -d ' ') 個，其中該關沒關掉的 $(awk 'NR > 1 && $1 != "-" {print $3}' shots/services.txt | grep -cxFf shots/quiet-list.txt) 個"
           # 剛開機的模擬器會有幾百個程式一起跑（負載 600 多），這時測什麼都不準、還會整台停住 → 等負載降下來，最多一分半
           for i in $(seq 1 9); do
             L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 25 ] && break; sleep 10

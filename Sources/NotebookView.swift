@@ -8393,11 +8393,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let box = PenBoxModel.shared
         var penBelow = box.dock == .bottom && !box.minimized
         if penBelow {
-            let count = CGFloat(box.collapsed ? 1 : box.presets.count + 7)
+            let count = CGFloat(box.presets.count + 7)
             if (bounds.width - (count * 44 + 16)) / 2 > 16 + 140 + 12 { penBelow = false }
         }
         let y = bounds.height - 44 - (penBelow ? 112 : 28)
-        pageZoomHUD.frame = CGRect(x: 16, y: y, width: 140, height: 44)
+        let bubble: CGFloat = box.minimized && box.corner == .bottomLeading ? 66 : 0      // 筆盒縮在左下角：讓開（v12.17.74）
+        pageZoomHUD.frame = CGRect(x: 16 + bubble, y: y, width: 140, height: 44)
         pageZoomButton.frame = CGRect(x: 4, y: 0, width: 88, height: 44)
         pageLockButton.frame = CGRect(x: 90, y: 0, width: 46, height: 44)
         bringSubviewToFront(pageZoomHUD)
@@ -8528,7 +8529,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var penBelow = box.dock == .bottom && !box.minimized
         if penBelow {
             // 筆盒停在下面、在畫面中間：估計它的寬度（每個按鈕約 44 點），擋不到左下角就不用讓開
-            let count = CGFloat(box.collapsed ? 1 : box.presets.count + 7)
+            let count = CGFloat(box.presets.count + 7)
             let penWidth = count * 44 + 16
             if (bounds.width - penWidth) / 2 > 16 + 196 + 12 { penBelow = false }
         }
@@ -8536,12 +8537,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 左下角：［收起視窗］百分比　鎖頭（收起視窗只有開著浮動視窗時才有）
         let lead: CGFloat = boardWindowCount > 0 ? 50 : 0
         windowsButton.isHidden = boardWindowCount == 0
-        hud.frame = CGRect(x: 16 + boardLeftInset, y: y, width: 146 + lead, height: 48)
+        let bubble: CGFloat = box.minimized && box.corner == .bottomLeading ? 66 : 0      // 筆盒縮在左下角：讓開（v12.17.74）
+        hud.frame = CGRect(x: 16 + boardLeftInset + bubble, y: y, width: 146 + lead, height: 48)
         windowsButton.frame = CGRect(x: 6, y: 0, width: 50, height: 48)
         percentButton.frame = CGRect(x: 6 + lead, y: 0, width: 84, height: 48)
         lockButton.frame = CGRect(x: 90 + lead, y: 0, width: 50, height: 48)
         // 右下角：位置預覽（筆盒停在右邊時往左讓開）
-        let penRight = box.dock == .trailing && !box.minimized
+        let penRight = box.minimized ? box.corner == .bottomTrailing : box.dock == .trailing
         mapHUD.frame = CGRect(x: bounds.width - 16 - 52 - (penRight ? 76 : 0), y: y, width: 52, height: 48)
         mapButton.frame = mapHUD.bounds
         bringSubviewToFront(hud)

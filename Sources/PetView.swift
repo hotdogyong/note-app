@@ -9,6 +9,10 @@ import UIKit
 final class PetSprite: UIView {
     private let figure = CALayer()
     private let snore = CALayer()
+    /// 戴在頭上的（v12.17.74；PetWear.swift）：每一格跟著頭頂走
+    private let hat = CALayer()
+    private var item: PetHat?
+    private var wear = PetWear()
     private(set) var sheet: PetSheet?
     private var staying = PetAction.idle
     private var walking: PetAction?
@@ -23,6 +27,10 @@ final class PetSprite: UIView {
         figure.contentsGravity = .resize
         figure.anchorPoint = CGPoint(x: 0.5, y: 1)             // 呼吸的時候腳不動
         layer.addSublayer(figure)
+        hat.actions = still
+        hat.contentsGravity = .resizeAspect
+        hat.isHidden = true
+        figure.addSublayer(hat)                                // 睡覺時一起呼吸
         isAccessibilityElement = true
         accessibilityTraits = .button
     }
@@ -39,7 +47,60 @@ final class PetSprite: UIView {
         figure.bounds = bounds
         figure.position = CGPoint(x: size.width / 2, y: size.height)
         figure.contents = sheet.image
+        fitHat()
         resume()
+    }
+
+    /// 戴上、拿掉
+    func dress(_ new: PetWear?) {
+        wear = new ?? PetWear()
+        item = PetHat.find(wear.hat)
+        hat.isHidden = item == nil
+        hat.contents = item.map { PetHatArt.image($0).cgImage } ?? nil
+        fitHat()
+        resume()
+    }
+
+    private func fitHat() {
+        guard let item = item, let sheet = sheet else { return }
+        let side = PetHatArt.side(item, wear, sheet, width: bounds.width)
+        hat.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+    }
+
+    private func hatPoint(_ action: PetAction, _ frame: Int) -> CGPoint {
+        guard let item = item, let sheet = sheet else { return .zero }
+        return PetHatArt.center(item, wear, sheet, action, frame, in: bounds.size)
+    }
+
+    /// 停在某個動作的第一格
+    private func pose(_ action: PetAction) {
+        guard let sheet = sheet else { return }
+        figure.removeAnimation(forKey: "act")
+        hat.removeAnimation(forKey: "act")
+        figure.contentsRect = sheet.rect(action, 0)
+        hat.position = hatPoint(action, 0)
+    }
+
+    /// 開始播；帽子照同樣的時間換位置。回傳一輪幾秒
+    @discardableResult
+    private func start(_ action: PetAction, pause: Double, times: Float) -> Double {
+        guard let a = cycle(action, pause: pause) else { return 0 }
+        a.repeatCount = times
+        let now = figure.convertTime(CACurrentMediaTime(), from: nil)
+        a.beginTime = now
+        figure.add(a, forKey: "act")
+        guard item != nil else { return a.duration }
+        let move = CAKeyframeAnimation(keyPath: "position")
+        move.values = (action.times.indices.map { $0 } + (pause > 0 ? [0] : [])).map { NSValue(cgPoint: hatPoint(action, $0)) }
+        move.keyTimes = a.keyTimes
+        move.calculationMode = .discrete
+        move.duration = a.duration
+        move.repeatCount = times
+        move.beginTime = now
+        move.isRemovedOnCompletion = false
+        move.preferredFrameRateRange = a.preferredFrameRateRange
+        hat.add(move, forKey: "act")
+        return a.duration
     }
 
     /// 真的有畫東西的範圍（在上一層的座標）；走路中用現在看得到的位置
@@ -81,14 +142,10 @@ final class PetSprite: UIView {
     }
 
     private func loop() {
-        guard let sheet = sheet else { return }
         let action = walking ?? staying
-        figure.removeAnimation(forKey: "act")
-        figure.contentsRect = sheet.rect(action, 0)
-        guard walking != nil || !UIAccessibility.isReduceMotionEnabled,
-              let a = cycle(action, pause: walking == nil ? action.pause : 0) else { return }
-        a.repeatCount = .infinity
-        figure.add(a, forKey: "act")
+        pose(action)
+        guard walking != nil || !UIAccessibility.isReduceMotionEnabled else { return }
+        start(action, pause: walking == nil ? action.pause : 0, times: .infinity)
     }
 
     /// 一直做這個動作（同一個就不用重來）
@@ -111,16 +168,14 @@ final class PetSprite: UIView {
 
     /// 做幾輪就回到原本的動作
     func play(_ action: PetAction, times: Int) {
-        guard walking == nil, let sheet = sheet, let a = cycle(action, pause: 0) else { return }
+        guard walking == nil, sheet != nil else { return }
         wake()
         token += 1
         let mine = token
         playing = true
-        figure.removeAnimation(forKey: "act")
-        figure.contentsRect = sheet.rect(action, 0)
-        a.repeatCount = Float(times)
-        figure.add(a, forKey: "act")
-        DispatchQueue.main.asyncAfter(deadline: .now() + a.duration * Double(times)) { [weak self] in
+        pose(action)
+        let once = start(action, pause: 0, times: Float(times))
+        DispatchQueue.main.asyncAfter(deadline: .now() + once * Double(times)) { [weak self] in
             guard let self = self, self.token == mine else { return }
             self.playing = false
             self.loop()
@@ -129,10 +184,9 @@ final class PetSprite: UIView {
 
     /// 睡著了：站著不動、慢慢呼吸、冒 Z
     func sleep() {
-        guard !sleeping, walking == nil, !playing, let sheet = sheet else { return }
+        guard !sleeping, walking == nil, !playing, sheet != nil else { return }
         sleeping = true
-        figure.removeAnimation(forKey: "act")
-        figure.contentsRect = sheet.rect(.idle, 0)
+        pose(.idle)
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         let breath = CABasicAnimation(keyPath: "transform.scale.y")
         breath.fromValue = 1
@@ -188,11 +242,20 @@ final class PetSprite: UIView {
     }
 
     /// 冒一顆愛心（摸牠的時候）
-    func heart() {
+    func heart() { pop("♥") }
+
+    /// 冒一串（節日、帶東西回來）
+    func shower(_ face: String, _ count: Int) {
+        for i in 0 ..< count {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2 * Double(i)) { [weak self] in self?.pop(face) }
+        }
+    }
+
+    func pop(_ face: String) {
         let b = sheet?.body ?? CGRect(x: 0.2, y: 0.05, width: 0.6, height: 0.95)
         let size = bounds.height * CGFloat.random(in: 0.13 ... 0.2)
         let h = CATextLayer()
-        h.string = "♥"
+        h.string = face
         h.font = UIFont.systemFont(ofSize: size)
         h.fontSize = size
         h.alignmentMode = .center
@@ -219,6 +282,9 @@ final class PetSprite: UIView {
     }
 
     /// 現在有幾顆愛心（自動測試用）
+    /// 給自動測試看：現在在做什麼動作、戴著的東西在哪裡
+    var testAction: PetAction { walking ?? staying }
+    var testHat: CGRect? { hat.isHidden ? nil : hat.frame }
     var hearts: Int { (layer.sublayers ?? []).filter { $0.animation(forKey: "heart") != nil }.count }
 
     /// 從頭開始播（換圖、App 從背景回來時系統會把動畫拿掉）
@@ -315,6 +381,8 @@ final class PetBubble: UIView {
 
     private let label = UILabel()
     private let small = UILabel()
+    /// 帶回來的東西：文字上面一個大大的圖
+    private let face = UILabel()
     var words: String { label.text ?? "" }
     func testPress(_ i: Int) { if buttons.indices.contains(i) { buttons[i].sendActions(for: .primaryActionTriggered) } }
     private let picture = UIView()
@@ -342,6 +410,9 @@ final class PetBubble: UIView {
         small.textColor = .secondaryLabel
         small.numberOfLines = 0
         addSubview(small)
+        face.text = say.face
+        face.font = .systemFont(ofSize: 46)
+        addSubview(face)
         if let image = say.image?.cgImage {
             picture.layer.contents = image
             picture.layer.contentsGravity = .resize
@@ -390,6 +461,11 @@ final class PetBubble: UIView {
             picture.frame = CGRect(x: left, y: y, width: width, height: shown)
             picture.layer.contentsRect = CGRect(x: 0, y: 0, width: 1, height: shown / max(full, 1))
             y += shown + 9
+        }
+        if !(face.text ?? "").isEmpty {
+            let s = face.intrinsicContentSize
+            face.frame = CGRect(x: left - 3, y: y - 4, width: s.width, height: s.height)
+            y += s.height
         }
         label.frame = CGRect(x: left, y: y, width: width, height: ceil(text.height))
         y += ceil(text.height)
@@ -474,6 +550,10 @@ private final class PetTap: UITapGestureRecognizer {
 /// 蓋在整個視窗上的那一層
 final class PetHostView: UIView, UIGestureRecognizerDelegate {
     let pet = PetSprite(frame: CGRect(x: 0, y: 0, width: 96, height: 104))
+    /// 一起出來的另一隻（v12.17.74）：站在旁邊、跟著走；沒有的時候藏起來
+    let buddy = PetSprite(frame: CGRect(x: 0, y: 0, width: 96, height: 104))
+    private var follower: UIViewPropertyAnimator?
+    private weak var speaker: PetSprite?
     private let clock = PetClock()
     /// 右邊被日誌面板佔掉多寬
     private var inset: CGFloat = 0
@@ -498,6 +578,8 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
+        buddy.isHidden = true
+        addSubview(buddy)
         addSubview(pet)
         pet.addSubview(clock)                                  // 跟著牠一起走
         let fingers = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
@@ -514,6 +596,13 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         press.allowableMovement = 30
         press.delegate = self
         pet.addGestureRecognizer(press)
+        let tap2 = UITapGestureRecognizer(target: self, action: #selector(buddyTapped))
+        tap2.allowedTouchTypes = fingers
+        buddy.addGestureRecognizer(tap2)
+        let pan2 = UIPanGestureRecognizer(target: self, action: #selector(dragBuddy(_:)))
+        pan2.allowedTouchTypes = fingers
+        pan2.maximumNumberOfTouches = 1
+        buddy.addGestureRecognizer(pan2)
     }
 
     /// 摸著摸著要拖走也可以
@@ -526,13 +615,222 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     /// 只有寵物和泡泡接手指；Pencil 一律穿過去
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard !isHidden, alpha > 0.01 else { return nil }
+        if let pad = pad {                                     // 雷射筆：Pencil 也給光點用，「不玩了」一定按得到
+            if quit.frame.insetBy(dx: -10, dy: -10).contains(point) { return quit }
+            return pad
+        }
         if event?.allTouches?.contains(where: { $0.type == .pencil }) == true { return nil }
         if let b = bubble, b.frame.insetBy(dx: PetBubble.edge, dy: PetBubble.edge).contains(point) {
             return b.hitTest(convert(point, to: b), with: event) ?? b
         }
         if let t = toys.toy, t.frame.insetBy(dx: -8, dy: -8).contains(point) { return t }
         if let c = clockFrame, c.insetBy(dx: -6, dy: -8).contains(point) { return pet }
-        return pet.bodyFrame.insetBy(dx: -8, dy: -8).contains(point) ? pet : nil
+        if let cut = hiding { return cut.insetBy(dx: -12, dy: -12).contains(point) ? pet : nil }
+        if pet.bodyFrame.insetBy(dx: -8, dy: -8).contains(point) { return pet }
+        return paired && buddy.bodyFrame.insetBy(dx: -6, dy: -6).contains(point) ? buddy : nil
+    }
+
+    // MARK: 兩隻一起（v12.17.74）
+
+    var paired: Bool { !buddy.isHidden }
+    var sprites: [PetSprite] { paired ? [pet, buddy] : [pet] }
+    /// 兩隻加起來的範圍
+    var pack: CGRect { paired ? pet.bodyFrame.union(buddy.bodyFrame) : pet.bodyFrame }
+    func home(of s: PetSprite) -> CGPoint { s === buddy ? beside(home) : home }
+
+    /// 請另一隻出來、換一隻、回去
+    func setBuddy(_ sheet: PetSheet?, height: CGFloat, wear: PetWear?) {
+        guard let sheet = sheet else {
+            buddy.isHidden = true
+            follower?.stopAnimation(true)
+            follower = nil
+            return
+        }
+        let new = buddy.isHidden || buddy.sheet?.id != sheet.id
+        buddy.show(sheet, height: height)
+        buddy.dress(wear)
+        guard new else { return }
+        buddy.isHidden = false
+        buddy.center = beside(pet.center)
+        buddy.alpha = 0
+        UIView.animate(withDuration: 0.3) { self.buddy.alpha = 1 }
+    }
+
+    /// 站在主角旁邊、靠畫面中間那一側；倒數在那一側就再過去一點
+    private func beside(_ center: CGPoint) -> CGPoint {
+        let a = pet.sheet?.body ?? CGRect(x: 0.2, y: 0.05, width: 0.6, height: 0.95)
+        let b = buddy.sheet?.body ?? a
+        let size = pet.bounds.size
+        let side: CGFloat = center.x > area.midX ? -1 : 1
+        var gap = (side > 0 ? a.maxX - 0.5 + 0.5 - b.minX : 0.5 - a.minX + b.maxX - 0.5) * size.width + 8
+        if !clock.isHidden, (clock.center.x > size.width / 2) == (side > 0) { gap += clock.bounds.width + 6 }
+        return clamp(CGPoint(x: center.x + side * gap, y: center.y + (a.maxY - b.maxY) * size.height))
+    }
+
+    /// 走到主角旁邊
+    func callBuddy(speed: CGFloat = 220) {
+        guard paired else { return }
+        follow(to: beside(pet.center), speed: speed)
+    }
+
+    /// 站的地方不對（話講到一半停下來、主角被拖走）就走過去
+    func tidyBuddy() {
+        guard paired, follower == nil, !isMoving, !isTalking, hiding == nil else { return }
+        let to = beside(pet.center)
+        if hypot(to.x - buddy.center.x, to.y - buddy.center.y) > 8 { follow(to: to, speed: 130) }
+    }
+
+    private func follow(to: CGPoint, speed: CGFloat, curve: UIView.AnimationCurve = .linear) {
+        follower?.stopAnimation(true)
+        follower = nil
+        let far = hypot(to.x - buddy.center.x, to.y - buddy.center.y)
+        guard far > 3 else {
+            buddy.walk(nil)
+            return
+        }
+        buddy.walk(to.x >= buddy.center.x ? .runRight : .runLeft)
+        let a = UIViewPropertyAnimator(duration: Double(far / speed), curve: curve) { [buddy] in buddy.center = to }
+        a.addCompletion { [weak self] _ in
+            self?.follower = nil
+            self?.buddy.walk(nil)
+        }
+        follower = a
+        a.startAnimation()
+    }
+
+    @objc private func buddyTapped() { PetCenter.shared.buddyTapped() }
+
+    /// 拖另一隻：放開就自己走回主角旁邊
+    @objc private func dragBuddy(_ g: UIPanGestureRecognizer) {
+        let p = g.location(in: self)
+        switch g.state {
+        case .began:
+            follower?.stopAnimation(true)
+            follower = nil
+            stopPlaying()
+            close()
+            grip = CGPoint(x: buddy.center.x - p.x, y: buddy.center.y - p.y)
+        case .changed:
+            buddy.center = clamp(CGPoint(x: p.x + grip.x, y: p.y + grip.y))
+            let v = g.velocity(in: self).x
+            if v > 70 { buddy.walk(.runRight) } else if v < -70 { buddy.walk(.runLeft) }
+        case .ended, .cancelled, .failed:
+            buddy.walk(nil)
+            callBuddy(speed: 330)
+        default: break
+        }
+    }
+
+    // MARK: 躲貓貓（v12.17.74）
+
+    /// 躲著的時候露出來的那一塊；沒在躲是 nil
+    private(set) var hiding: CGRect?
+    private var hidBehind: UUID?
+    private let cover = CALayer()
+
+    /// 躲起來：首頁躲在某一本的封面後面，沒有封面（或在筆記本裡）就躲在畫面邊邊。露出多少＝peek
+    func hide(peek: CGFloat = 0.36) {
+        toys.clear()
+        stopMoving()
+        close()
+        let b = body(pet), size = pet.bounds.size
+        let tall = b.height * size.height
+        let room = CGRect(x: 0, y: safeAreaInsets.top + 60, width: bounds.width - inset, height: bounds.height - safeAreaInsets.top - 120)
+        let cards = PetSpots.cards.map { ($0.key, convert($0.value, from: nil)) }
+            .filter { room.contains(CGPoint(x: $0.1.midX, y: $0.1.minY - tall * 0.3)) && room.contains(CGPoint(x: $0.1.midX, y: $0.1.midY)) && $0.1.width > b.width * size.width }
+        hidBehind = nil
+        if let (id, card) = cards.randomElement() {
+            hidBehind = id
+            let half = b.width * size.width / 2 + 4
+            hideX = CGFloat.random(in: (card.minX + half) ... max(card.maxX - half, card.minX + half + 1)) - card.minX
+            hide(behind: card, peek: peek)
+        } else {
+            let left = Bool.random()
+            let y = CGFloat.random(in: (room.minY + size.height / 2) ... max(room.maxY - size.height / 2, room.minY + size.height / 2 + 1))
+            let show = b.width * size.width * (peek + 0.1)
+            pet.center = CGPoint(x: left ? show - (b.maxX - 0.5) * size.width : room.maxX - show + (0.5 - b.minX) * size.width, y: y)
+            cover.frame = pet.bounds
+            hiding = CGRect(x: left ? 0 : room.maxX - show, y: y + (b.minY - 0.5) * size.height, width: show, height: tall)
+        }
+        cover.backgroundColor = UIColor.black.cgColor
+        pet.layer.mask = hidBehind == nil ? nil : cover
+        pet.alpha = 0
+        UIView.animate(withDuration: 0.35) { self.pet.alpha = 1 }
+        away = true
+    }
+
+    private var hideX: CGFloat = 0
+
+    private func hide(behind card: CGRect, peek: CGFloat) {
+        let b = body(pet), size = pet.bounds.size
+        let shown = b.height * size.height * peek
+        let x = card.minX + hideX
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        pet.center = CGPoint(x: x - (b.midX - 0.5) * size.width, y: card.minY - shown + (0.5 - b.minY) * size.height)
+        // 帽子會超出去一點，上面和左右多留
+        cover.frame = CGRect(x: -size.width, y: -size.height, width: size.width * 3, height: size.height + b.minY * size.height + shown)
+        CATransaction.commit()
+        hiding = CGRect(x: x - b.width * size.width / 2, y: card.minY - shown, width: b.width * size.width, height: shown)
+    }
+
+    /// 首頁捲動了：跟著那一本走；那一本不見了就自己出來
+    func hideFollow(_ id: UUID, _ frame: CGRect?) {
+        guard hiding != nil, hidBehind == id else { return }
+        if let f = frame { hide(behind: convert(f, from: nil), peek: 0.36) } else { PetCenter.shared.hideOver(found: false) }
+    }
+
+    /// 出來了
+    func unhide() {
+        guard hiding != nil else { return }
+        hiding = nil
+        hidBehind = nil
+        pet.layer.mask = nil
+        pet.alpha = 1
+        pet.center = clamp(pet.center)
+        away = true
+    }
+
+    private func body(_ s: PetSprite) -> CGRect { s.sheet?.body ?? CGRect(x: 0.2, y: 0.05, width: 0.6, height: 0.95) }
+
+    /// 從畫面外面跑回來（帶東西回來）
+    func arrive(_ then: @escaping () -> Void) {
+        stopMoving()
+        close()
+        let to = home, size = pet.bounds.size
+        pet.center = CGPoint(x: to.x > bounds.midX ? bounds.maxX + size.width : -size.width, y: to.y)
+        run(to: to, speed: 260, curve: .easeOut, then: then)
+    }
+
+    // MARK: 雷射筆（v12.17.74）
+
+    private var pad: UIView?
+    private lazy var quit: UIButton = {
+        var c = UIButton.Configuration.filled()
+        c.cornerStyle = .capsule
+        c.baseBackgroundColor = UIColor(white: 0.12, alpha: 0.86)
+        c.baseForegroundColor = .white
+        c.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 18)
+        c.attributedTitle = AttributedString("🔦 用 Pencil 或手指晃　・　不玩了", attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 15, weight: .semibold)]))
+        return UIButton(configuration: c, primaryAction: UIAction { _ in PetCenter.shared.laserDone(nil) })
+    }()
+
+    func setPad(_ on: Bool) {
+        guard on != (pad != nil) else { return }
+        if on {
+            let v = PetLightPad(frame: bounds)
+            v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            v.moved = { [weak self] in self?.toys.shine($0) }
+            insertSubview(v, at: 0)
+            pad = v
+            addSubview(quit)
+            quit.sizeToFit()
+            quit.center = CGPoint(x: bounds.midX, y: safeAreaInsets.top + 96)
+        } else {
+            pad?.removeFromSuperview()
+            pad = nil
+            quit.removeFromSuperview()
+        }
     }
 
     // MARK: 腳邊的倒數
@@ -630,12 +928,14 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     /// 換地方（首頁、筆記本）：跑到那裡的位置。沒拖過的話，首頁站右下角，筆記本站在左下角「100%」的旁邊
     func settle(spot saved: CGPoint?, place name: String, animated: Bool) {
         toys.clear()
+        unhide()
         stopMoving()
         away = false
         spot = saved ?? CGPoint(x: name == "home" ? 0.9 : 0.25, y: 1)
         let target = place(spot)
         if animated, !isHidden, laid == bounds.size { run(to: target, speed: 430) } else { pet.center = target }
         placeClock(at: target)
+        if paired, mover == nil { buddy.center = beside(target) }
         laid = bounds.size
     }
 
@@ -644,9 +944,11 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         guard laid != bounds.size else { return }              // 轉方向、分割畫面
         laid = bounds.size
         toys.clear()
+        unhide()
         stopMoving()
         pet.center = place(spot)
         placeClock(at: pet.center)
+        if paired { buddy.center = beside(pet.center) }
         if let b = bubble { put(b) }
     }
 
@@ -671,9 +973,15 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         }
         mover = a
         a.startAnimation()
+        if paired { follow(to: beside(target), speed: speed * 0.94, curve: curve) }
     }
 
     private func stopMoving() {
+        if let f = follower {
+            follower = nil
+            f.stopAnimation(true)
+            buddy.walk(nil)
+        }
         guard let a = mover else { return }
         mover = nil
         a.stopAnimation(true)                                  // 停在現在看得到的地方
@@ -697,7 +1005,8 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         stopPlaying()                                          // 要寫字了：玩具收起來
         let point = convert(screen, from: nil)
         if let b = bubble, b.frame.insetBy(dx: -40, dy: -40).contains(point) { close() }
-        let mine = clockFrame.map { pet.bodyFrame.union($0) } ?? pet.bodyFrame
+        if hiding != nil { return }
+        let mine = clockFrame.map { pack.union($0) } ?? pack
         guard !dragging, mine.insetBy(dx: -46, dy: -40).contains(point) else { return }
         stopMoving()
         let from = pet.center
@@ -719,7 +1028,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     /// 停筆了：走回原本站的地方
     func goBack() {
-        guard away, !isMoving else { return }
+        guard away, !isMoving, hiding == nil else { return }
         away = false
         run(to: place(spot), speed: 110)
     }
@@ -744,7 +1053,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     }
 
     func startStroking() {
-        guard !dragging, stroking == nil else { return }
+        guard !dragging, stroking == nil, hiding == nil else { return }
         stopPlaying()
         stopMoving()
         close()
@@ -787,6 +1096,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         switch g.state {
         case .began:
             stopStroking(happy: false)
+            if hiding != nil { PetCenter.shared.hideOver(found: true) }
             toys.clear()
             stopMoving()
             close()
@@ -803,7 +1113,10 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
             pet.walk(nil)
             away = false
             let v = g.velocity(in: self)
-            if g.state == .ended, hypot(v.x, v.y) > 800 { toss(CGVector(dx: v.x, dy: v.y)) } else { settleDown(at: pet.center) }
+            if g.state == .ended, hypot(v.x, v.y) > 800 { toss(CGVector(dx: v.x, dy: v.y)) } else {
+                settleDown(at: pet.center)
+                callBuddy(speed: 330)
+            }
         default: break
         }
     }
@@ -812,6 +1125,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     func show(_ say: PetSay) {
         stopMoving()
+        speaker = say.buddy && paired ? buddy : pet
         bubble?.removeFromSuperview()
         let b = PetBubble(say, maxWidth: min(330, bounds.width - 24)) { [weak self] choice in
             self?.close()
@@ -847,7 +1161,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
 
     /// 泡泡放頭上；上面放不下就放旁邊
     private func put(_ b: PetBubble) {
-        let body = pet.bodyFrame
+        let body = hiding ?? (speaker ?? pet).bodyFrame
         let size = b.bounds.size
         let room = CGRect(x: 4, y: safeAreaInsets.top + 2, width: bounds.width - inset - 8, height: bounds.height - safeAreaInsets.top - 6)
         var center: CGPoint
@@ -877,4 +1191,37 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     var testText: String { bubble?.words ?? "" }
     var testClock: (frame: CGRect, text: String)? { clockFrame.map { ($0, clock.state?.text ?? "") } }
     func testChoose(_ i: Int) { bubble?.testPress(i) }
+}
+
+/// 首頁每一本封面在畫面上的位置（躲貓貓用；LibraryViews.swift 回報）
+@MainActor
+enum PetSpots {
+    private(set) static var cards: [UUID: CGRect] = [:]
+
+    static func set(_ id: UUID, _ frame: CGRect?) {
+        cards[id] = frame
+        if PetCenter.shared.host?.hiding != nil { PetCenter.shared.host?.hideFollow(id, frame) }
+    }
+}
+
+/// 雷射筆的時候鋪在整個畫面上：Pencil、手指、Pencil 懸在上面都算
+final class PetLightPad: UIView {
+    var moved: ((CGPoint) -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hover(_:))))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func hover(_ g: UIHoverGestureRecognizer) {
+        if g.state == .began || g.state == .changed { moved?(g.location(in: self)) }
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { touchesMoved(touches, with: event) }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if let t = touches.first { moved?(t.location(in: self)) }
+    }
 }

@@ -18,6 +18,14 @@ enum PetSelfTest {
         case "petplay": play()
         case "petlog", "petmood": log(library, mood: scene == "petmood")
         case "petstudy", "petmusic": study(music: scene == "petmusic")
+        case "petduo": duo(library)
+        case "petgift", "petxmas": gift(xmas: scene == "petxmas")
+        case "pethide": hide(library)
+        case "petlaser": laser()
+        case "petwear", "petbag", "petphoto", "petchat": sheet(scene, library)
+        case "petdiary": diary(library)
+        case "petdrag": drag(library)
+        case "pettuck": tuck(library)
         default: break
         }
     }
@@ -352,6 +360,306 @@ enum PetSelfTest {
             out.append("石頭贏剪刀：「\(host.testText)」")
             PetCenter.shared.feed()                            // 留給截圖：點心在旁邊
             await wait(1)
+            report(out)
+        }
+    }
+
+    // MARK: v12.17.74：兩隻一起、帶東西回來、躲貓貓、雷射筆、戴東西、合照、聊天、日記
+
+    private static func blue() async -> String { await add("iroha", "小夜曲", UIColor(red: 0.72, green: 0.78, blue: 1, alpha: 1)) }
+
+    private static func pair() async -> [String] {
+        let out = [await orange(), await blue()]
+        PetCenter.shared.data.friendSet = true
+        PetCenter.shared.data.friend = "iroha"
+        PetCenter.shared.refreshBuddy()
+        await wait(2.5)
+        return out
+    }
+
+    /// 每一格看兩隻各換了幾次動作：折返點跳針就會換很多次（使用者回報的）
+    private static func throwBall(_ host: PetHostView, _ v: CGVector) async -> (seconds: Double, turns: [Int], jump: CGFloat) {
+        host.toys.roll(v)
+        var turns = host.sprites.map { _ in 0 }
+        var last = host.sprites.map(\.testAction)
+        var places = host.sprites.map(\.center)
+        var jump: CGFloat = 0
+        let start = Date()
+        while host.toys.phase != .ready, Date().timeIntervalSince(start) < 25 {
+            await wait(0.016)
+            for (i, s) in host.sprites.enumerated() {
+                if s.testAction != last[i] { turns[i] += 1; last[i] = s.testAction }
+                jump = max(jump, hypot(s.center.x - places[i].x, s.center.y - places[i].y))
+                places[i] = s.center
+            }
+        }
+        return (Date().timeIntervalSince(start), turns, jump)
+    }
+
+    private static func duo(_ library: LibraryModel) {
+        for title in ["量子力學 上", "電磁學", "線性代數"] { _ = library.addNotebook(in: nil, title: title) }
+        Task { @MainActor in
+            var out = await pair()
+            guard let host = PetCenter.shared.host, let w = host.window else { report(out + ["寵物沒有出來"]); return }
+            let a = host.pet.bodyFrame, b = host.buddy.bodyFrame
+            out.append("兩隻站在 \(text(a))、\(text(b))，沒疊在一起、都在畫面裡：\(ok(host.paired && !a.insetBy(dx: 3, dy: 0).intersects(b) && w.bounds.contains(a) && w.bounds.contains(b)))")
+            let hit = w.hitTest(CGPoint(x: b.midX, y: b.midY), with: nil)
+            out.append("點得到第二隻：\(ok(hit === host.buddy))")
+            host.wander()
+            await wait(4)
+            let a2 = host.pet.bodyFrame, b2 = host.buddy.bodyFrame
+            out.append("一起走：主角 \(Int(a2.midX - a.midX))、第二隻 \(Int(b2.midX - b.midX))，沒疊在一起：\(ok(!a2.insetBy(dx: 3, dy: 0).intersects(b2)))")
+            // 丟球：從不同方向丟，看折返有沒有一直換動作
+            for v in [CGVector(dx: -1900, dy: -900), CGVector(dx: -700, dy: -1500), CGVector(dx: 1200, dy: -1300), CGVector(dx: -300, dy: -260), CGVector(dx: -2600, dy: 300)] {
+                host.stopPlaying()
+                await wait(0.3)
+                host.toys.bring(.ball, "🎾")
+                await wait(0.6)
+                let r = await throwBall(host, v)
+                out.append(String(format: "丟 (%.0f, %.0f)：%.1f 秒，換動作 %@ 次，一格最多移動 %.0f 點：", v.dx, v.dy, r.seconds, r.turns.map(String.init).joined(separator: "、"), r.jump) + ok(r.seconds < 20 && r.turns.allSatisfy { $0 <= 8 } && r.jump < 60))
+            }
+            host.stopPlaying()
+            await wait(4)
+            PetCenter.shared.chatTogether()
+            var said: [String] = []
+            for _ in 0 ..< 60 {
+                await wait(0.25)
+                if !host.testText.isEmpty, said.last != host.testText { said.append(host.testText) }
+                if !PetCenter.shared.chatting { break }
+            }
+            out.append("聊天：\(said.joined(separator: "／"))：\(ok(said.count >= 2 && !said.contains { $0.contains("{") }))")
+            PetCenter.shared.buddyTapped()
+            await wait(1)
+            if let bubble = host.testState.bubble {
+                out.append("點第二隻：「\(host.testText)」，泡泡在牠那邊：\(ok(abs(bubble.midX - host.buddy.bodyFrame.midX) < 220 && !bubble.insetBy(dx: PetBubble.edge, dy: PetBubble.edge).intersects(host.buddy.bodyFrame.insetBy(dx: 6, dy: 6))))")
+            }
+            report(out)
+        }
+    }
+
+    private static func gift(xmas: Bool) {
+        Task { @MainActor in
+            if xmas { PetCenter.testDay = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 10)) }
+            var out = await pair()
+            guard let host = PetCenter.shared.host else { report(out + ["寵物沒有出來"]); return }
+            let pet = PetCenter.shared
+            if xmas {
+                pet.dressAll()
+                out.append("聖誕節自己戴上聖誕帽：\(ok(pet.wear(of: "kaguya-2")?.hat == "santa" && host.pet.testHat != nil))")
+                pet.greet("測試")
+                await wait(1)
+                out.append("招呼：「\(host.testText)」")
+            } else {
+                pet.data.leftAt = PetCenter.now() - 1000
+                pet.checkTrip(PetCenter.now())
+                out.append("離開 17 分鐘：沒有出門：\(ok(pet.waitingGift == nil))")
+                pet.data.leftAt = PetCenter.now() - 5000
+                pet.checkTrip(PetCenter.now())
+                out.append("離開 83 分鐘：有出門：\(ok(pet.waitingGift != nil))")
+                pet.waitingGift = nil
+                if let one = PetTreasure.all.first(where: { $0.rank == 2 }) { pet.bringGift(one) }
+                await wait(5)
+                out.append("帶回來：「\(host.testText)」，圖鑑 \(pet.data.treasures.count) 種：\(ok(pet.data.treasures.count == 1 && host.isTalking))")
+                pet.data.giftCount = PetTreasure.perDay
+                pet.data.leftAt = PetCenter.now() - 5000
+                pet.checkTrip(PetCenter.now())
+                out.append("一天最多 3 次：\(ok(pet.waitingGift == nil))")
+            }
+            report(out)
+        }
+    }
+
+    private static func hide(_ library: LibraryModel) {
+        for title in ["量子力學 上", "電磁學", "線性代數", "工程數學", "近代物理"] { _ = library.addNotebook(in: nil, title: title) }
+        Task { @MainActor in
+            var out = [await orange()]
+            await wait(4)
+            guard let host = PetCenter.shared.host, let w = host.window else { report(out + ["寵物沒有出來"]); return }
+            out.append("首頁的封面 \(PetSpots.cards.count) 個：\(ok(PetSpots.cards.count >= 5))")
+            for i in 0 ..< 3 {
+                PetCenter.shared.startHide()
+                await wait(6)
+                guard let r = host.hiding else { out.append("第 \(i + 1) 次沒有躲起來：不對"); continue }
+                let behind = PetSpots.cards.values.contains { abs(host.convert($0, from: nil).minY - r.maxY) < 2 }
+                let hit = w.hitTest(CGPoint(x: r.midX, y: r.midY), with: nil)
+                let card = w.hitTest(CGPoint(x: r.midX, y: r.maxY + 40), with: nil)
+                out.append("躲在 \(text(r))，在封面後面：\(ok(behind))，在畫面裡：\(ok(w.bounds.contains(r)))，點得到：\(ok(hit === host.pet))，沒擋到封面：\(ok(card !== host.pet))")
+                PetCenter.shared.tapped()
+                await wait(1)
+                out.append("找到了：「\(host.testText)」，回復原狀：\(ok(host.hiding == nil && host.pet.layer.mask == nil))")
+                await wait(4)
+            }
+            // 開始寫字、換地方：都要自己出來
+            PetCenter.shared.startHide()
+            await wait(6)
+            PetCenter.shared.roomChanged()
+            await wait(0.5)
+            out.append("換地方就出來：\(ok(host.hiding == nil && host.pet.alpha == 1))")
+            PetCenter.shared.startHide()                       // 留給截圖
+            await wait(6)
+            report(out)
+        }
+    }
+
+    private static func laser() {
+        Task { @MainActor in
+            var out = await pair()
+            guard let host = PetCenter.shared.host, let w = host.window else { report(out + ["寵物沒有出來"]); return }
+            PetCenter.shared.playLaser()
+            await wait(0.4)
+            let mid = CGPoint(x: host.bounds.midX, y: host.bounds.midY)
+            out.append("筆落在畫面上給光點用：\(ok(w.hitTest(host.convert(mid, to: nil), with: nil) is PetLightPad))")
+            var turns = 0
+            var last = host.pet.testAction
+            for i in 0 ..< 360 {
+                let t = Double(i) / 60
+                host.toys.shine(CGPoint(x: mid.x + 330 * cos(t * 1.1), y: mid.y + 190 * sin(t * 1.7)))
+                await wait(0.016)
+                if host.pet.testAction != last { turns += 1; last = host.pet.testAction }
+            }
+            let far = hypot(host.pet.center.x - (host.toys.toy?.center.x ?? 0), host.pet.center.y - (host.toys.toy?.center.y ?? 0))
+            out.append("追了 6 秒：離光點 \(Int(far))、換動作 \(turns) 次、撲到 \(host.toys.caught) 次：\(ok(far < 320 && turns < 40))")
+            host.toys.shine(CGPoint(x: host.pet.center.x, y: host.pet.center.y + 30))
+            await wait(2)
+            out.append("光點停住：撲到 \(host.toys.caught) 次：\(ok(host.toys.caught > 0))")
+            PetCenter.shared.laserDone(nil)
+            await wait(0.6)
+            out.append("不玩了：「\(host.testText)」，筆又能寫字：\(ok(!(w.hitTest(host.convert(mid, to: nil), with: nil) is PetLightPad)))")
+            await wait(4)
+            PetCenter.shared.playLaser()                       // 留給截圖
+            for i in 0 ..< 60 {
+                host.toys.shine(CGPoint(x: mid.x + CGFloat(i) * 3, y: mid.y - 60))
+                await wait(0.016)
+            }
+            report(out)
+        }
+    }
+
+    private static func sheet(_ scene: String, _ library: LibraryModel) {
+        fake(library)
+        Task { @MainActor in
+            var out = await pair()
+            let pet = PetCenter.shared
+            pet.setWear("kaguya-2", PetWear(hat: "santa"))
+            pet.setWear("iroha", PetWear(hat: "bow"))
+            for (i, one) in PetTreasure.all.enumerated() where i % 3 != 1 { pet.data.treasures[one.id] = 1 + i % 4 }
+            StudyCenter.shared.setMood(.good, day: ActivityLog.dayKey(Date()))
+            await wait(1)
+            switch scene {
+            case "petwear": PetWearPage.present()
+            case "petbag": PetBagPage.present()
+            case "petphoto": PetPhotoPage.present()
+            default: PetChatPage.present()
+            }
+            await wait(4)
+            if scene == "petchat" {
+                out.append("Apple 智慧：\(VoicePolish.unavailableReason() ?? "可以用")")
+                out.append("給模型的說明 \(PetChat.rules().count) 個字，沒有漏換的：\(ok(!PetChat.rules().contains("{")))")
+                out.append("整理回覆：\(ok(PetChat.clean("你：**没关系**，休息一下\n他：好") == "沒關係，休息一下"))")
+            }
+            if scene == "petphoto", let image = PetPhoto.make(color: 3, books: true, words: "測試") {
+                out.append("合照 \(Int(image.size.width * image.scale))×\(Int(image.size.height * image.scale))：\(ok(image.size.width * image.scale == 1080))")
+            }
+            report(out)
+        }
+    }
+
+    private static func diary(_ library: LibraryModel) {
+        UserDefaults.standard.set("record", forKey: "logbookMode")
+        fake(library)
+        Task { @MainActor in
+            var out = await pair()
+            let pet = PetCenter.shared
+            pet.jot { $0.fed = 2; $0.balls = 5; $0.petted = 3; $0.gifts = ["貝殼"] }
+            StudyCenter.shared.setMood(.good, day: ActivityLog.dayKey(Date()))
+            pet.writeDiaries()
+            let old = pet.journal.values.filter { $0.text != nil }.count
+            out.append("補寫前幾天的：\(old) 篇：\(ok(old >= 5))")
+            out.append("今天的：\(pet.diary(ActivityLog.dayKey(Date()))?.text ?? "沒有")")
+            library.logbookOpen = true
+            await wait(3)
+            report(out)
+        }
+    }
+
+    /// 首頁拖曳的判斷（真的手指拖只能實機測）：照系統的順序叫同一套程式
+    private static func drag(_ library: LibraryModel) {
+        let folder = library.addFolder(in: nil, name: "物理").id
+        let other = library.addFolder(in: nil, name: "數學").id
+        let books = ["量子力學", "電磁學", "線性代數"].map { library.addNotebook(in: nil, title: $0).id }
+        Task { @MainActor in
+            await wait(2)
+            var out: [String] = []
+            let size = CGSize(width: 180, height: 230)
+            func on(_ id: UUID, folder isFolder: Bool) -> ReorderDropDelegate { ReorderDropDelegate(target: id, folderID: nil, library: library, isFolder: isFolder, size: size) }
+            func order() -> [UUID] { library.items(in: nil).map(\.id) }
+            // 1. 資料夾拖進資料夾：從邊緣慢慢進去，資料夾不可以跑掉
+            HomeDrag.shared.lift(other)
+            let before = order()
+            var moves = 0, flips = 0, lit = false
+            for i in 0 ..< 60 {
+                on(folder, folder: true).handle(CGPoint(x: 6 + CGFloat(i) * 2, y: 90))
+                await wait(0.016)
+                if order() != before { moves += 1 }
+                if (HomeDrag.shared.hover == folder) != lit { lit.toggle(); flips += 1 }
+            }
+            out.append("從邊緣拖進資料夾：排列沒有動 \(ok(moves == 0))，亮起來 \(flips) 次：\(ok(flips == 1 && lit))")
+            // 2. 亮著的時候手指晃到邊緣、名稱上：還是亮的
+            for p in [CGPoint(x: 10, y: 90), CGPoint(x: 170, y: 100), CGPoint(x: 90, y: 215)] { on(folder, folder: true).handle(p); await wait(0.1) }
+            out.append("晃一下還是亮的：\(ok(HomeDrag.shared.hover == folder))")
+            on(folder, folder: true).drop(CGPoint(x: 90, y: 90))
+            await wait(0.5)
+            out.append("放進去了：\(ok(library.folder(other)?.parentID == folder && HomeDrag.shared.active == nil))")
+            // 3. 快速掃過：不換位置；停一下才換
+            HomeDrag.shared.lift(books[0])
+            let start = order()
+            for id in [books[1], books[2]] { on(id, folder: false).handle(CGPoint(x: 90, y: 90)); await wait(0.06); on(id, folder: false).dropLeft() }
+            out.append("快速掃過不換位置：\(ok(order() == start))")
+            on(books[2], folder: false).handle(CGPoint(x: 90, y: 90))
+            await wait(0.5)
+            let moved = order()
+            out.append("停一下就讓開：\(ok(moved != start && moved.firstIndex(of: books[0]) == start.firstIndex(of: books[2])))")
+            // 4. 資料夾邊緣停久一點：換位置；中間停久：打開
+            on(folder, folder: true).handle(CGPoint(x: 8, y: 90))
+            await wait(0.25)
+            let early = order() == moved
+            await wait(0.5)
+            out.append("資料夾邊緣：停久一點才換位置：\(ok(early && order() != moved))")
+            on(books[1], folder: false).dropLeft()
+            on(folder, folder: true).handle(CGPoint(x: 90, y: 90))
+            await wait(2)
+            out.append("中間停久就打開：\(ok(library.springRequest?.openFolder == folder))")
+            library.clearDrag()
+            // 5. 只是長按看選單：東西收掉後自己收尾
+            HomeDrag.shared.lift(books[1])
+            do { _ = HomeDragItem(object: "x" as NSString) }
+            await wait(1.2)
+            out.append("放在別的地方也會收尾：\(ok(HomeDrag.shared.id == nil))")
+            // 留給截圖：拖著一本，資料夾亮著
+            library.springRequest = LibraryModel.SpringRequest(openFolder: nil)
+            await wait(1)
+            HomeDrag.shared.lift(books[1])
+            on(folder, folder: true).handle(CGPoint(x: 90, y: 90))
+            await wait(0.6)
+            report(out)
+        }
+    }
+
+    /// 筆盒三條線：縮到最近的角落
+    private static func tuck(_ library: LibraryModel) {
+        library.openNotebook = library.addBoard(in: nil, title: "考研", width: 20 * 842, height: 20 * 595)
+        Task { @MainActor in
+            await wait(4)
+            let box = PenBoxModel.shared
+            var out: [String] = []
+            for (dock, corner) in [(PenDock.trailing, PenCorner.topTrailing), (.top, .topLeading), (.bottom, .bottomLeading), (.leading, .topLeading)] {
+                box.minimized = false
+                box.dock = dock
+                await wait(0.4)
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { box.tuck() }
+                await wait(0.6)
+                out.append("停在 \(dock.rawValue)：縮到 \(box.corner.rawValue)：\(ok(box.minimized && box.corner == corner && box.dock == dock))")
+            }
             report(out)
         }
     }

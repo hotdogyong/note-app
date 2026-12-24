@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: 12.17.73
+    MARKETING_VERSION: 12.17.74
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGNING_ALLOWED: "NO"
 packages:
@@ -50,6 +50,7 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         NSCameraUsageDescription: 拍照後把照片放進筆記
+        NSPhotoLibraryAddUsageDescription: 把跟寵物的合照存到「照片」
         NSAppleMusicUsageDescription: 番茄鐘開始的時候放你選的歌單
         NSMicrophoneUsageDescription: 語音轉文字：把你講的話變成文字方塊（不存錄音檔）
         NSSpeechRecognitionUsageDescription: 語音轉文字：把你講的話變成文字方塊

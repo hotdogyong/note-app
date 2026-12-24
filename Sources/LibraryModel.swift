@@ -632,51 +632,18 @@ final class LibraryModel: ObservableObject {
     // MARK: 複製一份、拷貝、貼上
 
     @Published var copied: [ItemRef] = []          // 首頁的「拷貝」（貼上時才真的複製）
-    @Published var draggingID: UUID?               // 正在拖的項目（側邊欄、彈開的資料夾裡放下時要知道是哪一個）
-    @Published var dropHover: UUID?                // 停在資料夾圖示中間夠久：亮起來，放開就放進去
+    /// 正在拖的項目（側邊欄、彈開的資料夾裡放下時要知道是哪一個）。拖曳的狀態放在 HomeDrag，變了不會整個首頁重畫（v12.17.74）
+    var draggingID: UUID? { HomeDrag.shared.id }
     @Published var springRequest: SpringRequest?   // 拖曳中停久一點：打開資料夾、回到上一層（像 Finder）
-    private var hoverPending: UUID?
-    private var hoverToken = 0
-    private var lastReorder: (id: UUID, at: Date)?
-
     /// 拖曳中要換頁：打開某個資料夾，或回到上一層
     struct SpringRequest: Equatable {
         let token = UUID()
         let openFolder: UUID?          // nil：回到上一層
     }
 
-    /// 停在資料夾圖示中間（像 Finder）：
-    /// 0.8 秒資料夾亮起來（這時放開就放進去），再停 1.2 秒資料夾自己打開，可以在裡面繼續排位置
-    func beginHover(_ target: UUID) {
-        if hoverPending == target { return }             // 已經在計時
-        hoverPending = target
-        hoverToken += 1
-        let token = hoverToken
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            guard let self = self, self.hoverToken == token, self.hoverPending == target else { return }
-            self.dropHover = target
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
-            guard self.hoverToken == token, self.hoverPending == target else { return }
-            self.hoverPending = nil
-            self.dropHover = nil
-            self.springRequest = SpringRequest(openFolder: target)
-        }
-    }
-
-    func endHover(_ target: UUID) {
-        if hoverPending == target {
-            hoverPending = nil
-            hoverToken += 1
-        }
-        if dropHover == target { dropHover = nil }
-    }
-
-    /// 拖曳排位置：同一個目標 0.4 秒內不重複換（項目讓開時，手指底下會換成別的項目，避免來回跳）
+    /// 拖曳排位置：其他項目讓開
     func reorder(_ id: UUID, to target: UUID, in folder: UUID?) {
-        if let last = lastReorder, last.id == target, Date().timeIntervalSince(last.at) < 0.4 { return }
-        lastReorder = (target, Date())
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
             move(id, to: target, in: folder)
         }
     }
@@ -688,13 +655,7 @@ final class LibraryModel: ObservableObject {
         withAnimation(.easeInOut(duration: 0.2)) { moveItems([ref], to: folder) }
     }
 
-    func clearDrag() {
-        hoverPending = nil
-        hoverToken += 1
-        dropHover = nil
-        draggingID = nil
-        lastReorder = nil
-    }
+    func clearDrag() { HomeDrag.shared.end() }
 
     /// 側邊欄「編輯排列順序」：同一層的資料夾和筆記本一起換順序（v11.25）
     func reorderItems(in parent: UUID?, from source: IndexSet, to destination: Int) {

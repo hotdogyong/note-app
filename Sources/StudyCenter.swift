@@ -160,6 +160,8 @@ final class StudyCenter: NSObject, ObservableObject {
     /// 現在陪著的那一隻；寵物關掉就沒有
     private var pet: String? { PetCenter.shared.data.on ? PetCenter.shared.data.current : nil }
     func bond(_ id: String) -> Double { bonds[id] ?? 0 }
+    /// 跟寵物一起總共念了幾秒
+    var together: Double { bonds.values.reduce(0, +) }
     var bondLevel: Int { pet.map { PetTalk.bondLevel(bond($0)) } ?? 1 }
 
     private func changed() {

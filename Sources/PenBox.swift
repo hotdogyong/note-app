@@ -176,6 +176,24 @@ enum PenCorner: String, Codable {
         case .bottomTrailing: return .bottomTrailing
         }
     }
+
+    var point: UnitPoint {
+        switch self {
+        case .topLeading: return .topLeading
+        case .topTrailing: return .topTrailing
+        case .bottomLeading: return .bottomLeading
+        case .bottomTrailing: return .bottomTrailing
+        }
+    }
+
+    /// 停在這一邊的筆盒，離三條線最近的角落（把手在最上面／最左邊那一端）
+    static func near(_ dock: PenDock) -> PenCorner {
+        switch dock {
+        case .leading, .top: return .topLeading
+        case .trailing: return .topTrailing
+        case .bottom: return .bottomLeading
+        }
+    }
 }
 
 /// 一個筆盒：名字 + 裡面的筆
@@ -198,7 +216,6 @@ final class PenBoxModel: ObservableObject {
     @Published var eraserWidth: Double
     @Published var eraserWidths: [Double] = []      // 橡皮擦的常用大小（照排好的順序，v11.22）
     @Published var dock: PenDock
-    @Published var collapsed: Bool
     @Published var minimized = false              // 縮成角落的小圓鈕
     @Published var onBoard = false                // 現在開的是白板（v12.10）：筆盒多一顆「區塊」工具
     @Published var corner = PenCorner.bottomTrailing
@@ -260,7 +277,7 @@ final class PenBoxModel: ObservableObject {
         var eraserPartial: Bool
         var eraserWidth: Double
         var dock: PenDock
-        var collapsed: Bool
+        var collapsed: Bool           // v12.17.74 起不用了（以前收成三條線）：舊的存檔是 true 就當成縮在角落
         var minimized: Bool?          // 新版才有的設定：舊的存檔讀不到也沒關係
         var corner: PenCorner?
         var lassoRectangle: Bool?
@@ -286,9 +303,8 @@ final class PenBoxModel: ObservableObject {
             eraserPartial = saved.eraserPartial
             eraserWidth = saved.eraserWidth
             dock = saved.dock
-            collapsed = saved.collapsed
-            minimized = saved.minimized ?? false
-            corner = saved.corner ?? .bottomTrailing
+            minimized = saved.collapsed || saved.minimized ?? false
+            corner = saved.collapsed ? .near(saved.dock) : saved.corner ?? .bottomTrailing
             lassoRectangle = saved.lassoRectangle ?? false
             lassoHandwriting = saved.lassoHandwriting ?? true
             lassoHighlighter = saved.lassoHighlighter ?? true
@@ -310,7 +326,6 @@ final class PenBoxModel: ObservableObject {
             eraserPartial = false
             eraserWidth = 12
             dock = .trailing
-            collapsed = false
             let first = PenBoxSet(name: "筆盒 1", presets: PenPreset.defaults)
             boxes = [first]
             activeBox = first.id
@@ -330,9 +345,8 @@ final class PenBoxModel: ObservableObject {
         eraserPartial = saved.eraserPartial
         eraserWidth = saved.eraserWidth
         dock = saved.dock
-        collapsed = saved.collapsed
-        minimized = saved.minimized ?? false
-        corner = saved.corner ?? PenCorner.bottomTrailing
+        minimized = saved.collapsed || saved.minimized ?? false
+        corner = saved.collapsed ? .near(saved.dock) : saved.corner ?? PenCorner.bottomTrailing
         lassoRectangle = saved.lassoRectangle ?? false
         lassoHandwriting = saved.lassoHandwriting ?? true
         lassoHighlighter = saved.lassoHighlighter ?? true
@@ -496,7 +510,7 @@ final class PenBoxModel: ObservableObject {
         syncActive()
         // presets 欄位一律存預設的那一組（在筆記本裡時 presets 可能是那一本自己的）
         let saved = Saved(presets: basePresets, selection: selection, eraserPartial: eraserPartial,
-                          eraserWidth: eraserWidth, dock: dock, collapsed: collapsed,
+                          eraserWidth: eraserWidth, dock: dock, collapsed: false,
                           minimized: minimized, corner: corner,
                           lassoRectangle: lassoRectangle, lassoHandwriting: lassoHandwriting,
                           lassoHighlighter: lassoHighlighter, boxes: boxes, activeBox: activeBox,
@@ -625,6 +639,13 @@ final class PenBoxModel: ObservableObject {
     /// 筆盒在畫面上要對齊的位置
     var alignment: Alignment { minimized ? corner.alignment : dock.alignment }
 
+    /// 點三條線：縮到最近的角落（v12.17.74，使用者；以前是收成原地的三條線）。點圓鈕就回到原本那一邊
+    func tuck() {
+        corner = .near(dock)
+        minimized = true
+        save()
+    }
+
     /// 放開把手的位置：靠近角落就縮成圓鈕，否則停靠到最近的那一邊
     func drop(at p: CGPoint, in size: CGSize) {
         let zone: CGFloat = 150
@@ -706,24 +727,13 @@ struct PenBoxView: View {
     @State private var movingFrom = 0              // 開始拖的時候它排第幾個
     @State private var askResetPens = false        // 「回到預設」先問一次（v12.4）
     @State private var askDefaultPens = false      // 「設成預設」先問一次
-    // 展開時筆盒的長度（v12.15.3：收進三條線時把手留在原位，不要跑到中間）。
-    // v12.15.5：記在 UserDefaults（直的、橫的各一個），重新打開白板時收著的筆盒也在原位
-    @AppStorage("penBoxOpenLengthV") private var openLengthV: Double = 0
-    @AppStorage("penBoxOpenLengthH") private var openLengthH: Double = 0
-
-    private var openLength: CGFloat {
-        get { CGFloat(box.dock.isVertical ? openLengthV : openLengthH) }
-        nonmutating set {
-            if box.dock.isVertical { openLengthV = Double(newValue) } else { openLengthH = Double(newValue) }
-        }
-    }
 
     var body: some View {
         Group {
             if box.minimized {
-                bubble
+                bubble.transition(.scale(scale: 0.4).combined(with: .opacity))
             } else {
-                fullBox
+                fullBox.transition(.scale(scale: 0.15, anchor: box.corner.point).combined(with: .opacity))
             }
         }
         .onChange(of: holdingPen) { _, on in
@@ -765,7 +775,7 @@ struct PenBoxView: View {
         }
         .contentShape(Circle())
         .onTapGesture {
-            box.minimized = false
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { box.minimized = false }
             box.save()
         }
         .gesture(dragToDock)
@@ -779,36 +789,22 @@ struct PenBoxView: View {
             : AnyLayout(HStackLayout(spacing: 4))
         return layout {
             handle
-            if !box.collapsed {
-                if box.reversed {
-                    // 反轉：橡皮擦、套索、紙膠帶 → 粗細 → 筆
-                    toolScroller
-                    groupDivider
-                    widthButton
-                    penGroup
-                } else {
-                    penGroup
-                    widthButton
-                    groupDivider
-                    toolScroller
-                }
+            if box.reversed {
+                // 反轉：橡皮擦、套索、紙膠帶 → 粗細 → 筆
+                toolScroller
+                groupDivider
+                widthButton
+                penGroup
+            } else {
+                penGroup
+                widthButton
+                groupDivider
+                toolScroller
             }
         }
         .padding(6)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.regularMaterial))
         .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
-        .background(GeometryReader { g in
-            Color.clear
-                .onAppear { if !box.collapsed { openLength = (box.dock.isVertical ? g.size.height : g.size.width).rounded() } }
-                .onChange(of: g.size) { _, size in
-                    let length = (box.dock.isVertical ? size.height : size.width).rounded()
-                    if !box.collapsed && length != openLength { openLength = length }
-                }
-        })
-        // 收起來的時候佔住展開時的長度，把手留在原本的位置（上面／左邊那一端）
-        .frame(width: !box.dock.isVertical && box.collapsed && openLength > 0 ? openLength : nil,
-               height: box.dock.isVertical && box.collapsed && openLength > 0 ? openLength : nil,
-               alignment: .topLeading)
         .offset(dragOffset)
         .padding(edgePadding)
     }
@@ -997,7 +993,7 @@ struct PenBoxView: View {
         }
     }
 
-    /// 把手（v12.15.2 使用者要求）：點一下＝暫時把筆盒收進這三條線（再點一下放回來）；長按＝切換筆盒的視窗；
+    /// 把手（v12.15.2 使用者要求）：點一下＝縮到最近的角落變成圓鈕（v12.17.74）；長按＝切換筆盒的視窗；
     /// 拖曳可以移到上下左右任一邊，拖到角落會縮成圓鈕
     private var handle: some View {
         Image(systemName: "line.3.horizontal")
@@ -1007,8 +1003,7 @@ struct PenBoxView: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.yellow.opacity(0.9)))
             .contentShape(Rectangle())
             .onTapGesture {
-                withAnimation(.easeInOut(duration: 0.2)) { box.collapsed.toggle() }
-                box.save()
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { box.tuck() }
             }
             .onLongPressGesture(minimumDuration: 0.4) {
                 showSwitcher = true
@@ -1092,9 +1087,8 @@ struct PenBoxView: View {
                     }
                     Spacer()
                     Button {
-                        box.collapsed = true
-                        box.save()
                         showSwitcher = false
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { box.tuck() }
                     } label: {
                         Label("收合筆盒", systemImage: "chevron.up.chevron.down")
                             .font(.callout)

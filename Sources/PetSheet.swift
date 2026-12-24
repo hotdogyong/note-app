@@ -60,6 +60,10 @@ struct PetSheet: @unchecked Sendable {
     let body: CGRect
     /// 每種動作的每一格實際用圖上的哪一格（列 × 8 + 欄）。網友的圖有時候少一格、放錯一格（reze 打招呼的第二格是一條示意圖），用旁邊的補
     let cells: [[Int]]
+    /// 每種動作的每一格，頭頂在哪裡（一格裡的幾分之幾）：戴帽子用（v12.17.74）
+    var tops: [[CGPoint]] = []
+    /// 頭有多寬（一格的幾分之幾）
+    var head: CGFloat = 0.4
 
     /// 這個大小是幾列的圖；不是這種格式回 nil
     static func rows(width: Int, height: Int) -> Int? {
@@ -87,7 +91,9 @@ struct PetSheet: @unchecked Sendable {
         ctx.interpolationQuality = w == width ? .none : .high
         ctx.draw(raw, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let image = ctx.makeImage() else { return nil }
-        return PetSheet(id: id, image: image, rows: rows, body: visible(ctx), cells: usable(ctx))
+        let cells = usable(ctx)
+        let (tops, head) = crowns(ctx, cells)
+        return PetSheet(id: id, image: image, rows: rows, body: visible(ctx), cells: cells, tops: tops, head: head)
     }
 
     /// 比同一列其他格少很多（或整格空白）的不要用，拿前面最近的一格來補；整列都空的用平常站著的那一列
@@ -117,6 +123,43 @@ struct PetSheet: @unchecked Sendable {
             out.append(row.map { i in good.last { $0 <= i } ?? first })
         }
         return out
+    }
+
+    /// 找每一格的頭頂：先看上面三成大概在哪個左右位置，再從那裡往下找第一個有顏色的地方（耳朵、頭髮翹起來的不算）
+    private static func crowns(_ ctx: CGContext, _ cells: [[Int]]) -> ([[CGPoint]], CGFloat) {
+        guard let data = ctx.data else { return ([], 0.4) }
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        let line = ctx.bytesPerRow, w = Int(cell.width), h = Int(cell.height)
+        func find(_ index: Int, at fixed: CGFloat? = nil) -> (top: CGPoint, width: CGFloat) {
+            let left = index % columns * w, top = index / columns * h
+            func ink(_ x: Int, _ y: Int) -> Bool { bytes[(top + y) * line + (left + x) * 4 + 3] > 90 }
+            var counts = [Int](repeating: 0, count: h), sums = counts
+            for y in stride(from: 0, to: h, by: 2) {
+                for x in stride(from: 0, to: w, by: 2) where ink(x, y) {
+                    counts[y] += 1
+                    sums[y] += x
+                }
+            }
+            guard let first = counts.firstIndex(where: { $0 >= 5 }), let last = counts.lastIndex(where: { $0 >= 5 }) else { return (CGPoint(x: 0.5, y: 0.1), 0.4) }
+            let band = first ... min(first + max((last - first) * 3 / 10, 8), h - 1)
+            let n = band.reduce(0) { $0 + counts[$1] }
+            let x = min(max(fixed.map { Int($0 * CGFloat(w)) } ?? band.reduce(0) { $0 + sums[$1] } / max(n, 1), 8), w - 9)
+            var y = first
+            while y < last, (x - 7 ... x + 7).filter({ ink($0, y) }).count < 8 { y += 1 }
+            let wide = band.map { counts[$0] * 2 }.max() ?? w / 3
+            return (CGPoint(x: CGFloat(x) / CGFloat(w), y: CGFloat(y) / CGFloat(h)), CGFloat(wide) / CGFloat(w))
+        }
+        var seen: [Int: (top: CGPoint, width: CGFloat)] = [:]
+        let tops = cells.map { row in
+            let own = row.map { i -> CGPoint in
+                if seen[i] == nil { seen[i] = find(i) }
+                return seen[i]?.top ?? CGPoint(x: 0.5, y: 0.1)
+            }
+            // 尾巴翹得比頭還高的那幾格會找錯：左右差同一列其他格太多的，改用大家的位置
+            let usual = own.map(\.x).sorted()[own.count / 2]
+            return zip(row, own).map { abs($1.x - usual) > 0.16 ? find($0, at: usual).top : $1 }
+        }
+        return (tops, cells.first?.first.flatMap { seen[$0]?.width } ?? 0.4)
     }
 
     static func bitmap(_ width: Int, _ height: Int) -> CGContext? {

@@ -31,13 +31,7 @@ struct LibraryView: View {
     @State private var coverPhotoFailed = false
     @State private var showNewNotebook = false
     @State private var showSettings = false
-    @State private var dragging: UUID?                // 長按拖曳中的項目
-    @State private var endZoneTargeted = false        // 拖到「放到最後」上
-    @State private var upTargeted = false             // 拖到「回到上一層」上
     @State private var cellSize = CGSize(width: 180, height: 230)   // 一格的大小（判斷資料夾中間）
-
-    /// 正在拖的項目（從別的資料夾彈開進來時，自己的 dragging 是空的，用共用的）
-    private var activeDrag: UUID? { dragging ?? library.draggingID }
     @State private var selecting = false              // 選取模式
     @State private var selected = Set<UUID>()
     @State private var showDeleteSelected = false
@@ -72,18 +66,9 @@ struct LibraryView: View {
                     }
                 }
                 .padding(32)
-                .onDrop(of: [UTType.text], isTargeted: nil) { _ in
-                    // 放在空白處：結束拖曳（從別層彈開進來的，放進這一層）
-                    if let id = activeDrag { library.bringHere(id, folder: folderID) }
-                    dragging = nil
-                    library.clearDrag()
-                    return true
-                }
 
                 // 拖曳中：最後面多一塊「放到最後」，最後一個是資料夾時也放得到最後
-                if activeDrag != nil && !searching {
-                    endDropZone
-                }
+                if !searching { EndDropZone(folderID: folderID) }
 
                 Text("App 版本 \(appVersion)　筆畫重建：\(pointRebuildLabel)")
                     .font(.caption)
@@ -91,68 +76,17 @@ struct LibraryView: View {
                     .padding(.bottom, 24)
             }
         }
-        .safeAreaInset(edge: .bottom) { copiedBanner }
-        .safeAreaInset(edge: .top) {
-            if activeDrag != nil && folderID != nil && !searching { upDropBar }
-        }
-    }
-
-    /// 拖曳中、在資料夾裡面時，上方出現「回到上一層」：停 1 秒回到上一層（像 Finder 拖到返回鈕），
-    /// 直接放開＝搬到上一層
-    private var upDropBar: some View {
-        let parent = folderID.flatMap { library.folder($0)?.parentID }
-        let parentName = parent.flatMap { library.folder($0)?.name } ?? "文件"
-        return HStack(spacing: 8) {
-            Image(systemName: "arrow.up.backward.circle.fill")
-            Text("回到上一層「\(parentName)」：停 1 秒打開，放開＝搬過去")
-                .font(.callout)
-        }
-        .foregroundStyle(upTargeted ? Color.white : Color.accentColor)
-        .frame(maxWidth: .infinity)
-        .frame(height: 54)
-        .background(RoundedRectangle(cornerRadius: 12).fill(upTargeted ? Color.accentColor : Color.accentColor.opacity(0.12)))
-        .padding(.horizontal, 24)
-        .padding(.vertical, 6)
-        .onDrop(of: [UTType.text], isTargeted: $upTargeted) { _ in
-            if let id = activeDrag, let ref = library.ref(for: id) {
-                let ok: Bool
-                if let p = parent { ok = library.canDrop(id, into: p) } else { ok = true }
-                if ok { withAnimation(.easeInOut(duration: 0.2)) { library.moveItems([ref], to: parent) } }
-            }
-            dragging = nil
+        .onDrop(of: [UTType.text], isTargeted: nil) { _ in
+            // 放在空白處：結束拖曳（從別層彈開進來的，放進這一層；空的資料夾也放得進去）
+            if let id = HomeDrag.shared.id { library.bringHere(id, folder: folderID) }
             library.clearDrag()
             return true
         }
-        .onChange(of: upTargeted) { _, on in
-            guard on else { return }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                if upTargeted { library.springRequest = LibraryModel.SpringRequest(openFolder: nil) }
-            }
+        .safeAreaInset(edge: .bottom) { copiedBanner }
+        // 蓋在上面，不把整頁往下推（以前一拖整排就跳一下）
+        .overlay(alignment: .top) {
+            if folderID != nil && !searching { UpDropBar(folderID: folderID) }
         }
-    }
-
-    private var endDropZone: some View {
-        RoundedRectangle(cornerRadius: 14)
-            .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
-            .foregroundStyle(endZoneTargeted ? Color.accentColor : Color.secondary.opacity(0.5))
-            .background(RoundedRectangle(cornerRadius: 14).fill(endZoneTargeted ? Color.accentColor.opacity(0.1) : Color.clear))
-            .frame(height: 90)
-            .overlay(
-                Label("放到最後", systemImage: "arrow.down.to.line")
-                    .foregroundStyle(endZoneTargeted ? Color.accentColor : Color.secondary)
-            )
-            .padding(.horizontal, 32)
-            .padding(.bottom, 16)
-            .onDrop(of: [UTType.text], isTargeted: $endZoneTargeted) { _ in
-                if let id = activeDrag {
-                    library.bringHere(id, folder: folderID)
-                    withAnimation(.easeInOut(duration: 0.2)) { library.moveToEnd(id, in: folderID) }
-                }
-                dragging = nil
-                library.clearDrag()
-                return true
-            }
     }
 
     @ViewBuilder
@@ -477,19 +411,9 @@ struct LibraryView: View {
         var isFolder = false
         if case .folder = ref { isFolder = true }
         let delegate = ReorderDropDelegate(target: ref.id, folderID: folderID, library: library,
-                                           isFolder: isFolder, size: cellSize, dragging: $dragging)
-        let lit: Bool = library.dropHover == ref.id
+                                           isFolder: isFolder, size: cellSize)
         return itemCell(ref)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color.accentColor, lineWidth: 4)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color.accentColor.opacity(0.12)))
-                    .padding(-8)
-                    .opacity(lit ? 1 : 0)
-                    .allowsHitTesting(false)
-            )
-            .scaleEffect(lit ? 1.06 : 1)
-            .animation(.easeOut(duration: 0.15), value: lit)
+            .modifier(DragLook(id: ref.id))
             .background(GeometryReader { g in
                 Color.clear.onAppear { if g.size.width > 10 { cellSize = g.size } }
             })
@@ -511,9 +435,8 @@ struct LibraryView: View {
     }
 
     private func dragProvider(_ id: UUID) -> NSItemProvider {
-        dragging = id
-        library.draggingID = id
-        return NSItemProvider(object: id.uuidString as NSString)
+        HomeDrag.shared.lift(id)
+        return HomeDragItem(object: id.uuidString as NSString)
     }
 
     /// 一個項目：資料夾或筆記本
@@ -715,66 +638,6 @@ struct NameSheet: View {
                 }
             }
         }
-    }
-}
-
-/// 長按拖曳（v11.27，參考 Finder 和 iPad 主畫面）：
-/// 拖到筆記本上、或資料夾的邊緣 → 換到那個位置，其他項目自己讓開；
-/// 停在資料夾圖示的中間 → 0.8 秒後亮起來（放開＝放進去），再停 1.2 秒資料夾自己打開
-struct ReorderDropDelegate: DropDelegate {
-    let target: UUID
-    let folderID: UUID?
-    let library: LibraryModel
-    let isFolder: Bool
-    let size: CGSize                      // 這一格的大小（判斷手指在資料夾中間還是邊緣）
-    @Binding var dragging: UUID?
-
-    private var dragged: UUID? { dragging ?? library.draggingID }
-
-    /// 資料夾圖示的中間：左右各留 20%、下面的名稱不算
-    private func inCenter(_ p: CGPoint) -> Bool {
-        let w = max(size.width, 1)
-        let h = max(size.height, 1)
-        return p.x > w * 0.2 && p.x < w * 0.8 && p.y > h * 0.05 && p.y < h * 0.72
-    }
-
-    private func handle(_ p: CGPoint) {
-        guard let d = dragged, d != target else { return }
-        library.bringHere(d, folder: folderID)          // 從別層彈開進來的：先搬進這一層
-        if isFolder, inCenter(p), library.canDrop(d, into: target) {
-            library.beginHover(target)
-        } else {
-            library.endHover(target)
-            library.reorder(d, to: target, in: folderID)
-        }
-    }
-
-    func dropEntered(info: DropInfo) {
-        handle(info.location)
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        if isFolder { handle(info.location) }
-        return DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        let d = dragged
-        defer {
-            dragging = nil
-            library.clearDrag()
-        }
-        guard isFolder, let id = d, id != target else { return true }
-        if library.dropHover == target, library.canDrop(id, into: target), let ref = library.ref(for: id) {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                library.moveItems([ref], to: target)          // 亮起來了：放進去
-            }
-        }
-        return true
-    }
-
-    func dropExited(info: DropInfo) {
-        library.endHover(target)
     }
 }
 
@@ -1561,6 +1424,8 @@ struct NotebookItemView: View {
     var body: some View {
         VStack(spacing: 8) {
             cover
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { PetSpots.set(meta.id, $0) }   // 寵物躲貓貓會躲在後面（v12.17.74）
+                .onDisappear { PetSpots.set(meta.id, nil) }
                 .frame(height: 180)
             HStack(spacing: 4) {
                 if meta.isBoard == true {

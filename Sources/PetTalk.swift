@@ -30,8 +30,10 @@ struct PetVoice: Sendable {
     var selfName: String? = nil
     /// 番茄鐘、心情（v12.17.73）
     var study = PetStudyLines()
+    /// 節日、出門、躲貓貓那些（v12.17.74；PetFun.swift）
+    var fun = PetFunLines()
 
-    var all: [String] { cheer + start + many + night + near + petted + tossed + hit + hello + [rest, late] + study.all }
+    var all: [String] { cheer + start + many + night + near + petted + tossed + hit + hello + [rest, late] + study.all + fun.all }
 }
 
 struct PetStudyLines: Sendable {
@@ -64,22 +66,28 @@ struct PetStudyLines: Sendable {
 enum PetTalk {
     enum Kind: String, CaseIterable { case cheer, start, many, night, near, petted, tossed, hit, hello
         case focus, focusEnd, back, askMood, good, soso, tired, goal, up
-        case play, eat, fetch, win, lose, draw }
+        case play, eat, fetch, win, lose, draw
+        case xmas, newyear, lunar, examEve, examDay, examDone, day
+        case gift, hide, found, hidden, laser, wear, photo }
 
     /// 這一隻用誰的口吻。petdex 上同一個角色有好幾種畫法（anya、anya-3、reze-4…），口吻一樣
     static func voice(_ id: String) -> PetVoice {
-        if id == "kaguya-2" { return with(kaguya, kaguyaStudy) }                  // kaguya-shinomiya 是別部作品的輝夜，不能混用
-        if id == "iroha" { return with(iroha, irohaStudy) }
-        if id == "capvolt" || id.hasPrefix("pikachu") { return with(pikachu, pikachuStudy) }
-        if id == "anya" || id.hasPrefix("anya-") { return with(anya, anyaStudy) }
-        if id == "pochita" || id.hasPrefix("pochita-") { return with(pochita, pochitaStudy) }
-        if id == "reze" || id.hasPrefix("reze-") { return with(reze, rezeStudy) }
-        return with(anyone, anyoneStudy)
+        let role = PetRole.of(id)
+        switch role {
+        case .kaguya: return with(kaguya, kaguyaStudy, role)
+        case .anya: return with(anya, anyaStudy, role)
+        case .pochita: return with(pochita, pochitaStudy, role)
+        case .iroha: return with(iroha, irohaStudy, role)
+        case .pikachu: return with(pikachu, pikachuStudy, role)
+        case .reze: return with(reze, rezeStudy, role)
+        case .anyone: return with(anyone, anyoneStudy, role)
+        }
     }
 
-    private static func with(_ v: PetVoice, _ study: PetStudyLines) -> PetVoice {
+    private static func with(_ v: PetVoice, _ study: PetStudyLines, _ role: PetRole) -> PetVoice {
         var v = v
         v.study = study
+        v.fun = .of(role)
         return v
     }
 
@@ -109,6 +117,20 @@ enum PetTalk {
         case .win: return v.study.win
         case .lose: return v.study.lose
         case .draw: return v.study.draw
+        case .xmas: return v.fun.xmas
+        case .newyear: return v.fun.newyear
+        case .lunar: return v.fun.lunar
+        case .examEve: return v.fun.examEve
+        case .examDay: return v.fun.examDay
+        case .examDone: return v.fun.examDone
+        case .day: return v.fun.day
+        case .gift: return v.fun.gift
+        case .hide: return v.fun.hide
+        case .found: return v.fun.found
+        case .hidden: return v.fun.hidden
+        case .laser: return v.fun.laser
+        case .wear: return v.fun.wear
+        case .photo: return v.fun.photo
         }
     }
 

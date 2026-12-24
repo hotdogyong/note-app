@@ -63,23 +63,11 @@ struct LogbookPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top) {
-                Button(action: close) {
-                    Image(systemName: "chevron.right.2")
-                        .font(.system(size: 18, weight: .semibold))
-                        .frame(width: 40, height: 40)
-                }
-                .foregroundStyle(Color.primary)
-                Spacer()
-                Text("My\nLogbook")
-                    .font(.system(size: 34, weight: .heavy))
-                    .multilineTextAlignment(.trailing)
-                    .lineSpacing(-6)
-            }
-            monthCard
+            monthCard                                          // 「My Logbook」大標題拿掉了（v12.17.74，使用者），收起來的箭頭放進月曆那一列
             ScrollView {
                 VStack(spacing: 14) {
                     StudyDayCard(day: selected)
+                    PetDiaryCard(day: selected)
                     notesCard
                     modifiedCards
                 }
@@ -116,6 +104,11 @@ struct LogbookPanel: View {
         let names = ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"]
         return VStack(spacing: 10) {
             HStack(spacing: 18) {
+                Button(action: close) {
+                    Image(systemName: "chevron.right.2").frame(width: 30, height: 30).contentShape(Rectangle())
+                }
+                .accessibilityLabel("收起日誌")
+                .padding(.trailing, -6)
                 Text((year == thisYear ? "" : "\(year) 年 ") + names[monthIndex - 1])
                     .font(.system(size: 21, weight: .semibold))
                 Spacer()

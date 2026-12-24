@@ -49,6 +49,8 @@ struct PetForm: View {
                 } label: {
                     Label("番茄鐘、每天的目標", systemImage: "timer")    // v12.17.73
                 }
+                NavigationLink { PetWearForm() } label: { Label("戴東西", systemImage: "crown") }
+                NavigationLink { PetBagList() } label: { Label("圖鑑（\(pet.data.treasures.count)／\(PetTreasure.all.count)）", systemImage: "backpack") }
             } footer: {
                 Text("\(study.saved.modes.map(\.title).joined(separator: "、"))（念書／休息）" + (study.saved.goal > 0 ? "，每天念 \(StudyText.long(Double(study.saved.goal) * 60))" : ""))
             }
@@ -118,6 +120,15 @@ struct PetForm: View {
                 }
                 .padding(.vertical, 6)
                 if let id = pet.data.current { bondRow(id) }
+                if pet.data.pets.count > 1 {
+                    Picker("一起出來的另一隻", selection: Binding(get: { pet.data.friend ?? "" }, set: { pet.data.friendSet = true; pet.data.friend = $0.isEmpty ? nil : $0; pet.refreshBuddy() })) {
+                        Text("不要").tag("")
+                        ForEach(pet.data.pets.filter { $0.id != pet.data.current }) { Text($0.name).tag($0.id) }
+                    }
+                    if pet.data.friend != nil {
+                        Toggle("筆記本、白板裡也兩隻一起", isOn: Binding(get: { pet.data.friendInNote }, set: { pet.data.friendInNote = $0; pet.refreshBuddy() }))
+                    }
+                }
             }
             if !pet.data.waiting.isEmpty, pet.working == nil, !pet.data.pets.isEmpty {
                 Button {
@@ -268,6 +279,8 @@ struct PetForm: View {
             }
             Toggle("自己會說話", isOn: $pet.data.talk)
             Toggle("每天拿一頁以前寫的來複習", isOn: $pet.data.review)
+            Toggle("每天寫日記", isOn: $pet.data.diary)
+            Toggle("我不在的時候出門帶東西回來", isOn: $pet.data.trips)
             Picker("連續念多久叫我休息", selection: $pet.data.restMinutes) {
                 Text("不要").tag(0)
                 Text("25 分鐘").tag(25)

@@ -2225,6 +2225,9 @@ struct NotebookEditorView: View {
             .onChange(of: penBox.minimized) { _, _ in
                 model.documentView?.layoutBoardHUD()
             }
+            .onChange(of: penBox.corner) { _, _ in
+                model.documentView?.layoutBoardHUD()
+            }
             .onChange(of: library.openNotebook?.id) { old, new in
                 // v12.17.50：換掉正在看的白板（回首頁、換分頁）那一刻白板還在畫面上 → 拍下來當封面
                 // （關掉後 SwiftUI 不一定把畫面拿掉，所以不能等 willMove(toWindow:)）

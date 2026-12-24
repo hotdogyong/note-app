@@ -47,6 +47,19 @@ struct PetData: Codable, Sendable {
     var spots: [String: [Double]] = [:]
     /// 說過可以點牠了
     var introduced = false
+    // v12.17.74：一起出來的另一隻、戴的東西、出門帶回來的
+    var friend: String?
+    var friendSet = false
+    var friendInNote = false
+    var wear: [String: PetWear] = [:]
+    var trips = true
+    var diary = true
+    var treasures: [String: Int] = [:]
+    var giftDay = ""
+    var giftCount = 0
+    /// 上次帶東西回來時，總共念了幾秒（之後念越久越容易帶到稀有的）
+    var giftBase = 0.0
+    var leftAt = 0.0
 
     init() {}
 
@@ -71,6 +84,17 @@ struct PetData: Codable, Sendable {
         shown = get(.shown, [:])
         spots = get(.spots, [:])
         introduced = get(.introduced, false)
+        friend = (try? c.decodeIfPresent(String.self, forKey: .friend)) ?? nil
+        friendSet = get(.friendSet, false)
+        friendInNote = get(.friendInNote, false)
+        wear = get(.wear, [:])
+        trips = get(.trips, true)
+        diary = get(.diary, true)
+        treasures = get(.treasures, [:])
+        giftDay = get(.giftDay, "")
+        giftCount = get(.giftCount, 0)
+        giftBase = get(.giftBase, 0)
+        leftAt = get(.leftAt, 0)
     }
 }
 
@@ -91,6 +115,10 @@ struct PetSay: Identifiable {
     var seconds: Double = 7
     /// 幾顆按鈕一樣重要（選心情）：不要把第一顆塗滿
     var equal = false
+    /// 文字上面一個大大的小圖（帶回來的東西）
+    var face: String?
+    /// 是一起出來的那一隻說的
+    var buddy = false
 }
 
 @MainActor
@@ -110,7 +138,18 @@ final class PetCenter: ObservableObject {
     /// 清單上的小圖
     @Published private(set) var faces: [String: UIImage] = [:]
 
-    private weak var library: LibraryModel?
+    /// 跟寵物做了什麼、牠寫的日記（v12.17.74；PetLife.swift）
+    @Published var journal: [String: PetDayNote] = [:]
+    var friendSheet: PetSheet?
+    var waitingGift: PetTreasure?
+    var nextTalk = PetCenter.now() + 40
+    var chatting = false
+    var hideTurn = 0
+    var hideAt = 0.0
+    var hinted = false
+    var counting = false
+
+    private(set) weak var library: LibraryModel?
     private(set) var host: PetHostView?
     private var booted = false
     private var timer: Timer?
@@ -121,7 +160,7 @@ final class PetCenter: ObservableObject {
     static var readAt: Double = 0
     static func now() -> Double { CFAbsoluteTimeGetCurrent() }
 
-    private var touchedAt = PetCenter.now()
+    var touchedAt = PetCenter.now()
     private var leftAt: Double = 0
     private var workStart: Double = 0
     private var lastWork: Double = 0
@@ -143,14 +182,14 @@ final class PetCenter: ObservableObject {
         self.library = library
         guard !booted, allowed else { return }
         if let saved = Store.decodeKeeping(PetData.self, Self.file) { data = saved }
-        if SelfTest.scene != nil { data = PetData(); data.waiting = [] }
+        if SelfTest.scene != nil { data = PetData(); data.waiting = [] } else { loadJournal() }
         booted = true
         let center = NotificationCenter.default
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { PetCenter.shared.cameBack() }
         }
         center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { PetCenter.shared.leftAt = PetCenter.now() }
+            MainActor.assumeIsolated { PetCenter.shared.left() }
         }
         center.addObserver(forName: Store.writeFailed, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { PetCenter.shared.trouble("有東西還沒存進去，先不要關 App") }
@@ -165,6 +204,11 @@ final class PetCenter: ObservableObject {
         cameBack()
     }
 
+    private func left() {
+        leftAt = Self.now()
+        data.leftAt = leftAt
+    }
+
     private func cameBack() {
         let now = Self.now()
         let away = leftAt > 0 ? now - leftAt : 0
@@ -172,9 +216,13 @@ final class PetCenter: ObservableObject {
         host?.pet.resume()                                 // 到背景時系統會把動畫拿掉
         if !data.waiting.isEmpty { fetchStarters() }
         guard SelfTest.scene == nil, data.current != nil else { return }
+        pairUp()
+        writeDiaries()
+        checkTrip(now)
+        dressAll()                                             // 換日子了：聖誕帽戴上、拿下來
         let today = ActivityLog.dayKey(Date())
         if data.greeted != today {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.greet(today) }
+            greetWhenQuiet(today, tries: 0)
         } else if away > 1800 {
             host?.pet.play(.wave, times: 2)
         }
@@ -233,6 +281,7 @@ final class PetCenter: ObservableObject {
             host = view
         }
         view.pet.show(sheet, height: Self.heights[min(max(data.size, 0), 2)])
+        view.pet.dress(wear(of: sheet.id))
         showClock()
         placeChanged(animated: false)
         if !data.introduced, SelfTest.scene == nil {
@@ -254,12 +303,14 @@ final class PetCenter: ObservableObject {
     /// 開了、關了筆記本：站到那裡的位置
     func placeChanged(animated: Bool = true) {
         guard let host = host else { return }
+        stopHiding()
         host.close()
         host.isHidden = place == "note" && !data.inNotebook
         // 筆記本是深色的紙：泡泡跟著用深色，不然一大塊白的很刺眼
         let dark = place == "note" && UserDefaults.standard.string(forKey: "notebookBackdrop") != "light"
         host.overrideUserInterfaceStyle = dark ? .dark : .unspecified
         nextWalk = Self.now() + 12
+        refreshBuddy()
         host.setInset(sideWidth)
         host.settle(spot: data.spots[place].flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }, place: place, animated: animated)
     }
@@ -273,6 +324,7 @@ final class PetCenter: ObservableObject {
 
     func choose(_ id: String) {
         guard data.pets.contains(where: { $0.id == id }) else { return }
+        if data.friend == id { data.friend = data.current }     // 本來在旁邊的那隻當主角：兩隻對調
         data.current = id
         data.on = true
         refresh()
@@ -281,6 +333,7 @@ final class PetCenter: ObservableObject {
 
     func remove(_ info: PetInfo) {
         data.pets.removeAll { $0.id == info.id }
+        if data.friend == info.id { data.friend = nil }
         faces[info.id] = nil
         try? FileManager.default.removeItem(at: Self.url(info))
         if data.current == info.id { data.current = data.pets.first?.id }
@@ -307,6 +360,7 @@ final class PetCenter: ObservableObject {
                 }
             }
             starting = false
+            pairUp()
         }
     }
 
@@ -398,15 +452,25 @@ final class PetCenter: ObservableObject {
         guard let host = host, !host.isHidden, UIApplication.shared.applicationState == .active, SelfTest.scene == nil else { return }
         let now = Self.now()
         countWork(now)
+        if host.hiding != nil {
+            hideTick(now)
+            return
+        }
         guard !host.isMoving else { return }
         if host.away {
             if now - Self.penAt > 25, !host.isTalking { host.goBack() }         // 停筆了，走回原本站的地方
             return
         }
         let study = StudyCenter.shared
-        if host.isPlaying { return }                           // 在玩球、吃點心
+        if host.isPlaying || counting || chatting { return }   // 在玩、在躲、兩隻在講話
+        host.tidyBuddy()
         if study.focusing {                                    // 番茄鐘：安靜陪著念，不走動、不說話
-            host.pet.stay(place == "note" && now - Self.penAt < 5 ? .running : .review)
+            stay(place == "note" && now - Self.penAt < 5 ? .running : .review)
+            return
+        }
+        if let gift = waitingGift, !host.isTalking, now - max(Self.penAt, Self.readAt) > 4 {
+            waitingGift = nil
+            bringGift(gift)
             return
         }
         let quiet = now - max(Self.penAt, Self.readAt, touchedAt)
@@ -419,26 +483,31 @@ final class PetCenter: ObservableObject {
             return
         }
         if place == "note", now - Self.penAt < 5 {
-            host.pet.stay(.running)
+            stay(.running)
         } else if place == "note", now - Self.readAt < 6 {
-            host.pet.stay(.review)
+            stay(.review)
         } else if quiet < 90 {
-            host.pet.stay(.idle)
+            stay(.idle)
         } else if quiet < 300 {
-            host.pet.stay(.waiting)
+            stay(.waiting)
         } else {
-            host.pet.sleep()
+            host.sprites.forEach { $0.sleep() }
         }
         guard quiet < 300, !host.isTalking, place == "home" || quiet > 12 else { return }
         // 沒事時自己走一走、做點小動作（筆記本裡：停筆、停止翻頁之後才動）
-        if now > nextWalk, place == "home" || data.walkInNote || study.resting {
+        if host.paired, data.talk, now > nextTalk, quiet > 15 {   // 兩隻聊起來
+            nextTalk = now + Double.random(in: 100 ... 220)
+            chatTogether()
+        } else if now > nextWalk, place == "home" || data.walkInNote || study.resting {
             nextWalk = now + Double.random(in: 12 ... 30)
             host.wander()
         } else if now > nextPlay {
             nextPlay = now + Double.random(in: 25 ... 60)
-            host.pet.play([PetAction.wave, .jump, .review].randomElement() ?? .wave, times: 1)
+            host.sprites.randomElement()?.play([PetAction.wave, .jump, .review].randomElement() ?? .wave, times: 1)
         }
     }
+
+    private func stay(_ action: PetAction) { host?.sprites.forEach { $0.stay(action) } }
 
     /// 連續念了多久：中間停超過 5 分鐘就重新算
     private func countWork(_ now: Double) {
@@ -465,29 +534,37 @@ final class PetCenter: ObservableObject {
 
     /// 牠的口吻
     private var voice: PetVoice { PetTalk.voice(data.current ?? "") }
+    func voice(of id: String?) -> PetVoice { PetTalk.voice(id ?? data.current ?? "") }
 
     /// 牠叫自己什麼：輝夜、安妮亞用名字叫自己；使用者改過名字就用改過的
-    private var me: String {
-        guard let own = voice.selfName else { return "我" }
-        guard let id = data.current, let first = Self.starterNames[id], name != first else { return own }
-        return name
+    private var me: String { me(of: data.current) }
+
+    func me(of id: String?) -> String {
+        guard let own = voice(of: id).selfName else { return "我" }
+        let now = name(of: id)
+        guard let id = id, let first = Self.starterNames[id], now != first else { return own }
+        return now
     }
 
+    func name(of id: String?) -> String { data.pets.first { $0.id == id }?.name ?? "寵物" }
+
     /// 這一種話還沒說過的（全部說過一輪才會重複）
-    private var bags: [String: [String]] = [:]
+    static var testDay: Date?
+    var bags: [String: [String]] = [:]
     private var lastLine = ""
 
-    func line(_ kind: PetTalk.Kind) -> String {
-        let key = (data.current ?? "") + "/" + kind.rawValue
+    func line(_ kind: PetTalk.Kind, of who: String? = nil, day: String = "") -> String {
+        let id = who ?? data.current
+        let key = (id ?? "") + "/" + kind.rawValue
         var bag = bags[key] ?? []
         if bag.isEmpty {
-            bag = PetTalk.lines(kind, voice).shuffled()
+            bag = PetTalk.lines(kind, voice(of: id)).shuffled()
             if bag.count > 1, bag.last == lastLine { bag.swapAt(0, bag.count - 1) }
         }
         let next = bag.popLast() ?? ""
         bags[key] = bag
         lastLine = next
-        return PetTalk.fill(next, me: me)
+        return PetTalk.fill(next, me: me(of: id)).replacingOccurrences(of: "{節}", with: day)
     }
 
     /// 越熟越多的話；剛解鎖的先說
@@ -504,7 +581,7 @@ final class PetCenter: ObservableObject {
     }
 
     /// 自己開口（「會說話」關掉就不說；番茄鐘在跑也不說）
-    private func speak(_ say: PetSay) {
+    func speak(_ say: PetSay) {
         guard data.talk, !StudyCenter.shared.focusing else { return }
         self.say(say)
     }
@@ -548,10 +625,10 @@ final class PetCenter: ObservableObject {
     }
 
     /// 每天第一次打開
-    private func greet(_ today: String) {
-        guard data.greeted != today, host != nil else { return }
+    func greet(_ today: String) {
+        guard data.greeted != today, let host = host else { return }
         data.greeted = today
-        host?.pet.play(.wave, times: 3)
+        host.sprites.forEach { $0.play(.wave, times: 3) }
         let hour = Calendar.current.component(.hour, from: Date())
         let hello = hour < 5 ? "這麼晚還在念書" : hour < 11 ? "早安" : hour < 18 ? "午安" : "晚安"
         var choices: [PetSay.Choice] = []
@@ -561,7 +638,12 @@ final class PetCenter: ObservableObject {
             choices.append(.init(title: "接著寫") { [weak self] in self?.open(last.meta, page: last.page) })
         }
         if data.exams.isEmpty { choices.append(.init(title: "設考試倒數") { PetPage.present() }) }
-        speak(PetSay(text: line(hour < 5 ? .night : .hello), small: lines.joined(separator: "\n"), choices: choices, seconds: 12))
+        var words = line(hour < 5 ? .night : .hello)
+        if let day = special {                                 // 節日、考試那幾天
+            words = line(day.line, day: day.name)
+            host.sprites.forEach { $0.shower(day.face, 10) }
+        }
+        speak(PetSay(text: words, small: lines.joined(separator: "\n"), choices: choices, seconds: 12))
         guard data.review, data.reviewedDay != today else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
             guard let self = self, self.data.reviewedDay != today, self.host?.isTalking == false,
@@ -574,6 +656,10 @@ final class PetCenter: ObservableObject {
     func tapped() {
         touchedAt = Self.now()
         guard let host = host else { return }
+        if host.hiding != nil {
+            hideOver(found: true)
+            return
+        }
         host.stopPlaying()
         host.pet.play([PetAction.wave, .jump].randomElement() ?? .wave, times: 1)
         let pages = todayPages
@@ -581,7 +667,11 @@ final class PetCenter: ObservableObject {
         let study = StudyCenter.shared
         let read = study.day(ActivityLog.dayKey(Date())).seconds
         let small = [countdown(), read >= 60 ? "今天念了 \(StudyText.long(read))" : todayText(pages)].compactMap { $0 }.joined(separator: "・")
-        let words = kind != .night && Double.random(in: 0 ..< 1) < 0.3 ? bondLine() ?? line(kind) : line(kind)
+        var words = kind != .night && Double.random(in: 0 ..< 1) < 0.3 ? bondLine() ?? line(kind) : line(kind)
+        if let day = special, Double.random(in: 0 ..< 1) < (day.kind == .day || day.kind == .xmas ? 0.25 : 0.5) {
+            words = line(day.line, day: day.name)
+            host.pet.shower(day.face, 3)
+        }
         if study.clock != nil {                                // 番茄鐘在跑：說一句就好，按鈕是番茄鐘的
             say(PetSay(text: words, small: small, choices: clockChoices(), seconds: SelfTest.scene == nil ? 7 : 200))
             return
@@ -702,9 +792,15 @@ final class PetCenter: ObservableObject {
         let snack = voice.study.snack
         let left = StudyCenter.shared.saved.snacks
         say(PetSay(text: line(.play), small: left > 0 ? "點心還有 \(left) 個，每念 25 分鐘多一個" : "點心吃完了，念 25 分鐘就有一個", choices: [
-            .init(title: "\(snack) 餵點心") { [weak self] in self?.feed() },
+            .init(title: "\(snack) 點心") { [weak self] in self?.feed() },
             .init(title: "🎾 丟球") { [weak self] in self?.playBall() },
             .init(title: "✊ 猜拳") { [weak self] in self?.playHands() },
+            .init(title: "🔦 雷射筆") { [weak self] in self?.playLaser() },
+            .init(title: "🙈 躲貓貓") { [weak self] in self?.startHide() },
+            .init(title: "💬 聊天") { PetChatPage.present() },
+            .init(title: "📸 合照") { PetPhotoPage.present() },
+            .init(title: "🎀 戴東西") { PetWearPage.present() },
+            .init(title: "🎒 圖鑑") { PetBagPage.present() },
         ], seconds: SelfTest.scene == nil ? 20 : 200, equal: true))
     }
 
@@ -720,13 +816,14 @@ final class PetCenter: ObservableObject {
     }
 
     /// 吃完、走回來了
-    func ate() {
+    func ate(by s: PetSprite) {
         touchedAt = Self.now()
+        jot { $0.fed += 1 }
         let study = StudyCenter.shared
         study.saved.snacks = max(study.saved.snacks - 1, 0)
         let left = study.saved.snacks
-        say(PetSay(text: line(.eat), small: "點心還有 \(left) 個", choices: left > 0 ? [.init(title: "再一個") { [weak self] in self?.feed() }, .init(title: "好") {}] : [],
-                   seconds: SelfTest.scene == nil ? 7 : 200, equal: true))
+        say(PetSay(text: line(.eat, of: s.sheet?.id), small: "點心還有 \(left) 個", choices: left > 0 ? [.init(title: "再一個") { [weak self] in self?.feed() }, .init(title: "好") {}] : [],
+                   seconds: SelfTest.scene == nil ? 7 : 200, equal: true, buddy: s === host?.buddy))
     }
 
     func playBall() {
@@ -736,10 +833,11 @@ final class PetCenter: ObservableObject {
     }
 
     /// 撿回來了：第一次、之後每三次說一句
-    func fetched(_ count: Int) {
+    func fetched(_ count: Int, by s: PetSprite) {
         touchedAt = Self.now()
+        jot { $0.balls += 1 }
         guard count % 3 == 1 else { return }
-        say(PetSay(text: line(.fetch), seconds: SelfTest.scene == nil ? 3.5 : 200))
+        say(PetSay(text: line(.fetch, of: s.sheet?.id), seconds: SelfTest.scene == nil ? 3.5 : 200, buddy: s === host?.buddy))
     }
 
     private static let hands = ["✌️", "✊", "✋"]
@@ -797,7 +895,8 @@ final class PetCenter: ObservableObject {
     func answer(_ mood: StudyMood) {
         touchedAt = Self.now()
         if mood == .good { host?.pet.play(.jump, times: 2) } else { host?.pet.heart() }
-        say(PetSay(text: line(mood == .good ? .good : mood == .soso ? .soso : .tired), seconds: 6))
+        say(PetSay(text: line(mood == .good ? .good : mood == .soso ? .soso : .tired),
+                   choices: data.diary ? [.init(title: "看牠今天的日記") { [weak self] in self?.showDiary() }] : [], seconds: 9))
     }
 
     /// 被甩出去、撞到邊
@@ -810,6 +909,7 @@ final class PetCenter: ObservableObject {
     /// 摸完牠了：偶爾說一句
     func stroked(happy: Bool) {
         touchedAt = Self.now()
+        if happy { jot { $0.petted += 1 } }
         guard happy, Bool.random() else { return }
         speak(PetSay(text: line(.petted), seconds: 3))
     }

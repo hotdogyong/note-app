@@ -516,7 +516,7 @@ final class PetCenter: ObservableObject {
         data.greeted = today
         host?.pet.play(.wave, times: 3)
         let hour = Calendar.current.component(.hour, from: Date())
-        let hello = hour < 5 ? "這麼晚還在念書" : hour < 11 ? "早安" : hour < 18 ? "午安" : "晚上好"
+        let hello = hour < 5 ? "這麼晚還在念書" : hour < 11 ? "早安" : hour < 18 ? "午安" : "晚安"
         var choices: [PetSay.Choice] = []
         var lines = [hello + "！" + (countdown() ?? "")]
         if library?.openNotebook == nil, let last = lastPage() {

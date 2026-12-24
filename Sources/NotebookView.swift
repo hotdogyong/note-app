@@ -11361,7 +11361,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         Presenter.present(vc)
     }
 
-    /// 場景 googleset、googlelogin（v12.17.70）：設定裡備份那一段；真的按「用 Google 帳號登入」會跳出什麼
     /// 場景 voicewords（v12.17.71）：詞庫一個一個加、刪、復原；從筆記學兩次結果要一樣；最後打開畫面
     func selfTestVoiceWords() {
         var out = PetSelfTest.voiceWords()
@@ -11383,6 +11382,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 場景 googleset、googlelogin（v12.17.70）：設定裡備份那一段；真的按「用 Google 帳號登入」會跳出什麼
     func selfTestGoogle(login: Bool) {
         if !login { GoogleDrive.shared.fakeForScreenshot() }
         // 雲端放不放得下（GB）：還剩、這一份、雲端上有的（新到舊）→ 要刪幾份

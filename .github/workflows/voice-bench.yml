@@ -21,8 +21,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: audio, path: audio }
-      - run: mkdir -p out && swiftc -swift-version 5 -parse-as-library -O bench/apple.swift -o apple 2>&1 | grep -E "error|warning: var" ; ls -la apple
-      - run: perl -e 'alarm 600; exec @ARGV' ./apple audio out
+      - run: |
+          mkdir -p out
+          swiftc -swift-version 5 -parse-as-library -O bench/apple.swift -o apple 2>&1 | grep -A3 "error" || true
+          ls -la apple
+      - run: |
+          perl -e 'alarm 600; exec @ARGV' ./apple audio out
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: hyp-apple, path: out, retention-days: 3 }
@@ -60,4 +64,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: all }
-      - run: pip install -q opencc-python-reimplemented && python bench/score.py all/audio all
+      - run: |
+          pip install -q opencc-python-reimplemented
+          python bench/score.py all/audio all

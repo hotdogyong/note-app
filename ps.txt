@@ -1,0 +1,46 @@
+{ 112.60 209.40 153.94 }
+%CPU RSS  %CPU    RSS COMM
+101.3 559600 NoteApp
+52.0 69984 handwritingd
+12.0 52032 MTLCompilerService
+11.2 13984 SimMetalHost
+9.6 43376 diskimagesiod
+7.7 19040   7.7  19040 launchd_sim
+7.0 31360 apsd
+4.8 117040 backboardd
+3.2 48720 SimMetalHost
+2.6 38656 SimRenderServer
+1.8 20992 logd
+1.6 8800 MTLCompilerService
+1.6 2112   1.6   2112 ps
+0.9 41696 trustd
+0.7 27952 provjobd885673830
+0.7 25408 securityd
+0.6 1472   0.6   1472 head
+0.4 11056 com.apple.CoreSimulator.CoreSimulatorService
+0.4 13024 cfprefsd
+0.4 8848 logd_helper
+0.3 1600 bash
+0.3 411248 SpringBoard
+0.2 5040 notifyd
+0.2 6752 mDNSResponder
+0.2 1584 bash
+0.1 9824 airportd
+0.1 150912 coreidvd
+0.1 9360 configd_sim
+0.1 44864 logd
+0.1 48512 locationd
+0.1 32   0.1     32 (ps)
+0.0 21520 InteractiveLegacyProfilesSubscriber
+0.0 20816 MediaMLExtension
+0.0 14576 SecuritySubscriber
+0.0 21520 simctl
+0.0 25520 AssetMetricsExtension
+0.0 17440 BitacoraWorker
+0.0 26080 textunderstandingd
+0.0 25328 ODDFeatureDigestsExtension
+0.0 1904 dirhelper
+0.0 17296 SearchUploadWorker
+0.0 20224 SafariConfigurationSubscriber
+0.0 18624 mdmclient
+0.0 10848   0.0  10848 cloudphotod

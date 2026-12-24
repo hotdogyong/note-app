@@ -1,0 +1,11 @@
+[畫面好了]
+縮放完最久的一格：50% 177 46 36 56 37 27 34 29；70% 22 32 32 27 150 20 26 31 ms
+bigboard 縮到 50%（fast=是）：19 ms
+bigboard 縮到 45%（fast=是）：19 ms
+bigboard 縮到 50%（fast=是）：19 ms
+bigboard 縮到 30%（fast=是）：43 ms
+bigboard 縮到 45%（fast=是）：36 ms
+bigboard 縮到 50%（fast=是）：13 ms
+bigboard 縮到 30%（fast=是）：38 ms
+bigboard 縮到 45%（fast=是）：23 ms
+bigboard 縮到 70%（fast=是）：17 ms

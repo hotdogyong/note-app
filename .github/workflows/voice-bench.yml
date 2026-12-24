@@ -29,10 +29,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { tag: S, k: 0, n: 1, sets: 'math', cpu: '1', noisy: '', name: 'mathA', recent: 'sin|cos|theta|phi|psi|omega|lambda|epsilon 零|delta|pi|h bar' }
-          - { tag: S, k: 0, n: 1, sets: 'math', cpu: '1', noisy: '', name: 'mathB', recent: 'sin 平方 theta|cos 平方 theta|四 pi epsilon 零|h bar omega|偏 f 偏 x|e 的 i k x 次方|x dot|delta x' }
-          - { tag: L, k: 0, n: 1, sets: 'math', cpu: '1', noisy: '', name: 'mathA', recent: 'sin|cos|theta|phi|psi|omega|lambda|epsilon 零|delta|pi|h bar' }
-          - { tag: L, k: 0, n: 1, sets: 'math', cpu: '1', noisy: '', name: 'mathB', recent: 'sin 平方 theta|cos 平方 theta|四 pi epsilon 零|h bar omega|偏 f 偏 x|e 的 i k x 次方|x dot|delta x' }
+          - { tag: L, k: 0, n: 2, sets: 'ph,tune,final,trap,math', cpu: '1', noisy: '', name: 'all', recent: '' }
+          - { tag: L, k: 1, n: 2, sets: 'ph,tune,final,trap,math', cpu: '1', noisy: '', name: 'all', recent: '' }
+          - { tag: S, k: 0, n: 2, sets: 'ph,tune,final,trap,math', cpu: '1', noisy: '', name: 'all', recent: '' }
+          - { tag: S, k: 1, n: 2, sets: 'ph,tune,final,trap,math', cpu: '1', noisy: '', name: 'all', recent: '' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

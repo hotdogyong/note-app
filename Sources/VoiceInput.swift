@@ -68,9 +68,11 @@ final class VoiceInput {
 
     func start() async {
         guard !running else { return }
-        guard await Self.microphoneAllowed() else {
-            onError?("沒有麥克風權限。請到「設定 → 筆記 → 麥克風」打開")
-            return
+        if testAudio == nil {
+            guard await Self.microphoneAllowed() else {
+                onError?("沒有麥克風權限。請到「設定 → Notee → 麥克風」打開")
+                return
+            }
         }
         running = true
         let path = testModel ?? VoiceModels.shared.usable.map { VoiceModels.location($0).path }
@@ -433,7 +435,7 @@ final class VoiceInput {
 
     private func startRecognizer() async {
         guard await Self.speechAllowed() else {
-            fail("沒有語音辨識權限。請到「設定 → 筆記 → 語音辨識」打開")
+            fail("沒有語音辨識權限。請到「設定 → Notee → 語音辨識」打開")
             return
         }
         guard running else { return }

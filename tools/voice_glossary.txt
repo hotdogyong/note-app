@@ -31,6 +31,7 @@
 一階微分方程、二階微分方程、線性微分方程、變數分離、分離變數、可分離變數、伯努利方程、初值問題、初始條件、指標方程、遞迴關係、收斂半徑、正交函數、權函數、史特姆劉維爾、特徵函數展開、熱傳導方程、擴散方程、亥姆霍茲方程
 傅立葉係數、傅立葉餘弦級數、傅立葉正弦級數、帕塞瓦定理、摺積、複函數、複變、複數平面、奇點、可去奇點、本質奇點、孤立奇點、分支點、分支切割、黎曼曲面、輪廓積分、圍線積分、柯西積分公式、柯西積分定理、若爾當引理、主值積分、實數積分、調和函數
 泰勒級數、不連續點、平均值、乘積法則、積分常數、常係數、齊次方程、齊次線性微分方程、非齊次方程
+代入原式、代回原式、代入上式、代入方程式、代回方程式、代入公式、代入邊界條件、代入初始條件、代入數值
 #
 # ── 英文術語
 eigenfunction、eigenbasis、normal mode、Fermi level、Fermi energy、Fermi surface、band gap、band structure、conduction band、valence band、density matrix、density of states、free energy、Gibbs free energy、residue theorem

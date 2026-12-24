@@ -146,15 +146,22 @@ final class VoiceInput {
         cleanUp()
     }
 
-    /// 不等了（再按一次「完成」）：還沒聽完的，用即時字頂著
-    func hurry() { VoiceEngine.shared.cancel() }
+    /// 不等了（再按一次「完成」）：還沒聽完的，用即時字頂著馬上送出去。
+    /// 模型一句聽到一半不能打斷（要一兩秒），讓它在背景聽完丟掉
+    func hurry() {
+        guard ending != nil, !dropped else { return }
+        let rest = preview(upTo: nil)
+        if !rest.isEmpty { deliver(rest) }
+        dropped = true
+        VoiceEngine.shared.cancel()
+    }
 
     /// 筆記本關掉了：麥克風馬上關（v12.17.70；以前會一直開著）
     func abandon() {
         (onPartial, onFinal, onStatus, onError, onInterrupted) = (nil, nil, nil, nil, nil)
         guard running || ending != nil else { return }
         dropped = true
-        hurry()
+        VoiceEngine.shared.cancel()
         _ = end()
     }
 
@@ -206,6 +213,7 @@ final class VoiceInput {
         guard alive(me), let feed = made else { return !alive(me) }
         self.feed = feed
         (fixed, live, base, cuts, recent, talking) = ("", "", 0, [], [], false)
+        VoiceEngine.shared.resume()                         // 上一次按了「不等」：這次重新開始
         if let audio = testAudio {
             for pcm in audio { feed.push(pcm); feed.push([Float](repeating: 0, count: 16000)) }
         } else {
@@ -260,7 +268,6 @@ final class VoiceInput {
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             VoiceEngine.shared.resume()
         })
-        VoiceEngine.shared.resume()
     }
 
     /// 換了麥克風（接上、拔掉耳機）：引擎自己停了，用新的格式重開。剛換的那一下可能還沒有麥克風，等一下再試
@@ -398,6 +405,12 @@ final class VoiceInput {
         return models.downloading ? "；新的模型還在下載" : (models.usable == nil ? "；新的模型還沒下載" : "")
     }
 
+    /// 內建辨識聽到的：定稿的送出去；還會變的先顯示，記著（按「不等」時用它頂著）
+    private func builtIn(_ text: String, _ isFinal: Bool) {
+        live = isFinal ? "" : text
+        if isFinal { deliver(text) } else { onPartial?(text) }
+    }
+
     // MARK: 內建的：SpeechAnalyzer（iPadOS 26）
 
     private func startAnalyzer(_ me: Int) async -> Bool {
@@ -418,16 +431,12 @@ final class VoiceInput {
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return false }
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         self.analyzer = analyzer
+        (fixed, live, base, cuts) = ("", "", 0, [])
         let (stream, builder) = AsyncStream<AnalyzerInput>.makeStream()
         resultsTask = Task { [weak self] in
             do {
                 for try await result in transcriber.results {
-                    let text = String(result.text.characters)
-                    if result.isFinal {
-                        self?.deliver(text)
-                    } else {
-                        self?.onPartial?(text)
-                    }
+                    self?.builtIn(String(result.text.characters), result.isFinal)
                 }
             } catch {
                 self?.onError?("辨識中斷：\(error.localizedDescription)")
@@ -476,6 +485,7 @@ final class VoiceInput {
             return
         }
         self.recognizer = recognizer
+        (fixed, live, base, cuts) = ("", "", 0, [])
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
@@ -503,9 +513,7 @@ final class VoiceInput {
 
     /// 舊的辨識器回報（在別的執行緒）：換回主執行緒處理
     fileprivate func handleRecognizer(text: String?, isFinal: Bool, failed: String?) {
-        if let text = text {
-            if isFinal { deliver(text) } else { onPartial?(text) }
-        }
+        if let text = text { builtIn(text, isFinal) }
         if let failed = failed, running {
             fail("辨識中斷：\(failed)")
         }

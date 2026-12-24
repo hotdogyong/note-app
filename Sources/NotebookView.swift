@@ -2578,6 +2578,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private var voiceMode: VoiceMode?
     private var voiceLastBox: UUID?                    // 一句一個方塊：上一句的方塊
     private var voiceStopping = false                  // 按了完成，還在聽最後一句
+    private var voiceRound = 0                         // 第幾次：上一次收尾晚回來，不要把這一次的膠囊收掉
     private var voiceNext: VoiceMode?                  // 收完之後接著開始的
     private var voiceTyped: (box: UUID, end: Int)?     // 打進方塊：剛剛那一句打到哪裡（下一句前面補逗號）
     private lazy var voiceBar = VoiceBar(onDone: { [weak self] in self?.stopVoice() },
@@ -2601,7 +2602,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let mode = VoiceMode.notes(pageID: pv.page.id, x: local.x / s, y: local.y / s)
         if voiceMode != nil {                               // 上一個還在聽：先把它收完再開始（v12.17.70；以前兩個會打架）
             voiceNext = mode
-            stopVoice()
+            if !voiceStopping { stopVoice() }
             return
         }
         endTextSelection()
@@ -2609,6 +2610,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     private func startVoice(_ mode: VoiceMode) {
+        voiceRound += 1
         voiceMode = mode
         voiceLastBox = nil
         voiceTyped = nil
@@ -2682,32 +2684,42 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     func stopVoice() {
         guard voiceMode != nil else { return }
-        if voiceStopping { VoiceInput.shared.hurry(); return }        // 又按了一次：不等模型了
+        if voiceStopping {                                  // 又按了一次：不等模型了，膠囊馬上收掉
+            VoiceInput.shared.hurry()
+            voiceEnded()
+            return
+        }
         voiceStopping = true
         voiceBar.show(status: "整理最後一句…（再按一次「完成」就不等）")
+        let me = voiceRound
         Task { [weak self] in
             await VoiceInput.shared.stop()
-            guard let self = self else { return }
-            self.voiceStopping = false
-            // 打進方塊的：已經不在選取中、又沒講到字的空方塊，收掉（跟平常一樣）
-            if case .box(let id, let pageID) = self.voiceMode, self.activeText?.box.id != id {
-                var texts = self.model.texts(of: pageID)
-                if let i = texts.firstIndex(where: { $0.id == id }),
-                   texts[i].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   self.pageViews[pageID]?.textViews[id]?.linked != true, texts[i].sticky != true {
-                    texts.remove(at: i)
-                    self.model.setTexts(texts, pageID: pageID)
-                    self.pageViews[pageID]?.syncTexts(texts)
-                }
+            guard let self = self, self.voiceRound == me, self.voiceMode != nil else { return }
+            self.voiceEnded()
+        }
+    }
+
+    /// 收完了：空方塊、膠囊收掉，有排隊的就接著開始
+    private func voiceEnded() {
+        voiceStopping = false
+        // 打進方塊的：已經不在選取中、又沒講到字的空方塊，收掉（跟平常一樣）
+        if case .box(let id, let pageID) = voiceMode, activeText?.box.id != id {
+            var texts = model.texts(of: pageID)
+            if let i = texts.firstIndex(where: { $0.id == id }),
+               texts[i].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               pageViews[pageID]?.textViews[id]?.linked != true, texts[i].sticky != true {
+                texts.remove(at: i)
+                model.setTexts(texts, pageID: pageID)
+                pageViews[pageID]?.syncTexts(texts)
             }
-            self.voiceMode = nil
-            self.voiceBar.removeFromSuperview()
-            self.textBar.setVoice(false)
-            if let next = self.voiceNext {
-                self.voiceNext = nil
-                self.endTextSelection()
-                self.startVoice(next)
-            }
+        }
+        voiceMode = nil
+        voiceBar.removeFromSuperview()
+        textBar.setVoice(false)
+        if let next = voiceNext {
+            voiceNext = nil
+            endTextSelection()
+            startVoice(next)
         }
     }
 

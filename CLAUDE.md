@@ -74,6 +74,7 @@
 - 場景的程式在 `Sources/SelfTest.swift`：`run()` 依場景名稱建好筆記本或白板，`notebookOpened(view)` 打開後做事；`SelfTest.show(text)` 會在畫面上顯示一段結果文字（截圖看得到）。`SelfTest.sceneDone` 防止浮動視窗裡的筆記本又觸發一次。
 - 現有場景（挑相關的放進 scenes.txt）：board、notebook、home、pinhome、logbook、notetools、textsel、cardtitle、pagepos、undoink、clip、winsplit、winfull、pills、tidytree、textzone、importdoc、subboard、linkedit、texttidy、textlinks、textstyle、markdown、cards、outline、pdfoutline、boardimage、manypens、frame、tiles、tilestore、tiledboard、collapsed、strokesN（例如 strokes66000）；v12.17.69 加的：inkheavy（8000 筆，選幾百筆移動、複製、刪除、上一步）、pageflip（120 頁快速翻頁）、pdfink（PDF 頁螢光筆分層）、filesafe（檔案壞掉、存不進去）、zoom300、cardperf（卡片封面）、boardimage（一次放 14 張大照片）。
 - `googleset`（設定裡備份那一段）、`googlefull`（雲端空間不夠的提示，v12.17.72）、`googlelogin`（真的按登入，看跳出什麼；v12.17.70）。
+- `tallbox`（v12.17.74：太高的排版舊做法和新做法、貼上很長的內容、滑、開關、調高度、匯出）、`tallbar`（選取時的工具列）。
 - 語音（v12.17.70）：`voicefile`（`ci/voice/*.flac` 餵進去走完整段流程；workflow 會先下載小模型，要手動分批跑：`-f scenes="board voicefile"`）、`voicemodel`（設定裡的模型）、`voiceask`（第一次按麥克風的詢問）、`voicewords`（語音詞庫的畫面）、`voicemath`、`voicepolish`、`voice`。模擬器會跳麥克風權限的詢問、擋住後面的場景，所以測試一律不要真的開麥克風。
 - 寵物（v12.17.71）：`pet`（首頁：站的位置、點得到後面、走路、泡泡）、`petnote`（筆記本：寫到旁邊跑開、走回來、拿一頁複習）、`petpage`（設定頁）、`petnet`（真的從 petdex 下載那幾隻，只印文字）。番茄鐘（v12.17.73）：`petclock`（整輪：暫停、多 5 分鐘、念完、休息、目標、變熟）、`petclocknote`（筆記本裡）、`petlog`／`petmood`（日誌的讀書時間、心情）、`petplay`（丟球、餵點心、猜拳）、`petstudy`（設定頁）、`petmusic`（選歌單的畫面；真的放音樂只能實機測，模擬器沒有音樂資料庫）；v12.17.74：`petaway`（番茄鐘念到一半離開）、`petsong`（選歌單的選單）、`pettone`、`petcut`（提示音、剪一段）、`petduo`（兩隻、丟球折返換幾次動作、對話）、`petgift`、`petxmas`、`pethide`、`petlaser`、`petwear`、`petbag`、`petphoto`、`petchat`、`petdiary`、`petdrag`（首頁拖曳的判斷，叫同一套程式，真的手指只能實機測）、`pettuck`（筆盒縮到角落）；時間用 `StudyCenter.testSkip` 往後撥，不用真的等。**截圖分支是公開的，畫面上只能用 `PetSelfTest.ghost` 畫的小幽靈，不可以出現 petdex 的圖。**
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
@@ -99,6 +100,7 @@
 | `PageViews.swift` | 一頁：`NotePageView`（畫布、PDF、文字、圖片、連線、剪去白板的框、反相層、文字選取層）、`PageRenderer`（匯出、縮圖）、`PDFStore`、`Thumbnail` |
 | `TextAndImage.swift` | `TextBoxView`（含便利貼手寫畫布）、`ImageEditorView`、`TextBar`、`MathRenderer`（KaTeX） |
 | `TextLinks.swift` | 文字方塊外框樣式、方塊之間的連線、一鍵整理的面板 |
+| `BoxReel.swift` | 很長的文字方塊固定高度、在裡面滑（v12.17.74） |
 | `BoardCards.swift` | 白板上的筆記本卡片 `CardCover`、浮動視窗 `BoardWindowView`／`BoardWindowsLayer` |
 | `BoardMarks.swift`、`BoardSettings.swift` | 白板的圖釘、區塊；白板設定面板 |
 | `BoardTileStore.swift`、`BoardTileCheck.swift` | 白板分區儲存 |
@@ -159,6 +161,7 @@
 - 頁面反相是在頁面上蓋一層白色 `differenceBlendMode`，只是顯示。
 - 匯出、縮圖裡的便利貼：展開會擋到課本（看那一塊的像素＋PDF 的字）、筆跡、其他方塊、圖片就畫成小圖示。
 - 排好的圖（數學式、Markdown）不可以每個方塊都整張留著：白板 800 多個方塊會吃 4 GB 閃退（v12.17.66）。只要大小就用 `MathRenderer.size`，要圖用 `load(level:)`，離畫面遠的放掉。
+- 網頁排版拍照（`takeSnapshot`）一次超過 8192 像素（寬或高）就整張空白，不會報錯：太寬用小倍數、太高分段拍；拍完一定要看是不是空白才能存（v12.17.61、v12.17.74 兩次都是這個）。
 - transcribe.cpp 的程式庫是動態的（`CTranscribe.framework`）：安裝檔裡一定要有 `Frameworks/CTranscribe.framework`，不然一打開就閃退（build.yml 打包時會檢查）。
 - 語音模型用顯示卡跑，App 退到背景時不可以再送工作：`willResignActive` 先 `pause()`，回來再從那一句重聽。顯示卡出過一次錯，那個模型就一直是壞的，要整個重新載入。
 - transcribe.cpp 聽 Qwen3-ASR 時，一句聽到一半不能中斷（`CancellationToken` 只在每次開始前看一次）：畫面不可以等它，按第二次「完成」就先收掉膠囊、用即時字頂著（`VoiceInput.hurry`）。
@@ -179,6 +182,8 @@
   - 音樂不會自己開始放（使用者：不一定都在家）：設定裡可以勾好幾個歌單（使用者有讀書用的、平常聽的兩個），點寵物 →「🎵 音樂」挑一個才放（`PetCenter.musicMenu`；番茄鐘開始的泡泡、日誌「這一天」也能放）；只停使用者在 Notee 按放的，他自己在「音樂」App 放的不動。
   - 一本一天不到 10 分鐘的不記（使用者；`StudyDay.least`、`shown`、`seconds`）：秒數照樣存著，念滿 10 分鐘整段算進來；開著番茄鐘念的一定算進當天總時間（`timed`）。
   - 提示音（使用者想用角色的聲音；不幫他抓有版權的，改成可以選自己的檔案）：內附 4 種（用算的）、自己的音檔或影片可以剪一段；念完／休息完、離開 5 分鐘各自設定（`ToneMaker.swift`、`StudyTone.swift`）。自己加的存 `_App資料/提示音/`，通知用的抄在 Library/Sounds。
+  - 很長的文字方塊（使用者：白板上那個方塊看不到內容）：排好的圖超過 8192 像素高，系統拍出來整張空白、還存進快取，只剩框 → `MathRenderer.shoot` 分段拍再接起來；空白的不存（`isBlank`），讀到以前存的空白圖就丟掉重排。
+  - 很長的方塊可以固定高度、在框裡用手指滑（使用者要求；`BoxReel.swift`、`TextBox.viewHeight`／`viewOver`）：貼上的內容排好超過 800 點高就自動這樣（看得到 560 點；長按那顆按鈕可以關掉自動），工具列多一顆切換全部顯示，拉下面的角調高度；滑到頭或左右滑讓給白板，Pencil 穿過去。舊的方塊不會自動變。寫在上面的筆跡不會跟著裡面滑。Claude 連線多 `viewHeight`（連接器 1.9.0）。場景 `tallbox`、`tallbar`。
   - 寵物的泡泡開著時，點旁邊就收起來（`PetHostView.outside`，裝在視窗上、只看不搶）。
   - 筆盒：點三條線＝縮成最近角落的圓鈕（`PenBoxModel.tuck`，以前是收成原地的三條線），點圓鈕回到原本那一邊；縮在左下角、右下角時百分比和位置預覽會讓開。
   - 使用者沒選、不要再提：考你一題。

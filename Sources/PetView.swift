@@ -771,7 +771,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     private let cover = CALayer()
 
     /// 躲起來：首頁躲在某一本的封面後面，沒有封面（或在筆記本裡）就躲在畫面邊邊。露出多少＝peek
-    func hide(peek: CGFloat = 0.36) {
+    func hide(peek: CGFloat = 0.45) {
         toys.clear()
         stopMoving()
         close()
@@ -819,7 +819,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     /// 首頁捲動了：跟著那一本走；那一本不見了就自己出來
     func hideFollow(_ id: UUID, _ frame: CGRect?) {
         guard hiding != nil, hidBehind == id else { return }
-        if let f = frame { hide(behind: convert(f, from: nil), peek: 0.36) } else { PetCenter.shared.hideOver(found: false) }
+        if let f = frame { hide(behind: convert(f, from: nil), peek: 0.45) } else { PetCenter.shared.hideOver(found: false) }
     }
 
     /// 出來了

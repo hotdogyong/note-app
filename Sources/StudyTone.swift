@@ -227,6 +227,7 @@ struct ToneCutPage: View {
                         Spacer()
                         Button { ToneBox.shared.play(part) } label: { Label("聽聽看", systemImage: "play.fill") }.buttonStyle(.bordered)
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     nudge("開頭", { from = min(max(from + $0, 0), to - 0.1) })
                     nudge("結尾", { to = min(max(to + $0, from + 0.1), min(total, from + ToneMaker.longest)) })
                 } footer: {

@@ -2632,7 +2632,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         bringSubviewToFront(voiceBar)
         textBar.setVoice(true)
         // 還沒下載新的語音模型：先問一次，選了才開麥克風（v12.17.70）
-        let asking = VoiceModels.shared.askIfNeeded { [weak self] old in
+        let asking = voice.testAudio == nil && VoiceModels.shared.askIfNeeded { [weak self] old in
             guard let self = self, self.voiceMode != nil else { return }
             if old { Task { await voice.start() }; return }
             self.stopVoice()

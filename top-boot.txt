@@ -1,0 +1,57 @@
+Processes: 655 total, 107 running, 2 stuck, 546 sleeping, 2276 threads 
+2026/12/24 09:58:14
+Load Avg: 276.03, 284.89, 156.20 
+CPU usage: 66.88% user, 33.11% sys, 0.0% idle 
+SharedLibs: 197M resident, 58M data, 57M linkedit.
+MemRegions: 58825 total, 800M resident, 259M private, 645M shared.
+PhysMem: 7061M used (1712M wired, 879M compressor), 96M unused.
+VM: 296T vsize, 57G framework vsize, 4(0) swapins, 16(0) swapouts.
+Networks: packets: 373038/510M in, 34970/6782K out.
+Disks: 566090/15G read, 154832/5597M written.
+
+PID    COMMAND          %CPU MEM 
+12242  SimRenderServer  0.0  227M
+12246  SimMetalHost     0.0  193M
+1061   Runner.Worker    0.0  94M 
+12254  SpringBoard      0.0  83M 
+1056   Runner.Listener  0.0  81M 
+4262   ValidUpdater     0.0  67M 
+166    WindowServer     0.0  65M 
+4530   Siri AI          0.0  52M 
+1408   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+228    syspolicyd       0.0  31M 
+357    ControlCenter    0.0  28M 
+360    Finder           0.0  27M 
+261    softwareupdated  0.0  23M 
+12390  WidgetRenderer_D 0.0  23M 
+12394  MercuryPosterExt 0.0  22M 
+1403   diskimagesiod    0.0  22M 
+1430   diskimagesiod    0.0  22M 
+1418   diskimagesiod    0.0  22M 
+1      launchd          0.0  21M 
+356    Dock             0.0  21M 
+12367  PosterBoard      0.0  20M 
+12655  NewsToday2       0.0  20M 
+12396  Spotlight        0.0  20M 
+164    loginwindow      0.0  20M 
+12354  chronod          0.0  18M 
+4564   homed            0.0  18M 
+1049   provjobd20774473 0.0  18M 
+378    com.apple.dock.e 0.0  18M 
+12259  backboardd       0.0  18M 
+12248  SimMetalHost     0.0  17M 
+12432  CalendarWidgetEx 0.0  17M 
+12475  GeneralMapsWidge 0.0  17M 
+94     logd             0.0  16M 
+12465  RemindersWidgetE 0.0  16M 
+433    TextInputMenuAge 0.0  16M 
+12387  DockFolderViewSe 0.0  15M 
+4552   assistantd       0.0  15M 
+1542   DeviceFS         0.0  15M 
+4565   sirittsd         0.0  15M 
+351    MenuBarAgent     0.0  15M 
+12362  callservicesd    0.0  14M 
+449    chronod          0.0  14M 
+341    WindowManager    0.0  14M 
+477    AccessibilityUIS 0.0  14M 

@@ -455,10 +455,20 @@ struct VoicePick: Sendable {
 
     /// 第一次聽完：有「聽起來很像、但字不一樣」的詞才需要再聽一次。回空的＝不用
     func second(heard: String) -> [String] {
-        let more = sound.similar(to: heard) + english.similar(to: heard)
-        let new = more.filter { !nearby.contains($0) }
+        let more = (aboutBook(heard) ? Self.authors : []) + sound.similar(to: heard) + english.similar(to: heard)
+        var seen = Set(nearby)
+        let new = more.filter { seen.insert($0).inserted }
         if Self.spokenMath(heard) { return new + Self.mathWords + Array(nearby.prefix(8)) }
         return new.isEmpty ? [] : new + nearby.prefix(16)
+    }
+
+    /// 「Great Fifth 第四章」：英文後面接第幾章、第幾題就是在講課本，帶著常見的作者名字再聽一次（Griffiths 很常聽錯）
+    static let authors = ["Griffiths", "Jackson", "Goldstein", "Sakurai", "Marion", "Boas", "Kreyszig", "Reif", "Kittel", "Shankar"]
+
+    private func aboutBook(_ s: String) -> Bool {
+        guard let r = s.range(of: "[A-Za-z][A-Za-z' -]* ?的?(第[一二三四五六七八九十百0-9]+[章節題頁]|課本|習題)", options: .regularExpression) else { return false }
+        let name = EnglishIndex.words(String(s[r])).joined(separator: " ").lowercased()
+        return name.count >= 3 && !english.known.contains(name) && !Self.authors.contains { name.hasSuffix($0.lowercased()) }
     }
 
     /// 念數學式時希臘字母、函數名最容易聽錯（theta 聽成 tap）：帶著常用的念法再聽一次。

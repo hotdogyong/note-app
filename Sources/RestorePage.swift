@@ -209,13 +209,13 @@ final class RestoreManager: ObservableObject {
     func bring(_ id: UUID, _ backup: BackupReader, _ library: LibraryModel) async throws -> NotebookMeta? {
         let now = library.library
         let work = RestoreLaunch.work.appendingPathComponent("一本", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: work) }          // 失敗、取消也要清掉解到一半的
         let report = meter()
         let got = try await away {
             try? FileManager.default.removeItem(at: work)
             try Self.room(for: backup.size(of: backup.together(id, now: now)), "放回這一本")
             return try backup.unpack(id, now: now, to: work, progress: report)
         }
-        defer { try? FileManager.default.removeItem(at: work) }
         var placed: [NotebookMeta] = []
         do {
             for ready in got.books { placed.append(try library.adopt(ready.meta, from: ready.dir, onHome: ready.main)) }

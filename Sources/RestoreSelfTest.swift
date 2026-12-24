@@ -256,6 +256,18 @@ enum RestoreSelfTest {
             check(wrong.isEmpty, "整份解開 \(answer.count) 個檔，不一樣的 \(wrong.count)\(few(wrong))，\(Int(Date().timeIntervalSince(t2) * 1000)) ms")
             try? fm.removeItem(at: home)
 
+            // 做到一半按取消：首頁沒有多東西、暫存清乾淨
+            let count2 = library.library.notebooks.count
+            let one = Task { try await manager.bring(m.board.id, backup, library) }
+            one.cancel()
+            let stopped = (try? await one.value) == nil
+            let all = Task.detached { try backup.unpackAll(home: home) { _ in } }
+            all.cancel()
+            let stopped2 = (try? await all.value) == nil
+            check(stopped && stopped2 && library.library.notebooks.count == count2 && !Store.exists(home.appendingPathComponent(RestoreSwap.readyName))
+                  && !Store.exists(home.appendingPathComponent(RestoreLaunch.halfName)) && !Store.exists(RestoreLaunch.work.appendingPathComponent("一本")), "做到一半按取消：什麼都沒留下")
+            try? fm.removeItem(at: home)
+
             // 7. 複製筆記本（換編號的程式這版抽出來共用）
             if let id = library.duplicateNotebook(m.board.id, into: nil, title: "白板副本") {
                 let why = same(Store.loadNotebook(m.board.id), Store.notebookDir(m.board.id), Store.loadNotebook(id), Store.notebookDir(id))

@@ -45,19 +45,22 @@ struct Renumber: Sendable {
                     page.texts?[t].jump?.page = new
                 }
                 // 白板上的卡片、從那一本剪來的圖：那一本也一起換新的才改
-                for i in (page.images ?? []).indices {
-                    if let old = page.images?[i].link, let book = books[old] {
-                        page.images?[i].link = book
-                        if let c = page.images?[i].chapter {
-                            page.images?[i].chapter?.outline = c.outline.map { outlines[$0] ?? $0 }
-                            page.images?[i].chapter?.start = pages[c.start] ?? c.start
-                            page.images?[i].chapter?.end = c.end.map { pages[$0] ?? $0 }
+                page.images = page.images?.map { (old: ImageBox) -> ImageBox in
+                    var image = old
+                    if let link = old.link, let book = books[link] {
+                        image.link = book
+                        if var c = old.chapter {
+                            c.outline = c.outline.map { outlines[$0] ?? $0 }
+                            c.start = pages[c.start] ?? c.start
+                            c.end = c.end.map { pages[$0] ?? $0 }
+                            image.chapter = c
                         }
                     }
-                    if let old = page.images?[i].sourceNotebook, let book = books[old] {
-                        page.images?[i].sourceNotebook = book
-                        page.images?[i].sourcePage = page.images?[i].sourcePage.map { pages[$0] ?? $0 }
+                    if let source = old.sourceNotebook, let book = books[source] {
+                        image.sourceNotebook = book
+                        image.sourcePage = old.sourcePage.map { pages[$0] ?? $0 }
                     }
+                    return image
                 }
                 data.rows[r].pages[p] = page
             }

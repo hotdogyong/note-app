@@ -4647,10 +4647,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         hidePasteButton()
         insertLocation = p
         // 八格，順時針：貼上、圖釘、文件、相冊（外圈：相機）、錄音、新筆記本、子白板、新卡片（照使用者在 GUGA 習慣的順序）。
-        // 筆記本裡「新筆記本」「子白板」那兩格空著。錄音還沒做，選到會提示
-        let later: (String) -> (() -> Void) = { [weak self] name in
-            return { self?.showMessage("hourglass", name + "還沒做，之後的版本會加") }
-        }
+        // 筆記本裡「新筆記本」「子白板」那兩格空著
         let filesBlue = UIColor(red: 0.20, green: 0.56, blue: 0.98, alpha: 1)
         let pinBlue = UIColor(red: 0.33, green: 0.40, blue: 0.96, alpha: 1)
         var items: [RadialMenuView.Item?] = []

@@ -352,7 +352,8 @@ extension RemoteAPI {
     // MARK: 搜尋
 
     /// GET /search?q=&limit=：所有筆記本的文字方塊、大綱、名稱裡找字
-    static func search(_ query: [String: String]) throws -> [String: Any] {
+    /// 沒打開的本在背景讀（v12.17.69）：以前在主執行緒把每一本都讀一次，Claude 搜尋的時候正在寫字會卡住
+    static func search(_ query: [String: String]) async throws -> [String: Any] {
         guard let q = query["q"]?.trimmingCharacters(in: .whitespaces), !q.isEmpty else { throw RemoteError(400, "要有 q") }
         let limit = min(max(Int(query["limit"] ?? "") ?? 60, 1), 300)
         var hits: [[String: Any]] = []
@@ -369,7 +370,13 @@ extension RemoteAPI {
             if meta.title.localizedCaseInsensitiveContains(q) {
                 hits.append(base.merging(["kind": "名稱"]) { a, _ in a })
             }
-            let data = openView(meta.id)?.model.notebook ?? Store.loadNotebook(meta.id)
+            let data: NotebookData
+            if let open = openView(meta.id)?.model.notebook {
+                data = open
+            } else {
+                let id = meta.id
+                data = await Task.detached(priority: .userInitiated) { NotebookDataBox(data: Store.peekNotebook(id)) }.value.data
+            }
             var pageNumber: [UUID: Int] = [:]
             for (r, row) in data.rows.enumerated() {
                 for p in row.pages {

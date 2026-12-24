@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 // 版本：v12.7（首頁最下方也會顯示，用來確認跑的是哪一版）
-let appVersion = "v12.17.68"
+let appVersion = "v12.17.69"
 //
 // v12.0 起，程式拆成下面這些檔案（同一個 App 專案裡，檔案之間可以直接互相使用，不用另外 import）：
 //   ContentView.swift     最外層：版本號、側邊欄＋首頁的外框（ContentView）、側邊欄的資料夾列與排列順序
@@ -22,6 +22,8 @@ let appVersion = "v12.17.68"
 //   PageViews.swift       頁面：PageRowView（一列）、NoteCanvas、NotePageView（一頁）、紙膠帶、紙張與封面的畫法、拉動新增的圓圈、PDF、匯出與縮圖
 //   TextAndImage.swift    圖片選取框、文字方塊、數學式（KaTeX）、文字工具列
 //   StrokeTools.swift     筆跡相關：停筆變形（ShapeSnapper）、虛線、筆跡點擊判斷、筆跡的選取框（SelectionEditorView）
+//   StrokeBatch.swift     （v12.17.69 新增）一次改很多筆（刪、移、換色、加）：整頁筆跡只讀一次、只寫一次
+//   SelectionOutline.swift  （v12.17.69 新增）選很多筆時的外框：先畫成一格一格的再描邊，不用一筆一筆合併
 //   PenBox.swift          筆盒：筆的資料、PenBoxModel、PenBoxView、筆／套索／橡皮擦的設定
 //   InsertMenu.swift      （v12.3 新增）長按空白處的一圈按鈕、照片／相機／檔案的選取畫面
 //   BoardMarks.swift      （v12.7 新增）白板的圖釘、區塊：資料、畫面上的樣子、右上角的清單

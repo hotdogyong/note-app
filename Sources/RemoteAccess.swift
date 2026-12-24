@@ -428,7 +428,7 @@ enum RemoteAPI {
                 done["lines"] = VoiceWords.text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count
                 return .json(done)
             case ("GET", 1) where parts[0] == "search":
-                return .json(try search(r.query))
+                return .json(try await search(r.query))
             case ("POST", 1) where parts[0] == "open":
                 return .json(try openNotebook(body))
             case ("PATCH", 4) where parts[0] == "notebooks" && parts[2] == "texts":

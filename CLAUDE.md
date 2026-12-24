@@ -58,15 +58,19 @@
 - `git push origin main` 會同時跑兩個 workflow：`build`（真機的 ipa）和 `sim`（iPad 模擬器截圖）。
 - 看進度：`gh run list --limit 4`、`gh run watch <id>`。一次約 3～4 分鐘，模擬器約 6～12 分鐘。
 - 編譯錯誤：`git fetch origin ci-results && git show origin/ci-results:errors.txt`（`status.txt` 有對應的 commit）。
+- **先在分支上編譯、測試，最後才推 main**（v12.17.69 起，改很多的時候用）：開 `wip/12.x.y` 分支推上去只會跑 `check`（只編譯，約 2 分鐘），結果在 `ci-wip-errors` 分支（`status.txt` 的 commit 是這次、`status=0` 才算成功；`gh run list` 顯示 success 不代表編譯成功）。
+- **commit 的身分**：repo 是公開的，用 `git -c user.name=Yuan -c user.email=100113296+hotdogyong@users.noreply.github.com commit …`，不要用這台 Mac 的 git 設定（那是使用者的 gmail）。
 - 偶爾會是 GitHub 自己的問題（例如「Upload full log」失敗但編譯成功）：看 `gh run view <id>` 每一步的結果再判斷，必要時重跑 `gh run rerun <id>`。
 - 安裝檔：`gh release download latest -p NoteApp.ipa -O ../安裝檔/NoteApp-v12.x.y.ipa --clobber`（`安裝檔` 資料夾在這個 repo 的上一層；舊的不要刪）。
 
 ### 4.4 模擬器截圖（自動測試）
 
 - 場景清單：`ci/scenes.txt`，一行一個。**第一個是暖機，截圖常常不準，放 `board` 當第一個。** 每個場景跑 20 秒。
+- **分批同時跑**（不用推 main）：`gh workflow run sim.yml --ref wip/12.x.y -f batch=a -f scenes="board inkheavy"`，每批一台機器；結果在 `ci-shots-<批>`，邊跑邊傳的在 `ci-live-<批>`。批次名稱只能用小寫英文、數字。一批大約 10～12 個場景。
+- 場景的文字結果看 `<場景>.launch.txt`（`SelfTest.show` 會把整段印出來），不用從截圖認字；有 `crash-*.txt` 就是閃退了。
 - 截圖在 `ci-shots` 分支：`git fetch origin ci-shots`，再用 `git show origin/ci-shots:<場景>.jpg > /tmp/<場景>.jpg` 拿出來看（要看圖就讀那個檔）。`status.txt` 寫是哪個 commit 的。
 - 場景的程式在 `Sources/SelfTest.swift`：`run()` 依場景名稱建好筆記本或白板，`notebookOpened(view)` 打開後做事；`SelfTest.show(text)` 會在畫面上顯示一段結果文字（截圖看得到）。`SelfTest.sceneDone` 防止浮動視窗裡的筆記本又觸發一次。
-- 現有場景（挑相關的放進 scenes.txt）：board、notebook、home、pinhome、logbook、notetools、textsel、cardtitle、pagepos、undoink、clip、winsplit、winfull、pills、tidytree、textzone、importdoc、subboard、linkedit、texttidy、textlinks、textstyle、markdown、cards、outline、pdfoutline、boardimage、manypens、frame、tiles、tilestore、tiledboard、collapsed、strokesN（例如 strokes66000）。
+- 現有場景（挑相關的放進 scenes.txt）：board、notebook、home、pinhome、logbook、notetools、textsel、cardtitle、pagepos、undoink、clip、winsplit、winfull、pills、tidytree、textzone、importdoc、subboard、linkedit、texttidy、textlinks、textstyle、markdown、cards、outline、pdfoutline、boardimage、manypens、frame、tiles、tilestore、tiledboard、collapsed、strokesN（例如 strokes66000）；v12.17.69 加的：inkheavy（8000 筆，選幾百筆移動、複製、刪除、上一步）、pageflip（120 頁快速翻頁）、pdfink（PDF 頁螢光筆分層）、filesafe（檔案壞掉、存不進去）、zoom300、cardperf（卡片封面）、boardimage（一次放 14 張大照片）。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
 ### 4.5 做完一版
@@ -95,6 +99,8 @@
 | `BoardTileStore.swift`、`BoardTileCheck.swift` | 白板分區儲存 |
 | `PenBox.swift` | 筆盒（停靠、收起、切換筆盒） |
 | `StrokeTools.swift` | 選取框、變形、圖形校正 |
+| `StrokeBatch.swift` | 一次改很多筆（刪、移、換色、加）：整頁筆跡只讀一次、只寫一次 |
+| `SelectionOutline.swift` | 選很多筆時的外框（先畫成一格一格的再描邊） |
 | `InsertMenu.swift` | 長按空白處的一圈按鈕、照片／相機／檔案 |
 | `NotebookSheets.swift` | 概覽、搬移／複製頁面（`MovePagesSheet`、`PagePositionPicker`、`WithinMoveSheet`） |
 | `PageTools.swift` | 跳轉捷徑的選擇畫面、OCR（`TextRecognizer`、`OCRSheet`） |
@@ -122,6 +128,10 @@
 ## 6. 踩過的雷（改之前先看）
 
 - **iPad 空間滿了，存檔會失敗**：以前 `try?` 吞掉錯誤，筆跡「重新載入就不見」。現在 `Store.writePending` 失敗會留著記憶體那份、15 秒後重試，並跳警告。存檔相關的程式不可以再用 `try?` 默默吞錯。
+- **讀檔失敗不可以當成「空白」**：以前筆跡、筆記本、首頁清單讀不出來就當作空的，接著一存檔就把原本的蓋掉。現在讀不出來的檔案改名留在旁邊（`讀不出來-時間-原檔名`），不會被蓋掉（v12.17.69）。
+- **`PKDrawing.strokes` 每讀一次都把整頁筆跡轉成新的陣列**：不要放在迴圈裡，先拿出來放進變數，或用 `StrokeBatch.swift` 的整批函式。
+- 等網路、等排版、讀照片這類背景的事做完要放回筆記本之前，先問 `NotebookView.stillOpen()`；舊的畫面存檔會蓋掉重新打開後的改動（`isReplaced`）。背景要用的資料，`await` 回來後要重新拿一次再改。
+- 照片縮小、裁剪時 `UIGraphicsImageRendererFormat.opaque` 要照原圖：設成 false 會變成有透明的 PNG，檔案大十倍。匯入照片一律走 `ImageDisplay.importable`。
 - SwiftUI 自訂 `==` 的型別（例如 `BoardWindow`）一定要比所有會影響畫面的欄位，不然改了不會重畫（分屏分隔線就是這樣壞的）。
 - `@MainActor` 要緊貼在宣告上面；在 `@MainActor` 和 `enum TextPrompt` 中間插東西會讓屬性跑到別的型別上 → Swift 6 編譯錯。
 - SwiftUI 的 GeometryReader 座標跟 UIKit 不一樣：在兩邊傳位置用螢幕座標（`frame(in: .global)` ↔ `convert(_, from: nil)`）。

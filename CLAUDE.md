@@ -59,7 +59,8 @@
 - 看進度：`gh run list --limit 4`、`gh run watch <id>`。一次約 3～4 分鐘，模擬器約 6～12 分鐘。
 - 編譯錯誤：`git fetch origin ci-results && git show origin/ci-results:errors.txt`（`status.txt` 有對應的 commit）。
 - **先在分支上編譯、測試，最後才推 main**（v12.17.69 起，改很多的時候用）：開 `wip/12.x.y` 分支推上去只會跑 `check`（只編譯，約 2 分鐘），結果在 `ci-wip-errors` 分支（`status.txt` 的 commit 是這次、`status=0` 才算成功；`gh run list` 顯示 success 不代表編譯成功）。
-- **commit 的身分**：repo 是公開的，用 `git -c user.name=Yuan -c user.email=100113296+hotdogyong@users.noreply.github.com commit …`，不要用這台 Mac 的 git 設定（那是使用者的 gmail）。
+- **commit 的身分**：repo 是公開的，用 `git -c user.name=Yuan -c user.email=100113296+hotdogyong@users.noreply.github.com commit …`，不要用這台 Mac 的 git 設定（那是使用者的 gmail）。這個 repo 的 `.git/config` 2026-12-24 已設成隱藏信箱；新 clone 的資料夾要自己再設。
+- **2026-12-24 改寫過整個歷史**（把 gmail 和名字拿掉）：更早的 commit 編號全部換了，對不上是正常的。改寫前的備份在 `../repo備份-改寫歷史前-20261224.bundle`，裡面有 gmail，只能留在本機，**不可以把舊歷史推回去**。
 - 偶爾會是 GitHub 自己的問題（例如「Upload full log」失敗但編譯成功）：看 `gh run view <id>` 每一步的結果再判斷，必要時重跑 `gh run rerun <id>`。
 - 安裝檔：`gh release download latest -p NoteApp.ipa -O ../安裝檔/NoteApp-v12.x.y.ipa --clobber`（`安裝檔` 資料夾在這個 repo 的上一層；舊的不要刪）。
 
@@ -144,6 +145,10 @@
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
 ## 7. 目前狀態（2026-12-24）
+
+- **做到一半：分支 `wip/12.17.70`（還沒推 main、還沒改版本號）**
+  - Google 登入（使用者要「像平常網站一樣直接出登入畫面」）：`GoogleDrive.builtInClientID` 填上編號後，設定裡只剩一顆「用 Google 帳號登入」。**還缺編號**：使用者的 Google 帳號在 https://console.cloud.google.com/auth/overview/personal 建（個人模式、類型 iOS、bundle ID `com.yuan.noteapp`），再到 API 程式庫啟用 Google Drive API。編號不是密碼，可以寫進 repo。個人模式只有建立的那個帳號登得進來，不會 7 天失效、不會出現「尚未驗證」。登入、密碼由使用者自己來；建編號、同意條款要他先說好。
+  - 語音輸入（使用者：效果太爛、不想用）：**還在討論，他選定之前不要改功能。** 現在用的 SpeechTranscriber 一次只聽一種語言（夾英文聽不懂），也不看詞庫；DictationTranscriber 沒有台灣國語，不要換過去。雲端比較過（60 句台大機器學習課堂錄音＋30 句電腦念的物理句，分支 `proto/voice-bench`）：`Maxkuo/Qwen3-ASR-0.6B-zh-TW` 最好，GGUF Q6_K（0.69 GB）用 transcribe.cpp 跑，課堂錯字率 4.3%（Breeze ASR 25 是 7.5、Whisper v3 是 11.4），物理名詞聽對 71%，給詞庫後 87%。約三分之一的句子會夾簡體，要轉繁；全靜音加詞庫會吐 `<asr_text>`，要濾掉。**詞庫不能整份給**：275～300 個詞一次給，雲端 CPU 一句從 0.8 秒變 10 秒，一般句子錯字率 4.3 → 5.5%；要照這一本筆記挑幾十個。Apple 的引擎在雲端跑不了，沒有比到；iPad 上的速度沒量過。
 
 - **v12.17.69 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.69.ipa`**（使用者：筆跡多、圖多時的效能；整個 App 檢查有沒有要修的；白板最多放大到 300%）：
   - 白板最多 300%（`NotebookView.maxZoom`）。
@@ -307,7 +312,7 @@
 
 - **v12.17.17**：白板、筆記本放大後圖片糊（使用者：AI 回覆的截圖字邊緣糊）→ `ImageDisplay.pixelSize(box, factor:)` 照實際螢幕像素（長邊 × `NotePageView.screenPixelFactor()` × 1.25）取級距 256～4096；`finishZoom`、`didMoveToWindow` 呼叫 `refreshImageResolution()` 在背景重新解碼（舊圖先留著，縮小不降）。場景 `imagesharp`。
 - **v12.17.16 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.16.ipa`**：語音 AI 整理（`VoicePolish.swift`：Foundation Models `@Generable PolishedSentence`、詞庫放 instructions、3 秒逾時、不能用的原因在膠囊提示一次並退回規則；先放淡色字，整理好再換掉）；從修改學（`VoiceLearn.record/suggestion/ask`，編輯結束比對 1～8 字的替換，好＝加進詞庫、不要＝記住不再問）；從筆記學（App 進背景一天一次掃「中文（英文）」和 Markdown 標題 → `voiceAutoTerms`，跟使用者詞庫分開，詞庫畫面可看、重新掃描、清掉）。詞庫畫面有「AI 整理語音」開關。模擬器沒有 Apple 智慧（模型還在下載）→ 退回規則正常。場景 `voicepolish`。**實機要測：Apple 智慧的繁中品質、速度（3 秒內）、改口、贅字。**
-- **v12.17.15 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.15.ipa`**：口述數學式轉 LaTeX（`SpokenMath.swift`：規則解析，要有英文／希臘字母或阿拉伯數字＋運算、整段能解析才轉；開關 `voiceMathLaTeX`）；預設詞庫 `tools/voice_terms.txt`（bundle 資源，`VoiceWords.ensureDefaults` 依 `defaultsVersion` 合併一次；改了檔案要把版本加一）；設定加「語音詞庫」；連線 GET／PUT `/voice/words`（text、add、remove、mathLaTeX），noteapp.py `voice`、連接器 1.3.0（notes_voice_words、notes_voice_words_update）。SpeechTranscriber 本來就有用 contextualStrings。場景 `voicemath`。
+- **v12.17.15 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.15.ipa`**：口述數學式轉 LaTeX（`SpokenMath.swift`：規則解析，要有英文／希臘字母或阿拉伯數字＋運算、整段能解析才轉；開關 `voiceMathLaTeX`）；預設詞庫 `tools/voice_terms.txt`（bundle 資源，`VoiceWords.ensureDefaults` 依 `defaultsVersion` 合併一次；改了檔案要把版本加一）；設定加「語音詞庫」；連線 GET／PUT `/voice/words`（text、add、remove、mathLaTeX），noteapp.py `voice`、連接器 1.3.0（notes_voice_words、notes_voice_words_update）。（這裡以前寫「SpeechTranscriber 有用 contextualStrings」是錯的：它不看，詞庫的提示詞、從筆記自動學的詞都沒作用，只有「聽錯 → 正確」有用。）場景 `voicemath`。
 
 - **v12.17.14 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.14.ipa`**（含 v12.17.13，沒單獨給使用者裝）：
   - 貼上 AI 回覆（使用者：多餘空行、標題層級沒了）：`HTMLListText.convert` 遇到 h1～h6、strong／b、em／i、code、pre、hr、blockquote、KaTeX 也自己轉成 Markdown（KaTeX 取 `<annotation encoding="application/x-tex">`，`.katex-display` 包 $$，`.katex-html` 排好的字丟掉；條列用「- 」）；`tidyBlankLines`（只有空白的行＝空行、連續留一行、頭尾拿掉，``` 和 $$ 裡不動）用在網頁、RTF、純文字三條路；`wantsMarkdown`（表格、# 標題、**粗體**、---、> 、```）→ 新方塊或貼進的方塊打開 Markdown。場景 `pastehtml`。

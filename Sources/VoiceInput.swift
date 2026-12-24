@@ -33,7 +33,7 @@ final class VoiceInput {
     private var recognizer: SFSpeechRecognizer?
     private var recognitionTask: SFSpeechRecognitionTask?
 
-    /// 英文的物理常用詞（新舊辨識器都當提示，v12.17.15 確認新的 SpeechTranscriber 也有吃 contextualStrings）。
+    /// 英文的物理常用詞（只有舊的 SFSpeechRecognizer 會當提示；現在用的 SpeechTranscriber 不看 contextualStrings，2026-12-24 查官方說明確認）。
     /// 中文的譯名、常用詞改放在預設詞庫 tools/voice_terms.txt（第一次啟動合併進使用者的詞庫，VoiceWords.ensureDefaults）
     static let terms = [
         "Griffiths", "Jackson", "Goldstein", "Sakurai", "Lagrangian", "Hamiltonian", "eigenvalue", "eigenstate",

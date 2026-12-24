@@ -1,0 +1,57 @@
+Processes: 657 total, 113 running, 17 stuck, 527 sleeping, 2310 threads 
+2026/12/24 11:05:38
+Load Avg: 270.98, 267.44, 184.95 
+CPU usage: 50.72% user, 48.74% sys, 0.52% idle 
+SharedLibs: 87M resident, 20M data, 14M linkedit.
+MemRegions: 61348 total, 140M resident, 29M private, 393M shared.
+PhysMem: 6478M used (2232M wired, 1226M compressor), 679M unused.
+VM: 297T vsize, 57G framework vsize, 1102(0) swapins, 43172(0) swapouts.
+Networks: packets: 438364/583M in, 50231/11M out.
+Disks: 763773/23G read, 220509/7546M written.
+
+PID    COMMAND          %CPU MEM  
+13079  SimRenderServer  0.0  3900M
+13177  SimMetalHost     0.0  178M 
+13187  SpringBoard      0.0  95M  
+1103   Runner.Worker    0.0  89M  
+1098   Runner.Listener  0.0  75M  
+13178  SimMetalHost     0.0  59M  
+161    WindowServer     0.0  58M  
+5782   Siri AI          0.0  49M  
+1410   diskimagesiod    0.0  48M  
+222    syspolicyd       0.0  31M  
+13389  NewsToday2       0.0  30M  
+11649  sirittsd         0.0  30M  
+123    mds              0.0  28M  
+378    Finder           0.0  27M  
+375    ControlCenter    0.0  26M  
+13271  PosterBoard      0.0  25M  
+1418   diskimagesiod    0.0  24M  
+13322  Spotlight        0.0  24M  
+257    softwareupdated  0.0  24M  
+13307  WidgetRenderer_D 0.0  23M  
+13192  backboardd       0.0  22M  
+1      launchd          0.0  22M  
+1405   diskimagesiod    0.0  22M  
+13318  MercuryPosterExt 0.0  22M  
+13348  CalendarWidgetEx 0.0  22M  
+1430   diskimagesiod    0.0  22M  
+372    Dock             0.0  21M  
+13454  RemindersWidgetE 0.0  20M  
+401    com.apple.dock.e 0.0  19M  
+14106  GeneralMapsWidge 0.0  18M  
+1088   provjobd12104748 0.0  18M  
+13263  chronod          0.0  18M  
+164    loginwindow      0.0  18M  
+94     logd             0.0  18M  
+192    mobileassetd     0.0  18M  
+10426  spindump         0.0  17M  
+483    chronod          0.0  16M  
+1544   DeviceFS         0.0  15M  
+13298  DockFolderViewSe 0.0  15M  
+13264  InputUI          0.0  15M  
+453    TextInputMenuAge 0.0  15M  
+13266  callservicesd    0.0  15M  
+376    MenuBarAgent     0.0  15M  
+13396  PhotosReliveWidg 0.0  15M  
+5980   assistantd       0.0  14M  

@@ -1,0 +1,30 @@
+詞庫 0 行、有哈密頓量：不是、提示 46 個
+x 平方加 y 平方 ⇒ $x^{2} + y^{2}$
+E 等於 q 除以四 pi epsilon 零 r 平方 ⇒ $E = \frac{q}{4 \pi \epsilon_{0} r^{2}}$
+所以 F 等於 m a ⇒ 所以 $F = m a$
+波函數是 e 的 i k x 次方 ⇒ 波函數是 $e^{i k x}$
+動能等於二分之一 m v 平方 ⇒ 動能等於$\frac{1}{2} m v^{2}$
+H 等於 p 平方除以二 m 加 V ⇒ $H = \frac{p^{2}}{2 m} + V$
+f 對 x 偏微分 ⇒ $\frac{\partial f}{\partial x}$
+積分從 0 到無限大 e 的負 x 次方 d x ⇒ $\int_{0}^{\infty} e^{-x} d x$
+h bar 乘以 omega ⇒ $\hbar \times \omega$
+E等於q除以4πε0r平方 ⇒ $E = \frac{q}{4 \pi \epsilon_{0} r^{2}}$
+這一題的答案是第三個 ⇒ 這一題的答案是第三個
+電場的方向向外 ⇒ 電場的方向向外
+x 的值要先求 ⇒ x 的值要先求
+Lagrangian 等於 T 減 V ⇒ Lagrangian 等於 $T - V$
+sin平方θ加cos平方θ等於1 ⇒ $\sin^{2} \theta + \cos^{2} \theta = 1$
+積分從零到無限大，e的負x平方dx ⇒ $\int_{0}^{\infty} e^{-x^{2}} dx$
+Δx乘以Δp大於等於二分之h bar ⇒ $\Delta x \times \Delta p \ge \frac{\hbar}{2}$
+x dot等於p除以m ⇒ $\dot{x} = \frac{p}{m}$
+偏f偏x等於零 ⇒ $\frac{\partial f}{\partial x} = 0$
+f(x)等於x三次方減2x ⇒ $f(x) = x^{3} - 2 x$
+根號二分之一 ⇒ $\frac{1}{\sqrt{2}}$
+e^(iπ)次方加一等於零 ⇒ $e^{i \pi} + 1 = 0$
+大寫 E 等於大寫 V 加小寫 v ⇒ $E = V + v$
+這個偏差不大 ⇒ 這個偏差不大
+他叉腰站在那邊 ⇒ 他叉腰站在那邊
+漢米爾頓量作用在本正態上 ⇒ 漢米爾頓量作用在本正態上
+[場景結果]
+[畫面好了]
+com.yuan.noteapp: 19103

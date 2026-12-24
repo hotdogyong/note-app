@@ -238,9 +238,9 @@ final class BoardEngineTestCanvas: PKCanvasView {
         super.layoutSubviews()
         guard bounds.width > 0, !placed else { return }
         placed = true
-        // 縮放範圍跟現在的白板一樣：5%～200%
+        // 縮放範圍跟現在的白板一樣：5%～300%
         minimumZoomScale = zoom100 * 0.05
-        maximumZoomScale = zoom100 * 2
+        maximumZoomScale = zoom100 * 3
         zoomScale = zoom100
         contentSize = CGSize(width: Self.boardSize.width * zoomScale, height: Self.boardSize.height * zoomScale)
         // 一開始在白板的正中間

@@ -17,6 +17,9 @@ on:
       scenes:
         description: "場景，空白隔開"
         default: ""
+      device:
+        description: "哪一種 iPad（例如 iPad (A16)），沒填用清單上第一台"
+        default: ""
 
 permissions:
   contents: write
@@ -28,6 +31,7 @@ concurrency:
 env:
   BATCH: ${{ inputs.batch }}
   SCENES: ${{ inputs.scenes }}
+  DEVICE: ${{ inputs.device }}
 
 jobs:
   sim:
@@ -46,7 +50,8 @@ jobs:
         run: |
           xcrun simctl list devices available > devices.txt
           head -n 80 devices.txt
-          UDID=$(grep -E "iPad" devices.txt | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}" | head -n 1)
+          # device：要用哪一種 iPad（例如 "iPad (A16)"：不支援 Apple 智慧、畫面小，模擬器輕很多；2026-12-24）
+          UDID=$(grep -F "${DEVICE:-iPad}" devices.txt | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}" | head -n 1)
           echo "picked: $UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 

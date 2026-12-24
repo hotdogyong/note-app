@@ -31,6 +31,7 @@ enum ActivityLog {
     /// 這一頁剛剛改過
     static func touch(pageID: UUID) {
         guard let owner = Store.pageOwner[pageID] else { return }
+        PetCenter.penAt = PetCenter.now()                      // 打字、放圖也算在忙（v12.17.71）
         load()
         let now = Date()
         let day = dayKey(now)
@@ -61,6 +62,23 @@ enum ActivityLog {
                 list[pageID] = (first: Date(timeIntervalSince1970: range[0]), last: Date(timeIntervalSince1970: range[1]))
             }
             out[nbID] = list
+        }
+        return out
+    }
+
+    /// 每一頁最後一次改的時間、在哪一本（寵物拿以前寫的頁回來複習；v12.17.71）
+    static func latest() -> [UUID: (notebook: UUID, time: Double)] {
+        load()
+        var out: [UUID: (notebook: UUID, time: Double)] = [:]
+        for books in days.values {
+            for (nb, pages) in books {
+                guard let nbID = UUID(uuidString: nb) else { continue }
+                for (page, range) in pages {
+                    guard let pageID = UUID(uuidString: page), let last = range.last else { continue }
+                    if let old = out[pageID], old.time >= last { continue }
+                    out[pageID] = (nbID, last)
+                }
+            }
         }
         return out
     }

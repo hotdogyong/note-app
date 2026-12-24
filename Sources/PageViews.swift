@@ -1550,6 +1550,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         host?.pencilActivity(down: true)               // 手掌防誤觸（v12.16.2）
+        PetCenter.pen(at: canvasView.drawingGestureRecognizer.location(in: nil))   // 寵物：跟著忙、寫到牠旁邊就跑開（v12.17.71）
         host?.dismissShapeEditor()                     // 開始寫下一筆：結束調整
         host?.endTextSelection()
         // v12.15.6（使用者：寫完很久的一筆，寫下一筆後按上一步，那一筆跟著不見）：

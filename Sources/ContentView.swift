@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 // 版本：v12.7（首頁最下方也會顯示，用來確認跑的是哪一版）
-let appVersion = "v12.17.70"
+let appVersion = "v12.17.71"
 //
 // v12.0 起，程式拆成下面這些檔案（同一個 App 專案裡，檔案之間可以直接互相使用，不用另外 import）：
 //   ContentView.swift     最外層：版本號、側邊欄＋首頁的外框（ContentView）、側邊欄的資料夾列與排列順序
@@ -25,6 +25,7 @@ let appVersion = "v12.17.70"
 //   StrokeBatch.swift     （v12.17.69 新增）一次改很多筆（刪、移、換色、加）：整頁筆跡只讀一次、只寫一次
 //   SelectionOutline.swift  （v12.17.69 新增）選很多筆時的外框：先畫成一格一格的再描邊，不用一筆一筆合併
 //   PenBox.swift          筆盒：筆的資料、PenBoxModel、PenBoxView、筆／套索／橡皮擦的設定
+//   Pet.swift             寵物：什麼時候做什麼（跟著忙、打招呼、考試倒數、拿頁回來複習、叫你休息）；PetSheet 動作圖和 petdex 下載、PetView 畫面上的那一隻、PetPage 設定
 //   InsertMenu.swift      （v12.3 新增）長按空白處的一圈按鈕、照片／相機／檔案的選取畫面
 //   BoardMarks.swift      （v12.7 新增）白板的圖釘、區塊：資料、畫面上的樣子、右上角的清單
 //   BoardEngineTest.swift   新白板引擎的測試版（v12.8.8，實驗用：PKCanvasView 自己縮放）
@@ -143,11 +144,13 @@ struct ContentView: View {
         .environmentObject(library)
         .onAppear {
             RemoteAccess.shared.boot(library: library)  // 讓 Mac 上的 Claude 連進來（v12.17.0；打開過才會開服務）
+            PetCenter.shared.boot(library)             // 寵物（v12.17.71）
             PerfLog.start()                            // 卡頓紀錄（v12.17.48；Claude 用 GET /perf 讀）
             VoiceModels.wakeIfBusy()                   // 語音模型在背景下載的話，接回來（v12.17.70）
             SelfTest.run(library)                      // 自動測試的場景（v12.9.9）；平常不會做任何事
             checkSpace()
         }
+        .onChange(of: library.openNotebook?.id) { _, _ in PetCenter.shared.placeChanged() }     // 寵物跟著進出筆記本（v12.17.71）
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             checkSpace()
             if SelfTest.scene == nil { BackupManager.shared.scheduleAutoBackup() }   // 每天自動備份（v12.17.10）

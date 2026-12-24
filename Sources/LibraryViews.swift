@@ -1198,6 +1198,15 @@ struct SettingsSheet: View {
                 } footer: {
                     Text("筆記本裡右上角「⋯ → 檢視」也可以切換。")
                 }
+                Section {
+                    NavigationLink {
+                        PetForm()
+                    } label: {
+                        Label("寵物", systemImage: "pawprint.fill")        // v12.17.71
+                    }
+                } footer: {
+                    Text("養哪一隻、考試倒數、每天複習一頁、多久叫你休息。")
+                }
                 StorageCheckSection()                            // 儲存空間（檢查用，v12.9.6）
                 RemoteAccessSection()                            // 讓 Mac 上的 Claude 連進來（v12.17.0）
                 BackupSection()                                  // 備份到 Google 雲端硬碟（選的資料夾）（v12.17.10）

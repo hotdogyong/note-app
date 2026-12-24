@@ -176,6 +176,7 @@ final class VoiceModels: ObservableObject {
                 chosen = id                                               // 剛下載的就是要用的
                 VoiceGuard.reset()
                 Self.tell("語音模型下載好了，按麥克風就會用新的")
+                PetCenter.shared.cheer("語音模型下載好了")
                 warmUp(s)
             } catch {
                 try? FileManager.default.removeItem(at: part)

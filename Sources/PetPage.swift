@@ -168,7 +168,7 @@ struct PetForm: View {
                     Text(pet.working ?? "處理中…").foregroundStyle(.secondary)
                 }
             }
-            if let problem = problem {
+            if let problem = problem ?? pet.problem {
                 Text(problem).foregroundStyle(.red)
             }
         } header: {

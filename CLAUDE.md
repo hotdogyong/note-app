@@ -75,6 +75,7 @@
 - 現有場景（挑相關的放進 scenes.txt）：board、notebook、home、pinhome、logbook、notetools、textsel、cardtitle、pagepos、undoink、clip、winsplit、winfull、pills、tidytree、textzone、importdoc、subboard、linkedit、texttidy、textlinks、textstyle、markdown、cards、outline、pdfoutline、boardimage、manypens、frame、tiles、tilestore、tiledboard、collapsed、strokesN（例如 strokes66000）；v12.17.69 加的：inkheavy（8000 筆，選幾百筆移動、複製、刪除、上一步）、pageflip（120 頁快速翻頁）、pdfink（PDF 頁螢光筆分層）、filesafe（檔案壞掉、存不進去）、zoom300、cardperf（卡片封面）、boardimage（一次放 14 張大照片）。
 - `googleset`（設定裡備份那一段）、`googlelogin`（真的按登入，看跳出什麼；v12.17.70）。
 - 語音（v12.17.70）：`voicefile`（`ci/voice/*.flac` 餵進去走完整段流程；workflow 會先下載小模型，要手動分批跑：`-f scenes="board voicefile"`）、`voicemodel`（設定裡的模型）、`voiceask`（第一次按麥克風的詢問）、`voicewords`（語音詞庫的畫面）、`voicemath`、`voicepolish`、`voice`。模擬器會跳麥克風權限的詢問、擋住後面的場景，所以測試一律不要真的開麥克風。
+- 寵物（v12.17.71）：`pet`（首頁：站的位置、點得到後面、走路、泡泡）、`petnote`（筆記本：寫到旁邊跑開、走回來、拿一頁複習）、`petpage`（設定頁）、`petnet`（真的從 petdex 下載 5 隻，只印文字）。**截圖分支是公開的，畫面上只能用 `PetSelfTest.ghost` 畫的小幽靈，不可以出現 petdex 的圖。**
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
 ### 4.5 做完一版
@@ -120,6 +121,8 @@
 | `VoiceEngine.swift` | 新語音引擎（v12.17.70）：斷句 `VoiceSplitter`（Silero）、`VoiceEngine`（Qwen3-ASR，用 transcribe.cpp 跑）、再聽一次 |
 | `VoiceText.swift` | 聽完之後的文字：轉繁體 `HantTable`、同音字改回術語 `SoundIndex`、挑詞 `VoicePick`、兩次聽的合併 `merge`（只用 Foundation，可在 Mac 上單獨編譯測試） |
 | `VoiceModels.swift` | 語音模型的下載（背景、可接著下載、核對 SHA-256）、設定畫面、`VoiceGuard`（載入時閃退過就換保守的方式） |
+| `VoiceWordsPage.swift` | 語音詞庫的畫面（v12.17.71）：一個一個的小標籤，加、改、刪、復原；資料在 `VoiceWords`（VoiceInput.swift），存檔還是一行一個 |
+| `Pet.swift`、`PetSheet.swift`、`PetView.swift`、`PetPage.swift` | 寵物（v12.17.71）：要做的事、動作圖和 petdex 下載（不用 UIKit，可在 Mac 上單獨編譯測試）、畫面上的那一隻和泡泡、設定頁；測試在 `PetSelfTest.swift` |
 | `VoicePolish.swift`、`SpokenMath.swift` | 改口、贅字的規則、需要時才叫 Apple 智慧；口述數學式轉 LaTeX |
 | `Vendor/TranscribeCpp/` | transcribe.cpp v0.6.0 的 Swift 介面（原封不動）；編好的程式庫從它的 GitHub release 下載、核對 checksum |
 

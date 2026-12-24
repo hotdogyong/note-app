@@ -23,6 +23,8 @@ enum PetSelfTest {
         print("[場景結果]")
     }
 
+    private static func text(_ r: CGRect) -> String { "(\(Int(r.minX)), \(Int(r.minY)), \(Int(r.width))×\(Int(r.height)))" }
+
     private static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
 
     /// 自己畫的小幽靈（背景透明）

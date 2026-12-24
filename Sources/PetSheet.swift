@@ -128,7 +128,12 @@ struct PetSheet: @unchecked Sendable {
 
 struct PetProblem: Error, Sendable {
     let message: String
-    init(_ m: String) { message = m }
+    /// petdex 上已經沒有這一隻（再試也沒用）
+    let gone: Bool
+    init(_ m: String, gone: Bool = false) {
+        message = m
+        self.gone = gone
+    }
 }
 
 /// petdex.dev：找寵物、下載
@@ -192,7 +197,7 @@ enum PetDex {
 
     static func find(_ slug: String) async throws -> Entry {
         do {
-            guard let entry = try await shelf.find(slug) else { throw PetProblem("petdex 上找不到「\(slug)」這一隻") }
+            guard let entry = try await shelf.find(slug) else { throw PetProblem("petdex 上找不到「\(slug)」這一隻", gone: true) }
             return entry
         } catch let e as PetProblem {
             throw e

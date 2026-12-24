@@ -97,8 +97,9 @@ final class PetCenter: ObservableObject {
 
     @Published var data = PetData() { didSet { if booted { save() } } }
     @Published private(set) var sheet: PetSheet?
-    /// 正在做的事（設定頁顯示）
+    /// 正在做的事、出了什麼問題（設定頁顯示）
     @Published private(set) var working: String?
+    @Published private(set) var problem: String?
     /// 清單上的小圖
     @Published private(set) var faces: [String: UIImage] = [:]
 
@@ -189,9 +190,10 @@ final class PetCenter: ObservableObject {
             let read = await Task.detached(priority: .userInitiated) { PetSheet.read(url, id: id) }.value
             guard data.current == id else { return }
             guard let read = read else {
-                working = "「\(info.name)」的圖讀不出來，重新加一次看看"
+                problem = "「\(info.name)」的圖讀不出來，長按牠「拿掉」，再重新加一次"
                 return
             }
+            problem = nil
             sheet = read
             attach(read)
         }
@@ -216,7 +218,8 @@ final class PetCenter: ObservableObject {
             host?.removeFromSuperview()
             view = PetHostView(frame: window.bounds)
             view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            window.addSubview(view)                        // 之後打開的視窗、選單都會疊在上面
+            // 緊接在 App 自己的畫面上面：設定、選單、影片視窗都蓋得過牠（在設定裡關掉再打開也一樣）
+            window.insertSubview(view, at: min(1, window.subviews.count))
             host = view
         }
         view.pet.show(sheet, height: Self.heights[min(max(data.size, 0), 2)])
@@ -279,7 +282,8 @@ final class PetCenter: ObservableObject {
                     try await fetch(slug, choose: false)
                     data.waiting.removeAll { $0 == slug }
                 } catch {
-                    break
+                    guard (error as? PetProblem)?.gone == true else { break }     // 沒網路：下次再接著
+                    data.waiting.removeAll { $0 == slug }
                 }
             }
             starting = false
@@ -477,7 +481,7 @@ final class PetCenter: ObservableObject {
         guard data.review, data.reviewedDay != today else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
             guard let self = self, self.data.reviewedDay != today, self.host?.isTalking == false,
-                  PetCenter.now() - PetCenter.penAt > 20 else { return }       // 已經在寫了就不要打斷
+                  PetCenter.now() - max(PetCenter.penAt, PetCenter.readAt) > 20 else { return }   // 已經在寫、在翻了就不要打斷
             Task { await self.bringPage(asked: false) }
         }
     }

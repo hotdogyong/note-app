@@ -11149,6 +11149,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let stale = pv.textViews.values.filter { $0.staleScale }.count
         out.append("真的建了輸入框的方塊 \(pv.textViews.values.filter { $0.hasTextView }.count) 個")
         out.append("畫面外先不重排的方塊 \(stale) 個；畫面上的數學式圖 \(imageMB()) MB")
+        print("[開始取樣]")                                    // sim.yml 看到這行就用 sample 看主執行緒在做什麼（v12.17.75）
+        Thread.sleep(forTimeInterval: 2.5)
         _ = zoomTime(0.7)                                     // 字看得清楚的大小（不是灰條）才會真的載入圖
         // 縮放完、真的畫到螢幕上那一下另外量，不要混進捲動（v12.17.75：以前有時算進捲動的第一格）
         let drawn = CACurrentMediaTime()

@@ -7,9 +7,12 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: 12.17.69
+    MARKETING_VERSION: 12.17.70
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGNING_ALLOWED: "NO"
+packages:
+  TranscribeCpp:
+    path: Vendor/TranscribeCpp
 targets:
   NoteApp:
     type: application
@@ -19,6 +22,12 @@ targets:
       - Resources
       - path: tools/voice_terms.txt              # 語音預設詞庫（v12.17.15）
         buildPhase: resources
+      - path: tools/voice_glossary.txt           # 語音內建的物理、數學常用詞（v12.17.70）
+        buildPhase: resources
+      - path: tools/s2t.txt                      # 簡體轉繁體的對照表（v12.17.70）
+        buildPhase: resources
+    dependencies:
+      - package: TranscribeCpp                   # 在 iPad 上跑語音模型（v12.17.70）
     scheme: {}
     info:
       path: Support/Info.plist

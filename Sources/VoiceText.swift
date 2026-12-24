@@ -348,6 +348,19 @@ struct EnglishIndex: Sendable {
     }
 }
 
+// MARK: - 內建的常用詞
+
+enum VoiceGlossary {
+    /// tools/voice_glossary.txt：物理、數學的常用詞（使用者看不到；他自己的詞庫是 VoiceWords）
+    static let words: [String] = parse(Bundle.main.url(forResource: "voice_glossary", withExtension: "txt"))
+
+    static func parse(_ url: URL?) -> [String] {
+        guard let url = url, let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return text.split(separator: "\n").filter { !$0.hasPrefix("#") }.flatMap { $0.split(separator: "、") }
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+}
+
 // MARK: - 挑詞
 
 /// 這一次講話用到的詞：開始時建一次（在背景），之後每一句拿來挑
@@ -381,8 +394,20 @@ struct VoicePick: Sendable {
         context = Set(han.entries.map(\.text).filter { near.contains($0) || book.contains($0) })
     }
 
-    /// 第一次聽：附近寫過的詞
-    var first: [String] { nearby }
+    /// 第一次聽：剛剛講過的、附近寫過的詞
+    func first(recent: [String] = []) -> [String] {
+        Array((recent + nearby.filter { !recent.contains($0) }).prefix(24))
+    }
+
+    /// 一句話裡有哪些術語（下一句當提示）
+    func terms(in text: String) -> [String] {
+        let low = text.lowercased()
+        var out: [String] = []
+        for t in sound.entries.map(\.text) + english.entries.map(\.text) where low.contains(t.lowercased()) && !out.contains(where: { $0.contains(t) }) {
+            out.append(t)
+        }
+        return out
+    }
 
     /// 第一次聽完：有「聽起來很像、但字不一樣」的詞才需要再聽一次。回空的＝不用
     func second(heard: String) -> [String] {

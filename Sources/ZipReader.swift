@@ -152,7 +152,8 @@ final class ZipReader: @unchecked Sendable {
 
     private func unpack(_ e: ZipEntry, _ got: (UnsafeRawBufferPointer) throws -> Void) throws {
         if e.isFolder { return }
-        let bad = ZipProblem(message: "備份檔裡的「\((e.path as NSString).lastPathComponent)」壞了")
+        let what = e.path.contains("/筆跡/") ? "一頁手寫" : e.path.hasSuffix(".pdf") ? "一個 PDF" : e.path.contains("/圖片/") ? "一張圖" : "一個檔案"
+        let bad = ZipProblem(message: "這一份備份壞了，裡面有\(what)讀不出來。換一天的備份試試")
         let head = try Self.read(file, e.offset, 30)
         guard Self.u32(head, 0) == 0x0403_4b50 else { throw bad }
         var at = e.offset + 30 + Int64(Self.u16(head, 26)) + Int64(Self.u16(head, 28))

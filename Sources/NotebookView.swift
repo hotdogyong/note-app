@@ -6,6 +6,7 @@ import ObjectiveC
 import PDFKit
 import UniformTypeIdentifiers
 import WebKit
+import AVFoundation
 
 // NotebookView.swift：NotebookView：筆記本的 UIKit 主體（捲動、縮放、手勢、復原、選取、文字、圖片、截圖、貼上）
 // （筆記 App 的一部分；版本號與檔案清單在 ContentView.swift 開頭）
@@ -11262,7 +11263,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 場景 voicemodel、voiceask（v12.17.70）：設定裡的模型那一段、第一次按麥克風時的詢問
     func selfTestVoiceModel(ask: Bool) {
         if ask {
-            startVoice(.notes(pageID: boardPV?.page.id ?? UUID(), x: 100, y: 100))
+            VoiceModels.shared.askIfNeeded()
             return
         }
         VoiceModels.shared.fakeForScreenshot()

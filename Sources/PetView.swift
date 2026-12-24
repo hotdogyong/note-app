@@ -581,7 +581,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
         guard let t = stroking else { return }
         t.invalidate()
         stroking = nil
-        if happy { pet.play(.jump, times: 1) }
+        if happy { pet.play(.jump, times: 1) } else { pet.resume() }
         PetCenter.shared.stroked(happy: happy)
     }
 
@@ -589,7 +589,7 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     func toss(_ v: CGVector) {
         let far = CGPoint(x: pet.center.x + min(max(v.dx * 0.24, -620), 620), y: pet.center.y + min(max(v.dy * 0.24, -620), 620))
         let end = clamp(far)
-        let hit = hypot(far.x - end.x, far.y - end.y) > 60
+        let hit = abs(far.x - end.x) > 60                      // 撞到左右兩邊
         settleDown(at: end)
         run(to: end, speed: min(max(hypot(v.dx, v.dy) * 0.62, 520), 1500), curve: .easeOut) { [weak self] in
             self?.pet.play(hit ? .failed : .jump, times: 1)

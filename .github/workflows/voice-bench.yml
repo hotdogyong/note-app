@@ -13,16 +13,16 @@ jobs:
       - run: python3 bench/prep.py audio
       - uses: actions/upload-artifact@v4
         with: { name: audio, path: audio, retention-days: 3 }
-  open:
+  gguf:
     needs: prep
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        model: [turbotw, qwen06tw, qwen17tw]
-        k: [0, 1, 2]
+        file: [Qwen3-ASR-0.6B-zh-TW-Q8_0.gguf, Qwen3-ASR-0.6B-zh-TW-Q6_K.gguf]
+        k: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -31,16 +31,15 @@ jobs:
         with: { python-version: '3.12' }
       - run: |
           mkdir -p out
-          case ${{ matrix.model }} in
-            qwen*) pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch qwen-asr 2>&1 | tail -2 ;;
-            *) pip install -q faster-whisper soundfile 2>&1 | tail -2 ;;
-          esac
-          python bench/open.py audio out ${{ matrix.model }} ${{ matrix.k }} 3
+          pip install -q transcribe-cpp huggingface_hub soundfile numpy 2>&1 | tail -2
+          case "${{ matrix.file }}" in *Q8_0*) T=tw-Q8 ;; *) T=tw-Q6 ;; esac
+          python bench/gguf.py audio out ${{ matrix.file }} $T ${{ matrix.k }} 4 2>&1 | grep -v "^ggml\|^llama\|Warning"
+          echo "name=hyp-$T-${{ matrix.k }}" >> $GITHUB_ENV
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "hyp-${{ matrix.model }}-${{ matrix.k }}", path: out, retention-days: 3 }
+        with: { name: "${{ env.name }}", path: out, retention-days: 3 }
   score:
-    needs: [open]
+    needs: [gguf]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -140,7 +140,7 @@ extension NotebookView {
             var field: String?
             if case .field(let f) = plan.group { field = f }
             b.notion = NotionRef(page: c.row.id, source: plan.source.id, url: c.row.url, edited: NotionParse.settled(c.row.edited, now: now),
-                                 stamp: NotionText.stamp(c.text), tags: c.row.tagNames(plan.fields, grouped: field),
+                                 stamp: NotionText.stamp(c.text), tags: c.row.tagNames(plan.fields, grouped: field), group: field,
                                  images: c.body.images == 0 ? nil : c.body.images)
             boxes[c.row.id] = b
         }
@@ -479,7 +479,6 @@ enum NotionChecker {
         guard await host.stillOpen() else { return 0 }
         let now = host.notionOnBoard()
         let time = Date()
-        let group = host.model.notebook.notion?.group
         var news: [NotionNews] = []
         for (row, body) in zip(suspects, bodies) {
             guard let body, let box = now[row.id], let ref = box.notion else { continue }
@@ -492,7 +491,7 @@ enum NotionChecker {
                 news.append(NotionNews(page: row.id, edited: edited, same: stamp))
             } else {
                 news.append(NotionNews(page: row.id, edited: edited,
-                                       update: NotionUpdate(edited: edited, text: text, tags: row.tagNames(fields, grouped: group),
+                                       update: NotionUpdate(edited: edited, text: text, tags: row.tagNames(fields, grouped: ref.group),
                                                             images: body.images == 0 ? nil : body.images)))
             }
         }

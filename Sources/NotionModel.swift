@@ -12,6 +12,7 @@ struct NotionRef: Codable, Hashable, Sendable {
     var edited: String? = nil            // 放進來（或換成新的）那時原文的最後編輯時間（Notion 給的文字，直接比）
     var stamp: String? = nil             // 放進來的文字的指紋：原文的時間變了，內容真的不一樣才標記
     var tags: [String]? = nil            // 其他標籤：方塊最下面一行小字
+    var group: String? = nil             // 放進來時照哪個欄位分群（那個標籤寫在區塊上，小字不重複寫）
     var images: Int? = nil               // 原文有幾張圖（這版不帶進來，只寫張數）
     var newer: NotionUpdate? = nil       // 原文改過了，還沒決定要不要換
     var kept: String? = nil              // 選過「保留我的」的那一版內容的指紋：內容再改才會又標

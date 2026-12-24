@@ -126,13 +126,19 @@ enum NotionScenes {
         t.y = see.midY - 60
         t.rgba = ink
         view.setTextsRecorded([t], pageID: pv.page.id)
+        let pen = PKInk(.pen, color: dark ? UIColor.white : UIColor.black)
         var strokes: [PKStroke] = []
         for row in 0 ..< 3 {
-            let points = (0 ..< 24).map { k in
-                PKStrokePoint(location: CGPoint(x: see.midX + 60 + CGFloat(k) * 7, y: see.midY - 40 + CGFloat(row) * 34 + sin(CGFloat(k) * 0.9) * 9),
-                              timeOffset: Double(k) * 0.02, size: CGSize(width: 2.4, height: 2.4), opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
+            var points: [PKStrokePoint] = []
+            for k in 0 ..< 24 {
+                let t = CGFloat(k)
+                let wave: CGFloat = sin(t * 0.9) * 9
+                let x: CGFloat = see.midX + 60 + t * 7
+                let y: CGFloat = see.midY - 40 + CGFloat(row) * 34 + wave
+                points.append(PKStrokePoint(location: CGPoint(x: x, y: y), timeOffset: Double(k) * 0.02, size: CGSize(width: 2.4, height: 2.4),
+                                            opacity: 1, force: 1, azimuth: 0, altitude: CGFloat.pi / 2))
             }
-            strokes.append(PKStroke(ink: PKInk(.pen, color: dark ? .white : .black), path: PKStrokePath(controlPoints: points, creationDate: Date())))
+            strokes.append(PKStroke(ink: pen, path: PKStrokePath(controlPoints: points, creationDate: Date())))
         }
         pv.setDrawingRecorded(PKDrawing(strokes: strokes))
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 360, height: 220)).image { c in
@@ -140,9 +146,11 @@ enum NotionScenes {
             c.fill(CGRect(x: 0, y: 0, width: 360, height: 220))
             UIColor(red: 0.2, green: 0.4, blue: 0.75, alpha: 1).setStroke()
             let wave = UIBezierPath()
-            for x in stride(from: 20.0, through: 340, by: 4) {
-                let p = CGPoint(x: x, y: 110 - sin(x / 18) * 70 * exp(-x / 160))
-                if x == 20 { wave.move(to: p) } else { wave.addLine(to: p) }
+            for k in 0 ... 80 {
+                let x: CGFloat = 20 + CGFloat(k) * 4
+                let fade: CGFloat = exp(-x / 160) * 70
+                let p = CGPoint(x: x, y: 110 - sin(x / 18) * fade)
+                if k == 0 { wave.move(to: p) } else { wave.addLine(to: p) }
             }
             wave.lineWidth = 5
             wave.stroke()
@@ -255,6 +263,19 @@ enum NotionScenes {
         list.check(fake.count("/markdown") == 25 && fake.count("/properties/") == 2 && fake.most <= 4, "只抓勾的 \(fake.count("/markdown")) 篇、同時最多 \(fake.most) 個")
         list.check(before.texts.allSatisfy { after.texts.contains($0) } && before.images == after.images && before.strokes == after.strokes, "原本的東西都沒動")
         await tidy(view, list, new: new, frames: after.frames, old: old)
+        // 區塊裡的方塊：點箭頭是展開，不是選到整個區塊；再點一次收起來
+        if let b = box("q4", view), let v = view.boardPV?.textViews[b.id], let f = v.footerNow, let r = v.footerView?.frame {
+            let q = TextPeek.parts(f, in: r, unit: v.box.fontSize * v.laidScale).arrow
+            let tap = v.convert(CGPoint(x: q.midX, y: q.midY), to: view)
+            view.singleTap(at: tap)
+            let open = await NotionSelfTest.wait(20) { v.peekOpen && !v.peekLoading }
+            await pause(0.5)
+            list.check(open && view.selectedFrameID == nil && state(view) == after, "點區塊裡的箭頭：展開那一塊，沒有選到區塊")
+            view.collapsePeeks(animated: false)
+            await pause(0.5)
+        } else {
+            list.check(false, "找不到諧振子那一塊的箭頭")
+        }
         // 一次上一步、重做
         _ = view.remoteUndo(redo: false, times: 1)
         await pause(0.5)

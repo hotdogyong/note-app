@@ -36,8 +36,8 @@ struct VoiceWordsSheet: View {
             ScrollViewReader { scroll in
                 Form {
                     addSection.id("add")
-                    fixSection(scroll)
                     mySection(scroll)
+                    fixSection(scroll)
                     autoSection
                     builtInSection(scroll)
                     settingSection

@@ -120,6 +120,7 @@ enum PetSelfTest {
                 t.fontSize = line.1
                 t.x = 50
                 t.y = line.2
+                t.width = 460
                 t.rgba = [1, 1, 1, 1]
                 return t
             }
@@ -178,6 +179,19 @@ enum PetSelfTest {
             PetPage.present()
             await wait(3)
             out.append("設定頁：\(PetCenter.shared.data.pets.count) 隻、小圖 \(PetCenter.shared.faces.count) 張")
+            if let host = PetCenter.shared.host, let window = host.window {
+                let p = host.testState.pet
+                let hit = window.hitTest(host.convert(CGPoint(x: p.midX, y: p.midY), to: nil), with: nil)
+                out.append("設定開著的時候在牠上面：\(hit is PetSprite ? "不對，還點得到寵物" : "對")")
+                // 在設定裡關掉再打開，也不可以跑到設定上面
+                PetCenter.shared.data.on = false
+                PetCenter.shared.refresh()
+                PetCenter.shared.data.on = true
+                PetCenter.shared.refresh()
+                await wait(1.5)
+                let again = window.hitTest(CGPoint(x: p.midX, y: p.midY), with: nil)
+                out.append("關掉再打開：\(PetCenter.shared.host == nil ? "不對，沒有回來" : again is PetSprite ? "不對，蓋在設定上面" : "對")")
+            }
             report(out)
         }
     }

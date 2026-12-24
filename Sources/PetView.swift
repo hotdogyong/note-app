@@ -476,8 +476,9 @@ final class PetHostView: UIView, UIGestureRecognizerDelegate {
     }
 
     /// Pencil 寫到旁邊了：往空的那邊跑開
-    func dodge(_ point: CGPoint) {
+    func dodge(_ screen: CGPoint) {
         guard !isHidden else { return }
+        let point = convert(screen, from: nil)
         if let b = bubble, b.frame.insetBy(dx: -40, dy: -40).contains(point) { close() }
         guard !dragging, pet.bodyFrame.insetBy(dx: -46, dy: -40).contains(point) else { return }
         stopMoving()

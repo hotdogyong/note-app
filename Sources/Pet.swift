@@ -201,7 +201,8 @@ final class PetCenter: ObservableObject {
 
     private func attach(_ sheet: PetSheet, tries: Int = 0) {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
-              let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first else {
+              let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first,
+              let main = window.rootViewController?.view, let under = main.superview else {
             // 剛開 App，畫面還沒好
             if tries < 20 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
@@ -212,14 +213,15 @@ final class PetCenter: ObservableObject {
             return
         }
         let view: PetHostView
-        if let old = host, old.superview === window {
+        if let old = host, old.superview === under {
             view = old
         } else {
             host?.removeFromSuperview()
-            view = PetHostView(frame: window.bounds)
+            view = PetHostView(frame: under.bounds)
             view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            // 緊接在 App 自己的畫面上面：設定、選單、影片視窗都蓋得過牠（在設定裡關掉再打開也一樣）
-            window.insertSubview(view, at: min(1, window.subviews.count))
+            // 緊接在 App 自己的畫面上面、跟它放在同一層：設定、選單、影片視窗都蓋得過牠。
+            // （直接放在視窗裡會蓋在設定上面：系統把跳出來的視窗跟 App 畫面放在同一個容器裡）
+            under.insertSubview(view, aboveSubview: main)
             host = view
         }
         view.pet.show(sheet, height: Self.heights[min(max(data.size, 0), 2)])
@@ -245,6 +247,9 @@ final class PetCenter: ObservableObject {
         guard let host = host else { return }
         host.close()
         host.isHidden = place == "note" && !data.inNotebook
+        // 筆記本是深色的紙：泡泡跟著用深色，不然一大塊白的很刺眼
+        let dark = place == "note" && UserDefaults.standard.string(forKey: "notebookBackdrop") != "light"
+        host.overrideUserInterfaceStyle = dark ? .dark : .unspecified
         nextWalk = Self.now() + 12
         host.settle(spot: data.spots[place].flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }, place: place, animated: animated)
     }

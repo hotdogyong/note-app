@@ -308,7 +308,12 @@ enum VoiceLearn {
         let ns = text as NSString
         if let re = bilingual {
             for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-                out.append(ns.substring(with: m.range(at: 1)))
+                // 「超導體的庫柏對（Cooper pair）」只要「庫柏對」（v12.17.71）
+                var term = ns.substring(with: m.range(at: 1))
+                for lead in ["的", "稱為", "叫做", "就是"] {
+                    if let r = term.range(of: lead, options: .backwards) { term = String(term[r.upperBound...]) }
+                }
+                if term.count >= 2 { out.append(term) }
             }
         }
         for line in text.components(separatedBy: "\n") {

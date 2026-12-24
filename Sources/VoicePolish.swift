@@ -41,7 +41,8 @@ enum VoicePolish {
 
     /// 規則處理不了、值得請 Apple 智慧看一下的：還留著改口、贅字，或是有口述數學式卻沒轉成 $…$
     static func worthIt(_ s: String) -> Bool {
-        if ["不對", "不是，", "說錯", "我是說", "啊不", "那個，", "就是說", "然後然後", "對對"].contains(where: { s.contains($0) }) { return true }
+        // 「這樣不對，因為…」「不對稱」不是改口，不要問；清楚的改口規則已經處理掉了
+        if ["啊不", "不對不對", "不是不是", "說錯", "我是說", "然後然後", "對對"].contains(where: { s.contains($0) }) { return true }
         guard !s.contains("$") else { return false }
         let math = ["平方", "次方", "分之", "根號", "除以", "乘以", "積分從", "下標", "偏微分"].filter { s.contains($0) }.count
         return math >= 2 && s.contains { $0.isASCII && $0.isLetter }
@@ -57,7 +58,15 @@ enum VoicePolish {
         if han(to) > han(from) + 2 { return false }
         let fixing = ["不對", "不是", "說錯", "我是說", "啊不"].contains { from.contains($0) }
         if fixing { return Double(han(to) + new.count) >= Double(han(from) + old.count) * 0.25 }
-        return old.filter { $0.count > 3 }.isSubset(of: new) && Double(han(to)) >= Double(han(from)) * (to.contains("$") ? 0.2 : 0.7)
+        // 本來就會不見的不算：贅字；變成數學式的話，念數學的那些字
+        var rest = from
+        for w in ["那個", "就是說", "然後", "對"] { rest = rest.replacingOccurrences(of: w, with: "") }
+        if to.contains("$") {
+            for w in ["大於等於", "小於等於", "等於", "加上", "乘以", "除以", "平方", "立方", "次方", "分之", "根號", "積分", "下標", "偏微分", "微分"] { rest = rest.replacingOccurrences(of: w, with: "") }
+            rest = rest.filter { !"加減乘負的從到對偏零一二兩三四五六七八九十".contains($0) }
+        }
+        let names = old.filter { $0.count > 3 && !latex.contains($0) }
+        return names.isSubset(of: new) && (han(rest) < 4 || Double(han(to)) >= Double(han(rest)) * 0.7)
     }
 
     private static func words(_ s: String) -> [String] {
@@ -104,9 +113,13 @@ enum VoicePolish {
     }
 
     /// 沒有 AI 時的小規則（v12.17.18：使用者實測「偏尾分方程呃，不對是呃長尾分方程」）：
-    /// 「呃」「嗯」整句拿掉（筆記裡不會用到這兩個字），再處理改口
+    /// 「呃」「嗯」整句拿掉（筆記裡不會用到這兩個字），再處理改口。
+    /// v12.17.70：停頓用的「那個，」「就是說，」也拿掉（後面要有逗號才算；「那個方程」照留）
     static func dropFillers(_ s: String) -> String {
         var t = s
+        if let r = try? NSRegularExpression(pattern: "(^|[，。？！])(?:(?:那個|就是說|就是|欸|啊|呃|嗯)[，、])+") {
+            t = r.stringByReplacingMatches(in: t, range: NSRange(t.startIndex..., in: t), withTemplate: "$1")
+        }
         // 只拿掉字、留逗號（「方程呃，不對是」要留下「，不對是」給改口用），再把連續逗號併成一個
         for f in ["呃", "嗯"] { t = t.replacingOccurrences(of: f, with: "") }
         while t.contains("，，") { t = t.replacingOccurrences(of: "，，", with: "，") }
@@ -117,13 +130,18 @@ enum VoicePolish {
     /// 改口：「A，不對，是 B」→ 把 A 結尾跟 B 一樣長的那段換成 B（「答案是三，不對，是四」→「答案是四」；
     /// 「偏微分方程，不對是常微分方程」→「常微分方程」）。前面一定要有逗號，避免「這樣不對是因為…」被誤改
     static func selfCorrect(_ s: String) -> String {
-        for m in ["，不對，是", "，不對是", "，不對，", "，不是不是，", "，不是，是", "，我是說", "，我說錯了，"] {
+        for m in ["，啊不對，是", "，啊不是，是", "，啊不，是", "，啊不對，", "，啊不是，", "，啊不，", "，不對不對，是", "，不對不對，",
+                  "，不對，是", "，不對是", "，不對，", "，不是不是，", "，不是，是", "，我是說", "，我說錯了，"] {
             guard let r = s.range(of: m) else { continue }
             let before = String(s[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
             var after = String(s[r.upperBound...]).trimmingCharacters(in: .whitespaces)
             if after.hasPrefix("是") { after.removeFirst() }
             guard !after.isEmpty else { return s }
-            let fixed = before.count >= after.count ? String(before.dropLast(after.count)) + after : after
+            // 「…是 A，不對，是 B」：從最後一個「是」換起（A、B 差不多長才算）；不然換掉結尾一樣長的那段
+            var fixed = before.count >= after.count ? String(before.dropLast(after.count)) + after : after
+            if let i = before.lastIndex(of: "是"), abs(before.distance(from: i, to: before.endIndex) - 1 - after.count) <= 2 {
+                fixed = String(before[...i]) + after
+            }
             return selfCorrect(fixed)
         }
         return s

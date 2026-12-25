@@ -243,7 +243,7 @@ final class LibraryModel: ObservableObject {
         case .folder(let id):
             guard let now = folder(id) else { return }
             let parent = now.parentID.flatMap { folder($0) }.flatMap { $0.deletedAt == nil ? $0.id : nil }
-            let names = uniqueNames(now.name, parent: parent, excluding: id, folder: true)
+            let names = uniqueNames(now.name, parent: parent, excluding: id, kind: .folder)
             relocate(ref) { lib in
                 guard let i = lib.folders.firstIndex(where: { $0.id == id }) else { return }
                 lib.folders[i].parentID = parent
@@ -254,7 +254,7 @@ final class LibraryModel: ObservableObject {
         case .notebook(let id):
             guard let now = notebook(id) else { return }
             let parent = now.folderID.flatMap { folder($0) }.flatMap { $0.deletedAt == nil ? $0.id : nil }
-            let names = uniqueNames(now.title, parent: parent, excluding: id, folder: false)
+            let names = uniqueNames(now.title, parent: parent, excluding: id, kind: .of(now))
             relocate(ref) { lib in
                 guard let i = lib.notebooks.firstIndex(where: { $0.id == id }) else { return }
                 lib.notebooks[i].folderID = parent
@@ -313,7 +313,7 @@ final class LibraryModel: ObservableObject {
             case .folder(let id):
                 guard let now = folder(id) else { continue }
                 if let t = target, isInside(t, ancestor: id) { continue }
-                let names = uniqueNames(now.name, parent: target, excluding: id, folder: true)
+                let names = uniqueNames(now.name, parent: target, excluding: id, kind: .folder)
                 relocate(ref) { lib in
                     guard let i = lib.folders.firstIndex(where: { $0.id == id }) else { return }
                     lib.folders[i].parentID = target
@@ -322,7 +322,7 @@ final class LibraryModel: ObservableObject {
                 }
             case .notebook(let id):
                 guard let now = notebook(id) else { continue }
-                let names = uniqueNames(now.title, parent: target, excluding: id, folder: false)
+                let names = uniqueNames(now.title, parent: target, excluding: id, kind: .of(now))
                 relocate(ref) { lib in
                     guard let i = lib.notebooks.firstIndex(where: { $0.id == id }) else { return }
                     lib.notebooks[i].folderID = target
@@ -382,17 +382,30 @@ final class LibraryModel: ObservableObject {
         library.notebooks.filter { $0.folderID == folder && $0.boardID == nil && $0.draftOf == nil }.sorted { $0.modified > $1.modified }
     }
 
-    /// 名字（v12.15.11，使用者：資料夾和筆記本可以同名）：只跟同一層、同一種的比，重複才加「 2」「 3」；
+    /// 名字分三種，各比各的（NameKind.of 照首頁顯示的樣子分）
+    enum NameKind {
+        case folder, notebook, board
+        static func of(_ meta: NotebookMeta) -> NameKind { meta.isBoard == true ? .board : .notebook }
+        var untitled: String {
+            switch self {
+            case .folder: return "未命名資料夾"
+            case .notebook: return "未命名筆記本"
+            case .board: return "未命名白板"
+            }
+        }
+    }
+
+    /// 名字（v12.15.11，使用者：資料夾和筆記本可以同名；v12.17.76：白板和筆記本也可以）：只跟同一層、同一種的比，重複才加「 2」「 3」；
     /// 磁碟上的資料夾名稱另外取，跟所有東西都不重複（資料夾「測試」旁邊的筆記本「測試」放在「測試 2」這個資料夾裡，畫面上還是叫「測試」）
-    func uniqueNames(_ wanted: String, parent: UUID?, excluding id: UUID?, folder isFolder: Bool) -> (title: String, dir: String) {
+    func uniqueNames(_ wanted: String, parent: UUID?, excluding id: UUID?, kind: NameKind) -> (title: String, dir: String) {
         var used = Set<String>()
-        if isFolder {
+        if kind == .folder {
             for f in library.folders where f.parentID == parent && f.id != id && f.deletedAt == nil { used.insert(f.name) }
         } else {
-            for m in library.notebooks where m.folderID == parent && m.id != id && m.deletedAt == nil { used.insert(m.title) }
+            for m in library.notebooks where m.folderID == parent && m.id != id && m.deletedAt == nil && NameKind.of(m) == kind { used.insert(m.title) }
         }
         var base = wanted.trimmingCharacters(in: .whitespacesAndNewlines)
-        if base.isEmpty { base = isFolder ? "未命名資料夾" : "未命名筆記本" }
+        if base.isEmpty { base = kind.untitled }
         var title = base
         var k = 2
         while used.contains(title) {
@@ -404,7 +417,7 @@ final class LibraryModel: ObservableObject {
 
     func addFolder(in parent: UUID?, name: String = "未命名資料夾", colorIndex: Int? = nil) -> NoteFolder {
         // 名字跟「檔案」App 的資料夾一樣：同一層不重名、不能用「/」
-        let names = uniqueNames(name, parent: parent, excluding: nil, folder: true)
+        let names = uniqueNames(name, parent: parent, excluding: nil, kind: .folder)
         var folder = NoteFolder(name: names.title, parentID: parent, colorIndex: colorIndex)
         folder.dirName = names.dir
         library.folders.append(folder)
@@ -417,7 +430,7 @@ final class LibraryModel: ObservableObject {
     func updateFolder(_ id: UUID, name: String, colorIndex: Int) {
         guard let now = folder(id) else { return }
         let names: (title: String, dir: String)? = now.name != name || now.dirName == nil
-            ? uniqueNames(name, parent: now.parentID, excluding: id, folder: true) : nil
+            ? uniqueNames(name, parent: now.parentID, excluding: id, kind: .folder) : nil
         relocate(.folder(id)) { lib in                                  // 資料夾跟著改名
             guard let i = lib.folders.firstIndex(where: { $0.id == id }) else { return }
             if let names = names {
@@ -821,7 +834,7 @@ final class LibraryModel: ObservableObject {
     /// 從備份放回來的一本（v12.17.75）：檔案已經解在 dir，整個資料夾搬到位才登記；搬不過去就丟錯、什麼都沒留下
     func adopt(_ wanted: NotebookMeta, from dir: URL, onHome: Bool) throws -> NotebookMeta {
         var meta = wanted
-        let names = uniqueNames(wanted.title, parent: wanted.folderID, excluding: nil, folder: false)
+        let names = uniqueNames(wanted.title, parent: wanted.folderID, excluding: nil, kind: .of(wanted))
         meta.title = names.title
         meta.dirName = names.dir
         let parent = Store.folderPath(meta.folderID)
@@ -901,7 +914,7 @@ final class LibraryModel: ObservableObject {
 
     func addNotebook(in folder: UUID?, title: String = "未命名筆記本",
                      data: NotebookData = NotebookData()) -> NotebookMeta {
-        let names = uniqueNames(title, parent: folder, excluding: nil, folder: false)
+        let names = uniqueNames(title, parent: folder, excluding: nil, kind: data.board == true ? .board : .notebook)
         var meta = NotebookMeta(title: names.title, folderID: folder, colorIndex: Int.random(in: 0..<8))
         meta.dirName = names.dir
         library.notebooks.append(meta)
@@ -1029,7 +1042,7 @@ final class LibraryModel: ObservableObject {
 
     func renameNotebook(_ id: UUID, to name: String) {
         guard let now = notebook(id) else { return }
-        let names = uniqueNames(name, parent: now.folderID, excluding: id, folder: false)
+        let names = uniqueNames(name, parent: now.folderID, excluding: id, kind: .of(now))
         relocate(.notebook(id)) { lib in                                 // 資料夾跟著改名
             guard let i = lib.notebooks.firstIndex(where: { $0.id == id }) else { return }
             lib.notebooks[i].title = names.title

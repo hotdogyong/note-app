@@ -163,6 +163,9 @@ enum SelfTest {
                 library.togglePin(ItemRef.notebook(lecture.id))
                 _ = same
                 library.goHome()
+            case "samename":
+                // v12.17.76（使用者：白板跟筆記本應該可以同名）
+                sameName(library)
             case "cardtitle":
                 // v12.15.11：白板上很長的卡片標題排兩行，不要「…」
                 library.openNotebook = library.addBoard(in: nil, title: "標題測試白板", width: 100 * 842, height: 100 * 595)
@@ -1763,6 +1766,64 @@ enum SelfTest {
         check(Store.waitingCount == 0, "排隊的都寫完了（剩 \(Store.waitingCount) 個）")
         out.insert(bad == 0 ? "檔案安全：全部通過" : "檔案安全：有 \(bad) 個不對", at: 0)
         show(out.joined(separator: "\n"))
+    }
+
+    /// 筆記本、白板、資料夾同名：名字不加「 2」、磁碟上各放各的、寫的字不會混在一起；同一種的照舊加「 2」（v12.17.76）
+    private static func sameName(_ library: LibraryModel) {
+        var lines: [String] = [], bad = 0
+        func check(_ ok: Bool, _ text: String) { lines.append((ok ? "對：" : "不對：") + text); if !ok { bad += 1 } }
+        func name(_ id: UUID) -> String { library.notebook(id)?.title ?? "（不見了）" }
+        func dir(_ id: UUID) -> String { Store.notebookDir(id).standardizedFileURL.path }
+        func write(_ id: UUID, _ count: Int) {
+            guard let page = Store.loadNotebook(id).rows.first?.pages.first else { return }
+            Store.saveDrawing(PKDrawing(strokes: BoardTileCheck.makeStrokes(count: count, markers: 0, origin: CGPoint(x: 60, y: 60),
+                                                                            spread: CGSize(width: 300, height: 300))), pageID: page.id)
+        }
+        func ink(_ id: UUID) -> Int {
+            guard let page = Store.loadNotebook(id).rows.first?.pages.first else { return -1 }
+            return Store.loadDrawing(page.id).strokes.count
+        }
+        let folder = library.addFolder(in: nil, name: "電磁學")
+        let book = library.addNotebook(in: nil, title: "電磁學").id
+        let board = library.addBoard(in: nil, title: "電磁學", width: 100 * 842, height: 100 * 595).id
+        check(name(book) == "電磁學" && name(board) == "電磁學" && library.folder(folder.id)?.name == "電磁學", "資料夾、筆記本、白板都叫電磁學")
+        check(Set([dir(book), dir(board), Store.folderPath(folder.id).standardizedFileURL.path]).count == 3, "磁碟上放在三個不同的地方")
+        write(book, 5)
+        write(board, 8)
+        Store.finishPendingSaves()
+        check(ink(book) == 5 && ink(board) == 8, "各寫各的：筆記本 \(ink(book)) 筆、白板 \(ink(board)) 筆")
+
+        let book2 = library.addNotebook(in: nil, title: "電磁學").id
+        let board2 = library.addBoard(in: nil, title: "電磁學", width: 100 * 842, height: 100 * 595).id
+        check(name(book2) == "電磁學 2" && name(board2) == "電磁學 2", "同一種的照舊加 2：\(name(book2))、\(name(board2))")
+
+        // 以前被加了 2 的：直接改名回來
+        let other = library.addBoard(in: nil, title: "量子 2", width: 100 * 842, height: 100 * 595).id
+        let quantum = library.addNotebook(in: nil, title: "量子").id
+        write(other, 6)
+        library.renameNotebook(other, to: "量子")
+        Store.finishPendingSaves()
+        check(name(other) == "量子" && name(quantum) == "量子" && dir(other) != dir(quantum) && ink(other) == 6, "白板「量子 2」改名成「量子」：\(name(other))，筆跡還在")
+
+        library.moveItems([.notebook(book), .notebook(board)], to: folder.id)
+        check(name(book) == "電磁學" && name(board) == "電磁學" && ink(book) == 5 && ink(board) == 8, "一起搬進資料夾：名字、筆跡都沒變")
+        library.moveToTrash(.notebook(board))
+        library.restore(.notebook(board))
+        check(name(board) == "電磁學" && ink(board) == 8, "白板刪掉再復原：\(name(board))，\(ink(board)) 筆")
+        let copy = library.duplicateNotebook(board, into: nil, title: "量子")
+        check(copy.map { name($0) == "量子 2" && ink($0) == 8 } ?? false, "複製白板撞到同名的白板：\(copy.map { name($0) } ?? "沒有複製成功")")
+        library.moveItems([.notebook(book), .notebook(board)], to: nil)
+        check(name(book) == "電磁學" && name(board) == "電磁學", "搬回首頁：\(name(book))、\(name(board))")
+
+        do {
+            _ = try RemoteAPI.target("量子")
+            check(false, "Claude 用名稱找到兩本，應該要問是哪一本")
+        } catch let e as RemoteError {
+            check(e.message.contains("筆記本 \(quantum.uuidString)") && e.message.contains("白板 \(other.uuidString)"), "Claude 用名稱找：會列出兩本的編號")
+        } catch { check(false, "\(error)") }
+        library.goHome()
+        lines.append("不對的 \(bad) 個")
+        show(lines.joined(separator: "\n"))
     }
 
     static func show(_ text: String) {

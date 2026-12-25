@@ -515,7 +515,10 @@ enum RemoteAPI {
             meta = all.first(where: { $0.id == id })
         } else {
             let same = all.filter { $0.title == key }
-            if same.count > 1 { throw RemoteError(409, "有 \(same.count) 本叫「\(key)」，請用編號") }
+            if same.count > 1 {                                 // v12.17.76：白板和筆記本可以同名，直接列出哪個編號是哪一種
+                let list = same.map { "\($0.isBoard == true ? "白板" : "筆記本") \($0.id.uuidString)" }.joined(separator: "、")
+                throw RemoteError(409, "有 \(same.count) 本叫「\(key)」，請用編號：\(list)")
+            }
             meta = same.first ?? {
                 let near = all.filter { $0.title.localizedCaseInsensitiveContains(key) }
                 return near.count == 1 ? near[0] : nil

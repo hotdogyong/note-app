@@ -502,9 +502,11 @@ enum PetSelfTest {
             study.look()
             await wait(1.8)
             out.append("又動了：\(clock())、\(minutes() - base) 分鐘，「\(host.testText)」：\(ok(!study.stopped && clock() == "16 分" && minutes() - base == 9 && host.testText.contains("沒動")))")
+            let mine = study.day(key).books[id] ?? 0, none = study.day(key).books[""] ?? 0
             host.testChoose(0)
             await wait(0.4)
-            out.append("有在念：補算，\(clock())、\(minutes() - base) 分鐘、都算在那一本：\(ok(clock() == "8 分" && minutes() - base == 17 && (study.day(key).books[""] ?? 0) < 1))")
+            let got = (study.day(key).books[id] ?? 0) - mine, stray = (study.day(key).books[""] ?? 0) - none
+            out.append("有在念：補算，\(clock())、\(minutes() - base) 分鐘、那一本多 \(Int(got)) 秒、沒開筆記本多 \(Int(stray)) 秒：\(ok(clock() == "8 分" && minutes() - base == 17 && abs(got - 480) < 4 && stray < 1))")
             // 停住的時候按暫停、繼續
             study.testStill(6 * 60)
             study.resume()

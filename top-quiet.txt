@@ -1,0 +1,57 @@
+Processes: 655 total, 123 running, 9 stuck, 523 sleeping, 2143 threads 
+2026/12/25 01:48:31
+Load Avg: 242.20, 270.35, 179.78 
+CPU usage: 51.79% user, 47.86% sys, 0.33% idle 
+SharedLibs: 89M resident, 19M data, 13M linkedit.
+MemRegions: 59531 total, 173M resident, 39M private, 438M shared.
+PhysMem: 6489M used (2934M wired, 2131M compressor), 668M unused.
+VM: 296T vsize, 57G framework vsize, 1323(0) swapins, 29868(0) swapouts.
+Networks: packets: 439626/598M in, 44043/8582K out.
+Disks: 689665/21G read, 217864/7482M written.
+
+PID    COMMAND          %CPU MEM  
+12992  SimRenderServer  0.0  4746M
+13014  SimMetalHost     0.0  330M 
+13121  SpringBoard      0.0  91M  
+1063   Runner.Worker    0.0  86M  
+1059   Runner.Listener  0.0  78M  
+171    WindowServer     0.0  65M  
+5581   Siri AI          0.0  50M  
+1418   diskimagesiod    0.0  48M  
+13126  backboardd       0.0  43M  
+13019  SimMetalHost     0.0  36M  
+221    syspolicyd       0.0  32M  
+13258  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+382    Finder           0.0  27M  
+379    ControlCenter    0.0  26M  
+13178  PosterBoard      0.0  24M  
+13206  Spotlight        0.0  24M  
+13204  WidgetRenderer_D 0.0  23M  
+281    softwareupdated  0.0  23M  
+1413   diskimagesiod    0.0  22M  
+13205  MercuryPosterExt 0.0  22M  
+1439   diskimagesiod    0.0  22M  
+1427   diskimagesiod    0.0  22M  
+13580  CalendarWidgetEx 0.0  21M  
+1      launchd          0.0  21M  
+378    Dock             0.0  20M  
+13250  RemindersWidgetE 0.0  19M  
+13466  HealthBalanceWid 0.0  19M  
+13172  chronod          0.0  19M  
+165    loginwindow      0.0  18M  
+403    com.apple.dock.e 0.0  18M  
+5851   homed            0.0  17M  
+1051   provjobd11948448 0.0  17M  
+94     logd             0.0  17M  
+13401  HealthMedication 0.0  16M  
+13201  DockFolderViewSe 0.0  16M  
+13382  ShortcutsWidgetE 0.0  16M  
+13468  HealthCycleTrack 0.0  16M  
+5849   assistantd       0.0  15M  
+13418  PassbookLockedWi 0.0  15M  
+1572   DeviceFS         0.0  15M  
+13096  launchd_sim      0.0  15M  
+372    MenuBarAgent     0.0  15M  
+13171  InputUI          0.0  15M  
+13173  callservicesd    0.0  15M  

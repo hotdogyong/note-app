@@ -1,0 +1,46 @@
+{ 69.44 187.49 150.94 }
+%CPU RSS  %CPU    RSS COMM
+50.5 19840  50.5  19840 launchd_sim
+34.3 135696 spindump
+21.1 24880 logd
+14.5 18400 dasd
+13.4 142016 com.apple.MapKit.SnapshotService
+10.4 232944 GeneralMapsWidget
+6.8 36448 apsd
+6.0 11104 IntelligencePlatformComputeService
+5.7 15840 usernoted
+5.5 25344 photoanalysisd
+4.0 11056 syncdefaultsd
+3.7 17600 helpd
+3.6 58656 corespotlightd
+3.1 18256 BiomeAgent
+2.9 20896 launchd
+2.9 81216 backboardd
+2.8 20624 spotlightknowledged.updater
+2.7 346400 SpringBoard
+2.5 20384 ScreenTimeSettingsAgent
+2.4 5600 agentstored
+2.0 43984 tipsd
+1.8 10560 nsurlsessiond
+1.7 1744   1.7   1744 xpcproxy
+1.6 1744   1.6   1744 xpcproxy
+1.5 1584 bash
+1.2 12608 SimMetalHost
+1.1 42272 logd
+1.1 11440 contactsd
+1.0 1744   1.0   1744 xpcproxy
+1.0 5680 cfprefsd
+0.9 1744   0.9   1744 xpcproxy
+0.9 38992 SimRenderServer
+0.9 10960 opendirectoryd
+0.8 42944 trustd
+0.7 4944 com.apple.geod
+0.7 6912 fseventsd
+0.7 3552 notifyd
+0.6 24240 businessservicesd
+0.5 10304 tccd
+0.5 5120 cfprefsd
+0.4 17104 cfprefsd
+0.4 8048 analyticsagent
+0.4 5616 notifyd
+0.4 34864 securityd

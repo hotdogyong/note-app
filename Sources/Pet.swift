@@ -708,7 +708,7 @@ final class PetCenter: ObservableObject {
             return
         }
         let now = StudyCenter.now()
-        host.setClock(PetClock.State(text: c.text(now), left: c.left(now) / max(c.total, 1), kind: !c.running ? .paused : c.phase == .focus ? .focus : .rest))
+        host.setClock(PetClock.State(text: StudyCenter.shared.stopped ? "沒動" : c.text(now), left: c.left(now) / max(c.total, 1), kind: !c.running ? .paused : c.phase == .focus ? .focus : .rest))
     }
 
     /// 選要念多久
@@ -734,6 +734,7 @@ final class PetCenter: ObservableObject {
     func clockTapped() {
         touchedAt = Self.now()
         let study = StudyCenter.shared
+        study.look()                                           // 因為沒動停住了：碰到就接著數
         guard let c = study.clock else { return }
         let left = Int(c.left(StudyCenter.now()).rounded(.up))
         let what = !c.running ? "暫停中" : c.phase == .focus ? "專心念書" : "休息中"
@@ -785,7 +786,7 @@ final class PetCenter: ObservableObject {
         if c.phase == .rest {
             return [musicChoice(), .init(title: "跟牠玩") { [weak self] in self?.playMenu() }, .init(title: "不休息了，開始念") { study.start(c.mode) }, .init(title: "結束") { study.stop() }]
         }
-        let back: [PetSay.Choice] = study.away.map { a in [.init(title: "剛剛離開的 \(StudyText.long(a.seconds)) 也算") { study.countAway() }] } ?? []
+        let back: [PetSay.Choice] = study.away.map { a in [.init(title: "剛剛\(a.still ? "沒動" : "離開")的 \(StudyText.long(a.seconds)) 也算") { study.countAway() }] } ?? []
         return back + [musicChoice(), c.running ? .init(title: "暫停") { study.pause() } : .init(title: "繼續") { study.resume() },
                 .init(title: "多 5 分鐘") { study.add(minutes: 5) }, .init(title: "結束") { study.stop() }]
     }
@@ -809,6 +810,20 @@ final class PetCenter: ObservableObject {
         var choices: [PetSay.Choice] = [.init(title: "有，算進去") { study.countAway() }, .init(title: over ? "沒有" : "沒有，接著念") {}]
         if !over { choices.append(.init(title: "先休息，結束這一輪") { study.stop() }) }
         say(PetSay(text: ask, small: small, choices: choices, seconds: SelfTest.scene == nil ? 90 : 200))
+    }
+
+    /// 版面太久沒動、番茄鐘停住了，現在又動了（v12.17.76）：說一聲。真的在念（想題目）按一下補算，不理牠就是不算
+    func askStill(_ seconds: Double, over: Bool, tries: Int = 6) {
+        let study = StudyCenter.shared
+        guard study.away?.still == true, over || study.focusing, visible, let host = host else { return }
+        if host.isTalking, tries > 0 {                         // 正在說別的：等一下再說
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.askStill(seconds, over: over, tries: tries - 1) }
+            return
+        }
+        say(PetSay(text: "剛剛 \(StudyText.long(seconds))沒動，先不算",
+                   small: over ? "停太久了，那一輪記到你停下來的時候" : "番茄鐘從你停下來的地方接著數",
+                   choices: [.init(title: "有在念，算進去") { study.countAway() }, .init(title: "好") {}],
+                   seconds: SelfTest.scene == nil ? 15 : 200))
     }
 
     /// 念完一輪

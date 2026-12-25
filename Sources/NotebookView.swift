@@ -10929,7 +10929,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         if imageTextPill != nil, !imageTextPressing { clearImageTextSelection() }   // 捲動了：拷貝鈕會對不上，收起來
         guard scrollView === outer else { return }
-        if outer.isTracking || outer.isDecelerating { PetCenter.readAt = PetCenter.now() }   // 寵物：在翻頁（v12.17.71）
+        if outer.isTracking || outer.isDecelerating {          // 寵物：在翻頁（v12.17.71）；讀書時間：有在動（v12.17.76）
+            PetCenter.readAt = PetCenter.now()
+            StudyCenter.shared.moved()
+        }
         if cropMode, outer.isDragging, cropRectView != nil { clearCropRect() }   // 截圖中捲動：框跟不上，拿掉
         endTextIfScrolledAway()
         positionTextBar()

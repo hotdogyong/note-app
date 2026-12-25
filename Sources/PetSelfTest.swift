@@ -20,6 +20,7 @@ enum PetSelfTest {
         case "petstudy", "petmusic": study(music: scene == "petmusic")
         case "petduo": duo(library)
         case "petaway": away()
+        case "petstill": still(library)
         case "petsong": songs()
         case "pettone", "petcut": tones(cut: scene == "petcut")
         case "petgift", "petxmas": gift(xmas: scene == "petxmas")
@@ -461,6 +462,89 @@ enum PetSelfTest {
     }
 
     /// 番茄鐘念到一半離開 App
+    /// 版面沒動（v12.17.76）：5 分鐘以內整段算、超過整段不算，番茄鐘停住、有動自己接著數、可以補算；沒開番茄鐘也一樣
+    private static func still(_ library: LibraryModel) {
+        let book = library.addNotebook(in: nil, title: "量子力學 上")
+        library.openNotebook = book
+        Task { @MainActor in
+            var out = [await orange()]
+            await wait(3)
+            guard let host = PetCenter.shared.host else { report(out + ["寵物沒有出來"]); return }
+            let study = StudyCenter.shared
+            let key = ActivityLog.dayKey(Date()), id = book.id.uuidString
+            @MainActor func minutes() -> Int { Int((study.day(key).books.values.reduce(0, +) / 60).rounded()) }
+            @MainActor func clock() -> String { host.testClock?.text ?? "沒有" }
+            out.append("碰螢幕看得到：\(ok(study.testWatching))")
+            // 沒開番茄鐘
+            study.look()
+            let zero = study.day(key).books[id] ?? 0
+            study.testStill(240, step: 1)
+            let held = (study.day(key).books[id] ?? 0) - zero
+            study.look()
+            let four = (study.day(key).books[id] ?? 0) - zero
+            out.append("沒開番茄鐘，看 4 分鐘沒動：先記著 \(Int(held)) 秒，動了算進去 \(Int(four)) 秒：\(ok(held < 5 && abs(four - 240) < 8))")
+            study.testStill(400, step: 1)
+            study.look()
+            let more = (study.day(key).books[id] ?? 0) - zero - four
+            out.append("沒動 400 秒：多算 \(Int(more)) 秒：\(ok(more < 8))")
+            // 番茄鐘
+            study.start(StudyMode(focus: 25, rest: 5))
+            host.close()
+            let base = minutes()
+            study.testSkip(5 * 60)
+            study.testStill(4 * 60)
+            let quiet = minutes() - base
+            study.look()
+            out.append("番茄鐘念 5 分鐘、停 4 分鐘：先 \(quiet)、動了 \(minutes() - base) 分鐘，\(clock())：\(ok(quiet == 5 && minutes() - base == 9 && clock() == "16 分"))")
+            study.testStill(8 * 60)
+            await wait(0.3)
+            out.append("停 8 分鐘：\(clock())、\(minutes() - base) 分鐘：\(ok(study.stopped && clock() == "沒動" && minutes() - base == 9))")
+            study.look()
+            await wait(1.8)
+            out.append("又動了：\(clock())、\(minutes() - base) 分鐘，「\(host.testText)」：\(ok(!study.stopped && clock() == "16 分" && minutes() - base == 9 && host.testText.contains("沒動")))")
+            host.testChoose(0)
+            await wait(0.4)
+            out.append("有在念：補算，\(clock())、\(minutes() - base) 分鐘、都算在那一本：\(ok(clock() == "8 分" && minutes() - base == 17 && (study.day(key).books[""] ?? 0) < 1))")
+            // 停住的時候按暫停、繼續
+            study.testStill(6 * 60)
+            study.resume()
+            let went = study.focusing
+            study.pause()
+            study.testStill(10 * 60)
+            out.append("停住時按繼續就接著數，自己按的暫停不會自己跑掉：\(ok(went && !study.focusing && !study.stopped && clock() == "暫停"))")
+            study.resume()
+            // 最後幾分鐘沒動：時間到照樣念完
+            study.testSkip(4 * 60)
+            study.testStill(4 * 60 + 5)
+            await wait(0.6)
+            out.append("最後 4 分鐘沒動：時間到算念完，\(minutes() - base) 分鐘、\(study.day(key).fullRounds) 輪：\(ok(study.resting && minutes() - base == 25 && study.day(key).fullRounds == 1))")
+            // 停住很久、停住的時候離開
+            study.start(StudyMode(focus: 25, rest: 5))
+            host.close()
+            study.testSkip(10 * 60)
+            study.testStill(3 * 3600)
+            study.look()
+            await wait(1.6)
+            out.append("停 3 小時：那一輪記 10 分鐘，\(minutes() - base) 分鐘、\(study.day(key).rounds.count) 輪：\(ok(study.clock == nil && minutes() - base == 35 && study.day(key).rounds.count == 2))")
+            study.start(StudyMode(focus: 25, rest: 5))
+            host.close()
+            study.testSkip(2 * 60)
+            study.testStill(6 * 60)
+            study.testAway(4 * 60)
+            await wait(1.6)
+            out.append("停住之後又離開 4 分鐘：回來接著數，\(clock())，「\(host.testText)」：\(ok(clock() == "23 分" && minutes() - base == 37 && host.testText.contains("10 分鐘")))")
+            study.saved.still = 0
+            study.testStill(9 * 60)
+            out.append("設成照樣算：\(clock())、\(minutes() - base) 分鐘：\(ok(!study.stopped && clock() == "14 分" && minutes() - base == 46))")
+            study.look()
+            study.saved.still = 5
+            study.testStill(7 * 60)
+            study.look()
+            await wait(1.8)                                    // 截圖：泡泡和倒數
+            report(out)
+        }
+    }
+
     private static func away() {
         Task { @MainActor in
             var out = [await orange()]

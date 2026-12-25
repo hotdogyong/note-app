@@ -90,7 +90,7 @@ struct StudyForm: View {
             } header: {
                 Text("每天的目標")
             } footer: {
-                Text("番茄鐘的時間，加上沒開番茄鐘時真的在寫、在翻的時間（停下來超過 2 分鐘就不算）。沒開番茄鐘時，一本一天不到 10 分鐘的不記。念到了寵物會慶祝，行事曆上那天會打勾。")
+                Text("番茄鐘的時間，加上沒開番茄鐘時真的在寫、在翻的時間（太久沒動的不算，下面可以調）。沒開番茄鐘時，一本一天不到 10 分鐘的不記。念到了寵物會慶祝，行事曆上那天會打勾。")
             }
             Section {
                 NavigationLink {
@@ -111,6 +111,16 @@ struct StudyForm: View {
                 Text("音樂（Apple Music）")
             } footer: {
                 Text("可以選好幾個。不會自己開始放：點寵物 →「🎵 音樂」，挑一個才放；開始番茄鐘的時候也會問。番茄鐘暫停、念完會跟著停。你自己在「音樂」App 放的歌 Notee 不會動。切到別的 App 時音樂會繼續放，但時間到停不下來，要回到 Notee 才會停。")
+            }
+            Section {
+                Picker("多久沒動就不算", selection: $study.saved.still) {
+                    ForEach([3, 5, 10, 15], id: \.self) { Text("\($0) 分鐘").tag($0) }
+                    Text("照樣算").tag(0)
+                }
+            } header: {
+                Text("版面沒動")
+            } footer: {
+                Text("碰螢幕、下筆、打字、捲頁、語音輸入、播影片都算有動。太久沒動，從最後一次有動開始的時間都不算，番茄鐘也停在那裡；碰一下會自己接著數，寵物會說一聲，如果是在想題目，按一下就補算進去。iPad 放旁邊、看紙本課本的時候選「照樣算」（沒開番茄鐘的話還是 5 分鐘）。")
             }
             Section {
                 Picker("離開 App 的時間", selection: $study.saved.awayRule) {

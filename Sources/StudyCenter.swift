@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 @preconcurrency import UserNotifications
 
 // StudyCenter.swift（v12.17.73）：番茄鐘計時、記讀書時間、時間到的通知。
@@ -45,6 +46,9 @@ final class StudyCenter: NSObject, ObservableObject {
         var tones: [StudyTone] = []
         /// 離開的時間（App 被關掉也接得起來）；在 App 裡是 0
         var leftAt = 0.0
+        /// 版面幾分鐘沒動就不算（v12.17.76）；0＝照樣算。stillAt：因為沒動停住了，最後一次有動的時間
+        var still = 5
+        var stillAt = 0.0
 
         init() {}
 
@@ -72,6 +76,8 @@ final class StudyCenter: NSObject, ObservableObject {
             awayTone = get(.awayTone, "system")
             tones = get(.tones, [])
             leftAt = get(.leftAt, 0)
+            still = get(.still, 5)
+            stillAt = get(.stillAt, 0)
         }
     }
 
@@ -127,8 +133,14 @@ final class StudyCenter: NSObject, ObservableObject {
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 StudyCenter.shared.back()
+                StudyCenter.shared.moved()
                 StudyCenter.shared.tick()
                 StudyCenter.shared.checkPermission()
+            }
+        }
+        for name in [UITextView.textDidChangeNotification, UITextField.textDidChangeNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { StudyCenter.shared.moved() }
             }
         }
         if !testing { UNUserNotificationCenter.current().delegate = self }
@@ -140,6 +152,7 @@ final class StudyCenter: NSObject, ObservableObject {
         timer = t
         checkPermission()
         back()
+        moved()
         version += 1
     }
 
@@ -153,6 +166,9 @@ final class StudyCenter: NSObject, ObservableObject {
         let seconds: Double
         /// 離開太久，那一輪已經收掉了
         let over: Bool
+        /// 不是離開，是開著但是版面沒動（v12.17.76）；開著哪一本
+        var still = false
+        var book = ""
     }
 
     /// 剛剛離開、還沒算進去的那一段
@@ -161,7 +177,8 @@ final class StudyCenter: NSObject, ObservableObject {
     static let awayMin = 120.0
 
     private func left() {
-        guard focusing else { return }
+        guard booted, saved.stillAt == 0 else { return }       // 已經因為沒動停住了：回來、有動再接著數
+        moved()                                                // 離開之前看的那幾分鐘先結清
         tick()
         guard focusing else { return }
         saved.leftAt = Self.now().timeIntervalSince1970
@@ -209,7 +226,7 @@ final class StudyCenter: NSObject, ObservableObject {
     func countAway() {
         guard let a = away else { return }
         away = nil
-        add(a.seconds, book: "", key: ActivityLog.dayKey(a.clock.began))
+        add(a.seconds, book: a.book, key: ActivityLog.dayKey(a.clock.began))
         if a.over {
             record(a.clock, at: a.clock.end, done: true)
         } else if var c = clock, c.phase == .focus, c.round == a.clock.round {
@@ -221,6 +238,69 @@ final class StudyCenter: NSObject, ObservableObject {
         changed()
         schedule()
         tick()
+    }
+
+    // MARK: 版面沒動（v12.17.76，使用者：超過五分鐘版面沒動的話讀書時間不算）
+    // 讀書時間只算到最後一次有動的時候；5 分鐘以內又動了，中間那段（在看、在想）整段補上。
+    // 超過了：番茄鐘停在最後一次有動的地方，碰一下自己接著數，寵物說一聲，真的在念可以按一下補算。
+    // 有動＝碰螢幕（手指、Pencil）、打字、捲頁、語音輸入、影片在播。Claude 從 Mac 改筆記不算。
+
+    private var movedAt = Date()
+    private var touch: TouchWatch?
+    private var free = StudyStill()
+    private var lastOpen: String?
+
+    func moved() { movedAt = Self.now() }
+
+    /// 寵物、行事曆要顯示倒數之前：先看是不是又動了
+    func look() {
+        moved()
+        tick()
+    }
+
+    /// 因為沒動停住了
+    var stopped: Bool { saved.stillAt > 0 }
+
+    private func watch() {
+        if VoiceInput.active { moved() }
+        guard touch?.view == nil,
+              let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
+        let g = touch ?? TouchWatch(target: nil, action: nil)
+        touch = g
+        window.addGestureRecognizer(g)
+    }
+
+    /// 太久沒動：停在最後一次有動的地方
+    private func stopStill(_ seen: Date) {
+        clock?.pause(seen)
+        saved.stillAt = seen.timeIntervalSince1970
+        changed()
+        schedule()
+    }
+
+    /// 停住之後又動了：接著數。隔太久的話那一輪就記到停下來的時候
+    private func wake(_ now: Date, book: String?) {
+        let from = Date(timeIntervalSince1970: saved.stillAt)
+        saved.stillAt = 0
+        guard let c = clock, c.phase == .focus, !c.running else { return }
+        var old = c
+        old.pausedAt = nil
+        let part = min(now, c.end).timeIntervalSince(from)
+        let over = now.timeIntervalSince(c.end) > max(Double(c.mode.rest) * 60, 600)
+        away = Away(clock: old, seconds: part, over: over, still: true, book: book ?? "")
+        if over {
+            record(c, at: from, done: false)
+            clock = nil
+            credited = 0
+            StudyMusic.shared.stop()
+        } else {
+            clock?.resume(now)
+            StudyMusic.shared.release()
+        }
+        changed()
+        schedule()
+        guard saved.awayRule != 2 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { PetCenter.shared.askStill(part, over: over) }
     }
 
     // MARK: 紀錄
@@ -304,18 +384,39 @@ final class StudyCenter: NSObject, ObservableObject {
 
     private func tick() {
         guard booted, saved.leftAt == 0 else { return }        // 離開的時候不數，回來再決定（back）
+        watch()
         let now = Self.now()
         let gap = now.timeIntervalSince(lastTick)
         lastTick = now
         let open = library?.openNotebook?.id.uuidString
+        let book = lastOpen                                    // 剛剛那段時間開著的（換一本的時候不要算到新的那本）
+        lastOpen = open
+        let seen = min(movedAt, now), still = now.timeIntervalSince(seen)
+        if saved.stillAt > 0 {
+            if clock?.phase != .focus || clock?.running == true {
+                saved.stillAt = 0
+            } else if seen.timeIntervalSince1970 > saved.stillAt + 0.01 {
+                wake(now, book: book)
+            } else if let c = clock, now >= c.end {
+                StudyMusic.shared.hold()                       // 本來早就念完了：歌不要一直放
+            }
+        }
+        let limit = Double(saved.still) * 60
         if let c = clock, c.phase == .focus, c.running {
-            // 切出去、鎖螢幕很久才回來：那段時間不知道在念哪一本，算「沒開筆記本」
-            let done = c.done(now)
-            add(done - credited, book: gap > 90 ? "" : open ?? "")
-            credited = max(credited, done)
-        } else if gap > 0, gap < 3, let open = open, UIApplication.shared.applicationState == .active,
-                  PetCenter.now() - max(PetCenter.penAt, PetCenter.readAt) < 120 {
-            add(gap, book: open, timed: false)                               // 沒開番茄鐘：真的在寫、在翻才算
+            if limit > 0, still > limit, seen.addingTimeInterval(limit) < c.end {
+                stopStill(seen)
+            } else {
+                // 時間到了就整段算；沒動的那幾分鐘先不算，又動了再補上
+                let done = c.done(now >= c.end || limit == 0 ? now : seen)
+                // 切出去、鎖螢幕很久才回來：那段時間不知道在念哪一本，算「沒開筆記本」
+                add(done - credited, book: gap > 90 ? "" : book ?? "")
+                credited = max(credited, done)
+            }
+        }
+        // 沒開番茄鐘：開著筆記本、有在動才算
+        let reading = !focusing && UIApplication.shared.applicationState == .active ? open : nil
+        if let more = free.count(gap: gap, book: reading, still: still, limit: limit > 0 ? limit : 300) {
+            add(more.seconds, book: more.book, timed: false)
         }
         let next = StudyClock.advance(clock, now: now)
         if !next.events.isEmpty {
@@ -364,6 +465,7 @@ final class StudyCenter: NSObject, ObservableObject {
 
     /// follow：休息完自動接著下一輪（剛剛有放音樂就接著放）
     func start(_ mode: StudyMode, follow: Bool = false) {
+        look()
         if clock != nil { stop(music: false) }                 // 正在放的就讓它繼續放
         away = nil
         askPermission()
@@ -377,7 +479,7 @@ final class StudyCenter: NSObject, ObservableObject {
     }
 
     func pause() {
-        tick()
+        look()
         clock?.pause(Self.now())
         changed()
         schedule()
@@ -386,6 +488,9 @@ final class StudyCenter: NSObject, ObservableObject {
     }
 
     func resume() {
+        let was = stopped
+        look()
+        guard !was else { return }                             // 因為沒動停住的：look 已經接著數了
         clock?.resume(Self.now())
         lastTick = Self.now()
         changed()
@@ -403,7 +508,7 @@ final class StudyCenter: NSObject, ObservableObject {
 
     /// 提早結束：念了多久照樣記下來
     func stop(music: Bool = true) {
-        tick()
+        look()
         if let c = clock, c.phase == .focus { record(c, at: Self.now(), done: false) }
         clock = nil
         credited = 0
@@ -416,6 +521,7 @@ final class StudyCenter: NSObject, ObservableObject {
     /// 時間到了但還想把這題寫完：接著同一輪再念幾分鐘
     func again(_ minutes: Int) {
         guard let c = last else { return }
+        moved()
         credited = c.total
         lastTick = Self.now()
         clock = c.again(minutes, now: Self.now())
@@ -486,13 +592,28 @@ final class StudyCenter: NSObject, ObservableObject {
         left()
         Self.shift += seconds
         back()
-        tick()
+        look()
     }
 
+    /// 過了幾秒，人一直在動
     func testSkip(_ seconds: Double) {
+        look()
         Self.shift += seconds
-        tick()
+        look()
     }
+
+    /// 過了幾秒，版面完全沒動（step：一次走幾秒）
+    func testStill(_ seconds: Double, step: Double = 30) {
+        var left = seconds
+        while left > 0 {
+            Self.shift += min(step, left)
+            left -= step
+            tick()
+        }
+    }
+
+    /// 看碰螢幕的那個手勢裝在視窗上了
+    var testWatching: Bool { touch?.view is UIWindow }
 
     /// 真的排一個通知（不問權限），看會不會當掉、排進去了沒
     func testNote() async -> String {
@@ -517,4 +638,30 @@ extension StudyCenter: UNUserNotificationCenterDelegate {
         let seen = Thread.isMainThread && MainActor.assumeIsolated { PetCenter.shared.visible }
         completionHandler(seen ? [.sound] : [.banner, .sound])
     }
+}
+
+/// 只看有沒有碰螢幕（手指、Pencil 都算），裝在整個視窗上，不搶任何手勢（v12.17.76）
+final class TouchWatch: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+        delegate = self
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { StudyCenter.shared.moved() }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { StudyCenter.shared.moved() }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(event) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(event) }
+
+    /// 手都放開了才重來：手掌一直靠著的時候，Pencil 寫的也要看得到
+    private func finish(_ event: UIEvent) {
+        StudyCenter.shared.moved()
+        if (event.touches(for: self) ?? []).allSatisfy({ $0.phase == .ended || $0.phase == .cancelled }) { state = .failed }
+    }
+
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }

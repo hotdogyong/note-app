@@ -333,6 +333,7 @@ final class VideoPlayerPanel: UIView {
 
     private func update(time: Double, error code: Int) {
         if time > 0 {
+            if Int(time) != current { StudyCenter.shared.moved() }   // 影片在播：看影片也算在念（v12.17.76）
             current = Int(time)
             ready = true
             YouTube.saveTime(videoID, current)

@@ -30,7 +30,9 @@ final class VoiceInput {
     /// 停多久算講完一句（秒）：一句一個方塊的時候長一點，想一下再接著講才不會被切成兩個方塊
     var pause = 0.75
 
-    private(set) var running = false
+    private(set) var running = false { didSet { Self.active = running } }
+    /// 正在講話輸入（讀書時間用：不用為了問這個就先建好麥克風，v12.17.76）
+    private(set) static var active = false
     private var ending: Task<Void, Never>?                  // 正在收尾（聽最後一句）
     private var round = 0                                   // 第幾次開始：上一次開到一半的不要跑進這一次
     private func alive(_ me: Int) -> Bool { running && round == me }

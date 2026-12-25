@@ -144,6 +144,33 @@ struct StudyClock: Codable, Equatable, Sendable {
     }
 }
 
+/// 沒開番茄鐘時的讀書時間（v12.17.76，使用者：超過五分鐘版面沒動就不算）。
+/// 停下來的時候先記著不算；limit 秒以內又動了就整段算進去，超過就整段不要
+struct StudyStill: Sendable {
+    private(set) var waiting = 0.0
+    private(set) var book: String?
+
+    /// 每秒叫一次。now＝現在開著哪一本（沒開、不在 App 裡是 nil）；still＝多久沒動了。回傳要算進去的
+    mutating func count(gap: Double, book now: String?, still: Double, limit: Double) -> (book: String, seconds: Double)? {
+        if now != book {                                       // 換一本、關掉、離開 App：前一本等著的先結清
+            let before = book, seconds = waiting
+            book = now
+            waiting = 0
+            if let b = before, seconds > 0, still <= limit { return (b, seconds) }
+            return nil
+        }
+        guard let b = book else { return nil }
+        if gap > 0, gap < 3 { waiting += gap }
+        if still > limit {
+            waiting = 0
+        } else if still < 1.5, waiting > 0 {
+            defer { waiting = 0 }
+            return (b, waiting)
+        }
+        return nil
+    }
+}
+
 enum StudyText {
     /// 「3 小時 25 分」
     static func long(_ seconds: Double) -> String {

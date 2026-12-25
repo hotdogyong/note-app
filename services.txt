@@ -1,0 +1,1 @@
+01:29:58 逾時 40 秒：xcrun simctl spawn

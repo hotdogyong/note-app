@@ -1,0 +1,57 @@
+Processes: 633 total, 65 running, 7 stuck, 561 sleeping, 2180 threads 
+2026/12/25 01:28:28
+Load Avg: 213.62, 287.59, 169.02 
+CPU usage: 81.21% user, 18.78% sys, 0.0% idle 
+SharedLibs: 190M resident, 58M data, 60M linkedit.
+MemRegions: 55366 total, 591M resident, 176M private, 582M shared.
+PhysMem: 7081M used (1692M wired, 954M compressor), 76M unused.
+VM: 287T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 393684/529M in, 40053/8736K out.
+Disks: 601159/15G read, 152720/5854M written.
+
+PID    COMMAND          %CPU MEM 
+14293  SimRenderServer  0.0  232M
+14366  SimMetalHost     0.0  161M
+1082   Runner.Worker    0.0  96M 
+5470   ValidUpdater     0.0  82M 
+1072   Runner.Listener  0.0  81M 
+14467  SpringBoard      0.0  78M 
+166    WindowServer     0.0  65M 
+6086   Siri AI          0.0  53M 
+1419   diskimagesiod    0.0  48M 
+215    syspolicyd       0.0  31M 
+372    ControlCenter    0.0  28M 
+374    Finder           0.0  27M 
+123    mds              0.0  27M 
+261    softwareupdated  0.0  23M 
+1      launchd          0.0  22M 
+1413   diskimagesiod    0.0  22M 
+1485   diskimagesiod    0.0  22M 
+1438   diskimagesiod    0.0  22M 
+369    Dock             0.0  21M 
+165    loginwindow      0.0  20M 
+627    StocksWidget     0.0  19M 
+585    NewsToday2       0.0  18M 
+623    NewsTag          0.0  18M 
+392    com.apple.dock.e 0.0  18M 
+94     logd             0.0  17M 
+1065   provjobd68633696 0.0  17M 
+485    chronod          0.0  16M 
+604    HomeEnergyWidget 0.0  16M 
+448    TextInputMenuAge 0.0  16M 
+14473  backboardd       0.0  16M 
+1598   DeviceFS         0.0  15M 
+368    MenuBarAgent     0.0  15M 
+14546  chronod          0.0  15M 
+14368  SimMetalHost     0.0  15M 
+7335   spindump         0.0  14M 
+356    WindowManager    0.0  14M 
+14549  callservicesd    0.0  14M 
+625    PodcastsWidget   0.0  14M 
+556    siriactionsd     0.0  14M 
+1564   CoreDeviceServic 0.0  14M 
+470    AccessibilityUIS 0.0  14M 
+409    callservicesd    0.0  13M 
+588    HomeWidget       0.0  13M 
+580    ScreenTimeWidget 0.0  13M 
+619    JournalWidgets   0.0  13M 

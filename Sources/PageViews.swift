@@ -1370,7 +1370,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// 附近、但還沒照現在的大小排的
     private func needsRefine(_ v: TextBoxView) -> Bool { !v.distant && (v.staleScale || v.laidDistant) }
 
-    /// 附近還沒真的重排的方塊（放手時先縮放著的）：每格排一點，一格最多 5 毫秒，縮放中先等
+    /// 附近還沒真的重排的方塊（放手時先縮放著的）：每格排一點：在捲動一格最多 4 毫秒、停著 9 毫秒，縮放中先等
     private func refineSoon() {
         guard isFlat, !refineScheduled, textViews.values.contains(where: { needsRefine($0) }) else { return }
         refineScheduled = true
@@ -1378,7 +1378,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             guard let self = self else { return }
             self.refineScheduled = false
             guard self.window != nil else { return }
-            if self.host?.isZooming != true { self.refineTexts(budget: 0.005) }
+            if self.host?.isZooming != true { self.refineTexts(budget: self.host?.isMoving == true ? 0.004 : 0.009) }
             self.refineSoon()
         }
     }

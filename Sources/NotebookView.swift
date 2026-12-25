@@ -11558,6 +11558,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             body()
             return Int((CACurrentMediaTime() - t) * 1000)
         }
+        var inkAfter: [String] = []                            // 捏下去幾秒後，外圍的筆跡圖墊好
         /// 縮放一次；fresh：筆跡圖還沒準備好（剛打開、剛捲過）
         @MainActor func pinch(_ f: CGFloat, fresh: Bool) async -> (start: Int, end: Int, wrong: Int) {
             if fresh { overviewCache = nil; pinchPunched = nil }
@@ -11567,18 +11568,22 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             captureZoomAnchors(at: p)
             let start = ms { startBoardPinch(at: p) }
             var wrong = 0
+            let began = CACurrentMediaTime()
+            var laid: Double?
             for k in 1 ... 10 {
+                if laid == nil, pinchInkLaid == .good { laid = CACurrentMediaTime() - began }
                 moveBoardPinch(zoom: clampZoom(z0 * pow(f, CGFloat(k) / 10)), at: p)
                 try? await Task.sleep(for: .milliseconds(60))
                 // 縮小時從畫面外進來的圖都要在對的地方
                 let w = bounds.width / scale / pow(f, CGFloat(k) / 10), h = bounds.height / scale / pow(f, CGFloat(k) / 10)
                 if let v = pinchStartVisible { wrong = max(wrong, pv.misplacedImages(in: CGRect(x: v.midX - w / 2, y: v.midY - h / 2, width: w, height: h))) }
             }
+            inkAfter.append(laid.map { String(format: "%.1f", $0) } ?? "沒趕上")
             let end = ms { endPinchTogether() }
             if let v = boardVisibleRect() { wrong = max(wrong, pv.misplacedImages(in: v)) }
             return (start, end, wrong)
         }
-        var wrongs = 0, left = 0
+        var wrongs = 0, left = 0, slowest = 0.0
         for round in 0 ..< 4 {
             let new = round % 2 == 1
             NotePageView.cullImages = new
@@ -11590,14 +11595,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 starts.append(r.start)
                 ends.append(r.end)
                 wrongs += r.wrong
-                try? await Task.sleep(for: .seconds(1))
+                // 分幾格排的：最多等 6 秒，全部要排好
+                let t = CACurrentMediaTime()
+                while pv.unrefinedTexts > 0, CACurrentMediaTime() - t < 6 { try? await Task.sleep(for: .milliseconds(20)) }
+                slowest = max(slowest, CACurrentMediaTime() - t)
                 left = max(left, pv.unrefinedTexts)
+                try? await Task.sleep(for: .seconds(1))
             }
-            let works = (PerfLog.report(clear: true)["works"] as? [[String: Any]] ?? []).filter { "\($0["name"] ?? "")".hasPrefix("重排") || "\($0["name"] ?? "")".hasPrefix("送出") }
+            let works = (PerfLog.report(clear: true)["works"] as? [[String: Any]] ?? []).filter { w in ["重排", "送出", "放手"].contains { "\(w["name"] ?? "")".hasPrefix($0) } }
                 .map { "\($0["name"] ?? "") 最久 \($0["maxMs"] ?? 0)" }
             out.append("\(new ? "新" : "舊")做法：捏下去 \(starts) ms、放手 \(ends) ms（\(works.joined(separator: "、"))）")
         }
-        out.append("看得到的圖都在對的地方：\(ok(wrongs == 0))；一秒後都重排好了：\(ok(left == 0))；遠的圖藏著 \(pv.parkedCount) 張")
+        out.append("看得到的圖都在對的地方：\(ok(wrongs == 0))；方塊最久 \(String(format: "%.1f", slowest)) 秒全部排好：\(ok(left == 0))；筆跡圖墊好 \(inkAfter.joined(separator: "、")) 秒；遠的圖藏著 \(pv.parkedCount) 張")
         print(out.joined(separator: "\n"))
         return out
     }
@@ -12726,8 +12735,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         CATransaction.setDisableActions(true)
         endBoardPinch()
         finishZoom()
-        layoutIfNeeded()
-        CATransaction.commit()
+        PerfLog.measure("放手：送出") {
+            layoutIfNeeded()
+            CATransaction.commit()
+        }
     }
 
     private func endBoardPinch() {
@@ -12785,6 +12796,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                       width: bounds.width / scale, height: bounds.height / scale)
     }
 
+    /// 正在捲動（手指在捲或還在滑）
+    var isMoving: Bool {
+        outer.isTracking || outer.isDecelerating || rowViews.values.contains { $0.isTracking || $0.isDecelerating }
+    }
+
     /// 兩指縮放中（或左下角 % 的縮放動畫）
     var isZooming: Bool { boardPinching || isPinching }
 
@@ -12821,10 +12837,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let rv = ids.compactMap({ rowViews[$0] }).first(where: atMain) ?? rowViews.values.first(where: atMain) {
             sharedInPageX = rv.contentOffset.x - rv.ranges[rv.mainIndex].lo
         }
-        updateLoadedPages()
-        updateBoardWindow(force: true)
-        for pv in pageViews.values { pv.refreshBackground() }
-        updateFocus()
+        PerfLog.measure("放手：收尾") {
+            updateLoadedPages()
+            updateBoardWindow(force: true)
+            for pv in pageViews.values { pv.refreshBackground() }
+            updateFocus()
+        }
     }
 
     func resetZoom() {

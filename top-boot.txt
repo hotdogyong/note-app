@@ -1,0 +1,57 @@
+Processes: 668 total, 95 running, 12 stuck, 561 sleeping, 2282 threads 
+2026/12/25 00:41:56
+Load Avg: 209.87, 234.70, 133.65 
+CPU usage: 46.48% user, 53.51% sys, 0.0% idle 
+SharedLibs: 212M resident, 57M data, 57M linkedit.
+MemRegions: 59653 total, 737M resident, 241M private, 632M shared.
+PhysMem: 7056M used (1716M wired, 900M compressor), 101M unused.
+VM: 302T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 388758/526M in, 41686/8214K out.
+Disks: 561045/15G read, 150701/6045M written.
+
+PID    COMMAND          %CPU MEM 
+12650  SimRenderServer  0.0  226M
+12717  SimMetalHost     0.0  191M
+1073   Runner.Worker    0.0  95M 
+12726  SpringBoard      0.0  84M 
+1066   Runner.Listener  0.0  78M 
+173    WindowServer     0.0  65M 
+5168   Siri AI          0.0  52M 
+1390   diskimagesiod    0.0  48M 
+123    mds              0.0  31M 
+233    syspolicyd       0.0  31M 
+399    ControlCenter    0.0  28M 
+401    Finder           0.0  27M 
+12867  Spotlight        0.0  24M 
+12947  NewsToday2       0.0  23M 
+264    softwareupdated  0.0  23M 
+12857  WidgetRenderer_D 0.0  22M 
+12862  MercuryPosterExt 0.0  22M 
+1385   diskimagesiod    0.0  22M 
+1410   diskimagesiod    0.0  22M 
+1399   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+398    Dock             0.0  21M 
+12830  PosterBoard      0.0  21M 
+165    loginwindow      0.0  20M 
+12822  chronod          0.0  19M 
+12731  backboardd       0.0  18M 
+12934  RemindersWidgetE 0.0  18M 
+12882  CalendarWidgetEx 0.0  18M 
+417    com.apple.dock.e 0.0  18M 
+1061   provjobd17412081 0.0  17M 
+94     logd             0.0  17M 
+12719  SimMetalHost     0.0  16M 
+453    TextInputMenuAge 0.0  16M 
+1446   DeviceFS         0.0  15M 
+12856  DockFolderViewSe 0.0  15M 
+343    MenuBarAgent     0.0  15M 
+12825  callservicesd    0.0  15M 
+12953  PhotosReliveWidg 0.0  14M 
+329    WindowManager    0.0  14M 
+380    chronod          0.0  14M 
+574    siriactionsd     0.0  14M 
+12917  EmojiPosterExten 0.0  14M 
+469    AccessibilityUIS 0.0  14M 
+1434   CoreDeviceServic 0.0  14M 
+12824  InputUI          0.0  14M 

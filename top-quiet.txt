@@ -1,0 +1,57 @@
+Processes: 647 total, 67 running, 33 stuck, 547 sleeping, 2316 threads 
+2026/12/25 01:34:08
+Load Avg: 207.10, 234.50, 182.08 
+CPU usage: 70.10% user, 29.89% sys, 0.0% idle 
+SharedLibs: 153M resident, 26M data, 31M linkedit.
+MemRegions: 63697 total, 459M resident, 106M private, 560M shared.
+PhysMem: 4903M used (1700M wired, 600M compressor), 2254M unused.
+VM: 293T vsize, 57G framework vsize, 1241(0) swapins, 34724(0) swapouts.
+Networks: packets: 401549/533M in, 47032/10M out.
+Disks: 719912/20G read, 210408/7037M written.
+
+PID    COMMAND          %CPU MEM 
+14293  SimRenderServer  0.0  223M
+14366  SimMetalHost     0.0  183M
+1082   Runner.Worker    0.0  87M 
+14467  SpringBoard      0.0  85M 
+5470   ValidUpdater     0.0  82M 
+1072   Runner.Listener  0.0  82M 
+166    WindowServer     0.0  58M 
+6086   Siri AI          0.0  49M 
+1419   diskimagesiod    0.0  48M 
+215    syspolicyd       0.0  31M 
+123    mds              0.0  27M 
+374    Finder           0.0  27M 
+372    ControlCenter    0.0  26M 
+14562  PosterBoard      0.0  24M 
+261    softwareupdated  0.0  23M 
+14593  WidgetRenderer_D 0.0  22M 
+1      launchd          0.0  22M 
+1413   diskimagesiod    0.0  22M 
+14595  MercuryPosterExt 0.0  22M 
+1485   diskimagesiod    0.0  22M 
+1438   diskimagesiod    0.0  22M 
+14598  Spotlight        0.0  21M 
+14473  backboardd       0.0  21M 
+369    Dock             0.0  20M 
+627    StocksWidget     0.0  19M 
+165    loginwindow      0.0  18M 
+585    NewsToday2       0.0  18M 
+623    NewsTag          0.0  18M 
+392    com.apple.dock.e 0.0  18M 
+1065   provjobd68633696 0.0  17M 
+94     logd             0.0  17M 
+485    chronod          0.0  16M 
+604    HomeEnergyWidget 0.0  16M 
+14549  callservicesd    0.0  16M 
+15515  ReportCrashServi 0.0  15M 
+1598   DeviceFS         0.0  15M 
+14591  DockFolderViewSe 0.0  15M 
+368    MenuBarAgent     0.0  15M 
+448    TextInputMenuAge 0.0  15M 
+14368  SimMetalHost     0.0  14M 
+7335   spindump         0.0  14M 
+14547  InputUI          0.0  14M 
+14470  runningboardd    0.0  14M 
+625    PodcastsWidget   0.0  14M 
+556    siriactionsd     0.0  14M 

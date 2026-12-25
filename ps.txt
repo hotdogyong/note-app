@@ -1,0 +1,46 @@
+{ 172.99 207.78 181.66 }
+%CPU RSS  %CPU    RSS COMM
+69.3 779696 NoteApp
+17.6 411072 backboardd
+14.3 20944 NewsTag
+13.5 15392  13.5  15392 launchd_sim
+12.7 24592 provjobd686336960
+12.3 21040 ScreenTimeWidgetExtension
+11.0 33888 apsd
+7.7 32624 diskimagesiod
+6.4 34080 SimRenderServer
+5.9 15056 SimMetalHost
+5.4 256304 SimMetalHost
+2.7 19120 logd
+1.7 1648 bash
+1.3 37696 trustd
+1.3 2400 sysmond
+1.2 22224 securityd
+1.0 5136 seputil
+0.7 15008 cfprefsd
+0.5 5408 networkserviceproxy
+0.4 262448 SpringBoard
+0.4 9360 com.apple.CoreSimulator.CoreSimulatorService
+0.3 4272 imagent
+0.3 6352 mDNSResponder
+0.3 5120 mds
+0.3 3776 fseventsd
+0.2 5904 notifyd
+0.1 6992 WiFiAgent
+0.1 4960 biomed
+0.1 12720 configd_sim
+0.1 17984 Runner.Worker
+0.1 1584 bash
+0.0 232880 NewsToday2
+0.0 214192 RemindersWidgetExtension
+0.0 131456 AccessibilityControlsExtension
+0.0 168560 PhotosReliveWidget
+0.0 178384 chronod
+0.0 9360 AirPlayXPCHelper
+0.0 1472 WirelessRadioManagerd
+0.0 2832 MTLCompilerService
+0.0 31136 MTLCompilerService
+0.0 10176 recentsd
+0.0 24032 Unity2025Poster
+0.0 24704 UnityPoster
+0.0 24144 GradientPosterExtension

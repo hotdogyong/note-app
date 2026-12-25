@@ -121,11 +121,11 @@ struct PetForm: View {
                 .padding(.vertical, 6)
                 if let id = pet.data.current { bondRow(id) }
                 if pet.data.pets.count > 1 {
-                    Picker("一起出來的另一隻", selection: Binding(get: { pet.data.friend ?? "" }, set: { pet.data.friendSet = true; pet.data.friend = $0.isEmpty ? nil : $0; pet.refreshBuddy() })) {
-                        Text("不要").tag("")
-                        ForEach(pet.data.pets.filter { $0.id != pet.data.current }) { Text($0.name).tag($0.id) }
-                    }
+                    Toggle("兩隻一起出來", isOn: Binding(get: { pet.data.friend != nil }, set: { pet.setPaired($0) }))
                     if pet.data.friend != nil {
+                        Picker("另一隻是誰", selection: Binding(get: { pet.data.friend ?? "" }, set: { pet.data.friend = $0; pet.refreshBuddy() })) {
+                            ForEach(pet.data.pets.filter { $0.id != pet.data.current }) { Text($0.name).tag($0.id) }
+                        }
                         Toggle("筆記本、白板裡也兩隻一起", isOn: Binding(get: { pet.data.friendInNote }, set: { pet.data.friendInNote = $0; pet.refreshBuddy() }))
                     }
                 }

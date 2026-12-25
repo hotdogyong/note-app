@@ -51,6 +51,7 @@ struct PetData: Codable, Sendable {
     var friend: String?
     var friendSet = false
     var friendInNote = false
+    var lastFriend: String?                          // 關掉「兩隻一起出來」之前是誰（v12.17.76）
     var wear: [String: PetWear] = [:]
     var trips = true
     var diary = true
@@ -86,6 +87,7 @@ struct PetData: Codable, Sendable {
         introduced = get(.introduced, false)
         friend = (try? c.decodeIfPresent(String.self, forKey: .friend)) ?? nil
         friendSet = get(.friendSet, false)
+        lastFriend = (try? c.decodeIfPresent(String.self, forKey: .lastFriend)) ?? nil
         friendInNote = get(.friendInNote, false)
         wear = get(.wear, [:])
         trips = get(.trips, true)

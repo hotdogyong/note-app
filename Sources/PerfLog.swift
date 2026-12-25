@@ -16,6 +16,7 @@ enum PerfLog {
         let at: Date
         let ms: Double
         let activity: String
+        let busyMs: Double
         let works: [Work]
     }
 
@@ -28,6 +29,31 @@ enum PerfLog {
     private static var since = Date()
     /// 現在在做什麼（白板縮放、白板捲動、首頁…）：卡的時候一起記
     static var activity = ""
+    /// 在方塊裡滑之前在做什麼（滑完換回來）
+    static var before = ""
+    // 每一種動作有幾格、超過 20／33 毫秒的幾格（v12.17.76：沒到 50 毫秒、但看得出不順的也要知道）
+    private static var paces: [String: (frames: Int, over20: Int, over33: Int, busy: Double)] = [:]
+    // 主執行緒真的在忙多久：卡住但不忙＝不是我們的程式（顯示卡、系統）
+    private static var busySince: CFTimeInterval = 0
+    private static var busy = 0.0
+    private static var commitAt: CFTimeInterval = 0
+
+    /// 主執行緒每一輪：從醒來到睡著＝在忙；睡著前系統把畫面送出去（Core Animation 的排在 2000000）
+    private static func watchLoop() {
+        func add(_ when: CFRunLoopActivity, _ order: CFIndex, _ body: @escaping () -> Void) {
+            let o = CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault, when.rawValue, true, order) { _, _ in body() }
+            CFRunLoopAddObserver(CFRunLoopGetMain(), o, .commonModes)
+        }
+        add(.afterWaiting, -3_000_000) { busySince = CACurrentMediaTime() }
+        add(.beforeWaiting, 1_999_000) { commitAt = CACurrentMediaTime() }
+        add(.beforeWaiting, 3_000_000) {
+            let now = CACurrentMediaTime()
+            if commitAt > 0, now - commitAt > 0.004 { record("送出畫面", ms: (now - commitAt) * 1000, detail: nil) }
+            commitAt = 0
+            if busySince > 0 { busy += now - busySince }
+            busySince = 0
+        }
+    }
 
     static func start() {
         guard link == nil else { return }
@@ -37,6 +63,7 @@ enum PerfLog {
         l.add(to: .main, forMode: .common)
         link = l
         ticker = target
+        watchLoop()
     }
     /// 最近拖進來的 HTML（型別、讀到多少、錯誤）：拖不進來時 Mac 上的 Claude 用 /perf 看原因（v12.17.67）
     static var drops: [String] = []
@@ -51,14 +78,26 @@ enum PerfLog {
 
     private static func frame(_ now: CFTimeInterval) {
         defer { last = now }
+        let clock = CACurrentMediaTime()
+        let worked = (busy + (busySince > 0 ? clock - busySince : 0)) * 1000
+        busy = 0
+        if busySince > 0 { busySince = clock }
         guard last > 0 else { return }
         frames += 1
         let gap = (now - last) * 1000
+        if gap < 1000 {
+            var p = paces[activity] ?? (0, 0, 0, 0)
+            p.frames += 1
+            if gap > 20 { p.over20 += 1 }
+            if gap > 33 { p.over33 += 1 }
+            p.busy = max(p.busy, worked)
+            paces[activity] = p
+        }
         guard gap > 50 else { return }
         // App 剛回前景、剛解鎖的那一格不算
         guard UIApplication.shared.applicationState == .active else { return }
         let inside = works.filter { $0.at >= last - 0.002 && $0.at <= now + 0.002 }
-        hitches.append(Hitch(at: Date(), ms: gap, activity: activity, works: inside))
+        hitches.append(Hitch(at: Date(), ms: gap, activity: activity, busyMs: worked, works: inside))
         if hitches.count > 300 { hitches.removeFirst(hitches.count - 300) }
     }
 
@@ -102,6 +141,7 @@ enum PerfLog {
                     "at": fmt.string(from: h.at),
                     "ms": Int(h.ms),
                     "activity": h.activity,
+                    "busyMs": Int(h.busyMs),
                     "works": h.works.map { w -> String in
                         "\(w.name) \(Int(w.ms)) ms" + (w.detail.map { "（\($0)）" } ?? "")
                     }
@@ -111,13 +151,17 @@ enum PerfLog {
                 ["name": name, "count": t.count, "totalMs": Int(t.ms), "maxMs": Int(t.max)]
             }
         ]
+        out["paces"] = paces.sorted { $0.value.frames > $1.value.frames }.map { (name, p) -> [String: Any] in
+            ["activity": name, "frames": p.frames, "over20ms": p.over20, "over33ms": p.over33, "maxBusyMs": Int(p.busy)]
+        }
         if !drops.isEmpty { out["drops"] = drops }
         if !VoiceLog.items.isEmpty { out["voice"] = VoiceLog.items }       // 最近聽寫的（v12.17.70）
-        out["note"] = "hitches：主執行緒停超過 50 ms 的那幾格；works：那一格裡量到的工作。沒有 works 的卡頓＝沒量到的地方（PencilKit、系統排版、圖片上傳顯示卡…）"
+        out["note"] = "hitches：主執行緒停超過 50 ms 的那幾格；works：那一格裡量到的工作。沒有 works 的卡頓＝沒量到的地方（PencilKit、系統排版、圖片上傳顯示卡…）；busyMs：那一格主執行緒真的在忙多久，比 ms 小很多＝不是 App 的程式在忙。paces：每一種動作的格數、超過 20／33 ms 的格數"
         if clear {
             works = []
             hitches = []
             totals = [:]
+            paces = [:]
             frames = 0
             since = Date()
         }

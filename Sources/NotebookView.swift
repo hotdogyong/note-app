@@ -164,8 +164,54 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 box.viewHeight = h
                 box.viewOver = nil
             }
-            showMessage("arrow.up.and.down.text.horizontal", "固定高度：手指在裡面上下滑，拉下面的角調高度")
+            showMessage("arrow.up.and.down.text.horizontal", "固定高度了，拉下面的角可以調。點旁邊結束選取，再點一下方塊就能在裡面滑")
         }
+    }
+
+    // MARK: 在很長的方塊裡滑（v12.17.76，使用者：先點一下才能滑，不然滑到底會變成滑白板）
+
+    /// 現在手指在哪一個方塊裡滑
+    private weak var reelingText: TextBoxView?
+    private var reelTappedAt: CFTimeInterval = 0
+    private let reelTap = UITapGestureRecognizer()
+
+    /// 這一點是不是「開始在方塊裡滑」（剪刀、選字、畫區塊的時候不算）
+    private func reelTarget(at p: CGPoint) -> TextBoxView? {
+        guard !textSelectMode, !cropMode, !frameMode, imageTextSel == nil, shapeEditor == nil,
+              let tv = textBox(at: p), tv.canReel, !tv.isReeling else { return nil }
+        return tv
+    }
+
+    /// 馬上開始（dismissTap 要等 0.3 秒確定不是點兩下，點完接著滑就來不及）
+    @objc private func handleReelTap(_ g: UITapGestureRecognizer) {
+        guard let tv = reelTarget(at: g.location(in: self)) else { return }
+        NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
+        startReeling(tv)
+    }
+
+    private func startReeling(_ tv: TextBoxView) {
+        hidePasteButton()
+        hideTapeDelete()
+        deselectClips(except: nil)
+        deselectLink()
+        endTextSelection()
+        endImageSelection()
+        if selectedPinID != nil { hidePinBar() }
+        if selectedFrameID != nil { deselectFrame() }
+        stopReeling()
+        tv.setReeling(true)
+        reelingText = tv
+        reelTappedAt = CACurrentMediaTime()
+        let told = UserDefaults.standard.integer(forKey: "reelTold")
+        if told < 3 {
+            UserDefaults.standard.set(told + 1, forKey: "reelTold")
+            showMessage("arrow.up.and.down.text.horizontal", "可以在框裡滑了。再點一下是選取，點旁邊結束")
+        }
+    }
+
+    private func stopReeling() {
+        reelingText?.setReeling(false)
+        reelingText = nil
     }
 
     /// 便利貼「收起來」（只有便利貼時出現，在便利貼鈕旁邊）
@@ -1169,6 +1215,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         addGestureRecognizer(textTap)
         dismissTap.require(toFail: textTap)
 
+        // 很長、固定高度的方塊：點一下馬上可以在裡面滑（v12.17.76）
+        reelTap.addTarget(self, action: #selector(handleReelTap(_:)))
+        reelTap.allowedTouchTypes = Self.fingerOnly
+        reelTap.cancelsTouchesInView = false
+        reelTap.delegate = self
+        addGestureRecognizer(reelTap)
+
         // 復原紀錄有變化時，更新右上角復原、重做按鈕能不能按
         for name in [NSNotification.Name.NSUndoManagerDidCloseUndoGroup, .NSUndoManagerDidUndoChange,
                      .NSUndoManagerDidRedoChange, .NSUndoManagerCheckpoint] {
@@ -1349,6 +1402,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 別的畫面（白板或浮動視窗）被點了：這裡選取中的文字方塊、圖片、選取框都結束
     @objc private func otherSurfaceTapped(_ note: Notification) {
         guard let other = note.object as? NotebookView, other !== self else { return }
+        stopReeling()
         if activeText != nil { endTextSelection() }
         if imageEditor != nil { endImageSelection() }
         dismissShapeEditor()
@@ -1510,6 +1564,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === holdTracker { return true }
+        // 點一下開始在方塊裡滑之後，點兩下還是可以直接編輯（v12.17.76）
+        if (gestureRecognizer === reelTap && other === textTap) || (gestureRecognizer === textTap && other === reelTap) { return true }
         // 白板（v12.8.5）：雙指縮放可以跟捲動同時開始（開始縮放時才把捲動停掉），
         // 不然手指一動，捲動先接走，縮放就出不來，變成在移動
         if isBoard, gestureRecognizer === pinchGesture, other is UIPanGestureRecognizer {
@@ -1575,6 +1631,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if isPalm(touch, for: gestureRecognizer) { return false }   // 手掌（v12.16.2）
         if gestureRecognizer === pinchGesture { return true }   // 縮放：手指按在哪都算
+        // 正在滑的方塊裡面：按著停一下再滑，不要跳出一圈按鈕（v12.17.76）
+        if touch.view is BoxReel, gestureRecognizer === selectPress || gestureRecognizer === lassoPan { return false }
+        if gestureRecognizer === reelTap, reelTarget(at: touch.location(in: self)) == nil { return false }
         // 白板的圖釘、區塊標題、區塊的把手和工具列：自己處理觸控（v12.7）
         if let v = touch.view, sequence(first: v, next: { $0.superview }).contains(where: { $0 is BoardMarkView }) {
             return false
@@ -1605,7 +1664,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
            let editor = shapeEditor {
             return !editor.point(inside: touch.location(in: editor), with: nil)
         }
-        if gestureRecognizer === dismissTap || gestureRecognizer === selectPress || gestureRecognizer === textTap,
+        if gestureRecognizer === dismissTap || gestureRecognizer === selectPress || gestureRecognizer === textTap || gestureRecognizer === reelTap,
            let editor = imageEditor, editor.point(inside: touch.location(in: editor), with: nil) {
             return false
         }
@@ -1617,6 +1676,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// images、texts：套索一起圈到的圖片、文字方塊，跟筆跡一起移動、縮放
     func showSelection(on pv: NotePageView, indices: [Int], allowLine: Bool = false, images: [ImageBox] = [],
                        texts: [SelectionEditorView.PickedText] = []) {
+        stopReeling()
         dismissShapeEditor()
         endTextSelection()
         guard let editor = SelectionEditorView(pageView: pv, host: self, indices: indices,
@@ -2002,6 +2062,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let e = editingFrameID, !frameContains(e, p) {
             finishFrameEditing()
         }
+        // 很長、固定高度的方塊（v12.17.76）：第一下＝在裡面滑，第二下才照平常的（選取方塊；在區塊裡就是選取區塊）
+        if let tv = reelTarget(at: p) {
+            startReeling(tv)
+            return
+        }
+        if let tv = reelingText, tv.isReeling, CACurrentMediaTime() - reelTappedAt < 1, textBox(at: p) === tv {
+            reelTappedAt = 0                                   // 剛剛那一下已經算過了（handleReelTap）；下一下才是選取
+            return
+        }
+        stopReeling()
         // v12.17.63（使用者選：區塊設好之後裡面的東西通常不動）：點區塊裡任何地方（包括裡面的字、圖）＝選取整個區塊（再點一次取消）；
         // 要改裡面的東西按區塊工具列的「編輯裡面」。以前只有縮到 30% 以下才這樣
         if isBoard, !readOnly, let id = frameAt(p), id != editingFrameID, !tapKeepsCurrentSelection(at: p) {
@@ -2217,6 +2287,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if cropMode { return }                                 // 剪刀開著（v12.15.2）：點兩下不新增文字方塊
         if textSelectMode { return }                           // 選取文字中（v12.15.11）
         NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
+        stopReeling()
         let p = g.location(in: self)
         // 區塊裡的方塊（v12.17.63）：沒有在「編輯裡面」時點兩下也是選取整個區塊（點兩下空白處照樣新增方塊）
         if isBoard, let tv = textBox(at: p), tv !== activeText, let id = frameAt(p), id != editingFrameID {
@@ -2302,6 +2373,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     private func activate(_ tv: TextBoxView, edit: Bool) {
+        stopReeling()
         deselectLink()
         if activeText !== tv {
             if activeText != nil { endTextSelection() }
@@ -5046,22 +5118,52 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         out.append("調高度 700、420：\(ok(taller == 700 && tv.box.window(tv.fullHeight) == 420))")
         endTextSelection()
 
-        out.append("沒選取：手指碰到的是裡面的捲動：\(ok(tv.hitTest(inside, with: nil) is BoxReel && tv.isUserInteractionEnabled))")
+        // 先點一下才滑（v12.17.76）
+        try? await Task.sleep(for: .seconds(0.3))
+        let spot = tv.convert(inside, to: self)
+        out.append("沒點：手指穿過去（捲白板）：\(ok(tv.hitTest(inside, with: nil) == nil && !tv.isUserInteractionEnabled && reelTarget(at: spot) === tv))")
+        startReeling(tv)                                       // 真的點一下：馬上開始，0.3 秒後 singleTap 才來
+        singleTap(at: spot)
+        out.append("點一下：手指在裡面滑、框亮、沒有被選取：\(ok(tv.isReeling && tv.hitTest(inside, with: nil) is BoxReel && activeText == nil))")
         if let r = tv.reel {
-            let up = CGPoint(x: 0, y: -30), down = CGPoint(x: 0, y: 30), side = CGPoint(x: 30, y: 5)
-            tv.testReel(to: 0)
-            let top = r.hasRoom(up) && !r.hasRoom(down)
-            tv.testReel(to: 1)
-            let bottom = !r.hasRoom(up) && r.hasRoom(down)
+            let mid = CGPoint(x: r.bounds.midX, y: r.bounds.midY)
+            var held = true
+            for f in [0.0, 0.4, 1.0] {
+                tv.testReel(to: f)
+                let m = CGPoint(x: r.bounds.midX, y: r.bounds.midY)
+                for d in [CGPoint(x: 0, y: -40), CGPoint(x: 0, y: 40), CGPoint(x: 40, y: 3)] {
+                    held = held && r.holds(from: CGPoint(x: m.x + d.x, y: m.y + d.y), moved: d)
+                }
+            }
+            let outside = r.holds(from: mid, moved: CGPoint(x: 0, y: r.bounds.height * 2))
+            out.append("滑到頂、滑到底、左右滑都留在方塊裡，從外面滑進來的不算：\(ok(held && !outside && r.alwaysBounceVertical))")
             tv.testReel(to: 0.4)
-            let middle = r.hasRoom(up) && r.hasRoom(down) && !r.hasRoom(side)
-            out.append("最上面、最下面讓給白板，左右滑也是：\(ok(top && bottom && middle))")
             let before = r.contentOffset.y / max(r.contentSize.height, 1)
             tv.apply(scale: pv.bounds.width / page.spec.width)
             out.append("重排之後還在原本的地方：\(ok(abs(r.contentOffset.y / max(r.contentSize.height, 1) - before) < 0.002))")
         } else {
             out.append("沒有捲動視圖：不對")
         }
+        singleTap(at: spot)
+        out.append("再點一下＝選取：\(ok(activeText === tv && !tv.isReeling))")
+        endTextSelection()
+        startReeling(tv)
+        reelTappedAt = 0
+        singleTap(at: CGPoint(x: spot.x, y: max(tv.convert(tv.frameRect, to: self).minY - 60, 70)))
+        out.append("點旁邊＝結束，也不會選到東西：\(ok(!tv.isReeling && activeText == nil && tv.hitTest(inside, with: nil) == nil))")
+        // 在區塊裡：第一下滑、第二下選區塊
+        let mark = BoardFrame(name: "測試", x: tv.box.x - 60, y: tv.box.y - 60, width: 900, height: 700)
+        let old = boardFrames
+        model.notebook.frames = old + [mark]
+        pv.syncBoardMarks(frames: boardFrames, pins: model.notebook.pins ?? [])
+        let first = reelTarget(at: spot) === tv
+        startReeling(tv)
+        reelTappedAt = 0
+        singleTap(at: spot)
+        out.append("在區塊裡：第一下滑、第二下選區塊：\(ok(first && selectedFrameID == mark.id && !tv.isReeling))")
+        deselectFrame()
+        model.notebook.frames = old
+        pv.syncBoardMarks(frames: boardFrames, pins: model.notebook.pins ?? [])
 
         // 開關、上一步
         try? await Task.sleep(for: .seconds(0.3))            // 同一輪裡的改動會併成一步
@@ -5096,6 +5198,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             if let v = pv.textViews[id] { activate(v, edit: false) }
         } else {
             pv.textViews[id]?.testReel(to: 0.4)
+            if let v = pv.textViews[id] { startReeling(v) }    // 截圖看亮框和提示
             // 旁邊放一個全部顯示的（看接起來的地方齊不齊：約 700 點的地方）
             var texts = model.texts(of: page.id)
             if var copy = texts.first(where: { $0.id == id }) {
@@ -6346,7 +6449,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var below: (NotePageView, ImageBox)?
         for pv in pageViews.values {
             for box in model.images(of: pv.page.id).reversed() {
-                guard let view = pv.imageViews[box.id] else { continue }
+                guard let view = pv.imageViews[box.id], !pv.isParked(box.id) else { continue }
                 if view.bounds.contains(view.convert(p, from: self)) {
                     if box.above { return (pv, box) }
                     if below == nil { below = (pv, box) }
@@ -9405,6 +9508,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         endTextSelection()
         dismissShapeEditor()
         zoom = clampZoom(z)
+        if let pv = boardPV, scale > 0 {                      // 畫布一次就擺到要去的地方（v12.17.76）
+            let w = bounds.width / scale * 1.9, h = bounds.height / scale * 1.9
+            pv.canvasWindow = CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)
+        }
         layoutDocument()
         boardJump(to: q)
         finishZoom()
@@ -10208,6 +10315,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let s = pv.bounds.width / max(pv.page.spec.width, 1)
             let m = members(of: f)
             let area = CGRect(x: f.rect.minX * s, y: f.rect.minY * s - 36, width: f.rect.width * s, height: f.rect.height * s + 36)
+            pv.unparkImages(in: f.rect)                        // 很大的區塊：遠的圖也要在截圖裡
             let shot = pv.resizableSnapshotView(from: area, afterScreenUpdates: false, withCapInsets: UIEdgeInsets.zero)
             shot?.frame = area
             shot?.isUserInteractionEnabled = false
@@ -10765,6 +10873,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 左右捲（卡頓紀錄用，v12.17.76：以前只有上下捲會記，白板左右捲的卡頓看不出來在做什麼）
+    func rowScrollBegan() { PerfLog.activity = isBoard ? "白板捲動" : "筆記本捲動" }
+    func rowScrollEnded() {
+        if !outer.isDragging, !outer.isDecelerating { scrollSettled() }
+    }
+
     /// 放大時在主頁上左右移動，其他列的主頁跟著對齊
     func rowDidScroll(_ rv: PageRowView) {
         updateBoardWindow()                                    // 白板：畫布跟著畫面（左右捲動）
@@ -11036,6 +11150,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private func setScrolling(_ enabled: Bool) {
         outer.isScrollEnabled = enabled
         for rv in rowViews.values { rv.isScrollEnabled = enabled }
+        reelingText?.reel?.isScrollEnabled = enabled           // 在方塊裡用兩指縮放：方塊裡面不要跟著滑（v12.17.76）
     }
 
     private func clampZoom(_ z: CGFloat) -> CGFloat { min(max(z, minZoom), maxZoom) }
@@ -11407,9 +11522,84 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         run("舊的做法", adaptive: false) {
             run("新的做法", adaptive: true) {
-                done(out.joined(separator: "\n"))
+                Task { @MainActor in
+                    out += await self.selfTestPinchCost(center: near)
+                    done(out.joined(separator: "\n"))
+                }
             }
         }
+    }
+
+    /// 自動測試（imageboard，v12.17.76）：微積分白板那樣的內容（很多圖、幾十個一般文字方塊、幾千筆），
+    /// 用跟兩指縮放同一條路量「捏下去」「放手」主執行緒各停多久；舊做法、新做法輪流，各四次
+    func selfTestPinchCost(center: CGPoint) async -> [String] {
+        guard let pv = boardPV else { return ["找不到白板：不對"] }
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        var out: [String] = []
+        var texts = model.texts(of: pv.page.id)
+        for i in 0 ..< 94 {
+            var t = TextBox()
+            t.x = center.x - 900 + CGFloat(i % 12) * 240
+            t.y = center.y - 500 + CGFloat(i / 12) * 150
+            t.text = "第 \(i) 個方塊：這是一般的說明文字，沒有數學式。\n第二行寫得長一點，看會不會換行，再多寫幾個字。"
+            t.fontSize = 14
+            t.fixedWidth = 220
+            texts.append(t)
+        }
+        model.setTexts(texts, pageID: pv.page.id)
+        pv.syncTexts(texts)
+        pv.replaceSilently(PKDrawing(strokes: BoardTileCheck.makeStrokes(count: 3000, markers: 0, origin: CGPoint(x: center.x - 900, y: center.y - 500),
+                                                                         spread: CGSize(width: 2600, height: 1300))), updateBaseline: true)
+        boardShow(center: center, zoom: boardZoom100 * 0.6)
+        try? await Task.sleep(for: .seconds(2))
+        let p = CGPoint(x: bounds.midX, y: bounds.midY)
+        @MainActor func ms(_ body: () -> Void) -> Int {
+            let t = CACurrentMediaTime()
+            body()
+            return Int((CACurrentMediaTime() - t) * 1000)
+        }
+        /// 縮放一次；fresh：筆跡圖還沒準備好（剛打開、剛捲過）
+        @MainActor func pinch(_ f: CGFloat, fresh: Bool) async -> (start: Int, end: Int, wrong: Int) {
+            if fresh { overviewCache = nil; pinchPunched = nil }
+            isPinching = true
+            pinchStartZoom = zoom
+            let z0 = zoom
+            captureZoomAnchors(at: p)
+            let start = ms { startBoardPinch(at: p) }
+            var wrong = 0
+            for k in 1 ... 10 {
+                moveBoardPinch(zoom: clampZoom(z0 * pow(f, CGFloat(k) / 10)), at: p)
+                try? await Task.sleep(for: .milliseconds(60))
+                // 縮小時從畫面外進來的圖都要在對的地方
+                let w = bounds.width / scale / pow(f, CGFloat(k) / 10), h = bounds.height / scale / pow(f, CGFloat(k) / 10)
+                if let v = pinchStartVisible { wrong = max(wrong, pv.misplacedImages(in: CGRect(x: v.midX - w / 2, y: v.midY - h / 2, width: w, height: h))) }
+            }
+            let end = ms { endPinchTogether() }
+            if let v = boardVisibleRect() { wrong = max(wrong, pv.misplacedImages(in: v)) }
+            return (start, end, wrong)
+        }
+        var wrongs = 0, left = 0
+        for round in 0 ..< 4 {
+            let new = round % 2 == 1
+            NotePageView.cullImages = new
+            NotePageView.spreadTexts = new
+            _ = PerfLog.report(clear: true)
+            var starts: [Int] = [], ends: [Int] = []
+            for f in [0.3, 1 / 0.3, 1.6, 1 / 1.6] as [CGFloat] {
+                let r = await pinch(f, fresh: true)
+                starts.append(r.start)
+                ends.append(r.end)
+                wrongs += r.wrong
+                try? await Task.sleep(for: .seconds(1))
+                left = max(left, pv.unrefinedTexts)
+            }
+            let works = (PerfLog.report(clear: true)["works"] as? [[String: Any]] ?? []).filter { "\($0["name"] ?? "")".hasPrefix("重排") || "\($0["name"] ?? "")".hasPrefix("送出") }
+                .map { "\($0["name"] ?? "") 最久 \($0["maxMs"] ?? 0)" }
+            out.append("\(new ? "新" : "舊")做法：捏下去 \(starts) ms、放手 \(ends) ms（\(works.joined(separator: "、"))）")
+        }
+        out.append("看得到的圖都在對的地方：\(ok(wrongs == 0))；一秒後都重排好了：\(ok(left == 0))；遠的圖藏著 \(pv.parkedCount) 張")
+        print(out.joined(separator: "\n"))
+        return out
     }
 
     /// App 現在用了多少記憶體（跟系統算的一樣：phys_footprint）
@@ -12291,39 +12481,48 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         overviewDirty = true
     }
 
-    /// 縮到最小時看得到的範圍的筆跡圖（有快取：舊的蓋得住就用舊的）
-    private func pinchInk(for pv: NotePageView, page: NotePage) -> (image: UIImage, region: CGRect)? {
-        guard let visible = boardVisibleRect() else { return nil }
-        let s = pv.bounds.width / max(page.spec.width, 1)
-        guard s > 0 else { return nil }
-        if !observingHistory {
-            observingHistory = true
-            let center = NotificationCenter.default
-            center.addObserver(self, selector: #selector(boardContentChanged), name: .NSUndoManagerDidCloseUndoGroup, object: history)
-            center.addObserver(self, selector: #selector(boardContentChanged), name: .NSUndoManagerDidUndoChange, object: history)
-            center.addObserver(self, selector: #selector(boardContentChanged), name: .NSUndoManagerDidRedoChange, object: history)
-        }
-        _ = visible
-        guard let n = pinchNeed(pv: pv, page: page) else { return nil }
-        // 舊的圖蓋得住就直接用：剛寫的字在畫布那一塊（清楚的畫布蓋在上面），看不出圖是舊的；放手後再找空檔重畫
-        if let c = overviewCache, Self.cacheFits(c, n) {
-            return (c.image, c.region)
-        }
-        // v12.17.48（使用者：縮放卡）：以前蓋不滿就在主執行緒當場畫一張約螢幕 3 倍大的筆跡圖，兩指一捏下去先停住。
-        // 現在有舊的就先用（外圍可能缺一塊、比較糊），背景重畫；完全沒有（剛打開）才當場畫
-        if let c = overviewCache, c.region.intersects(n.need) {
-            preparePinchInk(force: true)
-            return (c.image, c.region)
-        }
-        let image = PerfLog.measure("縮放筆跡圖（主執行緒）") { Self.renderInk(pv.canvas.drawing, region: n.region, pxPerPt: n.px) }
-        overviewCache = (image, n.region, n.px)
-        overviewDirty = false
-        return (image, n.region)
+    /// 白板的內容改了要重畫筆跡圖：第一次縮放時開始聽
+    private func watchHistory() {
+        guard !observingHistory else { return }
+        observingHistory = true
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(boardContentChanged), name: .NSUndoManagerDidCloseUndoGroup, object: history)
+        center.addObserver(self, selector: #selector(boardContentChanged), name: .NSUndoManagerDidUndoChange, object: history)
+        center.addObserver(self, selector: #selector(boardContentChanged), name: .NSUndoManagerDidRedoChange, object: history)
     }
+
+    /// 縮放中外圍的筆跡墊上去（v12.17.76）。畫布本來就蓋到畫面四周 45%，縮小超過那麼多才看得到這張，
+    /// 所以沒準備好就先不墊、背景做好馬上補。以前沒準備好就在主執行緒當場畫、當場挖洞，兩指一捏下去停 0.05～0.16 秒。
+    /// 舊的圖蓋得住就用舊的：剛寫的字在畫布那一塊（清楚的蓋在上面），看不出來；放手後再找空檔重畫
+    private func layPinchInk(_ pv: NotePageView) {
+        guard boardPinching, pinchInkLaid != .good else { return }
+        if let c = overviewCache, let n = pinchNeed(pv: pv, page: pv.page) {
+            let s = pv.bounds.width / max(pv.page.spec.width, 1)
+            var image: UIImage?
+            if inkOverview {
+                image = c.image                                // 已經是「筆跡用圖」（畫布藏起來了）：整張照用，不挖洞
+            } else if let p = pinchPunched, p.source === c.image, p.canvas == pv.canvas.frame, abs(p.scale - s) < 0.000001 {
+                image = p.image                                // 畫布那一塊已經挖掉（免得兩份疊在一起）
+            }
+            let fits = Self.cacheFits(c, n)
+            if let image = image, fits || (pinchInkLaid == .none && c.region.intersects(n.need)) {
+                pv.showPinchInk(image, region: c.region)
+                pinchInkLaid = fits ? .good : .old
+            }
+        }
+        if pinchInkLaid != .good, pinchInkTries < 3 {
+            pinchInkTries += 1
+            preparePinchInk(force: true)
+        }
+    }
+    private var pinchInkTries = 0
+    private enum PinchInk { case none, old, good }
+    private var pinchInkLaid = PinchInk.none
 
     /// 縮放時外圍要墊的筆跡圖：要蓋住的範圍、畫的範圍（再大一點）、清楚度
     private func pinchNeed(pv: NotePageView, page: NotePage) -> (need: CGRect, region: CGRect, px: CGFloat)? {
-        guard let visible = boardVisibleRect() else { return nil }
+        // 縮放中 boardVisibleRect 會把放大縮小算進去：用捏下去那一刻的
+        guard let visible = boardPinching ? pinchStartVisible : boardVisibleRect() else { return nil }
         let s = pv.bounds.width / max(page.spec.width, 1)
         guard s > 0 else { return nil }
         let full = CGRect(x: 0, y: 0, width: page.spec.width, height: page.spec.height)
@@ -12348,19 +12547,21 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
               let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
               !pv.isDrawing, let n = pinchNeed(pv: pv, page: page) else { return }
         if !force, boardPinching || outer.isTracking || outer.isDecelerating { return }
+        watchHistory()
         let s = pv.bounds.width / max(page.spec.width, 1)
         let canvasFrame = pv.canvas.frame
         let fits = overviewCache.map { Self.cacheFits($0, n) } ?? false
         if fits, let c = overviewCache, let p = pinchPunched, p.source === c.image,
            p.canvas == canvasFrame, abs(p.scale - s) < 0.000001 { return }    // 已經準備好了
         pinchPrepBusy = true
+        let rush: TaskPriority = force ? .userInitiated : .utility             // 手指已經在縮放了：快點
         let ink = fits ? nil : DrawingBox(drawing: pv.canvas.drawing)
         let old = overviewCache
         Task { @MainActor [weak self] in
             var cache = old
             if let ink = ink {
                 let region = n.region, px = n.px
-                let image = await Task.detached(priority: .utility) { () -> UIImage in
+                let image = await Task.detached(priority: rush) { () -> UIImage in
                     var out = UIImage()
                     UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
                         out = NotebookView.renderInkOffMain(ink.drawing, region: region, pxPerPt: px)
@@ -12380,10 +12581,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                               y: (canvasFrame.minY / max(s, 0.0001) - c.region.minY) * k,
                               width: canvasFrame.width / max(s, 0.0001) * k, height: canvasFrame.height / max(s, 0.0001) * k)
             let source = ImageBoxSendable(image: c.image)
-            let punched = await Task.detached(priority: .utility) { ImageBoxSendable(image: NotebookView.punch(source.image, hole: hole)) }.value
+            let punched = await Task.detached(priority: rush) { ImageBoxSendable(image: NotebookView.punch(source.image, hole: hole)) }.value
             self.pinchPrepBusy = false
             guard self.overviewCache?.image === c.image else { return }
             self.pinchPunched = (c.image, canvasFrame, s, punched.image)
+            self.layPinchInk(pv)                               // 還在縮放：馬上墊上去；是照捏下去之前的位置做的就再做一次（v12.17.76）
         }
     }
     private var pinchPrepBusy = false
@@ -12398,22 +12600,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return UIGraphicsImageRenderer(size: image.size, format: format).image { ctx in
             image.draw(at: CGPoint.zero)
             ctx.cgContext.clear(hole)
-        }
-    }
-
-    /// 一塊範圍的筆跡（透明底；圖片、文字方塊、區塊在縮放時是真的，不用畫）
-    private static func renderInk(_ drawing: PKDrawing, region: CGRect, pxPerPt: CGFloat) -> UIImage {
-        let size = CGSize(width: max(1, (region.width * pxPerPt).rounded()), height: max(1, (region.height * pxPerPt).rounded()))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            guard !drawing.strokes.isEmpty else { return }
-            var ink = UIImage()
-            UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
-                ink = drawing.image(from: region, scale: max(pxPerPt, 0.02))
-            }
-            ink.draw(in: CGRect(origin: CGPoint.zero, size: size))
         }
     }
 
@@ -12473,31 +12659,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pinBar.isHidden = true
         outer.clipsToBounds = false                            // 縮小時，原本在畫面外的東西也看得到
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return }
-        let current = model.page(page.id) ?? page
-        if inkOverview, let ink = pinchInk(for: pv, page: current) {
-            // 已經是「筆跡用圖」（畫布藏起來了）：整張圖照用，不挖洞
-            pv.showPinchInk(ink.image, region: ink.region)
-            if let v = boardVisibleRect() {
-                pv.pinchGrid(area: v.insetBy(dx: -v.width, dy: -v.height).intersection(ink.region))
-            }
-        } else if let ink = pinchInk(for: pv, page: current) {
-            // 畫布那一塊（清楚的筆跡）在筆跡圖上清掉，免得兩份疊在一起
-            let s = pv.bounds.width / max(current.spec.width, 1)
-            let k = ink.image.size.width / max(ink.region.width, 1)
-            let c = pv.canvas.frame
-            let hole = CGRect(x: (c.minX / max(s, 0.0001) - ink.region.minX) * k, y: (c.minY / max(s, 0.0001) - ink.region.minY) * k,
-                              width: c.width / max(s, 0.0001) * k, height: c.height / max(s, 0.0001) * k)
-            if let p = pinchPunched, p.source === ink.image, p.canvas == c, abs(p.scale - s) < 0.000001 {
-                pv.showPinchInk(p.image, region: ink.region)              // v12.17.48：背景已經挖好了
-            } else {
-                let punched = PerfLog.measure("縮放筆跡圖挖洞（主執行緒）") { Self.punch(ink.image, hole: hole) }
-                pv.showPinchInk(punched, region: ink.region)
-            }
-            // 格線只先鋪到畫面四周各一個畫面那麼大（v12.8.9：以前鋪到縮到最小時的整個範圍，線太多、太長，iPad 的畫面系統吃不消）
-            if let v = boardVisibleRect() {
-                pv.pinchGrid(area: v.insetBy(dx: -v.width, dy: -v.height).intersection(ink.region))
-            }
-        }
+        watchHistory()
+        pinchInkLaid = .none
+        pinchInkTries = 0
+        layPinchInk(pv)
+        // 格線只先鋪到畫面四周各一個畫面那麼大（v12.8.9：以前鋪到縮到最小時的整個範圍，線太多、太長，iPad 的畫面系統吃不消）
+        if let v = pinchStartVisible { pv.pinchGrid(area: v.insetBy(dx: -v.width, dy: -v.height)) }
     }
 
     private var pinchStartVisible: CGRect?            // 縮放開始時看得到的範圍（頁面座標）
@@ -12610,9 +12777,24 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 白板換到現在的 zoom、手指下（p）那一點不動之後，看得到的範圍（頁面座標；靠邊時會差一點，之後 updateBoardWindow 會再對）
+    private func boardVisible(after p: CGPoint) -> CGRect? {
+        guard isBoard, let row = model.notebook.rows.first, let page = row.pages.first, scale > 0, bounds.width > 0,
+              let x = zoomAnchors.first(where: { $0.0 == row.id })?.2, let y = zoomVerticalAnchor, y.0 == row.id else { return nil }
+        return CGRect(x: x * page.spec.width - p.x / scale, y: y.1 * page.spec.height - p.y / scale,
+                      width: bounds.width / scale, height: bounds.height / scale)
+    }
+
+    /// 兩指縮放中（或左下角 % 的縮放動畫）
+    var isZooming: Bool { boardPinching || isPinching }
+
     private func zoomLive(to z: CGFloat, at p: CGPoint) {
         zoom = z
         updatePageZoomHUD()
+        // v12.17.76：先算好放手後看得到哪裡。以前先照舊的位置擺一次畫布、排一次方塊，捲到對的地方之後又一次
+        if let pv = boardPV, let v = boardVisible(after: p) {
+            pv.canvasWindow = v.insetBy(dx: -v.width * 0.45, dy: -v.height * 0.45)
+        }
         PerfLog.measure("整本重排") { layoutDocument() }
         for (id, index, fraction) in zoomAnchors {
             guard let rv = rowViews[id], rv.pageFrames.indices.contains(index),

@@ -128,6 +128,7 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
     }
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        host?.rowScrollBegan()
         dragStartX = contentOffset.x
         dragStartIndex = currentIndex
         // 開始拖的時候，是否已經停在最左邊／最右邊那一張的邊緣
@@ -196,7 +197,10 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         }
     }
 
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { host?.rowScrollEnded() }
+
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { host?.rowScrollEnded() }
         guard pendingAdd != 0 else { return }
         let left = pendingAdd < 0
         pendingAdd = 0
@@ -599,7 +603,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         for (id, box) in imageBoxes {
             guard let view = imageViews[id] else { continue }
             let have = decodedSize[id] ?? 0
-            if view.frame.intersects(seen) {
+            let parked = isParked(id)
+            if !parked, view.frame.intersects(seen) {
                 if !adaptive, !box.isMini, box.link == nil, box.url == nil {
                     ImageGlyphCache.read(file: box.file, url: Store.imagesDir(page.id).appendingPathComponent(box.file))
                 }
@@ -608,7 +613,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                     ImageDisplay.show(box, pageID: page.id, in: view, size: size)
                     decodedSize[id] = size
                 }
-            } else if adaptive, have > 512, !view.frame.intersects(far) {
+            } else if adaptive, have > 512, parked || !view.frame.intersects(far) {
                 ImageDisplay.show(box, pageID: page.id, in: view, size: 512)
                 decodedSize[id] = 512
             }
@@ -640,6 +645,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             view.removeFromSuperview()
             imageViews[id] = nil
             imageBoxes[id] = nil
+            parkedImages.remove(id)
             textOverlays[id]?.removeFromSuperview()
             textOverlays[id] = nil
         }
@@ -702,10 +708,31 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         return nil
     }
 
+    // 離畫面很遠的圖（v12.17.76，使用者的微積分白板 258 張圖，縮放放手停 0.1 秒）：以前每次縮放全部重新擺一次。
+    // 現在遠的先藏起來（透明）、不擺，畫面移過去、縮小到看得到了再擺
+    static var cullImages = true                          // 自動測試會關掉比較快慢
+    private var parkedImages = Set<UUID>()
+    /// 這張圖現在沒有擺在對的位置（離畫面很遠）：點圖片、換清楚度的時候不能看它的 frame
+    func isParked(_ id: UUID) -> Bool { parkedImages.contains(id) }
+
+    private func park(_ id: UUID, _ view: UIImageView) {
+        if parkedImages.insert(id).inserted { view.alpha = 0 }
+    }
+
+    /// 遠的圖有進到 area（頁面座標）的，擺回去；nil＝全部
+    func unparkImages(in area: CGRect? = nil) {
+        guard !parkedImages.isEmpty else { return }
+        for id in parkedImages {
+            guard let view = imageViews[id], let box = imageBoxes[id] else { parkedImages.remove(id); continue }
+            if area?.intersects(SelectionEditorView.imageBounds(of: box)) ?? true { placeImage(view, box) }
+        }
+    }
+
     private func placeImage(_ view: UIImageView, _ box: ImageBox) {
         let s = bounds.width / max(page.spec.width, 1)
         guard s > 0 else { return }
-        view.transform = .identity
+        if parkedImages.remove(box.id) != nil { view.alpha = 1 }
+        if view.transform != .identity { view.transform = .identity }
         let badgeTag = 4242
         if box.isMini {
             // 縮成小圖（v12.8.3）：圓角、白框、右下角一個放大的小記號；點了彈出大圖
@@ -731,13 +758,15 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             badge.layer.cornerRadius = side / 2
             return
         }
-        view.viewWithTag(badgeTag)?.removeFromSuperview()
-        view.layer.cornerRadius = 0
-        view.layer.borderWidth = 0
-        view.clipsToBounds = false
+        if view.layer.borderWidth != 0 {                       // 剛剛還是小圖：拿掉小圖的樣子
+            view.viewWithTag(badgeTag)?.removeFromSuperview()
+            view.layer.cornerRadius = 0
+            view.layer.borderWidth = 0
+            view.clipsToBounds = false
+        }
         view.bounds = CGRect(x: 0, y: 0, width: box.width * s, height: box.height * s)
         view.center = CGPoint(x: (box.x + box.width / 2) * s, y: (box.y + box.height / 2) * s)
-        view.transform = CGAffineTransform(rotationAngle: box.rotation)
+        if box.rotation != 0 { view.transform = CGAffineTransform(rotationAngle: box.rotation) }
     }
 
     /// 變更範本：換紙張或封面
@@ -1291,6 +1320,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// 畫面移到附近了：先前只縮放、沒重排的方塊現在排好（v12.17.43）
     /// v12.17.66：順便管排好的圖——離開附近的放掉、進到附近的載入（以前 800 多個方塊的圖全部留著，iEM 白板 4.4 GB）
     func refreshStaleTexts(scale s: CGFloat) {
+        if applyingScale { return }
+        if isFlat, let near = nearTextRect { unparkImages(in: near) }
         guard isFlat, Self.cullTexts, let near = nearTextRect else { return }
         var stale: [TextBoxView] = []
         for view in textViews.values {
@@ -1307,10 +1338,79 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         guard !stale.isEmpty else { return }
         let paused = linkLayoutPaused
         linkLayoutPaused = true
-        PerfLog.measure("文字方塊重排（進到附近）", detail: "\(stale.count) 個") { for view in stale { view.apply(scale: s) } }
+        // v12.17.76：先排看得到的，一次最多 8 毫秒（已經有在排隊的就 2 毫秒），其他的接下來幾格再排
+        let budget = !Self.spreadTexts ? 1000 : refineScheduled ? 0.002 : 0.008
+        PerfLog.measure("文字方塊重排（進到附近）", detail: "\(stale.count) 個") {
+            let t0 = CACurrentMediaTime()
+            for view in seenFirst(stale) {
+                view.apply(scale: s)
+                if CACurrentMediaTime() - t0 > budget { break }
+            }
+        }
+        refineSoon()
         linkLayoutPaused = paused
         if !paused { layoutLinks() }
     }
+
+    /// 正在整頁重排（apply）：方塊由那邊排，不要在這裡先排一次（v12.17.76）
+    private var applyingScale = false
+    /// 縮放放手那一下排不完的方塊，分到後面幾格排（自動測試會關掉比較快慢）
+    static var spreadTexts = true
+    private var refineScheduled = false
+
+    /// 看得到、又還是空白的（剛從畫面外進來）最先，再來是看得到的，最後是畫面旁邊的（canvasWindow 是畫面四周各多 45%）
+    private func seenFirst(_ views: [TextBoxView]) -> [TextBoxView] {
+        guard let w = canvasWindow else { return views }
+        let seen = w.insetBy(dx: w.width * 0.45 / 1.9, dy: w.height * 0.45 / 1.9)
+        var groups: [[TextBoxView]] = [[], [], []]
+        for v in views { groups[!seen.intersects(v.approxPageRect) ? 2 : v.laidDistant ? 0 : 1].append(v) }
+        return groups[0] + groups[1] + groups[2]
+    }
+
+    /// 附近、但還沒照現在的大小排的
+    private func needsRefine(_ v: TextBoxView) -> Bool { !v.distant && (v.staleScale || v.laidDistant) }
+
+    /// 附近還沒真的重排的方塊（放手時先縮放著的）：每格排一點，一格最多 5 毫秒，縮放中先等
+    private func refineSoon() {
+        guard isFlat, !refineScheduled, textViews.values.contains(where: { needsRefine($0) }) else { return }
+        refineScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.017) { [weak self] in
+            guard let self = self else { return }
+            self.refineScheduled = false
+            guard self.window != nil else { return }
+            if self.host?.isZooming != true { self.refineTexts(budget: 0.005) }
+            self.refineSoon()
+        }
+    }
+
+    private func refineTexts(budget: Double) {
+        let s = bounds.width / max(page.spec.width, 1)
+        guard s > 0 else { return }
+        let paused = linkLayoutPaused
+        linkLayoutPaused = true
+        let t0 = CACurrentMediaTime()
+        for view in seenFirst(textViews.values.filter { needsRefine($0) }) {
+            view.apply(scale: s)
+            if CACurrentMediaTime() - t0 > budget { break }
+        }
+        linkLayoutPaused = paused
+        if !paused { layoutLinks() }
+    }
+
+    /// 自動測試：附近還有幾個沒排好
+    var unrefinedTexts: Int { textViews.values.filter { needsRefine($0) }.count }
+
+    /// 自動測試：area（頁面座標）裡的圖，藏著的、位置或大小不對的有幾張
+    func misplacedImages(in area: CGRect) -> Int {
+        let s = bounds.width / max(page.spec.width, 1)
+        return imageBoxes.filter { id, box in
+            let r = SelectionEditorView.imageBounds(of: box)
+            guard area.intersects(r), let v = imageViews[id] else { return false }
+            let f = v.frame
+            return isParked(id) || v.alpha < 1 || abs(f.minX - r.minX * s) > 1 || abs(f.minY - r.minY * s) > 1 || abs(f.width - r.width * s) > 1
+        }.count
+    }
+    var parkedCount: Int { parkedImages.count }
 
     /// 白板上「畫面附近」的範圍（頁面座標）；還不知道畫面在哪就 nil
     private var nearTextRect: CGRect? {
@@ -1328,6 +1428,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// 白板縮放中（v12.17.66）：從畫面外進來的方塊補上內容。visible：現在看得到的範圍（頁面座標）、
     /// f：跟排版時比放大幾倍。每次只做幾個，手指才不會頓；看不清楚的字畫灰條就好
     func fillTextsWhilePinching(visible: CGRect, zoom f: CGFloat) {
+        if isFlat { unparkImages(in: visible.insetBy(dx: -visible.width * 0.15, dy: -visible.height * 0.15)) }
         guard isFlat, Self.cullTexts else { return }
         let s = bounds.width / max(page.spec.width, 1)
         guard s > 0 else { return }
@@ -1358,24 +1459,46 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             t.minScaleFactor = t.scaleFactorForSizeToFit
             t.maxScaleFactor = t.scaleFactorForSizeToFit
         }
-        layoutCanvasWindow(scale: s)
+        // v12.17.76：以前這裡面先把附近的方塊排一次，下面又全部排一次
+        applyingScale = true
+        PerfLog.measure("重排：畫布") { layoutCanvasWindow(scale: s) }
+        applyingScale = false
         if !isFlat { layer.shadowPath = UIBezierPath(rect: bounds).cgPath }
         linkLayoutPaused = true
-        // v12.17.43（使用者：白板東西多了變卡）：白板上離畫面很遠的方塊不重排，等畫面移過去（layoutCanvasWindow）再排
-        for view in textViews.values {
-            view.distant = isFarText(view.approxPageRect)
-            if view.distant {
-                view.applyQuick(scale: s)
-                if !view.isActive { view.releaseMathImage() }
-            } else {
-                view.apply(scale: s)
+        PerfLog.measure("重排：方塊") {
+            // v12.17.43（使用者：白板東西多了變卡）：白板上離畫面很遠的方塊不重排，等畫面移過去（layoutCanvasWindow）再排
+            var near: [TextBoxView] = []
+            for view in textViews.values {
+                view.distant = isFarText(view.approxPageRect)
+                if view.distant {
+                    view.applyQuick(scale: s)
+                    if !view.isActive { view.releaseMathImage() }
+                } else {
+                    near.append(view)
+                }
+            }
+            // v12.17.76：放手那一下只排看得到的，最多 8 毫秒；其他的先整個縮放（樣子跟縮放中一樣），接下來幾格再排（refineTexts）
+            if isFlat, Self.spreadTexts, near.count > 1 { near = seenFirst(near) }
+            let t0 = CACurrentMediaTime()
+            for view in near {
+                if isFlat, Self.spreadTexts, CACurrentMediaTime() - t0 > 0.008 {
+                    view.applyQuick(scale: s)
+                    if view.mathImageMissing { view.loadMathImage() }
+                } else {
+                    view.apply(scale: s)
+                }
             }
         }
         linkLayoutPaused = false
-        layoutLinks()
+        refineSoon()
+        PerfLog.measure("重排：線") { layoutLinks() }
         if !clips.isEmpty { layoutClips() }
-        for (id, view) in imageViews {
-            if let box = imageBoxes[id] { placeImage(view, box) }
+        PerfLog.measure("重排：圖") {
+            let near = isFlat && Self.cullImages ? nearTextRect : nil
+            for (id, view) in imageViews {
+                guard let box = imageBoxes[id] else { continue }
+                if let near = near, !near.intersects(SelectionEditorView.imageBounds(of: box)) { park(id, view) } else { placeImage(view, box) }
+            }
         }
         layoutTapes()
         layoutBoardMarks()

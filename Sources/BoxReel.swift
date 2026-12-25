@@ -2,7 +2,10 @@ import UIKit
 
 // BoxReel.swift（v12.17.74，使用者：AI 貼過來的很長，預設可以在框裡滑；工具列有開關切換全部顯示；高度可以隨時調）
 // 固定高度的文字方塊：TextBox.viewHeight 記看得到多高，內容照樣排成一整張圖，放進這個捲動視圖裡上下滑。
-// 只收手指；Pencil 穿過去寫在頁面上。滑到底、滑到頂，或往左右滑的時候，讓給白板。
+// 只收手指；Pencil 穿過去寫在頁面上。
+// v12.17.76（使用者：滑到底會變成滑白板，要不要先點一下）：先點一下方塊才能在裡面滑（框變亮），滑到底也不會動到白板；
+// 再點一下是選取，點旁邊結束。沒點的時候手指在方塊上照樣捲白板。
+// 以前每一下都要判斷方向、還有沒有得滑：連續快滑的第二下一碰到還沒有方向，就被判成不滑，整下丟給白板
 
 final class BoxReel: UIScrollView {
     /// 手指最後碰到的那一個（白板、頁面的捲動要問它）
@@ -12,7 +15,8 @@ final class BoxReel: UIScrollView {
         super.init(frame: frame)
         backgroundColor = .clear
         clipsToBounds = true
-        bounces = false
+        alwaysBounceVertical = true
+        alwaysBounceHorizontal = false
         showsVerticalScrollIndicator = false             // 自己畫一條一直看得到的（TextBoxView.thumb）
         showsHorizontalScrollIndicator = false
         scrollsToTop = false
@@ -25,27 +29,16 @@ final class BoxReel: UIScrollView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-        if g === panGestureRecognizer { return canTake(panGestureRecognizer) }
-        return super.gestureRecognizerShouldBegin(g)
-    }
-
-    /// 往這個方向還滑得動嗎（d：手指移動的方向）
-    func hasRoom(_ d: CGPoint) -> Bool {
-        guard abs(d.y) > abs(d.x) else { return false }
-        return d.y < 0 ? contentOffset.y < contentSize.height - bounds.height - 0.5 : contentOffset.y > 0.5
-    }
-
-    private func canTake(_ g: UIPanGestureRecognizer) -> Bool {
-        let t = g.translation(in: self)
-        return hasRoom(abs(t.x) + abs(t.y) > 1 ? t : g.velocity(in: self))
-    }
-
-    /// 白板、頁面要開始捲動之前問：這一下是不是在滑方塊裡面
+    /// 白板、頁面要開始捲動之前問：這一下是不是從正在滑的方塊裡面開始的。是的話整下都留在方塊裡，滑到底也不會變成捲白板
     static func wants(_ g: UIGestureRecognizer) -> Bool {
         guard let r = touched, r.window != nil, r.isUserInteractionEnabled, let pan = g as? UIPanGestureRecognizer,
-              pan.numberOfTouches <= 1, r.bounds.contains(g.location(in: r)) else { return false }
-        return r.canTake(pan)
+              pan.numberOfTouches <= 1 else { return false }
+        return r.holds(from: pan.location(in: r), moved: pan.translation(in: r))
+    }
+
+    /// 手指從方塊裡面開始滑的嗎（現在的位置扣掉移動的距離）
+    func holds(from p: CGPoint, moved t: CGPoint) -> Bool {
+        bounds.insetBy(dx: -2, dy: -2).contains(CGPoint(x: p.x - t.x, y: p.y - t.y))
     }
 }
 

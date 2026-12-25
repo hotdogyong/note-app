@@ -72,6 +72,20 @@ extension PetCenter {
         refreshBuddy()
     }
 
+    /// 「兩隻一起出來」的開關（v12.17.76，使用者）：關掉記得是誰，再打開還是同一隻
+    func setPaired(_ on: Bool) {
+        data.friendSet = true
+        if on {
+            let others = data.pets.map { $0.id }.filter { $0 != data.current }
+            let usual = data.current == "iroha" ? "kaguya-2" : "iroha"
+            data.friend = [data.friend, data.lastFriend, usual].compactMap { $0 }.first { others.contains($0) } ?? others.first
+        } else {
+            data.lastFriend = data.friend ?? data.lastFriend
+            data.friend = nil
+        }
+        refreshBuddy()
+    }
+
     func refreshBuddy() {
         guard let host = host else { return }
         let height = Self.heights[min(max(data.size, 0), 2)]

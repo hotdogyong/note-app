@@ -898,6 +898,22 @@ enum PetSelfTest {
             let c = Calendar.current
             PetCenter.shared.data.exams = [PetExam(name: "台大物理所", day: c.date(byAdding: .day, value: 32, to: Date()) ?? Date()),
                                            PetExam(name: "清大物理所", day: c.date(byAdding: .day, value: 40, to: Date()) ?? Date())]
+            // 「兩隻一起出來」的開關（v12.17.76）：關掉記得是誰；沒選過就先用彩葉，沒有彩葉就別的一隻
+            let pet = PetCenter.shared
+            pet.data.friend = "ghost3"
+            pet.setPaired(false)
+            let off = pet.data.friend == nil
+            pet.setPaired(true)
+            let back = pet.data.friend == "ghost3"
+            out.append(await add("iroha", "檸檬", UIColor(red: 1, green: 0.93, blue: 0.6, alpha: 1)))
+            pet.data.friend = nil
+            pet.data.lastFriend = nil
+            pet.setPaired(true)
+            let usual = pet.data.friend == "iroha"
+            pet.data.pets.removeAll { $0.id == "iroha" }
+            pet.setPaired(true)
+            let other = pet.data.friend != nil && pet.data.friend != "iroha" && pet.data.friend != pet.data.current
+            out.append("開關：關掉 \(ok(off))、再開是同一隻 \(ok(back))、第一次是彩葉 \(ok(usual))、沒有彩葉就換別隻 \(ok(other))")
             PetPage.present()
             await wait(3)
             out.append("設定頁：\(PetCenter.shared.data.pets.count) 隻、小圖 \(PetCenter.shared.faces.count) 張")

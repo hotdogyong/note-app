@@ -1473,12 +1473,45 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private(set) var fullHeight: CGFloat = 0
     /// 現在只顯示一段（可以滑）
     var isReeled: Bool { box.window(fullHeight) != nil }
+    /// 點過一下，手指在裡面滑（v12.17.76）；沒點過的時候手指照樣捲白板
+    private(set) var isReeling = false
+    /// 點一下可以開始滑：固定高度、圖排好了；跳轉、網址捷徑點一下是打開
+    var canReel: Bool { reel != nil && !isActive && box.jump == nil && box.url == nil }
+
+    func setReeling(_ on: Bool) {
+        guard isReeling != on, !on || canReel else { return }
+        isReeling = on
+        reel?.isUserInteractionEnabled = on
+        refreshTouch()
+        drawBorder(max(laidScale, 0.0001))
+        layoutThumb()
+    }
+
+    /// 選取的藍框、在裡面滑的亮框（有外框樣式的，框在外框的外面一點）
+    private func drawBorder(_ s: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if isActive || isReeling {
+            borderLayer.path = box.fill == nil
+                ? UIBezierPath(roundedRect: contentRect, cornerRadius: 4).cgPath
+                : TextBoxStyle.path(frameRect.insetBy(dx: -3, dy: -3), shape: box.shape ?? 1, scale: s).cgPath
+        } else {
+            borderLayer.path = nil
+        }
+        let sliding = isReeling && !isActive
+        borderLayer.lineWidth = sliding ? 3 : 1.5
+        borderLayer.strokeColor = (sliding ? UIColor.systemTeal : box.isLocked ? UIColor.systemOrange : UIColor.systemBlue).cgColor   // 固定：橘色虛線
+        borderLayer.lineDashPattern = box.isLocked && !sliding ? [6, 4] : nil
+        CATransaction.commit()
+    }
+
     /// 每個方塊滑到哪裡（頁面座標）：畫面重建之後還在原本的地方，不存檔
     private static var spots: [UUID: CGFloat] = [:]
 
     /// on：看得到的那一段放進捲動視圖；full：全部多高（畫面上的點）
     private func layoutReel(_ on: Bool, full: CGFloat, scale s: CGFloat) {
         guard on else {
+            isReeling = false
             if let r = reel {
                 reel = nil
                 insertSubview(mathView, belowSubview: r)
@@ -1499,7 +1532,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
             reel = r
         }
         r.delegate = nil
-        r.isUserInteractionEnabled = !isActive               // 選取中：拖是移動方塊
+        r.isUserInteractionEnabled = isReeling               // 點過一下才在裡面滑；選取中：拖是移動方塊
         if r.frame != contentRect { r.frame = contentRect }
         let size = CGSize(width: contentRect.width, height: full)
         if r.contentSize != size { r.contentSize = size }
@@ -1512,13 +1545,13 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private func layoutThumb() {
         guard let r = reel, r.contentSize.height > 0 else { return }
         let s = max(laidScale, 0.0001)
-        let w = max(3.5 * s, 2), gap = 5 * s
+        let w = max((isReeling ? 5 : 3.5) * s, isReeling ? 4 : 2), gap = 5 * s
         let track = max(contentRect.height - gap * 2, 1)
         let long = min(max(track * r.bounds.height / r.contentSize.height, 16), track)
         let far = max(r.contentSize.height - r.bounds.height, 1)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        thumb.backgroundColor = box.color.withAlphaComponent(0.38).cgColor
+        thumb.backgroundColor = (isReeling ? UIColor.systemTeal : box.color.withAlphaComponent(0.38)).cgColor
         thumb.cornerRadius = w / 2
         thumb.frame = CGRect(x: contentRect.maxX - w - 0.5 * s, y: contentRect.minY + gap + (track - long) * min(max(r.contentOffset.y / far, 0), 1),
                              width: w, height: long)
@@ -1531,6 +1564,23 @@ final class TextBoxView: UIView, UITextViewDelegate {
         layoutThumb()
     }
 
+    // 卡頓紀錄：這段時間是在方塊裡滑（v12.17.76）
+    private static let slidingName = "方塊裡滑"
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        guard scrollView === reel, PerfLog.activity != Self.slidingName else { return }
+        PerfLog.before = PerfLog.activity
+        PerfLog.activity = Self.slidingName
+    }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if scrollView === reel, !decelerate { slideEnded() }
+    }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        if scrollView === reel { slideEnded() }
+    }
+    private func slideEnded() {
+        if PerfLog.activity == Self.slidingName { PerfLog.activity = PerfLog.before }
+    }
+
     /// 自動測試：滑到哪裡（0 最上面、1 最下面）
     func testReel(to f: CGFloat) {
         guard let r = reel else { return }
@@ -1539,8 +1589,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let r = reel, !isActive, !isTyping else { return super.hitTest(point, with: event) }
-        // 沒選取：只有手指在裡面滑；Pencil 照常寫在頁面上
-        guard !isHidden, contentRect.contains(point),
+        // 點過一下：只有手指在裡面滑；Pencil 照常寫在頁面上
+        guard isReeling, !isHidden, contentRect.contains(point),
               event?.allTouches?.contains(where: { $0.type == .pencil }) != true else { return nil }
         BoxReel.touched = r
         return r
@@ -1548,7 +1598,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     private func refreshTouch() {
         // 便利貼（v12.15.12）：沒選取也要收 Pencil（寫在便利貼上的字跟著便利貼走）；手指的點擊照常往上交給筆記本
-        isUserInteractionEnabled = isActive || (box.sticky == true && !box.isFolded) || reel != nil
+        isUserInteractionEnabled = isActive || (box.sticky == true && !box.isFolded) || isReeling
     }
 
     static let insetX: CGFloat = 4      // 留白（頁面座標）
@@ -1920,10 +1970,11 @@ final class TextBoxView: UIView, UITextViewDelegate {
     /// 選取中：藍框、可以點進去編輯或用 Pencil 寫；沒選取：不攔觸控（Pencil 照常在上面畫）
     func setActive(_ on: Bool) {
         isActive = on
+        if on { isReeling = false }
         refreshTouch()
         refreshPlaceholder()
         pencilOnlyTextGestures()
-        relayout()
+        PerfLog.measure("選取方塊") { relayout() }
     }
 
     private func relayout() {
@@ -2173,19 +2224,10 @@ final class TextBoxView: UIView, UITextViewDelegate {
             styleLayer.path = nil
             bandLayer.path = nil
         }
-        if isActive {
-            // 選取的藍框：有外框樣式的，框在外框的外面一點
-            borderLayer.path = box.fill == nil
-                ? UIBezierPath(roundedRect: contentRect, cornerRadius: 4).cgPath
-                : TextBoxStyle.path(frameRect.insetBy(dx: -3, dy: -3), shape: styleShape, scale: s).cgPath
-        } else {
-            borderLayer.path = nil
-        }
-        borderLayer.strokeColor = (box.isLocked ? UIColor.systemOrange : UIColor.systemBlue).cgColor   // 固定：橘色虛線
-        borderLayer.lineDashPattern = box.isLocked ? [6, 4] : nil
         // 淡淡上色：表示這一塊寫的都會變成文字（沒開手寫區就不上色，只有方塊本身）
         zoneLayer.path = editing && (TextDefaults.handwriting || box.isMarkdownPage) ? UIBezierPath(rect: bounds).cgPath : nil
         CATransaction.commit()
+        drawBorder(s)
         // 選取（沒在輸入）時才顯示四個角
         let showHandles = isActive && !editing && !box.isLocked
         if showHandles { makeHandles() }                       // v12.17.66：選取時才建（以前每個方塊都先建 8 個控制點、8 個手勢）
@@ -2294,6 +2336,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         borderLayer.path = isActive
             ? UIBezierPath(roundedRect: contentRect.insetBy(dx: -3, dy: -3), cornerRadius: 7 * s).cgPath : nil
         borderLayer.lineDashPattern = nil
+        borderLayer.lineWidth = 1.5
         CATransaction.commit()
         for h in handles { h.isHidden = true }
         for d in dots { d.isHidden = true }

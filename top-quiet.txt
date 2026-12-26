@@ -1,0 +1,57 @@
+Processes: 682 total, 121 running, 5 stuck, 556 sleeping, 2251 threads 
+2026/12/26 09:28:22
+Load Avg: 229.62, 265.99, 190.58 
+CPU usage: 56.8% user, 43.91% sys, 0.0% idle 
+SharedLibs: 75M resident, 18M data, 11M linkedit.
+MemRegions: 67829 total, 342M resident, 98M private, 553M shared.
+PhysMem: 7034M used (3242M wired, 2223M compressor), 123M unused.
+VM: 308T vsize, 57G framework vsize, 446(0) swapins, 21872(0) swapouts.
+Networks: packets: 408425/541M in, 49173/10M out.
+Disks: 664094/19G read, 205517/6741M written.
+
+PID    COMMAND          %CPU MEM  
+12415  SimRenderServer  0.0  4405M
+12563  SimMetalHost     0.0  480M 
+1070   Runner.Worker    0.0  88M  
+12632  SpringBoard      0.0  86M  
+12565  SimMetalHost     0.0  80M  
+1058   Runner.Listener  0.0  77M  
+14750  MercuryPosterExt 0.0  71M  
+14732  MercuryPosterExt 0.0  71M  
+170    WindowServer     0.0  58M  
+5954   Siri AI          0.0  49M  
+1488   diskimagesiod    0.0  48M  
+219    syspolicyd       0.0  31M  
+12840  NewsToday2       0.0  30M  
+5974   sirittsd         0.0  30M  
+123    mds              0.0  28M  
+374    Finder           0.0  27M  
+370    ControlCenter    0.0  26M  
+14695  CollectionsPoste 0.0  25M  
+14741  PridePosterExten 0.0  25M  
+14752  PridePosterExten 0.0  25M  
+14766  MercuryPosterExt 0.0  25M  
+12774  Spotlight        0.0  24M  
+12730  PosterBoard      0.0  24M  
+274    softwareupdated  0.0  23M  
+12763  WidgetRenderer_D 0.0  22M  
+1483   diskimagesiod    0.0  22M  
+12772  MercuryPosterExt 0.0  22M  
+12788  CalendarWidgetEx 0.0  22M  
+1511   diskimagesiod    0.0  22M  
+1496   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+12638  backboardd       0.0  21M  
+14770  PridePosterExten 0.0  21M  
+369    Dock             0.0  21M  
+14660  EmojiPosterExten 0.0  20M  
+14664  EmojiPosterExten 0.0  20M  
+14643  EmojiPosterExten 0.0  20M  
+14718  KaleidoscopePost 0.0  20M  
+14775  KaleidoscopePost 0.0  20M  
+12719  chronod          0.0  18M  
+165    loginwindow      0.0  18M  
+13029  GeneralMapsWidge 0.0  18M  
+391    com.apple.dock.e 0.0  17M  
+5972   homed            0.0  17M  
+94     logd             0.0  17M  

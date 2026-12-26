@@ -1,0 +1,9 @@
+Sources/Store.swift:1108:5: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'ImageMemory', consider removing it
+     |     `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'ImageMemory', consider removing it
+329 |                 self?.update(time: time, error: code)
+Sources/Video.swift:420:29: warning: main actor-isolated property 'fullscreenState' can not be referenced from a Sendable closure
+    |                             `- warning: main actor-isolated property 'fullscreenState' can not be referenced from a Sendable closure
+Sources/PageViews.swift:2370:52: warning: capture of 'k' with non-Sendable type 'NSString' in a '@Sendable' closure [#SendableClosureCaptures]
+     |                                                    `- warning: capture of 'k' with non-Sendable type 'NSString' in a '@Sendable' closure [#SendableClosureCaptures]
+Sources/PageViews.swift:2370:52: warning: capture of 'k' with non-Sendable type 'NSString' in an isolated closure
+     |                                                    `- warning: capture of 'k' with non-Sendable type 'NSString' in an isolated closure

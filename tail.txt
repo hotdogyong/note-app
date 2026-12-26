@@ -1,0 +1,30 @@
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/NoteApp.debug.dylib --scan-folder /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/Frameworks --scan-folder /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/PlugIns --scan-folder /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/SystemExtensions --scan-folder /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.1.266.1.DPw2Yp/Metal.xctoolchain --toolchain /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/Info.plist --temp-dir-path /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/ssu --bundle-id com.yuan.noteapp --product-path /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app --extracted-metadata-path /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/Metadata.appintents --metadata-file-list /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/NoteApp.DependencyMetadataFileList --source-file /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/Info.plist --archive-ssu-assets
+2026-12-26 09:36:20.733 appintentsnltrainingprocessor[4704:16895] Parsing options for appintentsnltrainingprocessor
+2026-12-26 09:36:20.735 appintentsnltrainingprocessor[4704:16895] Starting AppIntents SSU YAML Generation
+2026-12-26 09:36:20.741 appintentsnltrainingprocessor[4704:16895] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-RegisterExecutionPolicyException /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app
+
+Validate /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-validationUtility /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    /usr/bin/touch -c /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+** BUILD SUCCEEDED **
+

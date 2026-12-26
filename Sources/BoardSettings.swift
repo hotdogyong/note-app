@@ -188,6 +188,7 @@ struct BoardSettingsPanel: View {
             .fontWeight(.regular)
             .padding(20)
         }
+        .defaultScrollAnchor(SelfTest.scene == "boardsettings" ? UnitPoint(x: 0.5, y: 0.42) : nil)   // 截圖要看得到「新文字方塊的框」那幾列
         .frame(width: 360, height: 620)
         .background(Color(uiColor: UIColor.systemGroupedBackground))
         .presentationCompactAdaptation(.popover)

@@ -1,7 +1,7 @@
 board
 home
 tallstyle
-tallpanel
+cutrow
 tallbox
 templates
 boardsettings

@@ -5325,7 +5325,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         TallStyle.save(TallStyle(style: TextStyleDefault(fill: TextBoxStyle.palette[12], fillMode: 2, shape: 1, fontSize: 20, back: 1)), dark: dark)
         let count = model.texts(of: page.id).count
         let c = await paste(hidden, x: 830, y: 420)
-        for _ in 0 ..< 20 where c?.box.tallNew == true { try? await Task.sleep(for: .seconds(0.5)) }
+        for _ in 0 ..< 40 where c?.box.tallNew == true || c?.renderedFrame == nil { try? await Task.sleep(for: .seconds(0.5)) }   // 換了字級要重排
         out.append("排好才知道很長（全部 \(Int(c?.fullHeight ?? 0))）：天藍框、字級 \(Int((c?.box.fontSize ?? 0) / k))、有底：\(ok(c?.isReeled == true && c?.box.fill == TextBoxStyle.palette[12] && abs((c?.box.fontSize ?? 0) - 20 * k) < 0.01 && c?.box.back == 1))")
         out.append("存進資料裡的也是：\(ok(model.texts(of: page.id).first(where: { $0.id == c?.box.id })?.back == 1))")
         endTextSelection()
@@ -14511,7 +14511,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 let xs = inside.map { $0.x }
                 // 要「劃過」：橫向至少走過方塊寬度的三成（或 60 點）
                 guard (xs.max()! - xs.min()!) >= min(rect.width * 0.3, 60) else { continue }
-                let y = inside.map { $0.y }.reduce(0, +) / CGFloat(inside.count)
+                let y = inside.map { $0.y }.sorted()[inside.count / 2]     // 中間值：頭尾鉤一下也不會偏掉
                 out.append((tv, pv.page.id, tv.convert(CGPoint(x: 0, y: y), from: self).y))
             }
         }

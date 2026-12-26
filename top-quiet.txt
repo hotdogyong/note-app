@@ -1,0 +1,57 @@
+Processes: 722 total, 65 running, 70 stuck, 587 sleeping, 2472 threads 
+2026/12/26 09:26:40
+Load Avg: 205.94, 242.22, 165.36 
+CPU usage: 65.12% user, 34.87% sys, 0.0% idle 
+SharedLibs: 52M resident, 8976K data, 6720K linkedit.
+MemRegions: 75605 total, 310M resident, 57M private, 556M shared.
+PhysMem: 7016M used (5354M wired, 543M compressor), 141M unused.
+VM: 325T vsize, 57G framework vsize, 3658(0) swapins, 65868(0) swapouts.
+Networks: packets: 383463/510M in, 46096/9761K out.
+Disks: 666123/19G read, 225703/7888M written.
+
+PID    COMMAND          %CPU MEM  
+13517  SimRenderServer  0.0  3805M
+13709  SimMetalHost     0.0  483M 
+13743  SpringBoard      0.0  102M 
+1094   Runner.Worker    0.0  87M  
+13711  SimMetalHost     0.0  81M  
+1086   Runner.Listener  0.0  73M  
+15262  MercuryPosterExt 0.0  72M  
+15254  MercuryPosterExt 0.0  71M  
+175    WindowServer     0.0  59M  
+1413   diskimagesiod    0.0  48M  
+5437   Siri AI          0.0  47M  
+236    syspolicyd       0.0  31M  
+14067  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+376    Finder           0.0  27M  
+373    ControlCenter    0.0  26M  
+15327  CollectionsPoste 0.0  25M  
+15542  RhizomePoster    0.0  25M  
+15626  RhizomePoster    0.0  25M  
+1408   diskimagesiod    0.0  25M  
+15655  MercuryPosterExt 0.0  25M  
+15588  RhizomePoster    0.0  24M  
+13869  Spotlight        0.0  24M  
+13863  WidgetRenderer_D 0.0  24M  
+15243  Unity2025Poster  0.0  24M  
+13826  PosterBoard      0.0  24M  
+15562  Unity2025Poster  0.0  24M  
+15551  Unity2025Poster  0.0  23M  
+13748  backboardd       0.0  23M  
+15269  CollectionsPoste 0.0  23M  
+272    softwareupdated  0.0  23M  
+15288  AegirPoster      0.0  23M  
+1      launchd          0.0  22M  
+15249  AegirPoster      0.0  22M  
+13867  MercuryPosterExt 0.0  22M  
+13910  CalendarWidgetEx 0.0  22M  
+1422   diskimagesiod    0.0  22M  
+1433   diskimagesiod    0.0  22M  
+15303  EmojiPosterExten 0.0  21M  
+15318  EmojiPosterExten 0.0  21M  
+15301  EmojiPosterExten 0.0  21M  
+371    Dock             0.0  20M  
+15246  PhotosPosterProv 0.0  20M  
+15531  KaleidoscopePost 0.0  20M  
+15640  KaleidoscopePost 0.0  20M  

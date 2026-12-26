@@ -1,0 +1,57 @@
+Processes: 683 total, 109 running, 574 sleeping, 2398 threads 
+2026/12/26 09:24:09
+Load Avg: 197.28, 268.84, 158.73 
+CPU usage: 77.84% user, 22.15% sys, 0.0% idle 
+SharedLibs: 198M resident, 54M data, 54M linkedit.
+MemRegions: 60333 total, 734M resident, 234M private, 630M shared.
+PhysMem: 7081M used (1730M wired, 971M compressor), 76M unused.
+VM: 309T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 376155/507M in, 39452/8254K out.
+Disks: 572847/15G read, 154641/6097M written.
+
+PID    COMMAND          %CPU MEM 
+13517  SimRenderServer  0.0  226M
+13709  SimMetalHost     0.0  184M
+1094   Runner.Worker    0.0  95M 
+13743  SpringBoard      0.0  84M 
+1086   Runner.Listener  0.0  79M 
+175    WindowServer     0.0  66M 
+5437   Siri AI          0.0  53M 
+1413   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+236    syspolicyd       0.0  31M 
+373    ControlCenter    0.0  28M 
+376    Finder           0.0  27M 
+1408   diskimagesiod    0.0  25M 
+13869  Spotlight        0.0  24M 
+14067  NewsToday2       0.0  24M 
+13863  WidgetRenderer_D 0.0  24M 
+272    softwareupdated  0.0  23M 
+1      launchd          0.0  22M 
+13867  MercuryPosterExt 0.0  22M 
+1422   diskimagesiod    0.0  22M 
+1433   diskimagesiod    0.0  22M 
+371    Dock             0.0  21M 
+13826  PosterBoard      0.0  21M 
+165    loginwindow      0.0  20M 
+13910  CalendarWidgetEx 0.0  19M 
+13814  chronod          0.0  19M 
+13748  backboardd       0.0  18M 
+13953  RemindersWidgetE 0.0  18M 
+395    com.apple.dock.e 0.0  18M 
+94     logd             0.0  18M 
+1078   provjobd22269826 0.0  17M 
+13711  SimMetalHost     0.0  16M 
+446    TextInputMenuAge 0.0  16M 
+469    chronod          0.0  16M 
+1475   DeviceFS         0.0  15M 
+13861  DockFolderViewSe 0.0  15M 
+363    MenuBarAgent     0.0  15M 
+13816  callservicesd    0.0  15M 
+354    WindowManager    0.0  14M 
+13959  PhotosReliveWidg 0.0  14M 
+559    siriactionsd     0.0  14M 
+1459   CoreDeviceServic 0.0  14M 
+13913  EmojiPosterExten 0.0  14M 
+473    AccessibilityUIS 0.0  14M 
+794    NewsToday2       0.0  14M 

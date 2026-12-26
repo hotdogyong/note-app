@@ -10,6 +10,10 @@ import UIKit
 final class BoxReel: UIScrollView {
     /// 手指最後碰到的那一個（白板、頁面的捲動要問它）
     static weak var touched: BoxReel?
+    /// 最後一次被手指帶著動（含放手後的慣性）的時間（v12.17.77）
+    var slidAt: CFTimeInterval = 0
+    /// 正在滑、慣性還沒停、或剛停下來：這時候碰到是要讓它停、或接著滑，不是「點一下」
+    var isSliding: Bool { isDragging || isDecelerating || CACurrentMediaTime() - slidAt < 0.35 }
 
     override init(frame: CGRect) {
         super.init(frame: frame)

@@ -1563,6 +1563,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard scrollView === reel else { return }            // 便利貼的畫布、輸入框也會叫這個
+        if scrollView.isDragging || scrollView.isDecelerating { reel?.slidAt = CACurrentMediaTime() }
         Self.spots[box.id] = scrollView.contentOffset.y / max(laidScale, 0.0001)
         layoutThumb()
     }

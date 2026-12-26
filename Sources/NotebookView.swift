@@ -175,6 +175,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private weak var reelingText: TextBoxView?
     private var reelTappedAt: CFTimeInterval = 0
     private let reelTap = UITapGestureRecognizer()
+    private var reelTouchDown: CGPoint?                    // 這一下是從正在滑的方塊裡面按下去的：按在哪裡（v12.17.77）
+
+    /// v12.17.77（使用者：滑動的時候有時候會不小心進到編輯模式）：這一下其實是在滑，不能當成點——
+    /// 正在滑（點完馬上接著滑，點的那一下晚 0.3 秒才到），或手指按下去之後有移動
+    private func reelTapIsSlide(_ p: CGPoint) -> Bool {
+        guard let r = reelingText?.reel, let down = reelTouchDown else { return false }
+        return r.isSliding || hypot(p.x - down.x, p.y - down.y) > 6
+    }
 
     /// 這一點是不是「開始在方塊裡滑」（剪刀、選字、畫區塊的時候不算）
     private func reelTarget(at p: CGPoint) -> TextBoxView? {
@@ -1633,6 +1641,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if isPalm(touch, for: gestureRecognizer) { return false }   // 手掌（v12.16.2）
         if gestureRecognizer === pinchGesture { return true }   // 縮放：手指按在哪都算
+        // 正在滑的方塊裡面（v12.17.77）：還在動的時候按下去是要讓它停，不算點
+        if gestureRecognizer === dismissTap || gestureRecognizer === textTap {
+            if let r = touch.view as? BoxReel {
+                if r.isSliding { return false }
+                reelTouchDown = touch.location(in: self)
+            } else {
+                reelTouchDown = nil
+            }
+        }
         // 正在滑的方塊裡面：按著停一下再滑，不要跳出一圈按鈕（v12.17.76）
         if touch.view is BoxReel, gestureRecognizer === selectPress || gestureRecognizer === lassoPan { return false }
         if gestureRecognizer === reelTap, reelTarget(at: touch.location(in: self)) == nil { return false }
@@ -2036,7 +2053,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // 手指點一下：點到筆跡就選取，點到空白就退出編輯
     // 手指點一下：點到文字方塊就選取它；其他地方收起選取框和文字方塊（選取筆跡要長按或用套索）
     @objc private func handleSingleTap(_ g: UITapGestureRecognizer) {
-        singleTap(at: g.location(in: self))
+        let p = g.location(in: self)
+        if reelTapIsSlide(p) { return }
+        singleTap(at: p)
     }
 
     /// 手指點一下（自動測試也直接呼叫這裡）
@@ -2285,12 +2304,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     @objc private func handleDoubleTap(_ g: UITapGestureRecognizer) {
+        let p = g.location(in: self)
+        if reelTapIsSlide(p) { return }
+        doubleTap(at: p)
+    }
+
+    /// 手指點兩下（自動測試也直接呼叫這裡）
+    func doubleTap(at p: CGPoint) {
         if readOnly { return }                                 // 最近刪除裡打開的：只能看
         if cropMode { return }                                 // 剪刀開著（v12.15.2）：點兩下不新增文字方塊
         if textSelectMode { return }                           // 選取文字中（v12.15.11）
         NotificationCenter.default.post(name: NotebookView.surfaceTapped, object: self)
         stopReeling()
-        let p = g.location(in: self)
         // 區塊裡的方塊（v12.17.63）：沒有在「編輯裡面」時點兩下也是選取整個區塊（點兩下空白處照樣新增方塊）
         if isBoard, let tv = textBox(at: p), tv !== activeText, let id = frameAt(p), id != editingFrameID {
             hidePinBar()
@@ -2300,8 +2325,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let tv = textBox(at: p) {
             // 點兩下文字方塊：直接進入輸入，游標放在點的位置
             if tv !== activeText {
+                let reel = tv.canReel
                 dismissShapeEditor()
                 activate(tv, edit: false)
+                // 在裡面滑的方塊（v12.17.77）：點兩下只選取，選取之後再點才打字（滑的時候連點兩下很容易誤進編輯）
+                if reel { return }
             }
             tv.placeCursor(at: p, from: self)
             textEditingChanged(tv)
@@ -5292,6 +5320,28 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         singleTap(at: spot)
         out.append("再點一下＝選取：\(ok(activeText === tv && !tv.isReeling))")
         endTextSelection()
+        // 滑的時候不小心點到（v12.17.77）
+        startReeling(tv)
+        doubleTap(at: spot)
+        out.append("點兩下＝選取，不會直接打字：\(ok(activeText === tv && !tv.textView.isFirstResponder))")
+        doubleTap(at: spot)
+        out.append("選取之後再點才打字：\(ok(activeText === tv && tv.textView.isFirstResponder))")
+        tv.textView.resignFirstResponder()
+        endTextSelection()
+        try? await Task.sleep(for: .seconds(0.3))
+        startReeling(tv)
+        if let r = tv.reel {
+            reelTouchDown = spot
+            let still = reelTapIsSlide(CGPoint(x: spot.x + 2, y: spot.y + 3))
+            let moved = reelTapIsSlide(CGPoint(x: spot.x, y: spot.y + 12))
+            r.slidAt = CACurrentMediaTime()
+            let sliding = reelTapIsSlide(spot)
+            try? await Task.sleep(for: .seconds(0.5))
+            let rest = reelTapIsSlide(spot)
+            reelTouchDown = nil
+            out.append("手指有移動、還在滑的不算點，停好了才算：\(ok(!still && moved && sliding && !rest && tv.isReeling))")
+        }
+        stopReeling()
         startReeling(tv)
         reelTappedAt = 0
         singleTap(at: CGPoint(x: spot.x, y: max(tv.convert(tv.frameRect, to: self).minY - 60, 70)))

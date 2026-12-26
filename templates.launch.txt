@@ -1,0 +1,23 @@
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+2026-12-26 09:52:42.711 NoteApp[25017:69756] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-26 09:52:42.711 NoteApp[25017:69756] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+文字方塊的模板（v12.17.56）
+全部通過
+✅ 一開始有三個模板：標題、藍框、重點
+✅ 套「標題」：字級 28、粗體 是、沒有框、螢光筆
+✅ 套「重點」：黃色填滿、黑字、字級 18、畫記拿掉
+✅ 新增「我的模板」（字級 36、天藍框），設成新方塊的預設
+✅ 點兩下新增的方塊：字級 36、天藍框、粗體
+✅ 拉出來的方塊：字級 36、天藍框
+✅ 貼上的方塊：字級 36、天藍框
+✅ 白板設定選「藍框」→ 不再用模板
+✅ 存成預設（字級 26、黃框）→ 新增的方塊字級 26
+✅ 改選「沒有框」：字級還是 26
+✅ 之後在設定改成 18：這一本 18，別本還是 26
+✅ 60 行的長方塊輸入中：最後一行底 2165、打字區高 2831（畫面點）
+[場景結果]
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+[畫面好了]
+com.yuan.noteapp: 25017

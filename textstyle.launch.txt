@@ -1,0 +1,4 @@
+結束圖片選取：筆跡復原紀錄 沒有
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+[畫面好了]
+com.yuan.noteapp: 15642

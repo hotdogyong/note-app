@@ -1,6 +1,7 @@
 board
 home
-airy
+tallstyle
+tallpanel
 tallbox
 templates
 boardsettings

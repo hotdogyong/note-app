@@ -14391,14 +14391,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         insertSidePage(rowID: row.id, nextTo: rv.currentIndex, left: left, page: page)
     }
 
-    // MARK: 割刀（v12.17.12，使用者：要用筆直接劃開文字方塊的感覺）
-    // 筆盒選割刀 → Pencil 劃過文字方塊：照劃過的高度找最近的行與行之間（不切表格、數學式、程式碼中間），
-    // 上半留在原本這塊、下半變新的方塊放在正下方。一筆劃過好幾塊就每塊都切；割刀本身不留筆跡；一步復原
+    // MARK: 割刀（v12.17.12，使用者：要用筆直接劃開文字方塊的感覺；v12.17.78：要精準一點）
+    // 筆盒選割刀 → Pencil 劃過文字方塊：上半留在原本這塊、下半變新的方塊放在正下方。
+    // 切在畫面上離筆劃最近的兩行之間（自動折的行也可以；不切表格、數學式、程式碼中間），劃的時候就用紅色實線顯示會切在哪裡，
+    // 放手切的就是那一條。一筆劃過好幾塊就每塊都切；割刀本身不留筆跡；一步復原
 
     private(set) var cutterMode = false
     private let cutterPan = UIPanGestureRecognizer()
-    private let cutterPreview = CAShapeLayer()
+    private let cutterPreview = CAShapeLayer()                 // 筆劃（淡的虛線）
+    private let cutterMark = CAShapeLayer()                    // 真的會切的地方
     private var cutterPoints: [CGPoint] = []
+    private var cutterSpots: [UUID: [TextSplit.Spot]] = [:]    // 這一筆碰到的方塊可以切的縫（y：方塊裡的高度）
+    private var cutterWaiting = Set<UUID>()                    // 還在量的
 
     func setCutterMode(_ on: Bool) {
         if cutterPan.view == nil {
@@ -14407,20 +14411,25 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             cutterPan.delegate = self
             cutterPan.isEnabled = false                        // v12.17.13：以前一開始就是開著的，選套索也會變割刀
             addGestureRecognizer(cutterPan)
-            cutterPreview.strokeColor = UIColor.systemRed.cgColor
+            cutterPreview.strokeColor = UIColor.systemRed.withAlphaComponent(0.45).cgColor
             cutterPreview.fillColor = nil
-            cutterPreview.lineWidth = 2
-            cutterPreview.lineDashPattern = [6, 4]
+            cutterPreview.lineWidth = 1.5
+            cutterPreview.lineDashPattern = [5, 5]
             layer.addSublayer(cutterPreview)
+            cutterMark.strokeColor = UIColor.systemRed.cgColor
+            cutterMark.fillColor = nil
+            cutterMark.lineWidth = 2.5
+            cutterMark.lineCap = .round
+            layer.addSublayer(cutterMark)
         }
         guard on != cutterMode else { return }
         cutterMode = on
         cutterPan.isEnabled = on
-        cutterPreview.path = nil
+        drawCutter(nil)
         if on {
             dismissShapeEditor()
             endTextSelection()
-            showMessage("scissors", "割刀：用 Pencil 橫著劃過文字方塊，就從那裡切開")
+            showMessage("scissors", "割刀：用 Pencil 橫著劃過文字方塊，紅色實線是會切開的地方")
         }
         applyCanvasDrawingAllowed()
     }
@@ -14430,6 +14439,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         switch g.state {
         case .began:
             let t = g.translation(in: self)
+            cutterSpots = [:]
             cutterPoints = [CGPoint(x: p.x - t.x, y: p.y - t.y), p]
         case .changed:
             cutterPoints.append(p)
@@ -14437,57 +14447,49 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             cutterPoints.append(p)
             let pts = cutterPoints
             cutterPoints = []
-            bringCutterPreview(nil)
+            drawCutter(nil)
             cutWithStroke(pts)
             return
         default:
             cutterPoints = []
-            bringCutterPreview(nil)
+            drawCutter(nil)
             return
         }
-        bringCutterPreview(cutterPoints)
+        drawCutter(cutterPoints)
     }
 
-    private func bringCutterPreview(_ pts: [CGPoint]?) {
-        guard let pts = pts, let first = pts.first else { cutterPreview.path = nil; return }
+    /// 筆劃和「會切在哪裡」的線
+    private func drawCutter(_ pts: [CGPoint]?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard let pts = pts, let first = pts.first else {
+            cutterPreview.path = nil
+            cutterMark.path = nil
+            return
+        }
         let path = UIBezierPath()
         path.move(to: first)
         for q in pts.dropFirst() { path.addLine(to: q) }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         cutterPreview.path = path.cgPath
-        CATransaction.commit()
-        if cutterPreview.superlayer != nil { layer.addSublayer(cutterPreview) }   // 放到最上面
+        let marks = UIBezierPath()
+        for t in cutTargets(pts) {
+            loadSpots(t.view)
+            guard let spot = bestSpot(t) else { continue }
+            let r = t.view.frameRect
+            marks.move(to: t.view.convert(CGPoint(x: r.minX, y: spot.y), to: self))
+            marks.addLine(to: t.view.convert(CGPoint(x: r.maxX, y: spot.y), to: self))
+        }
+        cutterMark.path = marks.cgPath
+        if cutterPreview.superlayer != nil {                    // 放到最上面
+            layer.addSublayer(cutterPreview)
+            layer.addSublayer(cutterMark)
+        }
     }
 
-    /// 方塊上某個高度（這個畫面的座標）是第幾個字（UTF-16）
-    private func characterOffset(in tv: TextBoxView, atY y: CGFloat) -> Int {
-        let text = tv.textView.text ?? tv.box.text
-        let field = tv.textView
-        if !field.isHidden, field.alpha > 0.05, field.window != nil {
-            let local = field.convert(CGPoint(x: 8, y: y), from: self)
-            if let pos = field.closestPosition(to: local) {
-                return field.offset(from: field.beginningOfDocument, to: pos)
-            }
-        }
-        // 排好的數學式、Markdown（畫成圖）：照每一行大約佔的高度比例
-        let rect = tv.convert(tv.renderedFrame ?? tv.bounds, to: self)      // 固定高度、滑過的（v12.17.74）：照整張圖的位置算
-        let frac = min(max((y - rect.minY) / max(rect.height, 1), 0), 1)
-        let lines = TextSplit.lines(text)
-        let weights = lines.map { CGFloat(max(1, $0.count / 30 + 1)) }
-        let total = weights.reduce(0, +)
-        var acc: CGFloat = 0
-        var offset = 0
-        for (i, l) in lines.enumerated() {
-            if (acc + weights[i] / 2) / total >= frac { return offset }
-            acc += weights[i]
-            offset += (l as NSString).length + 1
-        }
-        return (text as NSString).length
-    }
-
-    private func cutWithStroke(_ raw: [CGPoint]) {
-        guard !readOnly, raw.count >= 2 else { return }
+    /// 這一筆劃過哪些方塊、在方塊裡多高的地方
+    private func cutTargets(_ raw: [CGPoint]) -> [(view: TextBoxView, pageID: UUID, y: CGFloat)] {
+        guard !readOnly, raw.count >= 2 else { return [] }
         // 劃得快時點很稀：每 4 點補一個，才不會整個跳過方塊
         var pts: [CGPoint] = [raw[0]]
         for q in raw.dropFirst() {
@@ -14496,11 +14498,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             if n > 1 { for k in 1 ..< n { let t = CGFloat(k) / CGFloat(n); pts.append(CGPoint(x: p0.x + (q.x - p0.x) * t, y: p0.y + (q.y - p0.y) * t)) } }
             pts.append(q)
         }
-        var cuts: [(UUID, UUID, [String])] = []
-        var measured: [(UUID, UUID, String, MathRenderer.Request, CGFloat, [Int])] = []   // 排成圖的方塊：要量
+        let xs = pts.map(\.x), ys = pts.map(\.y)
+        let around = CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!).insetBy(dx: -1, dy: -1)
+        var out: [(view: TextBoxView, pageID: UUID, y: CGFloat)] = []
         for pv in pageViews.values {
-            for tv in pv.textViews.values where !tv.isHidden && !tv.box.isMarkdownPage && tv.box.url == nil && tv.box.jump == nil
-                && !tv.box.isFolded {
+            let near = pv.convert(around, from: self)
+            for tv in pv.textViews.values where !tv.isHidden && tv.frame.intersects(near) && !tv.box.isMarkdownPage && tv.box.url == nil
+                && tv.box.jump == nil && !tv.box.isFolded {
                 let rect = tv.convert(tv.bounds, to: self)
                 let inside = pts.filter { rect.contains($0) }
                 guard inside.count >= 2 else { continue }
@@ -14508,57 +14512,73 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 // 要「劃過」：橫向至少走過方塊寬度的三成（或 60 點）
                 guard (xs.max()! - xs.min()!) >= min(rect.width * 0.3, 60) else { continue }
                 let y = inside.map { $0.y }.reduce(0, +) / CGFloat(inside.count)
-                let text = tv.textView.text ?? tv.box.text
-                // v12.17.13（使用者：割在「延展態」上方，切的位置不對）：排成圖的（Markdown、數學式）
-                // 照每一行估高度很不準 → 請排版網頁真的量每個切點以前有多高
-                if let rf = tv.renderedFrame {
-                    let local = tv.convert(CGPoint(x: 0, y: y), from: self)
-                    let frac = min(max((local.y - rf.minY) / max(rf.height, 1), 0), 1)
-                    let lines = TextSplit.lines(text)
-                    let safe = TextSplit.safeBefore(lines)
-                    let guess = TextSplit.nearestSafeLine(text, utf16Offset: characterOffset(in: tv, atY: y)) ?? 1
-                    let all = safe.indices.filter { $0 > 0 && safe[$0] }
-                    let near = Array(all.sorted { abs($0 - guess) < abs($1 - guess) }.prefix(40)).sorted()
-                    guard !near.isEmpty else { continue }
-                    let req = MathRenderer.request(for: tv.box, pageWidth: pv.page.spec.width)
-                    measured.append((tv.box.id, pv.page.id, text, req, frac, near))
-                    continue
-                }
-                let offset = characterOffset(in: tv, atY: y)
-                guard let line = TextSplit.nearestSafeLine(text, utf16Offset: offset) else { continue }
-                let parts = TextSplit.split(text, before: [line])
-                guard parts.count >= 2 else { continue }
-                cuts.append((tv.box.id, pv.page.id, parts))
+                out.append((tv, pv.page.id, tv.convert(CGPoint(x: 0, y: y), from: self).y))
             }
         }
-        guard !cuts.isEmpty || !measured.isEmpty else {
-            showMessage("scissors", "沒有切到：要橫著劃過方塊，而且那裡要有行與行之間可以切")
+        return out
+    }
+
+    private func bestSpot(_ t: (view: TextBoxView, pageID: UUID, y: CGFloat)) -> TextSplit.Spot? {
+        guard let spots = cutterSpots[t.view.box.id] else { return nil }
+        let s = t.view.bounds.width / max(t.view.linkRect.width, 1)
+        return TextSplit.nearest(spots, y: t.y, row: t.view.box.fontSize * 1.5 * s)
+    }
+
+    /// 量這個方塊可以切的縫。一般的字馬上有；排成圖的（Markdown、數學式）請排版網頁量，好了再把線補畫上去
+    private func loadSpots(_ tv: TextBoxView) {
+        let id = tv.box.id
+        guard cutterSpots[id] == nil, !cutterWaiting.contains(id) else { return }
+        let text = tv.box.text, md = tv.box.isMarkdown
+        func spots(_ gaps: [(y: CGFloat, end: Int, next: Int)], _ place: (CGFloat) -> CGFloat) -> [TextSplit.Spot] {
+            gaps.compactMap { g in
+                TextSplit.cut(text, end: g.end, next: g.next, markdown: md).map { TextSplit.Spot(y: place(g.y), cut: $0) }
+            }
+        }
+        guard let rf = tv.renderedFrame, let page = model.page(tv.pageID) else {
+            cutterSpots[id] = spots(tv.plainGaps()) { $0 }
             return
         }
-        endTextSelection()
-        if measured.isEmpty {
-            applyCuts(cuts)
-            return
-        }
-        showMessage("scissors", "對準切的位置…")
+        cutterWaiting.insert(id)
+        let request = MathRenderer.request(for: tv.box, pageWidth: textWrapWidth(page.spec))
         Task { @MainActor [weak self] in
-            var all = cuts
-            for m in measured {
-                guard let heights = await MathRenderer.shared.measureCuts(m.3, cuts: m.5), heights.count == m.5.count + 1,
-                      heights[0] > 0 else { continue }
-                // 選「這個切點以前的高度 / 整段」最接近筆劃位置的
-                var best = m.5[0]
-                var bestD = CGFloat.greatestFiniteMagnitude
-                for (i, line) in m.5.enumerated() {
-                    let d = abs(heights[i + 1] / heights[0] - m.4)
-                    if d < bestD { bestD = d; best = line }
-                }
-                let parts = TextSplit.split(m.2, before: [best])
-                if parts.count >= 2 { all.append((m.0, m.1, parts)) }
-            }
+            let rows = await MathRenderer.shared.measureRows(request)
             guard let self = self else { return }
-            if all.isEmpty { self.showMessage("scissors", "沒有切到"); return }
-            self.applyCuts(all)
+            self.cutterWaiting.remove(id)
+            self.cutterSpots[id] = rows.map { r in spots(r.gaps) { rf.minY + $0 / max(r.height, 1) * rf.height } } ?? []
+            if !self.cutterPoints.isEmpty { self.drawCutter(self.cutterPoints) }
+        }
+    }
+
+    private func cutWithStroke(_ raw: [CGPoint]) {
+        let targets = cutTargets(raw)
+        for t in targets { loadSpots(t.view) }
+        func finish() {
+            var cuts: [(UUID, UUID, [String])] = []
+            for t in targets {
+                guard let spot = bestSpot(t) else { continue }
+                let parts = TextSplit.apply(spot.cut, to: t.view.box.text, markdown: t.view.box.isMarkdown)
+                if parts.count >= 2 { cuts.append((t.view.box.id, t.pageID, parts)) }
+            }
+            cutterSpots = [:]
+            guard !cuts.isEmpty else {
+                showMessage("scissors", "沒有切到：要橫著劃過方塊，而且那裡要有行與行之間可以切（字太小時先放大）")
+                return
+            }
+            endTextSelection()
+            applyCuts(cuts)
+        }
+        if !targets.contains(where: { cutterWaiting.contains($0.view.box.id) }) {
+            finish()
+            return
+        }
+        Task { @MainActor [weak self] in                       // 劃得很快，還沒量好就放手了
+            for _ in 0 ..< 120 {
+                guard let self = self else { return }
+                if !targets.contains(where: { self.cutterWaiting.contains($0.view.box.id) }) { break }
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            guard self?.window != nil else { return }
+            finish()
         }
     }
 
@@ -14567,6 +14587,115 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         for c in cuts { splitBox(c.0, pageID: c.1, into: c.2, link: false) }
         history.endUndoGrouping()
         showMessage("scissors", cuts.count == 1 ? "切開了" : "切開 \(cuts.count) 個方塊")
+    }
+
+    /// 場景 cutrow（v12.17.78）：割刀準不準。很長的回覆從上到下劃很多刀，上半單獨排出來的高度要剛好停在劃的地方
+    func selfTestCutRows() async -> [String] {
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        guard let pv = boardPV else { return ["白板沒有打開：不對"] }
+        let page = pv.page
+        var out: [String] = []
+        var parts = ["## 割刀測試的長回覆"]
+        for i in 1 ... 24 {
+            parts.append("### 第 \(i) 節")
+            parts.append("這一段自動折成好幾行：" + String(repeating: "算符是厄米的，本徵值就是實數，", count: 6) + "中間有**粗體的字也會折到下一行去**，還有 $a_{\(i)}^2$。")
+            parts.append(i % 3 == 0 ? "| 名稱 | 值 |\n| --- | --- |\n| 甲 | \(i) |\n| 乙 | $x^\(i)$ |" : i % 3 == 1 ? "- 第一項\n- 第二項比較長：" + String(repeating: "期望值不隨時間改變，", count: 6) + "\n- 第三項" : "$$\\int_0^{\(i)}x\\,dx=\\frac{\(i)^2}{2}$$")
+        }
+        pasteNewText(parts.joined(separator: "\n\n"), at: CGPoint(x: 40, y: 420))
+        guard let id = activeText?.box.id else { return ["沒有貼上：不對"] }
+        for _ in 0 ..< 60 where pv.textViews[id]?.renderedFrame == nil { try? await Task.sleep(for: .seconds(0.5)) }
+        endTextSelection()
+        guard let tv = pv.textViews[id], let rf = tv.renderedFrame else { return ["沒排好：不對"] }
+        let t0 = CACurrentMediaTime()
+        loadSpots(tv)
+        for _ in 0 ..< 200 where cutterWaiting.contains(id) { try? await Task.sleep(for: .seconds(0.05)) }
+        let took = CACurrentMediaTime() - t0
+        let spots = cutterSpots[id] ?? []
+        let s = tv.bounds.width / max(tv.linkRect.width, 1)
+        let k = rf.height / max(tv.fullHeight - 2 * TextBoxView.insetY, 1)            // 畫面的點／方塊的點
+        let row = tv.box.fontSize * 1.62
+        out.append("量到 \(spots.count) 道縫（一段中間的 \(spots.filter { $0.soft }.count) 道），花 \(String(format: "%.2f", took)) 秒：\(ok(spots.count > 150 && spots.contains { $0.soft }))")
+        var worstStroke: CGFloat = 0, worstHeight: CGFloat = 0, joined = true, n = 0
+        for i in 1 ..< 24 {
+            let y = rf.minY + rf.height * CGFloat(i) / 24
+            guard let spot = TextSplit.nearest(spots, y: y, row: row * s) else { continue }
+            let two = TextSplit.apply(spot.cut, to: tv.box.text, markdown: true)
+            guard two.count == 2 else { out.append("第 \(i) 刀沒切成兩塊：不對"); continue }
+            func bare(_ t: String) -> String { t.filter { !" \n*".contains($0) } }
+            if bare(two[0] + two[1]) != bare(tv.box.text) { joined = false }
+            var up = tv.box
+            up.text = two[0]
+            guard let r = await MathRenderer.shared.measureRows(MathRenderer.request(for: up, pageWidth: textWrapWidth(page.spec))) else { continue }
+            n += 1
+            let bottom = r.height - up.fontSize                                    // 扣掉下面的留白（1em）
+            worstHeight = max(worstHeight, abs(bottom - (spot.y - rf.minY) / k))
+            worstStroke = max(worstStroke, abs(spot.y - y) / k)
+        }
+        out.append("\(n) 刀：離筆劃最遠 \(String(format: "%.1f", worstStroke / row)) 行、上半的高度跟切線最多差 \(String(format: "%.1f", worstHeight / row)) 行：\(ok(n == 23 && worstStroke < row * 3 && worstHeight < row * 1.6))")
+        out.append("字沒有少：\(ok(joined))")
+        // 一般的字（不是 Markdown）：自動折成好幾行，從第二、三行中間切
+        var plain = TextBox()
+        plain.text = String(repeating: "一般的方塊自動折行也要能切", count: 8)
+        plain.fontSize = 16
+        plain.fixedWidth = 300
+        plain.width = 300
+        plain.rgba = [1, 1, 1, 1]
+        let spot0 = pv.convert(CGPoint(x: 800, y: 420), from: self)
+        let ps = pv.bounds.width / max(page.spec.width, 1)
+        plain.x = spot0.x / ps
+        plain.y = spot0.y / ps
+        setTextsRecorded(model.texts(of: page.id) + [plain], pageID: page.id)
+        try? await Task.sleep(for: .seconds(0.6))
+        if let p = pv.textViews[plain.id] {
+            loadSpots(p)
+            let g = cutterSpots[plain.id] ?? []
+            let count = model.texts(of: page.id).count
+            if g.count >= 3 {
+                let at = p.convert(CGPoint(x: 0, y: g[1].y + 3), to: self).y         // 第二、三行中間，故意偏 3 點
+                selfTestCutAt(plain.id, pageID: page.id, screenY: at)
+                let up = model.texts(of: page.id).first { $0.id == plain.id }?.text ?? ""
+                try? await Task.sleep(for: .seconds(0.8))
+                let left = pv.textViews[plain.id]?.plainGaps().count ?? -1
+                out.append("一般的字從第二、三行中間切：上半剩 \(left + 1) 行、\(up.count) 個字：\(ok(model.texts(of: page.id).count == count + 1 && left == 1))")
+                history.undo()
+                try? await Task.sleep(for: .seconds(0.4))
+                out.append("按一次上一步變回來：\(ok(model.texts(of: page.id).first { $0.id == plain.id }?.text == plain.text))")
+            } else { out.append("一般的字只量到 \(g.count) 道縫：不對") }
+        }
+        // 固定高度的長方塊滑到中間，真的劃一刀（沒有先量好，放手才量）
+        cutterSpots = [:]
+        tv.testReel(to: 0.5)
+        try? await Task.sleep(for: .seconds(0.3))
+        let count = model.texts(of: page.id).count
+        let window = tv.convert(tv.bounds, to: self)
+        let y = window.minY + window.height * 0.5
+        let want = (tv.convert(CGPoint(x: 0, y: y), from: self).y - (tv.renderedFrame?.minY ?? 0)) / k
+        selfTestCutAt(id, pageID: page.id, screenY: y)
+        for _ in 0 ..< 60 where model.texts(of: page.id).count == count { try? await Task.sleep(for: .seconds(0.1)) }
+        if let up = model.texts(of: page.id).first(where: { $0.id == id }),
+           let r = await MathRenderer.shared.measureRows(MathRenderer.request(for: up, pageWidth: textWrapWidth(page.spec))) {
+            let off = abs(r.height - up.fontSize - want) / row
+            out.append("滑到一半的長方塊真的切：差 \(String(format: "%.1f", off)) 行：\(ok(model.texts(of: page.id).count == count + 1 && off < 3))")
+        }
+        try? await Task.sleep(for: .seconds(1.5))
+        history.undo()
+        try? await Task.sleep(for: .seconds(1.5))
+        // 留給截圖：正在劃的樣子（淡的虛線＝筆劃、實線＝會切的地方）
+        if let v = pv.textViews[id] {
+            v.testReel(to: 0.02)
+            let r = v.convert(v.bounds, to: self)
+            cutterPreview.removeFromSuperlayer()
+            layer.addSublayer(cutterPreview)
+            cutterPreview.strokeColor = UIColor.systemRed.withAlphaComponent(0.45).cgColor
+            cutterPreview.fillColor = nil
+            cutterPreview.lineDashPattern = [5, 5]
+            cutterMark.strokeColor = UIColor.systemRed.cgColor
+            cutterMark.lineWidth = 2.5
+            cutterPoints = [CGPoint(x: r.minX - 20, y: r.minY + 176), CGPoint(x: r.midX, y: r.minY + 168), CGPoint(x: r.maxX + 20, y: r.minY + 180)]
+            drawCutter(cutterPoints)
+        }
+        try? await Task.sleep(for: .seconds(2))
+        return out
     }
 
     /// 自動測試（textsplit）：割刀從某個方塊中間劃過

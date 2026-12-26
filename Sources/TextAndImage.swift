@@ -1414,6 +1414,26 @@ final class TextBoxView: UIView, UITextViewDelegate {
     }
     /// 正在輸入（不會為了問這件事就把輸入框建出來）
     var isTyping: Bool { madeTextView?.isFirstResponder ?? false }
+    /// 直接用輸入框顯示的（沒有數學式、不是 Markdown）：畫面上每一行之間的縫（v12.17.78，割刀）。y 是這個方塊裡的高度
+    func plainGaps() -> [(y: CGFloat, end: Int, next: Int)] {
+        guard let v = madeTextView, !v.isHidden, mathView.isHidden else { return [] }
+        let ns = v.text as NSString
+        let lm = v.layoutManager
+        lm.ensureLayout(for: v.textContainer)
+        var rows: [(top: CGFloat, bottom: CGFloat, from: Int, to: Int)] = []
+        lm.enumerateLineFragments(forGlyphRange: lm.glyphRange(for: v.textContainer)) { _, used, _, glyphs, _ in
+            let r = lm.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            let s = ns.substring(with: r) as NSString
+            let first = s.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted)
+            guard first.location != NSNotFound else { return }          // 空的行
+            let last = s.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted, options: .backwards)
+            rows.append((used.minY, used.maxY, r.location + first.location, r.location + last.location + last.length))
+        }
+        return zip(rows, rows.dropFirst()).map { a, b in
+            (v.convert(CGPoint(x: 0, y: (a.bottom + b.top) / 2 + v.textContainerInset.top), to: self).y, a.to, b.from)
+        }
+    }
+
     /// 現在的字（輸入框還沒建就是資料裡的）
     private var currentText: String { madeTextView?.text ?? box.text }
     private let placeholder = UILabel()
@@ -2962,6 +2982,77 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
       var html = mdBlocks(src);
       return html.replace(/\u0001(\d+)\u0001/g, function(m,n){ return mdEsc(math[parseInt(n)]); });
     }
+    // 割刀（v12.17.78，使用者：要精準一點）：排好之後，畫面上每一行（含自動折的行）在原文的哪裡、行與行之間的高度。
+    // 傳回 [整段高度, 縫的高度, 上一行結束在原文第幾個字, 下一行從第幾個字開始, 縫的高度, …]
+    async function measureRows(text, width, fixed, size, color, bold, align, md, underline, airy) {
+      var full = await renderBox(text, width, fixed, size, color, bold, align, md, underline, airy);
+      var box = document.getElementById('box'), top = full[3], items = [], pos = 0, ids = 0, range = document.createRange();
+      function push(a, b, r, id) {
+        if (r.height < 1) return;
+        var last = items[items.length-1];
+        if (last && last.id === id && Math.abs(last.t-r.top) < 1 && Math.abs(last.e-r.bottom) < 1) { last.b = b; return; }
+        items.push({a:a, b:b, t:r.top, e:r.bottom, id:id});
+      }
+      function words(node) {
+        var s = node.data, at = text.indexOf(s, pos), map = null;
+        if (!s.trim()) return;
+        if (at < 0) {                                   // 跟原文不完全一樣（例如待辦的方框）：一個字一個字往後找
+          map = []; var p = pos;
+          for (var i=0; i<s.length; i++) { var q = text.indexOf(s[i], p); if (q >= 0 && q-p < 200) { map.push(q); p = q+1; } else { map.push(-1); } }
+          pos = p;
+        } else { pos = at+s.length; }
+        var id = ++ids;
+        for (var j=0; j<s.length; j++) {
+          if (/\s/.test(s[j]) || (map && map[j] < 0)) continue;
+          var n = /[\uD800-\uDBFF]/.test(s[j]) && j+1 < s.length ? 2 : 1, a = map ? map[j] : at+j;
+          range.setStart(node, j); range.setEnd(node, j+n);
+          push(a, a+n, range.getBoundingClientRect(), 't'+id);
+          j += n-1;
+        }
+      }
+      function math(el) {
+        var note = el.querySelector('annotation'), tex = note ? note.textContent : '', a = text.indexOf(tex, pos);
+        if (a < 0) a = pos;
+        var b = a+tex.length;
+        while (a > 0 && text[a-1] === '$') a--;
+        while (b < text.length && text[b] === '$' && b < a+tex.length+4) b++;
+        if (text.substr(a-2, 2) === '\\(' || text.substr(a-2, 2) === '\\[') { a -= 2; b += 2; }
+        pos = b;
+        var id = 'm'+(++ids), parts = el.querySelectorAll('.katex-html > .base, .katex-html > .tag, .katex-html > .newline');
+        for (var i=0; i<parts.length; i++) push(a, b, parts[i].getBoundingClientRect(), id);
+      }
+      function walk(node) {
+        if (node.nodeType === 3) { words(node); return; }
+        if (node.nodeType !== 1) return;
+        if (node.classList.contains('katex')) { math(node); return; }
+        if (node.tagName === 'HR') {
+          var re = /^[ \t]*(-{3,}|\*{3,}|_{3,})[ \t]*$/gm; re.lastIndex = pos;
+          var m = re.exec(text), r = node.getBoundingClientRect();
+          if (m) { items.push({a:m.index, b:m.index+m[0].length, t:r.top-1, e:r.bottom+1, id:'h'+(++ids)}); pos = m.index+m[0].length; }
+          return;
+        }
+        for (var c=node.firstChild; c; c=c.nextSibling) walk(c);
+      }
+      walk(box);
+      // 上下有重疊的是同一行（表格的一列、式子旁邊的字）
+      var rows = [];
+      items.forEach(function(it) {
+        var row = {a:it.a, b:it.b, t:it.t, e:it.e, first:it.id, last:it.id};
+        while (rows.length) {
+          var up = rows[rows.length-1];
+          if (row.t >= up.e - 0.35*Math.min(up.e-up.t, row.e-row.t)) break;
+          row = {a:Math.min(up.a, row.a), b:Math.max(up.b, row.b), t:Math.min(up.t, row.t), e:Math.max(up.e, row.e), first:up.first, last:row.last};
+          rows.pop();
+        }
+        rows.push(row);
+      });
+      var out = [full[1]];
+      for (var k=1; k<rows.length; k++) {
+        if (rows[k].first === rows[k-1].last && rows[k].first[0] === 'm') continue;      // 同一個式子折成兩行：不切
+        out.push((rows[k-1].e+rows[k].t)/2 - top, rows[k-1].b, rows[k].a);
+      }
+      return out;
+    }
     """#
 
     // MARK: 排版
@@ -3198,6 +3289,49 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             arguments: args, in: nil, contentWorld: .page),
               let arr = value as? [Any] else { return nil }
         return arr.map { CGFloat(($0 as? NSNumber)?.doubleValue ?? 0) }
+    }
+
+    /// 割刀用（v12.17.78）：排好之後行與行之間的縫。height：整段多高；y：縫的高度（都是方塊的點，從排版的最上面算）；
+    /// end、next：上一行到原文第幾個字、下一行從第幾個字開始
+    struct Rows {
+        var height: CGFloat
+        var gaps: [(y: CGFloat, end: Int, next: Int)]
+    }
+    private var rowsCache: [String: Rows] = [:]
+
+    func measureRows(_ r: Request) async -> Rows? {
+        let k = Self.key(r)
+        if let done = rowsCache[k] { return done }
+        for _ in 0 ..< 80 {
+            if !busy, pageLoaded, webView != nil { break }
+            if webView == nil { _ = ensureWebView() }          // 全部都從快取讀的時候，排版的網頁還沒開過
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        guard !busy, pageLoaded, let web = ensureWebView() else { return nil }
+        busy = true
+        defer {
+            busy = false
+            pump()
+        }
+        let f = Self.renderFactor(r.width)
+        let layoutWidth = r.width * f
+        web.frame = CGRect(x: 0, y: Self.webTop, width: layoutWidth + 40, height: 3000)
+        let args: [String: Any] = [
+            "text": r.text, "width": Double(layoutWidth), "fixed": r.fixed,
+            "size": Double(r.fontSize * f), "color": r.color, "bold": r.bold, "align": r.align, "md": r.markdown,
+            "underline": r.underline, "airy": r.airy
+        ]
+        guard let value = try? await web.callAsyncJavaScript(
+            "return await measureRows(text, width, fixed, size, color, bold, align, md, underline, airy);",
+            arguments: args, in: nil, contentWorld: .page),
+              let n = (value as? [Any])?.map({ ($0 as? NSNumber)?.doubleValue ?? 0 }), let first = n.first, first > 0 else { return nil }
+        var rows = Rows(height: CGFloat(first) / f, gaps: [])
+        for i in stride(from: 1, to: n.count - 2, by: 3) {
+            rows.gaps.append((CGFloat(n[i]) / f, Int(n[i + 1]), Int(n[i + 2])))
+        }
+        if rowsCache.count > 30 { rowsCache.removeAll() }
+        rowsCache[k] = rows
+        return rows
     }
 
     private func resetWebView() {

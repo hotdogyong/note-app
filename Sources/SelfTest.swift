@@ -507,7 +507,7 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "貼上網頁測試")
             case "pastetable":
                 library.openNotebook = library.addNotebook(in: nil, title: "貼上測試")
-            case "cutmd":
+            case "cutmd", "cutrow":
                 library.openNotebook = library.addBoard(in: nil, title: "割刀對準測試", width: 20 * 842, height: 20 * 595)
             case "imagetext":
                 library.openNotebook = library.addBoard(in: nil, title: "圖片文字測試", width: 20 * 842, height: 20 * 595)
@@ -1019,6 +1019,15 @@ enum SelfTest {
                     show(String(format: "縮到 %.0f%%：筆跡用圖 %@（8%% 應該是、22%% 應該不是）", view.boardPercent * 100,
                                 view.inkOverview ? "是" : "不是"))
                 }
+            }
+            return
+        }
+        if scene == "cutrow", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            Task { @MainActor [weak view] in
+                try? await Task.sleep(for: .seconds(2.5))
+                guard let lines = await view?.selfTestCutRows() else { return }
+                show("割刀準不準（v12.17.78）\n" + lines.joined(separator: "\n"))
             }
             return
         }

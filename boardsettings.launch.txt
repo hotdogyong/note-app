@@ -1,0 +1,3 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+[畫面好了]
+com.yuan.noteapp: 23463

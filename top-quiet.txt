@@ -1,0 +1,57 @@
+Processes: 683 total, 117 running, 44 stuck, 522 sleeping, 2423 threads 
+2026/12/26 09:06:08
+Load Avg: 279.08, 244.22, 155.99 
+CPU usage: 48.1% user, 51.64% sys, 0.33% idle 
+SharedLibs: 81M resident, 17M data, 16M linkedit.
+MemRegions: 69545 total, 303M resident, 93M private, 517M shared.
+PhysMem: 6980M used (3039M wired, 2357M compressor), 177M unused.
+VM: 308T vsize, 57G framework vsize, 1144(0) swapins, 36048(0) swapouts.
+Networks: packets: 373617/519M in, 22187/4700K out.
+Disks: 700280/21G read, 215154/7486M written.
+
+PID    COMMAND          %CPU MEM  
+14124  SimRenderServer  0.0  4603M
+14301  SimMetalHost     0.0  331M 
+14369  SpringBoard      0.0  85M  
+1092   Runner.Worker    0.0  85M  
+4455   ValidUpdater     0.0  83M  
+14303  SimMetalHost     0.0  80M  
+1083   Runner.Listener  0.0  76M  
+15899  MercuryPosterExt 0.0  71M  
+161    WindowServer     0.0  58M  
+1430   diskimagesiod    0.0  48M  
+5123   Siri AI          0.0  48M  
+229    syspolicyd       0.0  31M  
+14492  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+15890  MercuryPosterExt 0.0  27M  
+367    Finder           0.0  26M  
+363    ControlCenter    0.0  26M  
+15907  MercuryPosterExt 0.0  25M  
+14447  PosterBoard      0.0  25M  
+15927  PridePosterExten 0.0  25M  
+1424   diskimagesiod    0.0  25M  
+1438   diskimagesiod    0.0  24M  
+14482  Spotlight        0.0  24M  
+272    softwareupdated  0.0  24M  
+14473  WidgetRenderer_D 0.0  23M  
+1      launchd          0.0  22M  
+14479  MercuryPosterExt 0.0  22M  
+14510  CalendarWidgetEx 0.0  22M  
+1450   diskimagesiod    0.0  22M  
+14375  backboardd       0.0  21M  
+15738  EmojiPosterExten 0.0  20M  
+362    Dock             0.0  20M  
+15723  EmojiPosterExten 0.0  20M  
+15744  EmojiPosterExten 0.0  20M  
+15888  PridePosterExten 0.0  20M  
+15835  KaleidoscopePost 0.0  20M  
+387    com.apple.dock.e 0.0  20M  
+15995  KaleidoscopePost 0.0  20M  
+16023  KaleidoscopePost 0.0  20M  
+14555  RemindersWidgetE 0.0  19M  
+6800   spindump         0.0  19M  
+14436  chronod          0.0  18M  
+16075  PridePosterExten 0.0  18M  
+94     logd             0.0  18M  
+166    loginwindow      0.0  17M  

@@ -21,6 +21,7 @@ struct TextTemplate: Codable, Identifiable, Equatable {
     var underline: Bool? = nil         // true 有畫記；nil 沒有（Markdown 方塊照它的預設）
     var underlineStyle: Int? = nil     // 0 底線、1 粗、2 雙、3 螢光筆
     var underlineRGB: [Double]? = nil  // nil＝跟字一樣
+    var back: Int? = nil               // 底（v12.17.78；TextBox.back）
 
     /// 從方塊拿樣子（字級換回 A4 的大小）
     init(name: String, box: TextBox, scale: CGFloat) {
@@ -35,6 +36,7 @@ struct TextTemplate: Codable, Identifiable, Equatable {
         underline = box.underline == true ? true : nil
         underlineStyle = box.underline == true ? (box.underlineStyle ?? 0) : nil
         underlineRGB = box.underline == true ? box.underlineRGB : nil
+        back = box.back
     }
 
     init(name: String, fill: [Double]?, fillMode: Int?, shape: Int?, fontSize: Double, bold: Bool,
@@ -58,6 +60,7 @@ struct TextTemplate: Codable, Identifiable, Equatable {
         box.fill = fill
         box.fillMode = fill == nil ? nil : (fillMode ?? 2)
         box.shape = fill == nil ? nil : (shape ?? 1)
+        box.back = (back ?? 0) > 0 ? back : nil
         box.fontSize = CGFloat(min(max(fontSize, 4), 400)) * scale
         box.bold = bold
         box.rgba = TextBoxStyle.readable(text: rgba ?? autoRGBA, fill: box.fill, mode: box.fillMode)
@@ -152,6 +155,7 @@ struct TextTemplatePreview: View {
         let size = min(max(CGFloat(t.fontSize) * 0.7, 11), maxFont)
         let radius: CGFloat = t.shape == 0 ? 2 : (t.shape == 2 ? size : 7)
         let fillColor = t.fill.map { Color(uiColor: TextBoxStyle.color($0)) }
+        let plate = t.fill != nil && t.fillMode == 0 ? nil : PaperRenderer.plate(t.back ?? 0, paper: PaperStyle(pattern: 0, color: dark ? 0 : 1))
         Text(t.name)
             .font(.system(size: size, weight: t.bold ? .bold : .regular))
             .foregroundStyle(Color(uiColor: TextBoxStyle.color(textRGB)))
@@ -168,8 +172,11 @@ struct TextTemplatePreview: View {
                     }
                 }
             }
-            .padding(.horizontal, t.fill == nil ? 2 : 8)
-            .padding(.vertical, t.fill == nil ? 1 : 4)
+            .padding(.horizontal, t.fill == nil && plate == nil ? 2 : 8)
+            .padding(.vertical, t.fill == nil && plate == nil ? 1 : 4)
+            .background {
+                if let p = plate { RoundedRectangle(cornerRadius: radius).fill(Color(uiColor: p)) }
+            }
             .background {
                 if let fc = fillColor {
                     switch t.fillMode ?? 2 {
@@ -468,6 +475,12 @@ struct TextTemplateEditor: View {
                         Text("方").tag(0)
                         Text("圓角").tag(1)
                         Text("圓頭").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    Picker("底", selection: Binding(get: { template.back ?? 0 }, set: { template.back = $0 == 0 ? nil : $0 })) {
+                        Text("沒有底").tag(0)
+                        Text("底跟紙一樣").tag(1)
+                        Text("底深一點").tag(2)
                     }
                     .pickerStyle(.segmented)
                 }

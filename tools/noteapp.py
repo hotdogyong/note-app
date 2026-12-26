@@ -47,6 +47,7 @@ edit 的 JSON（PATCH texts/{方塊}；batch 的 update 每一項也一樣，多
    "airy": true,                  # 寬鬆的排版（v12.17.77，像 Claude 對話的間距，四周有留白，會變高）
    "branchFolded": true,          # 心智圖收起分支
    "fill": "#73B8FF", "fillMode": "outline", "shape": "rounded",   # 外框（fill: "none" 拿掉；filled／band／outline；square／rounded／pill）
+   "backing": "dark",             # 底，遮住後面的格線（v12.17.78）：none／paper（跟紙一樣）／dark（深一點）；外框照舊
    "locked": true}
 batch 另外收（v12.17.14）：
   update 的 id 是圖片 → 改圖 {"id": 圖, "x", "y", "width"（等比例）, "locked"}

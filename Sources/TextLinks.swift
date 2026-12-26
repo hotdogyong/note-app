@@ -48,6 +48,7 @@ struct TextStyleDefault: Codable, Equatable {
     var shape: Int?
     var fontSize: Double? = nil          // 字級（A4 為準；v12.17.77）；nil＝照設定裡的字級
     var sizeAt: Double? = nil            // 字級是什麼時候存的
+    var back: Int? = nil                 // 底（v12.17.78；TextBox.back）
 
     static let key = "textDefaultStyle"
 
@@ -75,7 +76,7 @@ struct TextStyleDefault: Codable, Equatable {
     static func choice(dark: Bool) -> Choice {
         if TextTemplates.defaultID != nil, TextTemplates.defaultTemplate != nil { return .custom }
         let s = load(dark: dark)
-        if s.fill == nil { return .none }
+        if s.fill == nil, (s.back ?? 0) == 0 { return .none }
         if s.sameFrame(as: builtIn) { return .blue }
         return .custom
     }
@@ -90,7 +91,16 @@ struct TextStyleDefault: Codable, Equatable {
         }
     }
 
-    func sameFrame(as o: TextStyleDefault) -> Bool { fill == o.fill && fillMode == o.fillMode && shape == o.shape }
+    func sameFrame(as o: TextStyleDefault) -> Bool { fill == o.fill && fillMode == o.fillMode && shape == o.shape && (back ?? 0) == (o.back ?? 0) }
+
+    /// 套到方塊上（框、底）；字的顏色跟填滿的顏色太接近就換成看得到的
+    func dress(_ box: inout TextBox) {
+        box.fill = fill
+        box.fillMode = fill == nil ? nil : fillMode
+        box.shape = fill == nil ? nil : shape
+        box.back = (back ?? 0) > 0 ? back : nil
+        box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
+    }
 
     /// 只換框，之前存的字級留著
     static func saveFrame(_ style: TextStyleDefault, dark: Bool) {
@@ -105,6 +115,43 @@ struct TextStyleDefault: Codable, Equatable {
         if let data = try? JSONEncoder().encode(style) {
             UserDefaults.standard.set(data, forKey: key(dark: dark))
         }
+    }
+}
+
+/// 可以滑的長方塊自己的預設（v12.17.78，使用者：底色不用固定加，讓他選，長方塊也可以另外選要不要當預設）。
+/// 沒存過＝跟一般的新方塊一樣。follow：框照一般的預設，只多加底
+struct TallStyle: Codable, Equatable {
+    var follow = false
+    var style: TextStyleDefault
+
+    private static func key(_ dark: Bool) -> String { "textDefaultTallStyle" + (dark ? ".dark" : ".light") }
+
+    static func load(dark: Bool) -> TallStyle? {
+        guard let data = UserDefaults.standard.data(forKey: key(dark)) else { return nil }
+        return try? JSONDecoder().decode(TallStyle.self, from: data)
+    }
+
+    static func save(_ s: TallStyle?, dark: Bool) {
+        if let s = s, let data = try? JSONEncoder().encode(s) {
+            UserDefaults.standard.set(data, forKey: key(dark))
+        } else {
+            UserDefaults.standard.removeObject(forKey: key(dark))
+        }
+    }
+
+    /// 「一般的框，加一層底」
+    static let withBack = TallStyle(follow: true, style: TextStyleDefault(fill: nil, fillMode: nil, shape: nil, back: 2))
+
+    /// k：這頁的放大倍數；plain：自動的字色（換框之後要重算，不然黃底的黑字會留在深色紙上）
+    func apply(to box: inout TextBox, k: CGFloat, plain: [Double]) {
+        box.tallNew = nil
+        if follow {
+            box.back = style.back
+            return
+        }
+        box.rgba = plain
+        style.dress(&box)
+        if let size = style.fontSize, size > 0 { box.fontSize = CGFloat(size) * k }
     }
 }
 
@@ -156,9 +203,14 @@ enum TextBoxStyle {
     static func bandHeight(_ scale: CGFloat) -> CGFloat { 7 * scale }
 
     /// 直接畫出來（匯出 PDF、縮圖用）。rect：外框的範圍
-    static func draw(_ box: TextBox, rect: CGRect, scale: CGFloat) {
-        guard let rgb = box.fill, let ctx = UIGraphicsGetCurrentContext() else { return }
+    static func draw(_ box: TextBox, rect: CGRect, scale: CGFloat, plate: UIColor?) {
+        guard let ctx = UIGraphicsGetCurrentContext() else { return }
         let shape = path(rect, shape: box.shape ?? 1, scale: scale)
+        if let plate = plate {                                 // 底（v12.17.78）
+            plate.setFill()
+            shape.fill()
+        }
+        guard let rgb = box.fill else { return }
         let tint = color(rgb)
         switch box.fillMode ?? 0 {
         case 0:
@@ -680,7 +732,11 @@ struct TextStylePanel: View {
     @State private var fill: [Double]?
     @State private var mode: Int
     @State private var shape: Int
-    private let change: ([Double]?, Int, Int) -> Void
+    @State private var back: Int                 // 底（v12.17.78）：0 沒有、1 跟紙一樣、2 深一點
+    @State private var tallSaved: Bool           // 長方塊有自己的預設
+    private let tall: Bool                       // 選取的是可以滑的長方塊：多一段「長方塊專用的預設」
+    private let editingTall: Bool                // 改的是長方塊的預設（設定裡的「其他…」）
+    private let change: ([Double]?, Int, Int, Int) -> Void
     private let tidy: (() -> Void)?              // 有值：這個方塊有連線，下面多一顆「一鍵整理」
     private let align: (() -> Void)?             // 排整齊（不改樣子；v12.17.20）
     private let dark: Bool                       // 這一頁是深色的紙（預設分深色、淺色紙各一個；v12.16.2）
@@ -692,11 +748,15 @@ struct TextStylePanel: View {
     private let applySize: ((Double) -> Void)?               // 「套用預設」連字級一起（v12.17.77）
     @State private var note = ""
 
-    init(fill: [Double]?, mode: Int, shape: Int, dark: Bool, tidy: (() -> Void)? = nil, align: (() -> Void)? = nil,
+    init(fill: [Double]?, mode: Int, shape: Int, back: Int = 0, dark: Bool, tall: Bool = false, editingTall: Bool = false, tidy: (() -> Void)? = nil, align: (() -> Void)? = nil,
          editingDefault: Bool = false, close: (() -> Void)? = nil,
          applyTemplate: ((TextTemplate) -> Void)? = nil, currentTemplate: @escaping () -> TextTemplate? = { nil },
          scrollToTemplates: Bool = false, applySize: ((Double) -> Void)? = nil,
-         change: @escaping ([Double]?, Int, Int) -> Void) {
+         change: @escaping ([Double]?, Int, Int, Int) -> Void) {
+        _back = State(initialValue: back)
+        _tallSaved = State(initialValue: TallStyle.load(dark: dark) != nil)
+        self.tall = tall
+        self.editingTall = editingTall
         self.applyTemplate = applyTemplate
         self.currentTemplate = currentTemplate
         self.scrollToTemplates = scrollToTemplates
@@ -731,7 +791,7 @@ struct TextStylePanel: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(editingDefault ? "新文字方塊的樣式（" + (dark ? "深色紙" : "淺色紙") + "）" : "卡片樣式")
+            Text(editingDefault ? (editingTall ? "可以滑的長方塊的樣式（" : "新文字方塊的樣式（") + (dark ? "深色紙" : "淺色紙") + "）" : "卡片樣式")
                 .font(.headline)
                 .frame(maxWidth: .infinity)
             Divider()
@@ -758,8 +818,25 @@ struct TextStylePanel: View {
                 choice("capsule.fill", selected: shape == 2) { shape = 2; ensureColor(); push() }
             }
             Divider()
+            HStack {
+                Text("底")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(covered ? "整個填滿本來就會遮住格線" : "遮住後面的格線")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 8) {
+                backPill("沒有", 0)
+                backPill("跟紙一樣", 1)
+                backPill("深一點", 2)
+            }
+            .opacity(covered ? 0.4 : 1)
+            .disabled(covered)
+            Divider()
             if editingDefault {
-                Text("這裡選的就是之後新文字方塊的樣式，選完按完成。")
+                Text(editingTall ? "之後貼上很長、可以在裡面滑的方塊用這個樣式，選完按完成。" : "這裡選的就是之後新文字方塊的樣式，選完按完成。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 HStack(spacing: 8) {
@@ -776,6 +853,7 @@ struct TextStylePanel: View {
                     fill = saved.fill
                     mode = saved.fillMode ?? 0
                     shape = saved.shape ?? 1
+                    back = saved.back ?? 0
                     note = "已套用"
                     push()
                     if let size = saved.fontSize { applySize?(size) }
@@ -784,17 +862,17 @@ struct TextStylePanel: View {
                     TextTemplates.defaultID = nil
                     let size = currentTemplate()?.fontSize               // 文字大小一起存（v12.17.77，使用者）
                     TextStyleDefault.save(TextStyleDefault(fill: fill, fillMode: mode, shape: shape, fontSize: size,
-                                                           sizeAt: size == nil ? nil : Date().timeIntervalSince1970), dark: dark)
-                    let paper = dark ? "深色紙" : "淺色紙（課本、白紙）"
-                    let sizeText = size.map { "、字級 \($0.formatted())" } ?? ""
-                    note = "之後\(paper)上新的文字方塊：" + (fill == nil ? "沒有框" : "這個樣式") + sizeText
+                                                           sizeAt: size == nil ? nil : Date().timeIntervalSince1970, back: back), dark: dark)
+                    note = "之後\(paperName)上新的文字方塊：" + savedText(size)
                 }
                 action("清除") {
                     fill = nil
+                    back = 0
                     note = ""
                     push()
                 }
             }
+            if tall { tallRows }
             if let align = align {
                 action("排整齊（不改樣子）：跟它連在一起的全部", run: align)
             }
@@ -807,6 +885,7 @@ struct TextStylePanel: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            if !editingTall {
             Divider()
             TextTemplateSection(dark: dark, editingDefault: editingDefault, apply: { t in
                 if editingDefault {
@@ -815,17 +894,70 @@ struct TextStylePanel: View {
                     fill = t.fill
                     mode = t.fillMode ?? 2
                     shape = t.shape ?? 1
+                    back = t.back ?? 0
                     note = "已套用「\(t.name)」"
                     applyTemplate?(t)
                 }
             }, current: currentTemplate)
+            }
         }
         .padding(16)
         .frame(width: 300)
     }
 
     private func push() {
-        change(fill, mode, shape)
+        change(fill, mode, shape, back)
+    }
+
+    /// 整個填滿：有沒有底都一樣
+    private var covered: Bool { fill != nil && mode == 0 }
+    private var paperName: String { dark ? "深色紙" : "淺色紙（課本、白紙）" }
+
+    private func savedText(_ size: Double?) -> String {
+        (fill == nil ? "沒有框" : "這個樣式") + (back > 0 && !covered ? "、有底" : "") + (size.map { "、字級 \($0.formatted())" } ?? "")
+    }
+
+    /// 可以滑的長方塊自己的預設（v12.17.78）：跟上面那三顆分開，不會動到一般的方塊
+    private var tallRows: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tallSaved ? "可以滑的長方塊：有自己的預設" : "可以滑的長方塊：跟一般的預設一樣")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                action("存成長方塊的預設") {
+                    let size = currentTemplate()?.fontSize
+                    TallStyle.save(TallStyle(style: TextStyleDefault(fill: fill, fillMode: mode, shape: shape, fontSize: size, back: back)), dark: dark)
+                    tallSaved = true
+                    note = "之後\(paperName)上貼的長方塊：" + savedText(size)
+                }
+                if tallSaved {
+                    action("取消") {
+                        TallStyle.save(nil, dark: dark)
+                        tallSaved = false
+                        note = "長方塊改回跟一般的預設一樣"
+                    }
+                    .frame(width: 70)
+                }
+            }
+        }
+    }
+
+    private func backPill(_ title: String, _ level: Int) -> some View {
+        let color = PaperRenderer.plate(level, paper: PaperStyle(pattern: 0, color: dark ? 0 : 1))
+        return Button {
+            back = level
+            push()
+        } label: {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(level == 0 ? Color.primary : (dark ? Color.white : Color.black))
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .background(RoundedRectangle(cornerRadius: 9).fill(color.map { Color(uiColor: $0) } ?? Color.gray.opacity(0.18)))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.gray.opacity(0.35), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.primary.opacity(back == level ? 0.9 : 0), lineWidth: 2))
+        }
+        .buttonStyle(.plain)
     }
 
     /// 還沒選顏色就先按了用法、形狀：先給一個顏色，才看得出變化
@@ -963,13 +1095,22 @@ enum MindFold {
 extension TextStyleDefault {
     /// 打開卡片樣式面板，改這種紙的新文字方塊預設樣式
     @MainActor
-    static func presentEditor(dark: Bool, done: @escaping () -> Void) {
-        let s = load(dark: dark)
+    static func presentEditor(dark: Bool, tall: Bool = false, done: @escaping () -> Void) {
+        var s = load(dark: dark)
+        if tall, let own = TallStyle.load(dark: dark) {
+            if own.follow { s.back = own.style.back } else { s = own.style }
+        }
         weak var holder: UIViewController?                       // v12.17.69：以前互相抓著，每打開一次就留一份在記憶體
-        let panel = TextStylePanel(fill: s.fill, mode: s.fillMode ?? 2, shape: s.shape ?? 1, dark: dark,
-                                   editingDefault: true, close: { holder?.dismiss(animated: true) }) { fill, mode, shape in
+        let panel = TextStylePanel(fill: s.fill, mode: s.fillMode ?? 2, shape: s.shape ?? 1, back: s.back ?? 0, dark: dark, editingTall: tall,
+                                   editingDefault: true, close: { holder?.dismiss(animated: true) }) { fill, mode, shape, back in
+            var picked = TextStyleDefault(fill: fill, fillMode: mode, shape: shape, back: back)
+            if tall {
+                if let own = TallStyle.load(dark: dark), !own.follow { picked.fontSize = own.style.fontSize }
+                TallStyle.save(TallStyle(style: picked), dark: dark)
+                return
+            }
             TextTemplates.defaultID = nil
-            saveFrame(TextStyleDefault(fill: fill, fillMode: mode, shape: shape), dark: dark)
+            saveFrame(picked, dark: dark)
         }
         // 按完成、往下滑關掉都要更新外面那一列（以前往下滑關掉，外面還顯示舊的）
         let vc = UIHostingController(rootView: panel.onDisappear(perform: done))
@@ -988,6 +1129,7 @@ struct TextFrameDefaultRow: View {
     var body: some View {
         let _ = tick
         let choice = TextStyleDefault.choice(dark: dark)
+        let tall = TallStyle.load(dark: dark)
         VStack(alignment: .leading, spacing: 10) {
             Label("新文字方塊的框（" + (dark ? "深色紙" : "淺色紙") + "）", systemImage: "rectangle.dashed")
             HStack(spacing: 8) {
@@ -1001,6 +1143,22 @@ struct TextFrameDefaultRow: View {
                 }
                 pill(choice == .custom ? (TextTemplates.defaultTemplate.map { "模板：" + $0.name } ?? "其他（已選）") : "其他…", selected: choice == .custom) {
                     TextStyleDefault.presentEditor(dark: dark) { tick += 1 }
+                }
+            }
+            // 可以滑的長方塊（v12.17.78）
+            Label("貼上很長、可以滑的方塊", systemImage: "arrow.up.and.down.text.horizontal")
+                .padding(.top, 6)
+            HStack(spacing: 8) {
+                pill("跟上面一樣", selected: tall == nil) {
+                    TallStyle.save(nil, dark: dark)
+                    tick += 1
+                }
+                pill("加一層底", selected: tall?.follow == true) {
+                    TallStyle.save(.withBack, dark: dark)
+                    tick += 1
+                }
+                pill(tall?.follow == false ? "其他（已選）" : "其他…", selected: tall?.follow == false) {
+                    TextStyleDefault.presentEditor(dark: dark, tall: true) { tick += 1 }
                 }
             }
         }
@@ -1049,6 +1207,29 @@ struct TextFrameDefaultMenuItems: View {
             TextStyleDefault.presentEditor(dark: dark) { tick += 1 }
         } label: {
             Label("其他框的樣式…", systemImage: "paintpalette")
+        }
+        // 可以滑的長方塊（v12.17.78）
+        let tall: Binding<Int> = Binding(get: {
+            _ = tick
+            guard let t = TallStyle.load(dark: dark) else { return 0 }
+            return t.follow ? 1 : 2
+        }, set: { v in
+            if v == 0 { TallStyle.save(nil, dark: dark) }
+            if v == 1 { TallStyle.save(.withBack, dark: dark) }
+            tick += 1
+        })
+        Picker(selection: tall) {
+            Text("跟一般的一樣").tag(0)
+            Text("加一層底").tag(1)
+            if tall.wrappedValue == 2 { Text("其他（自己選的）").tag(2) }
+        } label: {
+            Label("可以滑的長方塊", systemImage: "arrow.up.and.down.text.horizontal")
+        }
+        .pickerStyle(.menu)
+        Button {
+            TextStyleDefault.presentEditor(dark: dark, tall: true) { tick += 1 }
+        } label: {
+            Label("長方塊的其他樣式…", systemImage: "paintpalette")
         }
     }
 }

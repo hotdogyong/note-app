@@ -621,6 +621,7 @@ enum RemoteAPI {
                                 "w": round1(f.width), "h": round1(f.height),
                                 "size": round1(t.fontSize / pageScaleFactor(page.spec)),
                                 "color": hex(t.rgba) ?? "#FFFFFF"]
+        if let b = t.back, b > 0 { d["backing"] = b == 1 ? "paper" : "dark" }   // 底，遮住格線（v12.17.78）
         if let fill = t.fill { d["frame"] = ["color": hex(fill) ?? "", "mode": t.fillMode ?? 0, "shape": t.shape ?? 1] }
         if t.bold { d["bold"] = true }
         if let mark = UnderlineMark.effective(t) {
@@ -842,6 +843,18 @@ enum RemoteAPI {
         box.fill = style.fill
         box.fillMode = style.fill == nil ? nil : style.fillMode
         box.shape = style.fill == nil ? nil : style.shape
+        box.back = (style.back ?? 0) > 0 ? style.back : nil
+    }
+
+    /// backing（v12.17.78）：底，遮住後面的格線。none／paper（跟紙一樣）／dark（比紙深一點），或 0／1／2、false
+    static func applyBacking(_ d: [String: Any], to box: inout TextBox) {
+        if let s = d["backing"] as? String {
+            if let i = ["none", "paper", "dark"].firstIndex(of: s) { box.back = i == 0 ? nil : i }
+        } else if let b = d["backing"] as? Bool, !b {
+            box.back = nil
+        } else if let i = d["backing"] as? Int {
+            box.back = (1 ... 2).contains(i) ? i : nil
+        }
     }
 
     /// underline：true／false，或 "single"／"thick"／"double"／"marker"／"none"；underlineColor："#RRGGBB" 或 "text"（跟字一樣）
@@ -933,6 +946,7 @@ enum RemoteAPI {
         let dark = page.isDarkBackground
         box.rgba = color(d["color"]) ?? TextDefaults.rgba(notebookID) ?? (dark ? [1, 1, 1, 1] : [0, 0, 0, 1])
         try applyFrame(d["frame"], to: &box, dark: dark)
+        applyBacking(d, to: &box)
         box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
         if d["sticky"] as? Bool == true {
             box.sticky = true
@@ -965,6 +979,7 @@ enum RemoteAPI {
         box.y = y
         applyViewHeight(d, to: &box)
         try applyTemplate(d["template"], to: &box, page: page)
+        applyBacking(d, to: &box)                              // 模板會把底一起換掉：有給 backing 的照給的
         if let w = number(d["w"]), d["width"] == nil { setOuterWidth(&box, w, page: page) }
         placeOuter(&box, x: x, y: y, page: page)
         box.x = min(max(box.x, 0), max(page.spec.width - box.width - 10, 0))
@@ -1284,6 +1299,7 @@ enum RemoteAPI {
         if body["fill"] != nil || body["fillMode"] != nil, body["color"] == nil {
             box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
         }
+        applyBacking(body, to: &box)
         if let l = body["locked"] as? Bool { box.locked = l ? true : nil }
         // 位置、外框寬最後才算：外框、字級、模板都改好了，外框左上角才會剛好在給的 x、y（v12.17.64）
         if let w = number(body["w"]), body["width"] == nil, body["fixedWidth"] == nil { setOuterWidth(&box, w, page: page) }
@@ -1313,10 +1329,8 @@ enum RemoteAPI {
                 box.fixedWidth = look.fixedWidth
             } else {
                 let style = TextStyleDefault.load(dark: dark)
-                box.fill = style.fill
-                box.fillMode = style.fillMode
-                box.shape = style.shape
-                box.rgba = TextBoxStyle.readable(text: dark ? [1, 1, 1, 1] : [0, 0, 0, 1], fill: style.fill, mode: style.fillMode)
+                box.rgba = dark ? [1, 1, 1, 1] : [0, 0, 0, 1]
+                style.dress(&box)
             }
             box.lookBeforeSticky = nil
         }
@@ -1362,6 +1376,7 @@ enum RemoteAPI {
         return ["templates": TextTemplates.all.map { tp -> [String: Any] in
             var d: [String: Any] = ["name": tp.name, "size": tp.fontSize, "bold": tp.bold]
             if let f = tp.fill, let h = hex(f) { d["frame"] = h }
+            if let b = tp.back, b > 0 { d["backing"] = b == 1 ? "paper" : "dark" }
             if tp.id == def { d["default"] = true }
             return d
         }]

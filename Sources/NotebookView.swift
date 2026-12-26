@@ -122,10 +122,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     box.rgba = look.rgba
                     box.fixedWidth = look.fixedWidth
                 } else {
-                    box.fill = style.fill
-                    box.fillMode = style.fillMode
-                    box.shape = style.shape
-                    box.rgba = style.fill != nil ? TextBoxStyle.readable(text: plainRGBA, fill: style.fill, mode: style.fillMode) : plainRGBA
+                    box.rgba = plainRGBA
+                    style.dress(&box)
                 }
                 box.lookBeforeSticky = nil
             }
@@ -2380,12 +2378,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 存成預設的外框樣式（v12.13.0；「卡片樣式」面板的「存成預設」）
         // v12.16.2：深色紙、淺色紙各一個預設；沒存過＝淡紫藍圓角外框
         let style = TextStyleDefault.load(dark: darkPage)
-        if style.fill != nil {
-            box.fill = style.fill
-            box.fillMode = style.fillMode
-            box.shape = style.shape
-            box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
-        }
+        style.dress(&box)
         // 設成新方塊預設的模板（v12.17.56）：字級、顏色、框都照模板
         if let t = TextTemplates.defaultTemplate {
             let auto = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !darkPage)
@@ -2680,12 +2673,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
         }
         let dark = pageViews[tv.pageID]?.page.isDarkBackground ?? false
-        let panel = TextStylePanel(fill: box.fill, mode: box.fillMode ?? 0, shape: box.shape ?? 1, dark: dark, tidy: tidy, align: align,
+        let panel = TextStylePanel(fill: box.fill, mode: box.fillMode ?? 0, shape: box.shape ?? 1, back: box.back ?? 0, dark: dark,
+                                   tall: tv.isReeled, tidy: tidy, align: align,
                                    applyTemplate: { [weak self] t in self?.applyTextTemplate(t) },
                                    currentTemplate: { [weak self] in self?.activeTextTemplate() },
                                    scrollToTemplates: SelfTest.scene == "templates",
-                                   applySize: { [weak self] size in self?.applyDefaultSize(size) }) { [weak self] fill, mode, shape in
-            self?.applyTextStyle(fill: fill, mode: mode, shape: shape)
+                                   applySize: { [weak self] size in self?.applyDefaultSize(size) }) { [weak self] fill, mode, shape, back in
+            self?.applyTextStyle(fill: fill, mode: mode, shape: shape, back: back)
         }
         let vc = UIHostingController(rootView: panel)
         stylePanel = vc
@@ -3000,12 +2994,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         box.bold = TextDefaults.bold(model.meta.id)
         box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !page.isDarkBackground)
         let style = TextStyleDefault.load(dark: page.isDarkBackground)
-        if style.fill != nil {
-            box.fill = style.fill
-            box.fillMode = style.fillMode
-            box.shape = style.shape
-            box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
-        }
+        style.dress(&box)
         applyDefaultTemplate(&box, page: page)
         let font = TextBoxView.font(for: box, scale: 1)
         let natural = ceil((text as NSString).size(withAttributes: [.font: font]).width) + 2
@@ -3945,13 +3934,30 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         updateActive { $0.fontSize = CGFloat(size) * k }
     }
 
-    private func applyTextStyle(fill: [Double]?, mode: Int, shape: Int) {
+    private func applyTextStyle(fill: [Double]?, mode: Int, shape: Int, back: Int) {
         updateActive { box in
-            box.fill = fill
-            box.fillMode = fill == nil ? nil : mode
-            box.shape = fill == nil ? nil : shape
-            box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
+            box.tallNew = nil                                  // 自己選了樣子，就不要再換成長方塊的預設
+            TextStyleDefault(fill: fill, fillMode: mode, shape: shape, back: back).dress(&box)
         }
+    }
+
+    /// 剛貼上的方塊排好了、真的要在裡面滑：換成長方塊的預設（v12.17.78）。跟貼上同一步，按一次上一步就整個拿掉
+    func adoptTallStyle(_ tv: TextBoxView) {
+        guard tv.box.tallNew == true, tv.isReeled, !tv.isTyping, let page = model.page(tv.pageID) else { return }
+        var box = tv.box
+        applyTallDefault(&box, page: page)
+        tv.update(box)
+        if activeText === tv {
+            commit(tv)
+        } else {
+            model.setTexts(model.texts(of: tv.pageID).map { $0.id == box.id ? box : $0 }, pageID: tv.pageID)
+        }
+    }
+
+    private func applyTallDefault(_ box: inout TextBox, page: NotePage) {
+        box.tallNew = nil
+        let plain = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !page.isDarkBackground)
+        TallStyle.load(dark: page.isDarkBackground)?.apply(to: &box, k: pageScaleFactor(page.spec), plain: plain)
     }
 
     /// 從點拉出來的新方塊：字跟來源一樣；外框跟來源一樣（來源沒有外框：淡紫藍的圓角外框）。
@@ -3980,6 +3986,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             box.fillMode = 2
             box.shape = 1
         }
+        box.back = source.back
         applyDefaultTemplate(&box, page: page)                // v12.17.57：設了預設模板就照模板（不照來源）
         let font = TextBoxView.font(for: box, scale: 1)
         box.width = ceil(("輸入文字" as NSString).size(withAttributes: [.font: font]).width) + 2
@@ -5035,12 +5042,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !page.isDarkBackground)
         // v12.17.40（使用者：圓盤貼上的文字也要照預設格式，例如框）：跟點兩下新增的一樣套「新文字方塊的框」
         let style = TextStyleDefault.load(dark: page.isDarkBackground)
-        if style.fill != nil {
-            box.fill = style.fill
-            box.fillMode = style.fillMode
-            box.shape = style.shape
-            box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
-        }
+        style.dress(&box)
         applyDefaultTemplate(&box, page: page)
         // v12.17.10（使用者：貼 AI 回覆的表格貼不了）：有表格 → Markdown 方塊（排成表格），寬度固定、不超出頁面
         if markdown {
@@ -5052,7 +5054,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             box.width = box.fixedWidth ?? box.width
             if box.underline == false { box.underline = nil }   // Markdown 的標題照它的預設畫記
         }
-        TallPaste.mark(&box, pasted: string, k: pageScaleFactor(page.spec))   // 很長的：排好後固定高度、在裡面滑（v12.17.74）
+        TallPaste.mark(&box, pasted: string, k: pageScaleFactor(page.spec), fresh: true)   // 很長的：排好後固定高度、在裡面滑（v12.17.74）
+        if box.tallNew == true, TallPaste.surelyTall(box) { applyTallDefault(&box, page: page) }
         return box
     }
 
@@ -5254,6 +5257,100 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let v = pv.textViews[id] {
             v.testReel(to: 0.16)
             startReeling(v)
+        }
+        try? await Task.sleep(for: .seconds(2))
+        return out
+    }
+
+    /// 自動測試（tallstyle、tallpanel，v12.17.78）：方塊的底、可以滑的長方塊自己的預設。panel：最後打開卡片樣式面板截圖
+    func selfTestTallStyle(panel: Bool) async -> [String] {
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        guard let pv = boardPV else { return ["白板沒有打開：不對"] }
+        let page = pv.page
+        let dark = page.isDarkBackground
+        let k = pageScaleFactor(page.spec)
+        var out: [String] = []
+        TextTemplates.defaultID = nil
+        TallStyle.save(nil, dark: dark)
+        TextStyleDefault.setChoice(.blue, dark: dark)
+        // 自己編的：一看就很長的、要排好才知道很長的（式子高、原文短）、短的
+        let long = "## 測試用的長回覆\n\n" + (1 ... 40).map { "第 \($0) 段：一般的說明文字，中間有 $a_{\($0)}^2+b^2=c^2$ 這種式子，看格線會不會從字的後面透出來。" }.joined(separator: "\n\n")
+        let hidden = "## 式子很高\n\n" + (1 ... 18).map { "$$\\frac{\\dfrac{a_{\($0)}}{b}}{\\dfrac{c}{d}}$$" }.joined(separator: "\n\n")
+        @MainActor func paste(_ text: String, x: CGFloat, y: CGFloat) async -> TextBoxView? {
+            endTextSelection()
+            try? await Task.sleep(for: .seconds(0.4))
+            pasteNewText(text, at: CGPoint(x: x, y: y))
+            guard let id = activeText?.box.id else { return nil }
+            for _ in 0 ..< 60 {
+                if let tv = pv.textViews[id], tv.renderedFrame != nil { break }
+                try? await Task.sleep(for: .seconds(0.5))
+            }
+            try? await Task.sleep(for: .seconds(0.6))
+            return pv.textViews[id]
+        }
+        /// 方塊左上角裡面那一塊（只有底、沒有字）有幾種深淺：有底只有一種，沒有底看得到格線
+        @MainActor func shades(_ t: TextBox) -> Set<Int> {
+            let now = model.page(page.id) ?? page
+            let r = PageRenderer.textFrameRect(t, page: now)
+            let strip = CGRect(x: r.minX + 5 * k, y: r.minY + 40 * k, width: 8 * k, height: 200 * k)      // 左邊留白的地方
+            guard let cg = PageRenderer.renderCrop(now, crop: strip).cgImage else { return [] }
+            var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+            CGContext(data: &px, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            return Set(stride(from: 0, to: px.count, by: 4).map { Int(px[$0]) / 4 })
+        }
+        // 1. 沒選過：跟以前一樣，沒有底、格線看得到
+        guard let a = await paste(long, x: 30, y: 420) else { return ["沒有貼上：不對"] }
+        let bare = shades(a.box)
+        out.append("沒選過：藍框、沒有底、看得到格線（\(bare.count) 種深淺）：\(ok(a.isReeled && a.box.back == nil && a.box.fill == TextBoxStyle.linkedFill && bare.count > 1))")
+        // 2. 卡片樣式選「深一點」、「跟紙一樣」
+        activate(a, edit: false)
+        applyTextStyle(fill: a.box.fill, mode: a.box.fillMode ?? 2, shape: a.box.shape ?? 1, back: 1)
+        let same = shades(a.box)
+        applyTextStyle(fill: a.box.fill, mode: a.box.fillMode ?? 2, shape: a.box.shape ?? 1, back: 2)
+        let deep = shades(a.box)
+        out.append("底：跟紙一樣 \(same.sorted())、深一點 \(deep.sorted())，格線遮住、外框還在：\(ok(same.count == 1 && deep.count == 1 && (deep.first ?? 99) < (same.first ?? 0) && a.box.fillMode == 2))")
+        // 3. 沒有框、只有底
+        applyTextStyle(fill: nil, mode: 2, shape: 1, back: 2)
+        out.append("沒有框、只有底：\(ok(a.box.fill == nil && a.box.hasPlate && shades(a.box).count == 1 && a.linkRect.width > a.contentRect.width / max(pv.bounds.width / page.spec.width, 0.0001) + 8))")
+        applyTextStyle(fill: TextBoxStyle.linkedFill, mode: 2, shape: 1, back: 2)
+        // 4. 長方塊的預設：一般的框加一層底；短的不受影響
+        TallStyle.save(.withBack, dark: dark)
+        let b = await paste(long, x: 430, y: 420)
+        out.append("長方塊「加一層底」：框照一般的、有底：\(ok(b?.isReeled == true && b?.box.back == 2 && b?.box.fill == TextBoxStyle.linkedFill && b?.box.tallNew == nil))")
+        let short = await paste("## 短的\n\n- 這個不用滑\n- 不應該有底", x: 430, y: 330)
+        out.append("短的不受影響：\(ok(short?.isReeled == false && short?.box.back == nil))")
+        // 5. 長方塊自己的樣子（天藍框、字級 20、跟紙一樣的底），要排好才知道很長的也會換
+        TallStyle.save(TallStyle(style: TextStyleDefault(fill: TextBoxStyle.palette[12], fillMode: 2, shape: 1, fontSize: 20, back: 1)), dark: dark)
+        let count = model.texts(of: page.id).count
+        let c = await paste(hidden, x: 830, y: 420)
+        for _ in 0 ..< 20 where c?.box.tallNew == true { try? await Task.sleep(for: .seconds(0.5)) }
+        out.append("排好才知道很長（全部 \(Int(c?.fullHeight ?? 0))）：天藍框、字級 \(Int((c?.box.fontSize ?? 0) / k))、有底：\(ok(c?.isReeled == true && c?.box.fill == TextBoxStyle.palette[12] && abs((c?.box.fontSize ?? 0) - 20 * k) < 0.01 && c?.box.back == 1))")
+        out.append("存進資料裡的也是：\(ok(model.texts(of: page.id).first(where: { $0.id == c?.box.id })?.back == 1))")
+        endTextSelection()
+        try? await Task.sleep(for: .seconds(0.4))
+        history.undo()
+        try? await Task.sleep(for: .seconds(0.6))
+        let gone = model.texts(of: page.id).count == count
+        history.redo()
+        try? await Task.sleep(for: .seconds(1))
+        let again = model.texts(of: page.id).first { $0.id == c?.box.id }
+        out.append("按一次上一步整個拿掉、重做回來樣子一樣：\(ok(gone && again?.back == 1 && again?.fill == TextBoxStyle.palette[12]))")
+        // 6. 取消：回到跟一般的一樣；一般的預設也可以有底
+        TallStyle.save(nil, dark: dark)
+        TextStyleDefault.save(TextStyleDefault(fill: TextBoxStyle.palette[7], fillMode: 2, shape: 1, back: 2), dark: dark)
+        let d = await paste("一般的新方塊", x: 830, y: 330)
+        out.append("一般的預設有底：新方塊黃框、有底：\(ok(d?.box.back == 2 && d?.box.fill == TextBoxStyle.palette[7] && TextStyleDefault.choice(dark: dark) == .custom))")
+        TextStyleDefault.setChoice(.blue, dark: dark)
+        out.append("改選「藍框」：底一起拿掉：\(ok(TextStyleDefault.load(dark: dark).back == nil && TextStyleDefault.choice(dark: dark) == .blue))")
+        endTextSelection()
+        a.testReel(to: 0.1)
+        if panel {
+            TallStyle.save(.withBack, dark: dark)
+            activate(a, edit: false)
+            try? await Task.sleep(for: .seconds(0.5))
+            showTextStyle()
         }
         try? await Task.sleep(for: .seconds(2))
         return out
@@ -7866,12 +7963,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             box.fontSize = TextDefaults.size(model.meta.id, dark: dark) * k
             box.bold = TextDefaults.bold(model.meta.id)
             box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !dark)
-            if style.fill != nil {
-                box.fill = style.fill
-                box.fillMode = style.fillMode
-                box.shape = style.shape
-                box.rgba = TextBoxStyle.readable(text: box.rgba, fill: box.fill, mode: box.fillMode)
-            }
+            style.dress(&box)
             applyDefaultTemplate(&box, page: page)
             box.x = x
             box.y = y

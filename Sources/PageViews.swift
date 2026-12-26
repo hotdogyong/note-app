@@ -776,6 +776,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         grid.paper = page.paperStyle
         grid.cover = page.cover
         if isFlat { backgroundColor = PaperRenderer.background(page.paperStyle) }   // 白板換底色（v12.8）
+        let s = bounds.width / max(page.spec.width, 1)
+        for v in textViews.values where v.box.back != nil && s > 0 { v.apply(scale: s) }               // 方塊的底跟著紙（v12.17.78）
     }
 
     // MARK: 文字方塊
@@ -809,6 +811,11 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 view.sizeFactor = pageScaleFactor(page.spec)
                 view.distant = isFarText(CGRect(x: t.x, y: t.y, width: max(t.fixedWidth ?? t.width, 40), height: 400))
                 view.onRelayout = { [weak self] in self?.layoutLinks() }
+                view.plate = { [weak self] b in self.flatMap { PaperRenderer.plate(b, page: $0.page) } }
+                view.onTall = { [weak self, weak view] in
+                    guard let view = view else { return }
+                    self?.host?.adoptTallStyle(view)
+                }
                 view.inkTool = canvas.tool                            // 便利貼的手寫跟頁面用同一支筆（v12.15.12）
                 view.inkEnabled = canvas.drawingGestureRecognizer.isEnabled
                 view.onInk = { [weak self, weak view] _ in
@@ -2140,6 +2147,23 @@ enum PaperRenderer {
         }
     }
 
+    /// 文字方塊的底（v12.17.78）：1 跟紙一樣、2 比紙深一點（深色紙＝接近 Claude 對話的底）；0＝沒有
+    static func plate(_ level: Int, paper: PaperStyle) -> UIColor? {
+        switch level {
+        case 1: return background(paper)
+        case 2: return paper.isDark ? UIColor(white: 0.12, alpha: 1)
+            : paper.color == 2 ? UIColor(red: 0.95, green: 0.92, blue: 0.82, alpha: 1) : UIColor(white: 0.94, alpha: 1)
+        default: return nil
+        }
+    }
+
+    /// 這一頁上的方塊的底；課本 PDF 是白紙、封面是深色。整個填滿的不用底
+    static func plate(_ box: TextBox, page: NotePage) -> UIColor? {
+        guard let level = box.back, level > 0, box.fill == nil || (box.fillMode ?? 0) != 0 else { return nil }
+        let paper = page.pdf != nil ? PaperStyle(pattern: 0, color: 1) : page.cover != nil ? PaperStyle(pattern: 0, color: 0) : page.paperStyle
+        return plate(level, paper: paper)
+    }
+
     static func lineColor(_ paper: PaperStyle) -> UIColor {
         paper.isDark ? UIColor(white: 0.32, alpha: 1) : UIColor(red: 0.78, green: 0.81, blue: 0.86, alpha: 1)
     }
@@ -2665,13 +2689,13 @@ enum PageRenderer {
     /// 文字方塊的外框（有樣式的比文字大一圈）
     static func textFrameRect(_ t: TextBox, page: NotePage) -> CGRect {
         let content = textContentRect(t, page: page)
-        return t.fill == nil ? content : TextBoxStyle.frame(content: content, shape: t.shape ?? 1, scale: 1)
+        return !t.hasPlate ? content : TextBoxStyle.frame(content: content, shape: t.shape ?? 1, scale: 1)
     }
 
     /// 文字方塊的外框樣式、方塊之間的連線（v12.13.0；匯出、縮圖用）
     static func drawTextStyles(_ page: NotePage, rect: CGRect) {
         let texts = page.texts ?? []
-        guard texts.contains(where: { $0.fill != nil }) || !(page.links ?? []).isEmpty,
+        guard texts.contains(where: { $0.hasPlate }) || !(page.links ?? []).isEmpty,
               let ctx = UIGraphicsGetCurrentContext() else { return }
         let k = rect.width / max(page.spec.width, 1)
         var frames: [UUID: CGRect] = [:]
@@ -2680,7 +2704,7 @@ enum PageRenderer {
             linked.insert(link.from)
             linked.insert(link.to)
         }
-        for t in texts where t.fill != nil || linked.contains(t.id) {
+        for t in texts where t.hasPlate || linked.contains(t.id) {
             let f = textFrameRect(t, page: page)
             frames[t.id] = CGRect(x: rect.minX + f.minX * k, y: rect.minY + f.minY * k, width: f.width * k, height: f.height * k)
         }
@@ -2709,12 +2733,12 @@ enum PageRenderer {
             if let text = link.label, !text.isEmpty, let r = one.label { BoxLinkPath.drawLabel(text, in: r, color: color, paper: paper, scale: k, size: link.labelPoint) }
             if let text = link.trunkLabel, !text.isEmpty, let r = one.trunkLabel { BoxLinkPath.drawLabel(text, in: r, color: color, paper: paper, scale: k, size: link.labelPoint) }
         }
-        for t in texts where t.fill != nil {
+        for t in texts where t.hasPlate {
             guard let f = frames[t.id] else { continue }
             if t.sticky == true && !stickyExpanded(t, page: page) {
                 drawFoldedSticky(t, rect: f, scale: k)
             } else {
-                TextBoxStyle.draw(t, rect: f, scale: k)
+                TextBoxStyle.draw(t, rect: f, scale: k, plate: PaperRenderer.plate(t, page: page))
             }
         }
     }

@@ -56,10 +56,20 @@ enum TallPaste {
     }
 
     /// 貼進這個方塊的字夠長就記下來；真的多高要等排好才知道，所以記的是「超過 over 就只顯示 height」
-    static func mark(_ box: inout TextBox, pasted: String, k: CGFloat) {
+    /// fresh：整個方塊都是剛貼的（本來有字的不換樣子），排好真的要滑時套長方塊的預設（v12.17.78）
+    static func mark(_ box: inout TextBox, pasted: String, k: CGFloat, fresh: Bool) {
         guard on, pasted.count > 300, box.viewHeight == nil, box.sticky != true, !box.isMarkdownPage else { return }
         box.viewHeight = height * k
         box.viewOver = over * k
+        if fresh, TallStyle.load(dark: true) != nil || TallStyle.load(dark: false) != nil { box.tallNew = true }
+    }
+
+    /// 粗估就知道一定很長（超過門檻一倍半）：貼上那一刻就用長方塊的樣子，不用等排好才換
+    static func surelyTall(_ box: TextBox) -> Bool {
+        guard let over = box.viewOver, let width = box.fixedWidth else { return false }
+        let perLine = max(width / max(box.fontSize * 0.7, 1), 1)          // 中英文混著、LaTeX 原文比排好的長：抓少一點
+        let lines = box.text.split(separator: "\n").reduce(CGFloat(0)) { $0 + max((CGFloat($1.count) / perLine).rounded(.up), 1) }
+        return lines * box.fontSize * 1.6 > over * 1.5
     }
 }
 

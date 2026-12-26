@@ -86,7 +86,7 @@ enum SelfTest {
                 library.openNotebook = library.addBoard(in: nil, title: "區塊測試白板", width: 100 * 842, height: 100 * 595)
             case "linkdrop":
                 library.openNotebook = library.addBoard(in: nil, title: "拉線測試白板", width: 100 * 842, height: 100 * 595)
-            case "tallbox", "tallbar", "airy":
+            case "tallbox", "tallbar", "airy", "tallstyle", "tallpanel":
                 library.openNotebook = library.addBoard(in: nil, title: "長方塊測試白板", width: 100 * 842, height: 100 * 595)
             case "widebox":
                 library.openNotebook = library.addBoard(in: nil, title: "寬方塊測試白板", width: 100 * 842, height: 100 * 595)
@@ -799,6 +799,15 @@ enum SelfTest {
                 try? await Task.sleep(for: .seconds(2.5))
                 guard let lines = await view?.selfTestTall(bar: scene == "tallbar") else { return }
                 show("很長的文字方塊（v12.17.74）\n" + lines.joined(separator: "\n"))
+            }
+            return
+        }
+        if scene == "tallstyle" || scene == "tallpanel", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            Task { @MainActor [weak view] in
+                try? await Task.sleep(for: .seconds(2.5))
+                guard let lines = await view?.selfTestTallStyle(panel: scene == "tallpanel") else { return }
+                show("方塊的底、長方塊的預設（v12.17.78）\n" + lines.joined(separator: "\n"))
             }
             return
         }

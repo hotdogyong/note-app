@@ -1383,7 +1383,11 @@ final class TextBoxView: UIView, UITextViewDelegate {
         if !box.isMarkdown { box.markdown = true }
     }
     /// 貼進來的很長：排好後固定高度、在裡面滑（v12.17.74）
-    func pastedLong(_ text: String) { TallPaste.mark(&box, pasted: text, k: sizeFactor) }
+    func pastedLong(_ text: String) { TallPaste.mark(&box, pasted: text, k: sizeFactor, fresh: currentText.isEmpty) }
+    /// 底的顏色（v12.17.78；NotePageView 給，跟著那一頁的紙）
+    var plate: ((TextBox) -> UIColor?)?
+    /// 剛貼上的真的變成在裡面滑了：套長方塊的預設（NotebookView.adoptTallStyle）
+    var onTall: (() -> Void)?
     /// 這一頁跟 A4 比放大幾倍（NotePageView 設）
     var sizeFactor: CGFloat = 1
     let pageID: UUID
@@ -1464,7 +1468,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
     }
 
     private func refreshPlaceholder() {
-        let wanted = (isActive || box.fill != nil || linked) && box.ink == nil   // 便利貼只有手寫：不顯示「輸入文字」
+        let wanted = (isActive || box.hasPlate || linked) && box.ink == nil   // 便利貼只有手寫：不顯示「輸入文字」
         placeholder.isHidden = !wanted || !currentText.isEmpty
     }
 
@@ -1495,7 +1499,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if isActive || isReeling {
-            borderLayer.path = box.fill == nil
+            borderLayer.path = !box.hasPlate
                 ? UIBezierPath(roundedRect: contentRect, cornerRadius: 4).cgPath
                 : TextBoxStyle.path(frameRect.insetBy(dx: -3, dy: -3), shape: box.shape ?? 1, scale: s).cgPath
         } else {
@@ -2204,7 +2208,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         // 排好的圖還在背景讀：先用灰條墊著（通常不到 0.1 秒）
         let bars = greek || (!far && mathSize != nil && mathView.image == nil)
         let greekPath: CGPath? = bars ? Self.greekBars(in: contentRect, inset: CGPoint(x: ix, y: iy), box: box, scale: s) : nil
-        frameRect = box.fill == nil ? contentRect : TextBoxStyle.frame(content: contentRect, shape: styleShape, scale: s)
+        frameRect = !box.hasPlate ? contentRect : TextBoxStyle.frame(content: contentRect, shape: styleShape, scale: s)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         greekLayer.path = greekPath
@@ -2214,7 +2218,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
             let tint = TextBoxStyle.color(rgb).cgColor
             let mode = box.fillMode ?? 0
             styleLayer.path = outline
-            styleLayer.fillColor = mode == 0 ? tint : nil
+            styleLayer.fillColor = mode == 0 ? tint : plate?(box)?.cgColor      // 底（v12.17.78）
             styleLayer.strokeColor = mode == 0 ? nil : tint
             styleLayer.lineWidth = max(2 * s, 1)
             if mode == 1 {
@@ -2224,6 +2228,11 @@ final class TextBoxView: UIView, UITextViewDelegate {
             } else {
                 bandLayer.path = nil
             }
+        } else if box.hasPlate {                                               // 沒有框、只有底
+            styleLayer.path = TextBoxStyle.path(frameRect, shape: styleShape, scale: s).cgPath
+            styleLayer.fillColor = plate?(box)?.cgColor
+            styleLayer.strokeColor = nil
+            bandLayer.path = nil
         } else {
             styleLayer.path = nil
             bandLayer.path = nil
@@ -2254,6 +2263,9 @@ final class TextBoxView: UIView, UITextViewDelegate {
             bringSubviewToFront(d)
         }
         onRelayout?()
+        if box.tallNew == true, reel != nil {
+            DispatchQueue.main.async { [weak self] in self?.onTall?() }
+        }
     }
 
     // MARK: 便利貼的手寫
@@ -3518,7 +3530,7 @@ final class TextBar: UIView {
             UIAction(title: "寬鬆的排版（像 Claude）", image: UIImage(systemName: "arrow.up.and.down.text.horizontal"),
                      state: box.isAiry ? .on : .off) { [weak host = self.host] _ in host?.toggleTextAiry() }
         ])
-        styleButton.tintColor = box.fill != nil ? .systemYellow : .white
+        styleButton.tintColor = box.hasPlate ? .systemYellow : .white
         stickyButton.setImage(UIImage(systemName: "note.text"), for: .normal)
         stickyButton.tintColor = box.sticky == true ? .systemYellow : .white
         if foldButton.isHidden != (box.sticky != true) {

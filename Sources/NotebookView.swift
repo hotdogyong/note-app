@@ -14640,10 +14640,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         plain.fixedWidth = 300
         plain.width = 300
         plain.rgba = [1, 1, 1, 1]
-        let spot0 = pv.convert(CGPoint(x: 800, y: 420), from: self)
-        let ps = pv.bounds.width / max(page.spec.width, 1)
-        plain.x = spot0.x / ps
-        plain.y = spot0.y / ps
+        plain.x = tv.box.x                                     // 放在長方塊上面，不要疊到（疊到就會兩塊一起切）
+        plain.y = tv.box.y - 190
         setTextsRecorded(model.texts(of: page.id) + [plain], pageID: page.id)
         try? await Task.sleep(for: .seconds(0.6))
         if let p = pv.textViews[plain.id] {

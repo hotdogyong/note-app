@@ -1,0 +1,57 @@
+Processes: 653 total, 134 running, 11 stuck, 508 sleeping, 2267 threads 
+2026/12/26 09:04:45
+Load Avg: 231.84, 242.19, 154.58 
+CPU usage: 45.85% user, 54.14% sys, 0.0% idle 
+SharedLibs: 59M resident, 13M data, 13M linkedit.
+MemRegions: 66379 total, 232M resident, 43M private, 586M shared.
+PhysMem: 6894M used (4457M wired, 1429M compressor), 263M unused.
+VM: 294T vsize, 57G framework vsize, 2288(0) swapins, 66924(0) swapouts.
+Networks: packets: 365406/495M in, 39280/7707K out.
+Disks: 669879/20G read, 219670/7993M written.
+
+PID    COMMAND          %CPU MEM  
+10517  SimRenderServer  0.0  5545M
+10547  SimMetalHost     0.0  486M 
+10549  SimMetalHost     0.0  126M 
+10556  SpringBoard      0.0  88M  
+1056   Runner.Worker    0.0  84M  
+11800  MercuryPosterExt 0.0  72M  
+11808  MercuryPosterExt 0.0  72M  
+1049   Runner.Listener  0.0  71M  
+166    WindowServer     0.0  57M  
+1397   diskimagesiod    0.0  48M  
+4446   Siri AI          0.0  47M  
+123    mds              0.0  31M  
+225    syspolicyd       0.0  31M  
+10771  NewsToday2       0.0  30M  
+368    Finder           0.0  27M  
+366    ControlCenter    0.0  26M  
+12008  MercuryPosterExt 0.0  25M  
+10632  PosterBoard      0.0  24M  
+12031  CollectionsPoste 0.0  24M  
+10669  Spotlight        0.0  24M  
+11790  AegirPoster      0.0  24M  
+10662  WidgetRenderer_D 0.0  23M  
+255    softwareupdated  0.0  23M  
+1392   diskimagesiod    0.0  22M  
+10694  CalendarWidgetEx 0.0  22M  
+10665  MercuryPosterExt 0.0  22M  
+1417   diskimagesiod    0.0  22M  
+1405   diskimagesiod    0.0  22M  
+10561  backboardd       0.0  21M  
+11902  AegirPoster      0.0  21M  
+11789  EmojiPosterExten 0.0  21M  
+1      launchd          0.0  21M  
+11791  EmojiPosterExten 0.0  21M  
+11788  EmojiPosterExten 0.0  21M  
+364    Dock             0.0  20M  
+11946  KaleidoscopePost 0.0  20M  
+11811  KaleidoscopePost 0.0  20M  
+11920  KaleidoscopePost 0.0  20M  
+12146  CollectionsPoste 0.0  20M  
+12161  AegirPoster      0.0  20M  
+6663   spindump         0.0  20M  
+10753  RemindersWidgetE 0.0  19M  
+398    com.apple.dock.e 0.0  19M  
+10619  chronod          0.0  18M  
+1043   provjobd65932471 0.0  18M  

@@ -311,7 +311,7 @@ struct BoardSettingsPanel: View {
 
     private var textSizeRow: some View {
         let id = model.meta.id
-        let size = TextDefaults.size(id)
+        let size = TextDefaults.size(id, dark: paper.isDark)
         return HStack {
             Label("新文字方塊的字級", systemImage: "textformat.size")
             Spacer()

@@ -922,7 +922,7 @@ enum RemoteAPI {
         let k = pageScaleFactor(page.spec)
         var box = TextBox()
         box.text = text
-        box.fontSize = (number(d["size"]) ?? TextDefaults.size(notebookID)) * k
+        box.fontSize = (number(d["size"]) ?? TextDefaults.size(notebookID, dark: page.isDarkBackground)) * k
         box.bold = (d["bold"] as? Bool) ?? TextDefaults.bold(notebookID)
         applyUnderline(d, to: &box)
         switch d["align"] as? String {

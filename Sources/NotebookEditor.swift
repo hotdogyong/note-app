@@ -361,6 +361,10 @@ enum NotebookPrefs {
     }
 
     static func set(_ value: Any, _ base: String, _ id: UUID?) {
+        if base == TextDefaults.sizeKey {                     // 記下什麼時候改的：跟「存成預設」存的字級比，後設定的算（v12.17.77）
+            let k = id.map { key(TextDefaults.sizeAtKey, $0) } ?? TextDefaults.sizeAtKey
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: k)
+        }
         if let id = id {
             UserDefaults.standard.set(value, forKey: key(base, id))
         } else {
@@ -376,13 +380,13 @@ enum NotebookPrefs {
 
     /// 這本回到預設
     static func reset(_ id: UUID) {
-        for k in keys { UserDefaults.standard.removeObject(forKey: key(k, id)) }
+        for k in keys + [TextDefaults.sizeAtKey] { UserDefaults.standard.removeObject(forKey: key(k, id)) }
     }
 
     /// 這本的設定變成預設（其他沒改過的筆記本也跟著用）
     static func makeDefault(_ id: UUID) {
         for k in keys {
-            if let v = UserDefaults.standard.object(forKey: key(k, id)) { UserDefaults.standard.set(v, forKey: k) }
+            if let v = UserDefaults.standard.object(forKey: key(k, id)) { set(v, k, nil) }
         }
     }
 }
@@ -391,6 +395,7 @@ enum NotebookPrefs {
 @MainActor
 enum TextDefaults {
     static let sizeKey = "textDefaultSize"
+    static let sizeAtKey = "textDefaultSizeAt"    // 字級是什麼時候改的（v12.17.77）
     static let colorKey = "textDefaultColor"      // "auto" 或 6 位色碼
     static let boldKey = "textDefaultBold"
     static let handwritingKey = "textDefaultHandwriting"     // 輸入時方塊外面多一圈手寫區（v12.15.0；預設關）
@@ -402,6 +407,16 @@ enum TextDefaults {
     static func size(_ id: UUID?) -> CGFloat {
         let v = (NotebookPrefs.object(sizeKey, id) as? Double) ?? 0
         return v > 0 ? CGFloat(v) : 16             // v12.14.0：沒設定過的預設字級 16（使用者要求；v12.12.3 是 20）
+    }
+
+    /// 新方塊的字級（v12.17.77，使用者：存卡片樣式預設的時候文字大小也要一起存）：
+    /// 「存成預設」存的、設定裡「新文字方塊的字級」選的，哪個比較晚設定就用哪個
+    static func size(_ id: UUID?, dark: Bool) -> CGFloat {
+        let style = TextStyleDefault.load(dark: dark)
+        guard let saved = style.fontSize, saved > 0 else { return size(id) }
+        let d = UserDefaults.standard
+        let own = id.map { d.double(forKey: NotebookPrefs.key(sizeAtKey, $0)) } ?? 0
+        return max(own, d.double(forKey: sizeAtKey)) > (style.sizeAt ?? 0) ? size(id) : CGFloat(saved)
     }
 
     static func bold(_ id: UUID?) -> Bool { (NotebookPrefs.object(boldKey, id) as? Bool) ?? false }
@@ -651,7 +666,16 @@ struct NotebookMoreMenu: View {
     }
     @AppStorage(TextDefaults.handwritingKey) private var handwritingZone = false
     @AppStorage(DraftDrawerState.openFullKey) private var draftOpensFull = false
-    private var textSize: Binding<Double> { prefBinding(TextDefaults.sizeKey, 16.0) }   // v12.14.0：跟實際的預設一樣是 16（以前顯示 14）
+    private var textDefaultDark: Bool { model.currentPageID.flatMap { model.page($0) }?.isDarkBackground ?? true }
+    private var textSize: Binding<Double> {                // 顯示真的會用的字級（含「存成預設」存的；v12.17.77）
+        let own = prefBinding(TextDefaults.sizeKey, 16.0)
+        let id = model.meta.id
+        let dark = textDefaultDark
+        return Binding(get: {
+            _ = own.wrappedValue
+            return Double(TextDefaults.size(id, dark: dark))
+        }, set: { own.wrappedValue = $0 })
+    }
     private var textColor: Binding<String> { prefBinding(TextDefaults.colorKey, "auto") }
     private var textBold: Binding<Bool> { prefBinding(TextDefaults.boldKey, false) }
     @State private var showHistory = false
@@ -821,10 +845,13 @@ struct NotebookMoreMenu: View {
     private var textDefaultsSection: some View {
         Section("新文字方塊的預設") {
             // 框（v12.16.4）：照目前這一頁是深色還是淺色的紙；其他樣式在文字方塊的卡片樣式面板按「存成預設」
-            TextFrameDefaultMenuItems(dark: model.currentPageID.flatMap { model.page($0) }?.isDarkBackground ?? true)
+            TextFrameDefaultMenuItems(dark: textDefaultDark)
             Picker(selection: textSize) {
                 ForEach(TextDefaults.sizes, id: \.self) { size in
                     Text("\(size)").tag(Double(size))
+                }
+                if !TextDefaults.sizes.contains(where: { Double($0) == textSize.wrappedValue }) {
+                    Text(textSize.wrappedValue.formatted()).tag(textSize.wrappedValue)
                 }
             } label: {
                 Label("字級：\(Int(textSize.wrappedValue))", systemImage: "textformat.size")

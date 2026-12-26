@@ -46,6 +46,8 @@ struct TextStyleDefault: Codable, Equatable {
     var fill: [Double]?
     var fillMode: Int?
     var shape: Int?
+    var fontSize: Double? = nil          // 字級（A4 為準；v12.17.77）；nil＝照設定裡的字級
+    var sizeAt: Double? = nil            // 字級是什麼時候存的
 
     static let key = "textDefaultStyle"
 
@@ -74,7 +76,7 @@ struct TextStyleDefault: Codable, Equatable {
         if TextTemplates.defaultID != nil, TextTemplates.defaultTemplate != nil { return .custom }
         let s = load(dark: dark)
         if s.fill == nil { return .none }
-        if s == builtIn { return .blue }
+        if s.sameFrame(as: builtIn) { return .blue }
         return .custom
     }
 
@@ -82,10 +84,21 @@ struct TextStyleDefault: Codable, Equatable {
     static func setChoice(_ c: Choice, dark: Bool) {
         TextTemplates.defaultID = nil                        // 選沒有框／藍框：不再用模板（v12.17.56）
         switch c {
-        case .none: save(TextStyleDefault(fill: nil, fillMode: nil, shape: nil), dark: dark)
-        case .blue: save(builtIn, dark: dark)
+        case .none: saveFrame(TextStyleDefault(fill: nil, fillMode: nil, shape: nil), dark: dark)
+        case .blue: saveFrame(builtIn, dark: dark)
         case .custom: break                                  // 自訂的要在卡片樣式面板按「存成預設」
         }
+    }
+
+    func sameFrame(as o: TextStyleDefault) -> Bool { fill == o.fill && fillMode == o.fillMode && shape == o.shape }
+
+    /// 只換框，之前存的字級留著
+    static func saveFrame(_ style: TextStyleDefault, dark: Bool) {
+        var s = style
+        let old = load(dark: dark)
+        s.fontSize = old.fontSize
+        s.sizeAt = old.sizeAt
+        save(s, dark: dark)
     }
 
     static func save(_ style: TextStyleDefault, dark: Bool) {
@@ -676,16 +689,18 @@ struct TextStylePanel: View {
     private let applyTemplate: ((TextTemplate) -> Void)?     // 模板（v12.17.56）：套到選取的方塊
     private let currentTemplate: () -> TextTemplate?         // 選取的方塊現在的樣子（新增模板時先照它）
     private let scrollToTemplates: Bool                      // 打開就捲到模板（自動測試截圖用）
+    private let applySize: ((Double) -> Void)?               // 「套用預設」連字級一起（v12.17.77）
     @State private var note = ""
 
     init(fill: [Double]?, mode: Int, shape: Int, dark: Bool, tidy: (() -> Void)? = nil, align: (() -> Void)? = nil,
          editingDefault: Bool = false, close: (() -> Void)? = nil,
          applyTemplate: ((TextTemplate) -> Void)? = nil, currentTemplate: @escaping () -> TextTemplate? = { nil },
-         scrollToTemplates: Bool = false,
+         scrollToTemplates: Bool = false, applySize: ((Double) -> Void)? = nil,
          change: @escaping ([Double]?, Int, Int) -> Void) {
         self.applyTemplate = applyTemplate
         self.currentTemplate = currentTemplate
         self.scrollToTemplates = scrollToTemplates
+        self.applySize = applySize
         self.dark = dark
         self.editingDefault = editingDefault
         self.close = close
@@ -763,12 +778,16 @@ struct TextStylePanel: View {
                     shape = saved.shape ?? 1
                     note = "已套用"
                     push()
+                    if let size = saved.fontSize { applySize?(size) }
                 }
                 action("存成預設") {
                     TextTemplates.defaultID = nil
-                    TextStyleDefault.save(TextStyleDefault(fill: fill, fillMode: mode, shape: shape), dark: dark)
+                    let size = currentTemplate()?.fontSize               // 文字大小一起存（v12.17.77，使用者）
+                    TextStyleDefault.save(TextStyleDefault(fill: fill, fillMode: mode, shape: shape, fontSize: size,
+                                                           sizeAt: size == nil ? nil : Date().timeIntervalSince1970), dark: dark)
                     let paper = dark ? "深色紙" : "淺色紙（課本、白紙）"
-                    note = fill == nil ? "\(paper)上新的文字方塊：沒有樣式" : "之後\(paper)上新的文字方塊都用這個樣式"
+                    let sizeText = size.map { "、字級 \($0.formatted())" } ?? ""
+                    note = "之後\(paper)上新的文字方塊：" + (fill == nil ? "沒有框" : "這個樣式") + sizeText
                 }
                 action("清除") {
                     fill = nil
@@ -950,7 +969,7 @@ extension TextStyleDefault {
         let panel = TextStylePanel(fill: s.fill, mode: s.fillMode ?? 2, shape: s.shape ?? 1, dark: dark,
                                    editingDefault: true, close: { holder?.dismiss(animated: true) }) { fill, mode, shape in
             TextTemplates.defaultID = nil
-            save(TextStyleDefault(fill: fill, fillMode: mode, shape: shape), dark: dark)
+            saveFrame(TextStyleDefault(fill: fill, fillMode: mode, shape: shape), dark: dark)
         }
         // 按完成、往下滑關掉都要更新外面那一列（以前往下滑關掉，外面還顯示舊的）
         let vc = UIHostingController(rootView: panel.onDisappear(perform: done))

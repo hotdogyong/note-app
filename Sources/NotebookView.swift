@@ -2371,7 +2371,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let local = pv.convert(p, from: self)
         var box = TextBox()
         // 預設字級、顏色（「⋯ → 文字方塊預設」可以改）；大頁面的字跟著放大，看起來一樣大
-        box.fontSize = TextDefaults.size(model.meta.id) * pageScaleFactor(pv.page.spec)
+        box.fontSize = TextDefaults.size(model.meta.id, dark: pv.page.isDarkBackground) * pageScaleFactor(pv.page.spec)
         box.bold = TextDefaults.bold(model.meta.id)
         box.x = min(max(local.x / s, 0), max(pv.page.spec.width - 40, 0))
         box.y = min(max(local.y / s - box.fontSize * 0.7, 0), max(pv.page.spec.height - 30, 0))
@@ -2683,7 +2683,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let panel = TextStylePanel(fill: box.fill, mode: box.fillMode ?? 0, shape: box.shape ?? 1, dark: dark, tidy: tidy, align: align,
                                    applyTemplate: { [weak self] t in self?.applyTextTemplate(t) },
                                    currentTemplate: { [weak self] in self?.activeTextTemplate() },
-                                   scrollToTemplates: SelfTest.scene == "templates") { [weak self] fill, mode, shape in
+                                   scrollToTemplates: SelfTest.scene == "templates",
+                                   applySize: { [weak self] size in self?.applyDefaultSize(size) }) { [weak self] fill, mode, shape in
             self?.applyTextStyle(fill: fill, mode: mode, shape: shape)
         }
         let vc = UIHostingController(rootView: panel)
@@ -2995,7 +2996,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private func voiceNoteBox(_ text: String, at p: CGPoint, page: NotePage, maxWidth: CGFloat, topEdge: Bool = false) -> TextBox {
         var box = TextBox()
         box.text = text
-        box.fontSize = TextDefaults.size(model.meta.id) * pageScaleFactor(page.spec)
+        box.fontSize = TextDefaults.size(model.meta.id, dark: page.isDarkBackground) * pageScaleFactor(page.spec)
         box.bold = TextDefaults.bold(model.meta.id)
         box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !page.isDarkBackground)
         let style = TextStyleDefault.load(dark: page.isDarkBackground)
@@ -3937,6 +3938,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return TextTemplate(name: "", box: tv.box, scale: pageScaleFactor(page.spec))
     }
 
+    /// 「套用預設」：字級（A4 為準）也照預設（v12.17.77）
+    private func applyDefaultSize(_ size: Double) {
+        guard let tv = activeText, let page = model.page(tv.pageID) else { return }
+        let k = pageScaleFactor(page.spec)
+        updateActive { $0.fontSize = CGFloat(size) * k }
+    }
+
     private func applyTextStyle(fill: [Double]?, mode: Int, shape: Int) {
         updateActive { box in
             box.fill = fill
@@ -4008,7 +4016,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 從圖片、卡片新拉出來的方塊：這一本預設的字，淡紫藍圓角外框
     private func plainLinkedStyle(_ pv: NotePageView) -> TextBox {
         var box = TextBox()
-        box.fontSize = TextDefaults.size(model.meta.id) * pageScaleFactor(pv.page.spec)
+        box.fontSize = TextDefaults.size(model.meta.id, dark: pv.page.isDarkBackground) * pageScaleFactor(pv.page.spec)
         box.bold = TextDefaults.bold(model.meta.id)
         box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !pv.page.isDarkBackground)
         return box
@@ -4407,6 +4415,22 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
               String(format: "貼上的方塊：字級 %.0f、天藍框", b.fontSize / k))
         TextStyleDefault.setChoice(.blue, dark: page.isDarkBackground)
         check(TextTemplates.defaultID == nil, "白板設定選「藍框」→ 不再用模板")
+        // 存成預設連字級一起（v12.17.77）
+        let darkPaper = page.isDarkBackground
+        TextStyleDefault.save(TextStyleDefault(fill: TextBoxStyle.palette[7], fillMode: 2, shape: 1, fontSize: 26,
+                                               sizeAt: Date().timeIntervalSince1970), dark: darkPaper)
+        endTextSelection()
+        createText(at: CGPoint(x: bounds.midX - 320, y: bounds.midY + 120))
+        b = activeText?.box ?? TextBox()
+        check(abs(b.fontSize - 26 * k) < 0.01 && b.fill == TextBoxStyle.palette[7],
+              String(format: "存成預設（字級 26、黃框）→ 新增的方塊字級 %.0f", b.fontSize / k))
+        TextStyleDefault.setChoice(.none, dark: darkPaper)
+        check(TextDefaults.size(model.meta.id, dark: darkPaper) == 26 && TextStyleDefault.choice(dark: darkPaper) == .none,
+              "改選「沒有框」：字級還是 26")
+        NotebookPrefs.set(18.0, TextDefaults.sizeKey, model.meta.id)
+        check(TextDefaults.size(model.meta.id, dark: darkPaper) == 18 && TextDefaults.size(UUID(), dark: darkPaper) == 26,
+              "之後在設定改成 18：這一本 18，別本還是 26")
+        TextStyleDefault.setChoice(.blue, dark: darkPaper)
         TextTemplates.defaultID = mine.id
         endTextSelection()
         TextTemplates.defaultID = nil
@@ -5004,7 +5028,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private func pastedBox(_ string: String, page: NotePage, at: CGPoint, markdown: Bool) -> TextBox {
         var box = TextBox()
         box.text = string
-        box.fontSize = TextDefaults.size(model.meta.id) * pageScaleFactor(page.spec)
+        box.fontSize = TextDefaults.size(model.meta.id, dark: page.isDarkBackground) * pageScaleFactor(page.spec)
         box.bold = TextDefaults.bold(model.meta.id)
         box.x = min(max(at.x, 0), max(page.spec.width - 40, 0))
         box.y = min(max(at.y, 0), max(page.spec.height - 30, 0))
@@ -7839,7 +7863,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         for line in lines {
             var box = TextBox()
             box.text = line.text
-            box.fontSize = TextDefaults.size(model.meta.id) * k
+            box.fontSize = TextDefaults.size(model.meta.id, dark: dark) * k
             box.bold = TextDefaults.bold(model.meta.id)
             box.rgba = TextDefaults.rgba(model.meta.id) ?? defaultTextRGBA(pdf: !dark)
             if style.fill != nil {

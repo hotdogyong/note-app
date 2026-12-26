@@ -1,0 +1,46 @@
+{ 46.53 144.66 135.00 }
+%CPU RSS  %CPU    RSS COMM
+34.3 28320 apsd
+32.9 14208  32.9  14208 launchd_sim
+17.8 27952 provjobd1005062907
+6.9 20928 launchd
+6.9 4400 diskarbitrationd
+4.9 20000 mobileassetd
+3.7 6256 authd
+3.6 38320 trustd
+3.2 15776 logd
+2.4 21152 spotlightknowledged.updater
+2.2 20208 securityd
+1.8 13408 trustd
+1.6 16032 BiomeAgent
+1.3 8656 cfprefsd
+1.2 10352 storagekitd
+1.1 1616 bash
+1.1 414048 NoteApp
+1.1 13040 com.apple.CoreSimulator.CoreSimulatorService
+1.0 39584 iconservicesagent
+1.0 3520 notifyd
+0.9 6976 mDNSResponder
+0.9 5344 cfprefsd
+0.9 20928 logd
+0.8 13120 symptomsd
+0.6 37008 Runner.Worker
+0.6 12144 opendirectoryd
+0.6 6960 fseventsd
+0.4 6800 analyticsd
+0.4 11696 mds
+0.4 3456 configd_sim
+0.4 2224 bash
+0.4 3520 notifyd
+0.3 9936 syspolicyd
+0.2 22480 Finder
+0.2 358944 SpringBoard
+0.2 141216 coreidvd
+0.2 1552 bash
+0.1 19952 MTLCompilerService
+0.1 2400 distnoted
+0.0 10464 ExtensibleSSOSubscriber
+0.0 9920 ManagedSettingsSubscriber
+0.0 15264 ASConfigurationSubscriber
+0.0 9088 ManagementTestSubscriber
+0.0 12096 AppleIntelligenceReportingProcessingService

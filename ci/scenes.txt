@@ -1,7 +1,7 @@
 board
 home
-petstill
-petstudy
-petpage
+airy
 tallbox
+templates
+boardsettings
 notebook

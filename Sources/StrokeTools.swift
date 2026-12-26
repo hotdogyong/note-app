@@ -1636,6 +1636,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             all[i].fixedWidth = item.box.fixedWidth
             all[i].viewHeight = item.box.viewHeight
             all[i].viewOver = item.box.viewOver
+            all[i].airy = item.box.airy
         }
         host.setTextsRecorded(all, pageID: pv.page.id)
         // 重新排版後實際的範圍（字級變了，寬度是重新量的）：下次拖曳的預覽以它為準

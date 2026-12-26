@@ -154,6 +154,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let tv = activeText else { return }
         if tv.isReeled {
             updateActive { box in
+                if box.isAiry { box.airy = true }        // 全部顯示之後間距不要變回擠的（v12.17.77）
                 box.viewHeight = nil
                 box.viewOver = nil
             }
@@ -380,6 +381,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var merged = chosen[0]
         merged.text = TextSplit.merge(chosen.map { $0.text })
         if chosen.contains(where: { $0.isMarkdown }) { merged.markdown = true }
+        if chosen.contains(where: { $0.isAiry }) { merged.airy = true }
         merged.x = chosen.map { $0.x }.min() ?? merged.x
         if merged.fixedWidth != nil { merged.fixedWidth = chosen.compactMap { $0.fixedWidth }.max() }
         let removed = Set(chosen.dropFirst().map { $0.id })
@@ -4576,6 +4578,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         showMessage("doc.richtext", tv.box.isMarkdown ? "Markdown 排版：開（輸入完才會排好）" : "Markdown 排版：關")
     }
 
+    /// 寬鬆的排版 開／關（v12.17.77，使用者：貼上的有點擠，要像 Claude 對話看到的那樣）
+    func toggleTextAiry() {
+        guard let tv = activeText else { return }
+        updateActive { $0.airy = !$0.isAiry }
+        showMessage("arrow.up.and.down.text.horizontal", tv.box.isAiry ? "寬鬆的排版：開" : "寬鬆的排版：關")
+    }
+
     /// 新增 Markdown 頁（v12.9）：在目前這一頁下面加一頁，裡面是一個整頁寬的 Markdown 方塊
     func insertMarkdownPage() {
         guard !readOnly, !isBoard else { return }
@@ -4985,7 +4994,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if markdown {
             let k = pageScaleFactor(page.spec)
             box.markdown = true
-            box.fixedWidth = max(min(page.spec.width - box.x - 20 * k, 640 * k), 120 * k)
+            // v12.17.77：寬鬆的排版，左右的留白另外加寬（一行的字數跟以前一樣）
+            box.airy = true
+            box.fixedWidth = max(min(page.spec.width - box.x - 20 * k, 640 * k + box.fontSize * 2.4), 120 * k)
             box.width = box.fixedWidth ?? box.width
             if box.underline == false { box.underline = nil }   // Markdown 的標題照它的預設畫記
         }
@@ -5062,6 +5073,140 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     func selfTestPasteMixed(_ string: String, at p: CGPoint) -> Bool { pasteMixed(string, at: p) }
 
+    /// 自動測試（airy，v12.17.77）：貼上的用寬鬆的排版（像 Claude 對話），舊的方塊不可以跟著變高
+    func selfTestAiry() async -> [String] {
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        var out: [String] = []
+        let text = #"""
+        先講結論：可以，但不是用化學反應，是要改變原子核裡的**質子數**。
+
+        $$\boxed{\text{嬗變}\iff Z\ \text{改變}}$$
+
+        這裡說的方法是指**核反應或放射性衰變**，不是課本前面講的狀態變化。冰融化、鐵熔化都沒有動到原子核，所以不算。
+
+        # 有哪些方法？
+
+        **一、自然發生：放射性衰變**
+
+        不穩定的原子核會自己改變：
+
+        - $\alpha$ 衰變：放出 ${}^4_2\mathrm{He}$，$Z$ 減 2
+        - $\beta^-$ 衰變：中子變成質子，$Z$ 加 1
+        - $\beta^+$ 衰變或電子捕獲：質子變成中子，$Z$ 減 1
+        - $\gamma$ 衰變：只放出能量，$Z$ 不變，**不算嬗變**
+
+        例如鈾會變成釷：
+
+        $${}^{238}_{92}\mathrm{U}\ \to\ {}^{234}_{90}\mathrm{Th}+{}^4_2\mathrm{He}$$
+
+        **二、人工製造：用粒子撞原子核**
+
+        - **帶電粒子**（質子、$\alpha$ 粒子）：會被原子核的正電排斥，要用加速器提高動能。
+        - **中子**：不帶電，沒有庫侖位能障，慢中子也能進入原子核。
+
+        核融合與核分裂也會產生新元素，能量是 $E=\frac{Z_1Z_2e^2}{4\pi\varepsilon_0 r}$ 這個量級。
+
+        ## 比較
+
+        | 種類 | 每個原子的能量 | 例子 |
+        | --- | --- | --- |
+        | 化學反應 | $1\sim10$ eV | 鐵生鏽 |
+        | 核反應 | $1\sim10$ MeV | $\alpha$ 撞氮核 |
+
+        > 能量差大約 $10^6$ 倍，所以火焰做不到。
+
+        1. 先看 $Z$ 有沒有變
+        2. 再看總能量夠不夠
+           - 不夠就要加速
+
+        ---
+
+        ### 小結
+
+        看 $Z$ 就好。
+        """#
+        guard let pv = boardPV else { return ["白板沒有打開：不對"] }
+        let page = pv.page
+        @MainActor func ready(_ id: UUID) async -> TextBoxView? {
+            for _ in 0 ..< 60 {
+                if let tv = pv.textViews[id], tv.renderedFrame != nil { return tv }
+                try? await Task.sleep(for: .seconds(0.5))
+            }
+            return nil
+        }
+        // 1. 圓盤貼上
+        pasteNewText(text, at: CGPoint(x: 40, y: 390))
+        guard let id = activeText?.box.id, let tv = await ready(id) else { return ["沒有貼上、沒排好：不對"] }
+        let width = tv.box.fixedWidth ?? 0
+        out.append("貼上：寬鬆、在裡面滑，全部 \(Int(tv.fullHeight))、看得到 \(Int(tv.linkRect.height))、寬 \(Int(width))：\(ok(tv.box.airy == true && tv.isReeled))")
+        // 2. 四周真的有留白（圖的左邊、上面那一條沒有字）
+        let r = MathRenderer.request(for: tv.box, pageWidth: textWrapWidth(page.spec))
+        if let cg = MathRenderer.shared.cached(r)?.cgImage {
+            let em = CGFloat(cg.width) / width * tv.box.fontSize
+            let left = cg.cropping(to: CGRect(x: 0, y: 0, width: em, height: CGFloat(cg.height)))
+            let top = cg.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(cg.width), height: em * 0.7))
+            out.append("左邊、上面有留白：\(ok(left.map { MathRenderer.isBlank($0) } == true && top.map { MathRenderer.isBlank($0) } == true && !MathRenderer.isBlank(cg)))")
+        } else {
+            out.append("讀不到排好的圖：不對")
+        }
+        // 3. 以前的方塊
+        var old = tv.box
+        old.airy = nil
+        let slide = old.isAiry
+        old.viewHeight = nil
+        old.viewOver = nil
+        let plain = MathRenderer.request(for: old, pageWidth: textWrapWidth(page.spec))
+        out.append("以前的：全部顯示的照舊、在裡面滑的變寬鬆：\(ok(!old.isAiry && !plain.airy && slide))")
+        var sticky = tv.box
+        sticky.sticky = true
+        out.append("便利貼不變：\(ok(!sticky.isAiry))")
+        // 4. 長按 Markdown 那一顆的開關、上一步
+        let loose = tv.fullHeight
+        endTextSelection()
+        try? await Task.sleep(for: .seconds(0.4))
+        activate(tv, edit: false)
+        toggleTextAiry()
+        _ = await ready(id)
+        for _ in 0 ..< 20 where tv.fullHeight >= loose { try? await Task.sleep(for: .seconds(0.5)) }
+        let tight = tv.fullHeight
+        endTextSelection()
+        try? await Task.sleep(for: .seconds(0.4))
+        history.undo()
+        try? await Task.sleep(for: .seconds(1))
+        out.append("開關：寬鬆 \(Int(loose))、關掉 \(Int(tight))，上一步變回來：\(ok(tight < loose * 0.9 && pv.textViews[id]?.box.isAiry == true))")
+        // 5. 全部顯示之後還是寬鬆的
+        if let v = pv.textViews[id] {
+            activate(v, edit: false)
+            toggleTall()
+            let still = v.box.isAiry && !v.isReeled
+            endTextSelection()
+            try? await Task.sleep(for: .seconds(0.4))
+            history.undo()
+            try? await Task.sleep(for: .seconds(1))
+            out.append("全部顯示也是寬鬆的：\(ok(still && pv.textViews[id]?.isReeled == true))")
+        }
+        // 6. 割刀量的高度：不含下面的留白，越後面越高
+        let cuts = [2, 6, 10]
+        if let h = await MathRenderer.shared.measureCuts(r, cuts: cuts), h.count == 4 {
+            out.append("割刀量高度 \(h.map { Int($0) })：\(ok(h[1] > 0 && h[1] < h[2] && h[2] < h[3] && h[3] < h[0]))")
+        } else {
+            out.append("割刀量不到高度：不對")
+        }
+        // 留給截圖：上面那個滑到中間、亮框；下面一個短的（全部顯示）
+        let short = "## 短的回覆\n\n先看 $Z$ 有沒有變，再看能量夠不夠。\n\n- 化學反應：$1\\sim10$ eV\n- 核反應：$1\\sim10$ MeV\n\n所以火焰做不到。"
+        pasteNewText(short, at: CGPoint(x: 40, y: 1050))
+        if let s = activeText?.box.id, let v = await ready(s) {
+            out.append("短的：寬鬆、全部顯示：\(ok(v.box.isAiry && !v.isReeled))")
+        }
+        endTextSelection()
+        if let v = pv.textViews[id] {
+            v.testReel(to: 0.16)
+            startReeling(v)
+        }
+        try? await Task.sleep(for: .seconds(2))
+        return out
+    }
+
     /// 自動測試（tallbox、tallbar，v12.17.74）：太高的排版拍不拍得出來、貼上很長的內容在框裡滑
     func selfTestTall(bar: Bool) async -> [String] {
         func ok(_ b: Bool) -> String { b ? "對" : "不對" }
@@ -5107,7 +5252,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         guard let tv = pv.textViews[id] else { return out + ["方塊不見了：不對"] }
         let page = pv.page
-        out.append("貼上長內容：全部 \(Int(tv.fullHeight)) 點、看得到 \(Int(tv.linkRect.height))：\(ok(tv.isReeled && tv.fullHeight > 1500 && tv.contentRect.height / max(pv.bounds.width / page.spec.width, 0.0001) < 561))")
+        out.append("貼上長內容：全部 \(Int(tv.fullHeight)) 點、看得到 \(Int(tv.linkRect.height))：\(ok(tv.isReeled && tv.fullHeight > 1500 && tv.contentRect.height / max(pv.bounds.width / page.spec.width, 0.0001) < TallPaste.height + 1))")
         let inside = CGPoint(x: tv.contentRect.midX, y: tv.contentRect.midY)
         out.append("選取中拖是移動方塊：\(ok(!(tv.hitTest(inside, with: nil) is BoxReel)))")
         out.append("工具列有那一顆、是開的：\(ok(tallState.show && tallState.on))")

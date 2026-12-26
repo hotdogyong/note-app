@@ -44,8 +44,8 @@ final class BoxReel: UIScrollView {
 
 /// 貼上很長的內容：自動固定高度（頁面座標，以 A4 為準）
 enum TallPaste {
-    static let over: CGFloat = 800          // 排好超過這麼高才固定
-    static let height: CGFloat = 560
+    static let over: CGFloat = 900          // 排好超過這麼高才固定（v12.17.77：排版變寬鬆，一起加高；以前 800、560）
+    static let height: CGFloat = 640
     static var on: Bool {
         get { UserDefaults.standard.object(forKey: "tallPasteScroll") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "tallPasteScroll") }

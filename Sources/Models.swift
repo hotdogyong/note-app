@@ -402,10 +402,13 @@ struct TextBox: Codable, Hashable, Identifiable {
     var lookBeforeSticky: SavedLook? = nil   // 變成便利貼之前的樣子（v12.17.12）：變回一般方塊時還原
     var viewHeight: CGFloat? = nil   // 固定高度、在裡面滑（v12.17.74；BoxReel.swift）：看得到多高，含留白；nil＝全部顯示
     var viewOver: CGFloat? = nil     // 內容超過這個高度才固定（貼上很長的內容自動設的）；nil＝比 viewHeight 高就固定
+    var airy: Bool? = nil            // 寬鬆的排版（v12.17.77，照 Claude 對話的間距）：true 開、false 關；nil＝在裡面滑的才寬鬆，其他照舊
 
     var isLocked: Bool { locked ?? false }
     var isFolded: Bool { (sticky ?? false) && (folded ?? false) }
     var isMarkdown: Bool { markdown ?? false }
+    /// 要不要用寬鬆的排版。以前就有、全部顯示的方塊不會變高（不然會疊到下面的東西）；在裡面滑的高度是固定的，直接寬鬆
+    var isAiry: Bool { sticky != true && (airy ?? (viewHeight != nil && !isMarkdownPage)) }
 
     var color: UIColor {
         UIColor(red: rgba.count > 0 ? rgba[0] : 1, green: rgba.count > 1 ? rgba[1] : 1,

@@ -632,6 +632,7 @@ enum RemoteAPI {
         if t.isFolded { d["folded"] = true }
         if let w = t.fixedWidth { d["fixedWidth"] = round1(w) }          // 固定寬度（頁面座標）；沒有＝自動寬度
         if let h = t.viewHeight { d["viewHeight"] = round1(h) }          // 固定高度、在裡面滑（內容比它高才有作用）
+        if t.isAiry { d["airy"] = true }                                  // 寬鬆的排版（v12.17.77）
         if let u = t.url { d["url"] = u }
         if t.branchFolded == true { d["branchFolded"] = true }
         if t.align != 0 { d["align"] = t.align == 1 ? "center" : "right" }
@@ -902,7 +903,9 @@ enum RemoteAPI {
     }
 
     /// viewHeight（v12.17.74）：數字＝固定高度、在裡面滑；false＝全部顯示
+    /// airy（v12.17.77）：寬鬆的排版 開／關
     static func applyViewHeight(_ d: [String: Any], to box: inout TextBox) {
+        if let a = d["airy"] as? Bool { box.airy = a }
         if let f = d["viewHeight"] as? Bool {
             if !f {
                 box.viewHeight = nil

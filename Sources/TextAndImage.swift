@@ -771,9 +771,8 @@ final class PasteTextView: UITextView {
             // v12.17.10（使用者：表格貼不了）：貼進來的有表格 → 這個方塊打開 Markdown 排版，輸入完就排成表格
             // v12.17.14：有標題、粗體這些也打開
             if HTMLListText.wantsMarkdown(text),
-               let owner = sequence(first: superview, next: { $0?.superview }).compactMap({ $0 as? TextBoxView }).first,
-               !owner.box.isMarkdown {
-                owner.turnOnMarkdown()
+               let owner = sequence(first: superview, next: { $0?.superview }).compactMap({ $0 as? TextBoxView }).first {
+                owner.pastedMarkdown()
             }
             sequence(first: superview, next: { $0?.superview }).compactMap { $0 as? TextBoxView }.first?.pastedLong(text)
             insertText(text)                         // 取代選取的文字，或插在游標的位置
@@ -1378,7 +1377,11 @@ enum HTMLListText {
 final class TextBoxView: UIView, UITextViewDelegate {
     private(set) var box: TextBox
     /// 貼上有表格時打開 Markdown 排版（v12.17.10；PasteTextView 呼叫）
-    func turnOnMarkdown() { box.markdown = true }
+    /// 空的方塊整段貼進來的用寬鬆的排版（v12.17.77）；本來就有字的照舊，不要改到原本的樣子
+    func pastedMarkdown() {
+        if currentText.isEmpty { box.airy = true }
+        if !box.isMarkdown { box.markdown = true }
+    }
     /// 貼進來的很長：排好後固定高度、在裡面滑（v12.17.74）
     func pastedLong(_ text: String) { TallPaste.mark(&box, pasted: text, k: sizeFactor) }
     /// 這一頁跟 A4 比放大幾倍（NotePageView 設）
@@ -2087,7 +2090,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         }
         var contentW = displayW + ix * 2
         var contentH: CGFloat
-        let heightKey = "\(box.text.hashValue)|\(box.width)|\(box.fontSize)|\(box.isMarkdown)"
+        let heightKey = "\(box.text.hashValue)|\(box.width)|\(box.fontSize)|\(box.isMarkdown)|\(box.isAiry)"
         if mathSize != nil {
             contentH = 0                                       // 下面照圖的高度
         } else if greek || far {
@@ -2487,6 +2490,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         var align: String           // left / center / right
         var markdown = false        // Markdown 排版（v12.9）
         var underline = ""          // 畫記（v12.17.6）：「樣子|顏色」；空字串＝沒有（UnderlineMark.css）
+        var airy = false            // 寬鬆的排版（v12.17.77）：四周的留白也排在圖裡，方塊的大小照舊跟著圖
     }
 
     /// 這個文字方塊要不要用排好的圖片顯示：有數學式，或是 Markdown 方塊（v12.9）
@@ -2519,13 +2523,14 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let align = box.align == 1 ? "center" : (box.align == 2 ? "right" : "left")
         return Request(text: box.text, width: width, fixed: box.fixedWidth != nil, fontSize: box.fontSize,
                        color: "rgb(\(r),\(g),\(b))", bold: box.bold, align: align, markdown: box.isMarkdown,
-                       underline: UnderlineMark.css(box))
+                       underline: UnderlineMark.css(box), airy: box.isAiry)
     }
 
     static func key(_ r: Request) -> String {
         var parts = [katexVersion + "-" + layoutRevision, r.text, "\(Int(r.width * 10))", r.fixed ? "f" : "a", "\(Int(r.fontSize * 10))",
                      r.color, r.bold ? "b" : "n", r.align]
         if r.markdown { parts.append("md2") }
+        if r.airy { parts.append("airy1") }                  // 寬鬆的另外存；改了 #box.airy 的樣式就換號碼
         let rf = renderFactor(r.width)
         if rf < scaleFactor { parts.append("rf\(Int(rf * 1000))") }         // v12.17.61：太寬用小倍數排的另外存（以前拍壞的空白圖不再用）
         if !r.underline.isEmpty { parts.append("u" + r.underline) }               // 有底線的另外存（沒底線的快取不受影響）               // Markdown 的另外存（一般的快取不受影響）；md2：v12.9.3 修好長頁空白後重排
@@ -2991,9 +2996,27 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     #box.md table { border-collapse: collapse; margin: 0.4em 0; }
     #box.md th, #box.md td { border: 1px solid rgba(127,127,127,0.6); padding: 0.2em 0.55em; }
     #box.md mark { background: rgba(255,214,10,0.45); color: inherit; }
+    /* v12.17.77（使用者：貼上的有點擠，要像 Claude 對話看到的那樣）：間距照 Claude 桌面版的畫面量的（以字的大小為單位）。
+       標題的大小也照它（只比內文大一點），標題上面空得比下面多。留白放在這裡，方塊的程式不用知道 */
+    #box.airy { box-sizing: border-box; padding: 0.9em 1.2em 1em; line-height: 1.62; }
+    #box.airy h1 { font-size: 1.32em; line-height: 1.4; margin: 2em 0 0.95em; }
+    #box.airy h2 { font-size: 1.22em; line-height: 1.4; margin: 2em 0 0.95em; }
+    #box.airy h3 { font-size: 1.12em; line-height: 1.4; margin: 2em 0 0.9em; }
+    #box.airy h4, #box.airy h5, #box.airy h6 { font-size: 1em; line-height: 1.5; margin: 1.5em 0 0.7em; }
+    #box.airy p { margin: 0.78em 0; }
+    #box.airy .katex-display { margin: 1em 0; }
+    #box.airy ul, #box.airy ol { margin: 0.78em 0 1.25em; padding-left: 1.7em; }
+    #box.airy li { margin: 0.2em 0; padding-left: 0.2em; }
+    #box.airy li > ul, #box.airy li > ol { margin: 0.2em 0 0.35em; }
+    #box.airy blockquote { margin: 1.1em 0; padding-left: 1.1em; }
+    #box.airy pre { margin: 1.1em 0; padding: 0.9em 1.1em; border-radius: 10px; }
+    #box.airy hr { margin: 1.9em 0; opacity: 0.25; }
+    #box.airy table { margin: 1.1em 0; }
+    #box.airy th, #box.airy td { border: none; border-bottom: 1px solid rgba(127,127,127,0.45); padding: 0.55em 1.1em 0.55em 0; text-align: left; }
+    #box.airy th { border-bottom-color: rgba(127,127,127,0.9); }
     </style></head><body><div id="box"></div>
     <script>
-    async function renderBox(text, width, fixed, size, color, bold, align, md, underline) {
+    async function renderBox(text, width, fixed, size, color, bold, align, md, underline, airy) {
       var b = document.getElementById('box');
       // v12.17.48（使用者：開頭是引用的 Markdown 方塊下面被切到）：以前固定寬度用 block，裡面第一段（引用裡的段落、$$ 式子）的上邊距
       // 會穿出方塊、把整塊往下推，量到的高度卻不含這段，從最上面拍就切掉最下面那截 → flow-root 讓邊距留在方塊裡
@@ -3005,6 +3028,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
       b.style.textAlign = align;
       if (md) { b.className = 'md'; b.innerHTML = mdToHtml(text); }
       else { b.className = ''; b.textContent = text; }
+      if (airy) { b.classList.add('airy'); }
       if (underline) {
         var parts = underline.split('|');
         var look = {'0': ['solid', '0.07em', '0.14em'], '1': ['solid', '0.15em', '0.12em'],
@@ -3063,15 +3087,17 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
               Math.floor(r.left), Math.floor(r.top)];
     }
     // 割刀（v12.17.13）：每個切點前面那一段排出來有多高（第一個是整段），用來把筆劃的高度對到真的行
-    async function measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline) {
+    async function measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline, airy) {
       var lines = text.split('\\n');
       var out = [];
-      var full = await renderBox(text, width, fixed, size, color, bold, align, md, underline);
+      var full = await renderBox(text, width, fixed, size, color, bold, align, md, underline, airy);
       out.push(full[1]);
+      // 寬鬆的排版下面有留白：切點前面那一段的高度不能把它算進去
+      var pad = parseFloat(getComputedStyle(document.getElementById('box')).paddingBottom) || 0;
       for (var i = 0; i < cuts.length; i++) {
         var pre = lines.slice(0, cuts[i]).join('\\n');
-        var r = await renderBox(pre, width, fixed, size, color, bold, align, md, underline);
-        out.push(r[1]);
+        var r = await renderBox(pre, width, fixed, size, color, bold, align, md, underline, airy);
+        out.push(r[1] - pad);
       }
       return out;
     }
@@ -3152,10 +3178,10 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let args: [String: Any] = [
             "text": r.text, "cuts": cuts, "width": Double(layoutWidth), "fixed": r.fixed,
             "size": Double(r.fontSize * f), "color": r.color, "bold": r.bold, "align": r.align, "md": r.markdown,
-            "underline": r.underline
+            "underline": r.underline, "airy": r.airy
         ]
         guard let value = try? await web.callAsyncJavaScript(
-            "return await measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline);",
+            "return await measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline, airy);",
             arguments: args, in: nil, contentWorld: .page),
               let arr = value as? [Any] else { return nil }
         return arr.map { CGFloat(($0 as? NSNumber)?.doubleValue ?? 0) }
@@ -3178,7 +3204,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let args: [String: Any] = [
             "text": r.text, "width": Double(layoutWidth), "fixed": r.fixed,
             "size": Double(r.fontSize * f), "color": r.color, "bold": r.bold, "align": r.align, "md": r.markdown,
-            "underline": r.underline
+            "underline": r.underline, "airy": r.airy
         ]
         let token = UUID()
         renderToken = token
@@ -3192,7 +3218,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             self.busy = false
             self.pump()
         }
-        web.callAsyncJavaScript("return await renderBox(text, width, fixed, size, color, bold, align, md, underline);",
+        web.callAsyncJavaScript("return await renderBox(text, width, fixed, size, color, bold, align, md, underline, airy);",
                                 arguments: args, in: nil, in: .page) { result in
             // 先在這裡把結果換成數字，再回到主執行緒處理
             var w: Double = 0
@@ -3381,6 +3407,7 @@ final class TextBar: UIView {
         items.append(alignButton)
         markdownButton.addAction(UIAction { [weak host] _ in host?.toggleTextMarkdown() }, for: .touchUpInside)
         markdownButton.setImage(UIImage(systemName: "doc.richtext"), for: .normal)
+        markdownButton.showsMenuAsPrimaryAction = false            // 長按：寬鬆的排版（v12.17.77；選單在 refresh 裡做）
         items.append(markdownButton)                               // Markdown 排版開關（v12.9）
         styleButton.addAction(UIAction { [weak host] _ in host?.showTextStyle() }, for: .touchUpInside)
         styleButton.setImage(UIImage(systemName: "paintpalette"), for: .normal)
@@ -3486,6 +3513,10 @@ final class TextBar: UIView {
             UIMenu(title: "顏色", options: .displayInline, children: colors)
         ])
         markdownButton.tintColor = box.isMarkdown ? .systemYellow : .white
+        markdownButton.menu = box.sticky == true || !MathRenderer.needsRender(box) ? nil : UIMenu(children: [
+            UIAction(title: "寬鬆的排版（像 Claude）", image: UIImage(systemName: "arrow.up.and.down.text.horizontal"),
+                     state: box.isAiry ? .on : .off) { [weak host = self.host] _ in host?.toggleTextAiry() }
+        ])
         styleButton.tintColor = box.fill != nil ? .systemYellow : .white
         stickyButton.setImage(UIImage(systemName: "note.text"), for: .normal)
         stickyButton.tintColor = box.sticky == true ? .systemYellow : .white

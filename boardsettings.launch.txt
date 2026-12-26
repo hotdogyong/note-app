@@ -1,0 +1,2 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+[畫面好了]

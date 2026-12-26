@@ -1,0 +1,36 @@
+排版拍到空白：2560×10908
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+2026-12-26 09:52:07.527 NoteApp[23581:66437] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-26 09:52:07.527 NoteApp[23581:66437] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+很長的文字方塊（v12.17.74）
+舊做法（整張一次拍）：拍不出來
+新做法（分段接起來）：2560×10908，有字的段 12／12：對
+貼上長內容：全部 3257 點、看得到 650：對
+選取中拖是移動方塊：對
+工具列有那一顆、是開的：對
+調高度 700、420：對
+沒點：手指穿過去（捲白板）：對
+點一下：手指在裡面滑、框亮、沒有被選取：對
+滑到頂、滑到底、左右滑都留在方塊裡，從外面滑進來的不算：對
+重排之後還在原本的地方：對
+再點一下＝選取：對
+點兩下＝選取，不會直接打字：對
+選取之後再點才打字：對
+手指有移動、還在滑的不算點，停好了才算：對
+點旁邊＝結束，也不會選到東西：對
+在區塊裡：第一下滑、第二下選區塊：對
+全部顯示、按上一步變回來：對
+匯出：框裡有字 10085、框下面 0：對
+[場景結果]
+[畫面好了]
+com.yuan.noteapp: 23581

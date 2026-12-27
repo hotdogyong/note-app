@@ -145,15 +145,11 @@ struct BoardSettingsPanel: View {
                 }
                 group {
                     actionRow("匯出目前畫面（PDF）", symbol: "rectangle.dashed") {
-                        open(.run { [model] in model.documentView?.exportBoard(onlyVisible: true) })
+                        open(.run { [model] in QuickExport.board(model, parts: ["view"]) })
                     }
                     Divider()
-                    actionRow("匯出白板上所有內容（PDF）", symbol: "square.and.arrow.up") {
-                        open(.run { [model] in model.documentView?.exportBoard(onlyVisible: false) })
-                    }
-                    Divider()
-                    actionRow("匯出所有區塊（一個區塊一頁）", symbol: "rectangle.stack") {
-                        open(.run { [model] in model.documentView?.exportAllFrames() })
+                    actionRow("匯出：選區塊、調整…", symbol: "square.and.arrow.up") {
+                        open(.run { [model] in if QuickExport.ready(model) { model.exportRequest = ExportRequest() } })
                     }
                 }
                 group {

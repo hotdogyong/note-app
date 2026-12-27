@@ -9138,7 +9138,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 現在畫面上看得到白板的哪一塊（頁面座標）
-    private func boardVisibleRect() -> CGRect? {
+    func boardVisibleRect() -> CGRect? {
         guard isBoard, let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return nil }
         let s = pv.bounds.width / max(page.spec.width, 1)
         guard s > 0 else { return nil }
@@ -10338,28 +10338,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         setBoardMarks(frames: frames, pins: boardPins)
     }
 
-    /// 匯出所有區塊：照清單的順序，一個區塊一頁（v12.8.3）
-    func exportAllFrames() {
-        guard isBoard, !boardFrames.isEmpty, let page = model.notebook.rows.first?.pages.first else {
-            showMessage("rectangle.dashed", "還沒有區塊")
-            return
-        }
-        flushAll()
-        let name = (model.meta.title + "-所有區塊").replacingOccurrences(of: "/", with: "-")
-        let url = StorageReport.exportURL.appendingPathComponent(name + ".pdf")
-        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
-        let frames = boardFrames
-        let current = model.page(page.id) ?? page
-        do {
-            try renderer.writePDF(to: url) { ctx in
-                for f in frames { self.exportBoardPage(current, ctx: ctx, area: f.rect) }
-            }
-            model.shareFile = ExportFile(url: url)
-            if frames.contains(where: { $0.isCollapsed }) { showMessage("rectangle.compress.vertical", "收合中的區塊匯出時是空的，要先展開") }
-        } catch {
-            showMessage("exclamationmark.triangle", "匯出失敗")
-        }
-    }
+    /// 匯出所有區塊：照清單的順序，一個區塊一頁（v12.8.3；v12.17.79 改用 Exporter）
+    func exportAllFrames() { QuickExport.allFrames(model) }
 
     private func positionFrameBar() {
         guard let id = selectedFrameID, !frameBar.isHidden, let pv = boardPV,
@@ -10580,20 +10560,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     private func exportSelectedFrame() {
-        guard let id = selectedFrameID, let f = boardFrames.first(where: { $0.id == id }),
-              let page = model.notebook.rows.first?.pages.first else { return }
-        flushAll()
-        let title = (model.meta.title + "-" + (f.name.isEmpty ? "區塊" : f.name)).replacingOccurrences(of: "/", with: "-")
-        let url = StorageReport.exportURL.appendingPathComponent(title + ".pdf")
-        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
-        do {
-            try renderer.writePDF(to: url) { ctx in
-                self.exportBoardPage(model.page(page.id) ?? page, ctx: ctx, area: f.rect)
-            }
-            model.shareFile = ExportFile(url: url)
-        } catch {
-            showMessage("exclamationmark.triangle", "匯出失敗")
-        }
+        guard let id = selectedFrameID else { return }
+        QuickExport.board(model, parts: [id.uuidString])
     }
 
     // 拖區塊的標題：整個區塊連裡面的東西一起移動。拖曳中只移動一張截圖，放手才真的搬
@@ -10763,24 +10731,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         overviewCache = nil                                    // 縮放時墊的低解析度圖也要換底色
         applyTemplate(paper: paper, cover: nil, toAll: true, size: nil, swapInk: page.paperStyle.isDark != paper.isDark)
         updateBoardWindow(force: true)
-    }
-
-    /// 白板的匯出（v12.8）：目前畫面看到的範圍，或所有內容
-    func exportBoard(onlyVisible: Bool) {
-        guard isBoard, let page = model.notebook.rows.first?.pages.first else { return }
-        flushAll()
-        let area: CGRect? = onlyVisible ? boardVisibleRect() : nil
-        let name = model.meta.title + (onlyVisible ? "-目前畫面" : "")
-        let url = StorageReport.exportURL.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-") + ".pdf")
-        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
-        do {
-            try renderer.writePDF(to: url) { ctx in
-                self.exportBoardPage(self.model.page(page.id) ?? page, ctx: ctx, area: area)
-            }
-            model.shareFile = ExportFile(url: url)
-        } catch {
-            showMessage("exclamationmark.triangle", "匯出失敗")
-        }
     }
 
     func enlargeBoard() {
@@ -15298,118 +15248,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     @available(iOS 18.0, *)
     func toolPickerSelectedToolItemDidChange(_ toolPicker: PKToolPicker) {
         appleToolChosen()
-    }
-
-    enum ExportMode {
-        case allSidePages
-        case sidePages(row: Int)
-        case wholeNotebook
-        case changedSidePages(since: Date)         // v12.9.2：只匯出這個時間之後改過的旁頁
-    }
-
-    /// 這一頁最後改的時間：文字、圖片、紙膠帶看 page.modified，筆跡看筆跡檔的修改時間
-    private func lastModified(_ page: NotePage) -> Date {
-        var d = page.modified ?? Date.distantPast
-        if let attrs = try? FileManager.default.attributesOfItem(atPath: Store.drawingURL(page.id).path),
-           let m = attrs[.modificationDate] as? Date {
-            d = max(d, m)
-        }
-        if BoardTiles.isTiled(page.id), let m = BoardTiles.modified(page.id) { d = max(d, m) }   // 分區儲存的頁（v12.11.0）
-        return d
-    }
-
-    /// 匯出成 PDF（存在暫存資料夾），回傳檔案位置；沒有可匯出的頁面就回傳 nil
-    /// 白板匯出成一頁 PDF（v12.5）：範圍是所有筆跡、圖片、文字方塊，四周留一點空白。
-    /// PDF 一頁最大 14400 點，太大就整頁等比例縮小；筆跡的圖最大 8000 像素
-    /// region：只匯出這一塊（區塊的匯出用）；nil：所有內容的範圍
-    private func exportBoardPage(_ page: NotePage, ctx: UIGraphicsPDFRendererContext, area region: CGRect? = nil) {
-        let drawing = Store.loadDrawing(page.id)
-        var area = drawing.strokes.isEmpty ? CGRect.null : drawing.bounds
-        for box in page.images ?? [] { area = area.union(SelectionEditorView.imageBounds(of: box)) }
-        for t in page.texts ?? [] {
-            area = area.union(CGRect(x: t.x, y: t.y, width: t.width + 10, height: t.fontSize * 1.6))
-        }
-        if area.isNull { area = CGRect(x: 0, y: 0, width: 595, height: 842) }
-        area = area.insetBy(dx: -40, dy: -40)
-        if let r = region { area = r }
-        area = area.intersection(CGRect(x: 0, y: 0, width: page.spec.width, height: page.spec.height))
-        let k = min(1, 14_400 / max(area.width, area.height, 1))
-        let pageBounds = CGRect(x: 0, y: 0, width: area.width * k, height: area.height * k)
-        ctx.beginPage(withBounds: pageBounds, pageInfo: [:])
-        let rect = CGRect(x: -area.minX * k, y: -area.minY * k, width: page.spec.width * k, height: page.spec.height * k)
-        let cg = ctx.cgContext
-        cg.saveGState()
-        cg.clip(to: pageBounds)
-        let inkScale = min(3, 8000 / max(area.width, area.height, 1))
-        PageRenderer.draw(page, in: cg, rect: rect, inkScale: inkScale, drawing: drawing, region: area)
-        cg.restoreGState()
-    }
-
-    func exportPDF(_ mode: ExportMode, order: SideOrder) -> URL? {
-        flushAll()
-        var items: [(NotePage, String)] = []
-        for (r, row) in model.notebook.rows.enumerated() {
-            if case .sidePages(let only) = mode, only != r { continue }
-            let main = row.mainIndex
-            let right = Array((main + 1)..<row.pages.count)
-            let left = Array((0..<main).reversed())
-            var indices: [Int]
-            switch order {
-            case .rightFirst: indices = right + left
-            case .leftFirst: indices = left + right
-            case .visual: indices = Array(0..<row.pages.count).filter { $0 != main }
-            }
-            if case .wholeNotebook = mode {               // 整本：主頁也要
-                indices = order == .visual ? Array(0..<row.pages.count) : [main] + indices
-            }
-            // 標上對應的課本頁碼（主頁是 PDF 的話），檢查的時候知道是哪一題（v12.9.2）
-            let book = row.pages[main].pdf.map { "（課本 p.\($0.index + 1)）" } ?? ""
-            for i in indices {
-                if case .changedSidePages(let since) = mode, lastModified(row.pages[i]) < since { continue }
-                let d = i - main
-                let side = d == 0 ? "" : (d < 0 ? "　左 \(-d)" : "　右 \(d)")
-                items.append((row.pages[i], "第 \(r + 1) 頁" + book + side))
-            }
-        }
-        guard !items.isEmpty else { return nil }
-
-        let suffix: String
-        switch mode {
-        case .allSidePages: suffix = "旁頁"
-        case .sidePages(let r): suffix = "第\(r + 1)頁的旁頁"
-        case .wholeNotebook: suffix = "整本"
-        case .changedSidePages: suffix = "改過的旁頁"
-        }
-        let title = model.meta.title.replacingOccurrences(of: "/", with: "-")
-        let url = StorageReport.exportURL.appendingPathComponent("\(title)-\(suffix).pdf")
-        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
-        let labelStyle: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: 9),
-            .foregroundColor: UIColor.gray
-        ]
-        do {
-            try renderer.writePDF(to: url) { ctx in
-                for (page, label) in items {
-                    if page.spec.flat == true {
-                        exportBoardPage(page, ctx: ctx)                 // 白板：只匯出有寫東西的範圍
-                        continue
-                    }
-                    let rect = CGRect(x: 0, y: 0, width: page.spec.width, height: page.spec.height)
-                    ctx.beginPage(withBounds: rect, pageInfo: [:])
-                    PageRenderer.draw(page, in: ctx.cgContext, rect: rect, inkScale: 3)
-                    (label as NSString).draw(at: CGPoint(x: 8, y: 6), withAttributes: labelStyle)
-                }
-            }
-        } catch {
-            return nil
-        }
-        switch mode {
-        case .allSidePages, .changedSidePages:
-            UserDefaults.standard.set(Date(), forKey: "lastSideExport." + model.meta.id.uuidString)   // 記住這次匯出的時間
-        default:
-            break
-        }
-        return url
     }
 
     // MARK: 復原、重做、停筆變形

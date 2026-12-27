@@ -1113,6 +1113,7 @@ struct OverviewSheet: View {
     @State private var selected: Set<UUID> = []        // 勾選的頁（選哪張就是哪張）
     @State private var sidesWithMain = true            // 勾主頁時一起勾它的旁頁；關掉＝自由選
     @State private var moveRequest: MoveRequest?
+    @State private var exportRequest: ExportRequest?
     @State private var movedMessage: String?
     @State private var pendingDelete: PendingDelete?
     @State private var showDelete = false
@@ -1126,7 +1127,7 @@ struct OverviewSheet: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         Text(selecting
-                             ? "點縮圖勾選要移出的頁，勾到哪幾張就搬哪幾張。主頁沒搬走時，搬走的旁頁到了那本會各自變成一頁；主頁搬走、旁頁留下時，最靠近的旁頁變成新的主頁。"
+                             ? "點縮圖勾選，勾到哪幾張就匯出、搬哪幾張。主頁沒搬走時，搬走的旁頁到了那本會各自變成一頁；主頁搬走、旁頁留下時，最靠近的旁頁變成新的主頁。"
                              : "長按縮圖拖到同一列的另一張上，兩張會交換位置（拖到主頁上，它就變成主頁）。旁頁拖到別的列：只搬那一張（放在哪張上就換到那張的位置，放在空白處接在最右邊）。主頁拖到別的列：整列一起移動。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -1151,7 +1152,7 @@ struct OverviewSheet: View {
                     }
                 }
             }
-            .navigationTitle(selecting ? "選取要移出的頁" : "概覽")
+            .navigationTitle(selecting ? "選取頁面" : "概覽")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -1165,6 +1166,9 @@ struct OverviewSheet: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { selectionBar }
+            .sheet(item: $exportRequest) { request in
+                ExportSheet(model: model, request: request).presentationSizing(.page)
+            }
             .sheet(item: $moveRequest) { request in
                 if request.within {
                     WithinMoveSheet(model: model, request: request) { count in
@@ -1201,6 +1205,7 @@ struct OverviewSheet: View {
     @ViewBuilder
     private var selectionBar: some View {
         if selecting {
+            VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 16) {
                 Picker("勾主頁時", selection: $sidesWithMain) {
                     Text("勾主頁＝含旁頁").tag(true)
@@ -1211,6 +1216,18 @@ struct OverviewSheet: View {
                 Text(selected.isEmpty ? "還沒選" : "已選：\(model.moveSummary(Array(selected)))")
                     .font(.callout)
                 Spacer()
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                // 勾好的頁直接匯出（v12.17.79）
+                Button {
+                    guard QuickExport.ready(model) else { return }
+                    exportRequest = ExportRequest(pages: selected)
+                } label: {
+                    Label("匯出…", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.bordered)
+                .disabled(selected.isEmpty)
                 Button {
                     model.documentView?.flushAll()
                     moveRequest = MoveRequest(pageIDs: Array(selected), askSides: false, within: true)
@@ -1235,6 +1252,8 @@ struct OverviewSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(selected.isEmpty)
+            }
+            }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)

@@ -319,31 +319,6 @@ struct BoardMenuSection: View {
     }
 }
 
-/// 白板的匯出（v12.8）：目前畫面、全部內容；單一區塊在區塊的工具列匯出
-struct BoardExportSection: View {
-    @ObservedObject var model: NotebookModel
-
-    var body: some View {
-        Section("匯出（PDF）") {
-            Button {
-                model.documentView?.exportBoard(onlyVisible: true)
-            } label: {
-                Label("匯出目前畫面", systemImage: "rectangle.dashed")
-            }
-            Button {
-                model.documentView?.exportBoard(onlyVisible: false)
-            } label: {
-                Label("匯出白板上所有內容", systemImage: "square.and.arrow.up")
-            }
-            Button {
-                model.documentView?.exportAllFrames()
-            } label: {
-                Label("匯出所有區塊（一個區塊一頁）", systemImage: "rectangle.stack")
-            }
-        }
-    }
-}
-
 /// 筆記本右上角「⋯」：分成頁面、編輯、檢視、匯出、刪除幾個區塊
 /// 每本筆記本自己的設定（v12.9）：在筆記本裡改的存在「<鍵>.<筆記本編號>」，只影響那一本；
 /// 沒改過的跟著預設（首頁「設定」裡的，存在「<鍵>」）。新文字方塊的預設、頁面後面的底色用這個；
@@ -639,11 +614,9 @@ struct ClipboardInfoView: View {
 
 struct NotebookMoreMenu: View {
     @ObservedObject var model: NotebookModel
-    @Binding var sideOrderRaw: String
     @Binding var showDeleteConfirm: Bool
     @Binding var showTemplate: Bool
     @Binding var moveRequest: MoveRequest?
-    let export: (NotebookView.ExportMode) -> Void
     // 新文字方塊的預設、頁面後面的底色：這本筆記本自己的（v12.9，見 NotebookPrefs）
     @State private var prefsTick = 0
     @State private var showPrefsReset = false
@@ -777,11 +750,7 @@ struct NotebookMoreMenu: View {
                     Label("全部遮住", systemImage: "eye.slash")
                 }
             }
-            if model.isBoard {
-                BoardExportSection(model: model)
-            } else {
-                exportSection
-            }
+            ExportMenuItems(model: model)                        // 匯出（v12.17.79；工具列的分享圖示也有）
             if !model.isBoard {                                  // 白板只有一張頁面，不能刪
                 Section {
                     Button(role: .destructive) {
@@ -956,57 +925,6 @@ struct NotebookMoreMenu: View {
         }
     }
 
-    /// 上次匯出旁頁的時間（v12.9.2，每本各自記住）
-    private var lastSideExport: Date? {
-        UserDefaults.standard.object(forKey: "lastSideExport." + model.meta.id.uuidString) as? Date
-    }
-
-    private var lastSideExportLabel: String {
-        guard let d = lastSideExport else { return "匯出上次匯出之後改過的旁頁（還沒匯出過：全部）" }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_TW")
-        f.dateFormat = "M/d HH:mm"
-        return "匯出上次匯出（\(f.string(from: d))）之後改過的旁頁"
-    }
-
-    private var exportSection: some View {
-        Section("匯出") {
-            Button {
-                export(.allSidePages)
-            } label: {
-                Label("匯出所有旁頁（PDF）", systemImage: "square.and.arrow.up")
-            }
-            Button {
-                export(.changedSidePages(since: Calendar.current.startOfDay(for: Date())))
-            } label: {
-                Label("匯出今天改過的旁頁", systemImage: "calendar")
-            }
-            Button {
-                export(.changedSidePages(since: lastSideExport ?? Date.distantPast))
-            } label: {
-                Label(lastSideExportLabel, systemImage: "clock.arrow.circlepath")
-            }
-            Button {
-                export(.sidePages(row: model.focusRow))
-            } label: {
-                Label("匯出這一頁的旁頁", systemImage: "square.and.arrow.up.on.square")
-            }
-            Button {
-                export(.wholeNotebook)
-            } label: {
-                Label("匯出整本", systemImage: "doc.on.doc")
-            }
-            Menu {
-                Picker("旁頁順序", selection: $sideOrderRaw) {
-                    Text("先右後左（右1、右2…再左1、左2…）").tag(SideOrder.rightFirst.rawValue)
-                    Text("先左後右（左1、左2…再右1、右2…）").tag(SideOrder.leftFirst.rawValue)
-                    Text("照畫面由左到右").tag(SideOrder.visual.rawValue)
-                }
-            } label: {
-                Label("匯出順序", systemImage: "arrow.left.arrow.right")
-            }
-        }
-    }
 }
 
 
@@ -1020,7 +938,7 @@ final class NotebookModel: ObservableObject {
     @Published var focusPage = 0
     @Published var canPaste = false
     @Published var insertRequest: InsertKind?          // 要打開哪個選取畫面（相簿、相機、檔案；v12.3）
-    @Published var shareFile: ExportFile?              // 要分享出去的檔案（白板區塊的匯出；v12.7）
+    @Published var exportRequest: ExportRequest?       // 打開匯出面板（v12.17.79）
     @Published var cardRequest: CardRequest?           // 白板：要放一張筆記本的卡片（v12.12.0；BoardCards.swift）
     @Published var cardOpen: CardOpen?                 // 白板：點了卡片，要開那一本的浮動視窗
 
@@ -1536,9 +1454,6 @@ struct NotebookEditorView: View {
     @State private var showOverview = false
     @State private var showDeleteConfirm = false
     @State private var showTemplate = false
-    @State private var exportFile: ExportFile?
-    @State private var nothingToExport = false
-    @AppStorage("sideExportOrder") private var sideOrderRaw = SideOrder.rightFirst.rawValue
     @ObservedObject private var penBox = PenBoxModel.shared
     @State private var showPanel = false
     @State private var moveRequest: MoveRequest?            // 移出頁面（⋯ → 移到其他筆記本）
@@ -1968,13 +1883,13 @@ struct NotebookEditorView: View {
             NewPageMenu(model: model)
             expandTabsButton
         }
+        if !embedded { ExportToolButton(model: model) }       // 匯出放到外面（v12.17.79，使用者要求）；浮動視窗裡位置小，在 ⋯ 裡
         if model.isBoard {
             BoardSettingsButton(model: model)                 // 白板：齒輪 → 白板樣式的面板（v12.9.1，照 GUGA）
         } else {
-            NotebookMoreMenu(model: model, sideOrderRaw: $sideOrderRaw,
+            NotebookMoreMenu(model: model,
                              showDeleteConfirm: $showDeleteConfirm, showTemplate: $showTemplate,
-                             moveRequest: $moveRequest,
-                             export: { mode in export(mode) })
+                             moveRequest: $moveRequest)
         }
     }
 
@@ -2047,7 +1962,7 @@ struct NotebookEditorView: View {
                 if !embedded {
                     GeometryReader { geo in
                         PenBoxView(box: penBox, containerSize: geo.size)
-                            .frame(width: geo.size.width, height: geo.size.height, alignment: penBox.alignment)
+                            .frame(width: geo.size.width, height: geo.size.height)
                     }
                     .coordinateSpace(name: "penbox")
                     .ignoresSafeArea(.keyboard)                    // v12.9.8：鍵盤出來時筆盒留在原地，不要被推上去蓋住文字工具列
@@ -2130,17 +2045,14 @@ struct NotebookEditorView: View {
                 }
                 }
             }
-            .sheet(item: $exportFile, onDismiss: { model.documentView?.refocus() }) { file in
-                ShareSheet(items: [file.url])
+            // 匯出面板（v12.17.79）
+            .sheet(item: $model.exportRequest, onDismiss: { model.documentView?.refocus() }) { request in
+                ExportSheet(model: model, request: request)
+                    .presentationSizing(.page)
             }
-            .sheet(item: $model.shareFile, onDismiss: { model.documentView?.refocus() }) { file in
-                ShareSheet(items: [file.url])
-            }
+            .overlay(alignment: .bottom) { ExportProgressPill(notebook: model.meta.id) }
             .sheet(isPresented: $showTemplate) {
                 templateSheet
-            }
-            .alert("沒有可以匯出的旁頁（或這段時間沒有改過）", isPresented: $nothingToExport) {
-                Button("好", role: .cancel) { }
             }
             .confirmationDialog(model.deleteMessage, isPresented: $showDeleteConfirm, titleVisibility: .visible) {
                 Button("刪除", role: .destructive) { model.documentView?.deleteCurrentPage() }
@@ -2534,15 +2446,6 @@ struct NotebookEditorView: View {
             ChangeTemplateSheet(page: page) { paper, cover, toAll, size, swapInk in
                 model.documentView?.applyTemplate(paper: paper, cover: cover, toAll: toAll, size: size, swapInk: swapInk)
             }
-        }
-    }
-
-    private func export(_ mode: NotebookView.ExportMode) {
-        let order = SideOrder(rawValue: sideOrderRaw) ?? .rightFirst
-        if let url = model.documentView?.exportPDF(mode, order: order) {
-            exportFile = ExportFile(url: url)
-        } else {
-            nothingToExport = true
         }
     }
 }
@@ -3588,22 +3491,6 @@ struct NotePanel: View {
         }
         return out
     }
-}
-
-struct ExportFile: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
-/// 系統的分享面板（可以存到「檔案」、AirDrop、傳給其他 App）
-struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 struct DocumentRepresentable: UIViewRepresentable {

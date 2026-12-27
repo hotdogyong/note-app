@@ -636,9 +636,6 @@ final class PenBoxModel: ObservableObject {
         changed()
     }
 
-    /// 筆盒在畫面上要對齊的位置
-    var alignment: Alignment { minimized ? corner.alignment : dock.alignment }
-
     /// 點三條線：縮到最近的角落（v12.17.74，使用者；以前是收成原地的三條線）。點圓鈕就回到原本那一邊
     func tuck() {
         corner = .near(dock)
@@ -728,12 +725,33 @@ struct PenBoxView: View {
     @State private var askResetPens = false        // 「回到預設」先問一次（v12.4）
     @State private var askDefaultPens = false      // 「設成預設」先問一次
 
+    /// 收起、打開的動畫（自動測試時放慢來看）
+    static var slow: Double = 1
+    static var motion: Animation { .spring(response: 0.32 * slow, dampingFraction: 0.86) }
+
+    /// 圓鈕的中心在整個畫面的哪裡（筆盒往這裡縮、從這裡長出來）
+    private func bubbleCenter(_ corner: PenCorner) -> UnitPoint {
+        let w = max(containerSize.width, 1), h = max(containerSize.height, 1)
+        let left = corner == .topLeading || corner == .bottomLeading
+        let top = corner == .topLeading || corner == .topTrailing
+        return UnitPoint(x: left ? 43 / w : 1 - 43 / w, y: top ? 39 / h : 1 - 55 / h)
+    }
+
     var body: some View {
-        Group {
+        // v12.17.79（使用者：收的時候那個圓不要從中心點出現）：以前圓鈕和筆盒共用一個框，收起來時對齊的方向一起變，
+        // 圓鈕就從畫面中間飛過去。現在兩個各自固定在自己的位置：筆盒往圓鈕縮進去，圓鈕在角落原地出現
+        ZStack {
             if box.minimized {
-                bubble.transition(.scale(scale: 0.4).combined(with: .opacity))
+                bubble
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: box.corner.alignment)
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.16 * Self.slow).delay(0.1 * Self.slow)),
+                                            removal: .opacity.animation(.easeOut(duration: 0.1 * Self.slow))))
             } else {
-                fullBox.transition(.scale(scale: 0.15, anchor: box.corner.point).combined(with: .opacity))
+                fullBox
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: box.dock.alignment)
+                    // 收的時候要往哪個角落縮，在還沒收之前就要知道（離三條線最近的那個）
+                    .transition(.asymmetric(insertion: .scale(scale: 0.08, anchor: bubbleCenter(box.corner)).combined(with: .opacity),
+                                            removal: .scale(scale: 0.08, anchor: bubbleCenter(.near(box.dock))).combined(with: .opacity)))
             }
         }
         .onChange(of: holdingPen) { _, on in
@@ -775,7 +793,7 @@ struct PenBoxView: View {
         }
         .contentShape(Circle())
         .onTapGesture {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { box.minimized = false }
+            withAnimation(Self.motion) { box.minimized = false }
             box.save()
         }
         .gesture(dragToDock)
@@ -1003,7 +1021,7 @@ struct PenBoxView: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.yellow.opacity(0.9)))
             .contentShape(Rectangle())
             .onTapGesture {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { box.tuck() }
+                withAnimation(Self.motion) { box.tuck() }
             }
             .onLongPressGesture(minimumDuration: 0.4) {
                 showSwitcher = true
@@ -1088,7 +1106,7 @@ struct PenBoxView: View {
                     Spacer()
                     Button {
                         showSwitcher = false
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { box.tuck() }
+                        withAnimation(Self.motion) { box.tuck() }
                     } label: {
                         Label("收合筆盒", systemImage: "chevron.up.chevron.down")
                             .font(.callout)

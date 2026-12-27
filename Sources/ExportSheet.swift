@@ -7,10 +7,18 @@ import UIKit
 //   ExportMenuItems：外面的按鈕（工具列的分享圖示、⋯ 選單）：這一頁、整本、今天改過的旁頁、調整…
 
 /// 打開匯出面板：pages 有值＝先選好這幾頁（概覽勾的）；parts＝白板先選好哪幾塊
+@MainActor
 struct ExportRequest: Identifiable {
-    let id = UUID()
-    var pages: Set<UUID>? = nil
-    var parts: Set<String>? = nil
+    nonisolated let id = UUID()
+    let source: ExportSource                 // 打開的時候讀一次（幾百頁要看每個檔案的時間，不能每次畫面更新都讀）
+    let pages: Set<UUID>?
+    let parts: Set<String>?
+
+    init(_ model: NotebookModel, pages: Set<UUID>? = nil, parts: Set<String>? = nil) {
+        source = ExportSource(model)
+        self.pages = pages
+        self.parts = parts
+    }
 }
 
 @MainActor
@@ -32,9 +40,10 @@ struct ExportSource {
     private let written: Set<UUID>
     let lastExport: Date?
 
-    init(_ model: NotebookModel) {
+    /// outline：要不要讀大綱（只匯出一頁用不到）
+    init(_ model: NotebookModel, outline: Bool = true) {
         // 課本自帶的目錄還沒併進大綱（沒打開過左邊的面板）：先併，跟打開面板時一樣
-        if !model.isBoard, model.chapter == nil, model.notebook.pdfOutlineImported != true, (model.notebook.outline ?? []).isEmpty {
+        if outline, !model.isBoard, model.chapter == nil, model.notebook.pdfOutlineImported != true, (model.notebook.outline ?? []).isEmpty {
             let entries = PDFOutlineReader.entries(for: model.notebook)
             if !entries.isEmpty { _ = model.importPDFOutline(entries, folded: []) }
         }
@@ -53,7 +62,7 @@ struct ExportSource {
         written = used
         let places = model.pageLocations()
         let pageOf = Dictionary((data.outline ?? []).map { ($0.id, $0.pageID) }, uniquingKeysWith: { a, _ in a })
-        headings = Chapters.entries(data).compactMap { e in
+        headings = !outline || model.isBoard ? [] : Chapters.entries(data).compactMap { e in
             guard let id = pageOf[e.id], let at = places[id] else { return nil }
             return Heading(id: e.id, title: e.title, depth: e.depth, key: PageKey(row: at.row, side: at.page - data.rows[at.row].mainIndex),
                            rows: e.rows, hasChildren: e.hasChildren)
@@ -154,7 +163,7 @@ enum QuickExport {
     /// 現在看的這一張（主頁或旁頁）
     static func currentPage(_ model: NotebookModel, image: Bool) {
         guard ready(model), let id = model.currentPageID else { return }
-        let source = ExportSource(model)
+        let source = ExportSource(model, outline: false)
         guard let key = source.key(of: id), let item = source.item(key) else { return }
         var style = ExportStyle.saved
         style.image = image
@@ -290,7 +299,7 @@ struct ExportMenuItems: View {
 
     private func open() {
         guard QuickExport.ready(model) else { return }
-        model.exportRequest = ExportRequest()
+        model.exportRequest = ExportRequest(model)
     }
 }
 
@@ -380,7 +389,7 @@ struct ExportSheet: View {
     init(model: NotebookModel, request: ExportRequest) {
         self.model = model
         self.request = request
-        let s = ExportSource(model)
+        let s = request.source
         var look = ExportStyle.saved
         if request.pages != nil { look.sides = 0 }                 // 概覽勾好的：主頁、旁頁照勾的
         _source = State(initialValue: s)

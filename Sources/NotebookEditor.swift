@@ -924,7 +924,6 @@ struct NotebookMoreMenu: View {
             }
         }
     }
-
 }
 
 

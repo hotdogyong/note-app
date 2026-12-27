@@ -52,7 +52,7 @@ struct ExportStyle: Codable, Hashable {
 }
 
 /// 要匯出的一頁（或白板上的一塊）
-struct ExportItem: Identifiable {
+struct ExportItem: Identifiable, @unchecked Sendable {          // 都是值，縮圖在背景準備時要帶過去
     var id: String
     var page: NotePage
     var label = ""                     // 左上角的字
@@ -332,8 +332,7 @@ enum Exporter {
     private static let gate = DecodeGate(limit: 2)
 
     static func preview(_ item: ExportItem, style: ExportStyle, width: CGFloat) async -> UIImage? {
-        var look = style
-        look.image = false
+        let look = { var s = style; s.image = false; return s }()
         let page = dressed(item, look)
         let k = width / max(item.size.width, 1)
         let skip = k * 16 < 1.2

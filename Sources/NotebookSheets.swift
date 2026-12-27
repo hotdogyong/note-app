@@ -1222,7 +1222,7 @@ struct OverviewSheet: View {
                 // 勾好的頁直接匯出（v12.17.79）
                 Button {
                     guard QuickExport.ready(model) else { return }
-                    exportRequest = ExportRequest(pages: selected)
+                    exportRequest = ExportRequest(model, pages: selected)
                 } label: {
                     Label("匯出…", systemImage: "square.and.arrow.up")
                 }

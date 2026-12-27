@@ -149,7 +149,7 @@ struct BoardSettingsPanel: View {
                     }
                     Divider()
                     actionRow("匯出：選區塊、調整…", symbol: "square.and.arrow.up") {
-                        open(.run { [model] in if QuickExport.ready(model) { model.exportRequest = ExportRequest() } })
+                        open(.run { [model] in if QuickExport.ready(model) { model.exportRequest = ExportRequest(model) } })
                     }
                 }
                 group {

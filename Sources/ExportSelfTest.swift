@@ -115,7 +115,7 @@ enum ExportSelfTest {
             case "exportrun":
                 SelfTest.show("匯出（v12.17.79）\n" + (await run(view.model)).joined(separator: "\n"))
             case "exportpanel":
-                view.model.exportRequest = ExportRequest()
+                view.model.exportRequest = ExportRequest(view.model)
                 try? await Task.sleep(for: .seconds(9))
                 print("[場景結果]")
             case "exportpick":
@@ -124,12 +124,12 @@ enum ExportSelfTest {
                 s.per = 2
                 ExportStyle.saved = s
                 let pages = view.model.notebook.rows
-                view.model.exportRequest = ExportRequest(pages: Set([pages[0].pages[0].id, pages[1].pages[1].id, pages[1].pages[2].id, pages[2].pages[0].id, pages[3].pages[0].id]))
+                view.model.exportRequest = ExportRequest(view.model, pages: Set([pages[0].pages[0].id, pages[1].pages[1].id, pages[1].pages[2].id, pages[2].pages[0].id, pages[3].pages[0].id]))
                 try? await Task.sleep(for: .seconds(9))
                 print("[場景結果]")
             case "exportboard":
                 print("白板匯出（v12.17.79）\n" + (await runBoard(view.model)).joined(separator: "\n"))
-                view.model.exportRequest = ExportRequest(parts: ["view", "all"])
+                view.model.exportRequest = ExportRequest(view.model, parts: ["view", "all"])
                 try? await Task.sleep(for: .seconds(9))
                 print("[場景結果]")
             default:

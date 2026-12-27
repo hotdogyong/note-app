@@ -318,12 +318,11 @@ enum ExportSelfTest {
         let box = PenBoxModel.shared
         PenBoxView.slow = 20
         var rows: [[UIImage]] = []
-        for dock in [PenDock.trailing, .bottom] {
-            PenBoxView.slow = 1                             // 換位置這一下用平常的速度，等上一顆圓鈕真的不見了再開始拍
+        // 第三排：剛打開 0.05 秒就又收起來（上一顆圓鈕還沒消失）
+        for (dock, pause) in [(PenDock.trailing, 4.0), (.bottom, 4.0), (.top, 0.05)] {
             box.minimized = false
             box.dock = dock
-            try? await Task.sleep(for: .seconds(2))
-            PenBoxView.slow = 20
+            try? await Task.sleep(for: .seconds(pause))
             var shots: [UIImage] = []
             withAnimation(PenBoxView.motion) { box.tuck() }
             for _ in 0 ..< 6 {
@@ -334,7 +333,7 @@ enum ExportSelfTest {
             rows.append(shots)
         }
         PenBoxView.slow = 1
-        SelfTest.show("筆盒收起來（放慢 20 倍，每 0.9 秒拍一格）：上排停在右邊、下排停在下面")
+        SelfTest.show("筆盒收起來（放慢 20 倍，每 0.9 秒拍一格）：停在右邊、停在下面、停在上面（剛打開就收）")
         for (r, shots) in rows.enumerated() {
             for (i, image) in shots.enumerated() {
                 let v = UIImageView(image: image)

@@ -219,6 +219,7 @@ final class PenBoxModel: ObservableObject {
     @Published var minimized = false              // 縮成角落的小圓鈕
     @Published var onBoard = false                // 現在開的是白板（v12.10）：筆盒多一顆「區塊」工具
     @Published var corner = PenCorner.bottomTrailing
+    private(set) var tucks = 0                 // 收起來第幾次：每次都是新的一顆圓鈕（v12.17.79）
     @Published var lassoRectangle = false         // 套索：徒手或矩形
     @Published var lassoHandwriting = true        // 套索要不要選到手寫（螢光筆以外的筆跡）
     @Published var lassoHighlighter = true        // 套索要不要選到螢光筆
@@ -638,6 +639,7 @@ final class PenBoxModel: ObservableObject {
 
     /// 點三條線：縮到最近的角落（v12.17.74，使用者；以前是收成原地的三條線）。點圓鈕就回到原本那一邊
     func tuck() {
+        tucks += 1
         corner = .near(dock)
         minimized = true
         save()
@@ -746,6 +748,8 @@ struct PenBoxView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: box.corner.alignment)
                     .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.16 * Self.slow).delay(0.1 * Self.slow)),
                                             removal: .opacity.animation(.easeOut(duration: 0.1 * Self.slow))))
+                    // 上一顆還在淡出就又收起來：不要拿那一顆來用，不然會從上一個角落飛過來
+                    .id(box.tucks)
             } else {
                 fullBox
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: box.dock.alignment)

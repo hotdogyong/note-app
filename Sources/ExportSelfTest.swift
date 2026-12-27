@@ -319,9 +319,11 @@ enum ExportSelfTest {
         PenBoxView.slow = 20
         var rows: [[UIImage]] = []
         for dock in [PenDock.trailing, .bottom] {
+            PenBoxView.slow = 1                             // 換位置這一下用平常的速度，等上一顆圓鈕真的不見了再開始拍
             box.minimized = false
             box.dock = dock
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .seconds(2))
+            PenBoxView.slow = 20
             var shots: [UIImage] = []
             withAnimation(PenBoxView.motion) { box.tuck() }
             for _ in 0 ..< 6 {

@@ -612,12 +612,14 @@ struct ExportSheet: View {
     @ViewBuilder
     private var boardParts: some View {
         Section {
-            HStack(spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
                 chip("目前畫面") { picked = ["view"] }
                 chip("全部內容") { picked = ["all"] }
                 if parts.contains(where: { $0.frame != nil }) {
                     chip("所有區塊") { picked = Set(parts.filter { $0.frame.map { !$0.isCollapsed } ?? false }.map(\.id)) }
                 }
+            }
             }
         } header: {
             Text("要匯出哪幾塊")
@@ -645,7 +647,7 @@ struct ExportSheet: View {
                 }
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+                HStack(spacing: 7) {
                     chip("這一頁") {
                         if let id = model.currentPageID, let key = source.key(of: id) {
                             selected = [key]
@@ -730,7 +732,10 @@ struct ExportSheet: View {
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
-        .font(.callout)
+        .controlSize(.small)
+        .font(.subheadline)
+        .lineLimit(1)
+        .fixedSize()
     }
 
     /// 照大綱選：點一章＝選那一章（再點一次拿掉），可以選好幾章

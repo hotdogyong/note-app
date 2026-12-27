@@ -1,8 +1,8 @@
 board
 home
-tallstyle
-cutrow
-tallbox
-templates
+exportrun
+exportpanel
+exportboard
+tuckanim
 boardsettings
 notebook

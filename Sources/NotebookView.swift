@@ -12602,11 +12602,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.dressOldHTMLCards()
             for _ in 0 ..< 60 where self.model.images(of: page.id).contains(where: { $0.strip == nil }) { await pause(0.1) }
             await pause(0.4)
-            func now(_ i: UUID) -> ImageBox? { self.model.images(of: page.id).first { $0.id == i } }
+            @MainActor func now(_ i: UUID) -> ImageBox? { self.model.images(of: page.id).first { $0.id == i } }
             guard let f1 = now(free.id), let t1 = now(tight.id) else { done("卡片不見：不對"); return }
             out.append("舊卡片補名片：下面空的往下長 \(ok(f1.strip == 0 && f1.width == free.width && f1.height > free.height))；下面有字的不壓到 \(ok(t1.strip == 0 && abs(t1.height - tight.height) < 0.5 && t1.width < tight.width))")
             // 點一下：選取，不打開
-            func spot(_ box: ImageBox, _ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            @MainActor func spot(_ box: ImageBox, _ x: CGFloat, _ y: CGFloat) -> CGPoint {
                 let s = pv.bounds.width / page.spec.width
                 return self.convert(CGPoint(x: (box.x + box.width * x) * s, y: (box.y + box.height * y) * s), from: pv)
             }
@@ -12615,7 +12615,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             out.append("點中間：選取 \(ok(self.imageEditor?.box.id == f1.id))、沒有打開 \(ok(self.htmlPanel?.superview == nil))")
             if let e = self.imageEditor {
                 let bar = e.selfTestBar, win = self.window?.bounds ?? .zero
-                func mode(_ x: CGFloat, _ y: CGFloat) -> String { e.selfTestMode(at: e.convert(spot(f1, x, y), from: self)) }
+                @MainActor func mode(_ x: CGFloat, _ y: CGFloat) -> String { e.selfTestMode(at: e.convert(spot(f1, x, y), from: self)) }
                 out.append("選取後：中間＝\(mode(0.5, 0.4))、右下角的鈕＝\(mode(0.94, 0.955))、最角落＝\(mode(1, 1))：\(ok(mode(0.5, 0.4) == "move" && mode(0.94, 0.955) == "expand" && mode(1, 1) == "scale"))；工具列在畫面裡 \(ok(win.insetBy(dx: -1, dy: -1).contains(bar)))")
             }
             // 改名、換顏色、裁剪、上一步

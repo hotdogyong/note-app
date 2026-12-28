@@ -292,7 +292,7 @@ extension NotebookView {
     }
 
     private func showMovie(_ url: URL, id: String, ext: String, at: Int?) {
-        if let panel = moviePanel, panel.info.id == id {
+        if let panel = moviePanel, panel.superview != nil, panel.info.id == id {      // 關掉、還沒釋放的不算
             if let t = at { panel.jump(to: Double(t), play: true) }
             panel.superview?.bringSubviewToFront(panel)
             return

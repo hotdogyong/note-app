@@ -2523,6 +2523,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         var align: String           // left / center / right
         var markdown = false        // Markdown 排版（v12.9）
         var underline = ""          // 畫記（v12.17.6）：「樣子|顏色」；空字串＝沒有（UnderlineMark.css）
+        var table = ""              // 表格的線（v12.17.80）：TableLook.css；空字串＝沒有表格
         var airy = false            // 寬鬆的排版（v12.17.77）：四周的留白也排在圖裡，方塊的大小照舊跟著圖
     }
 
@@ -2556,13 +2557,14 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let align = box.align == 1 ? "center" : (box.align == 2 ? "right" : "left")
         return Request(text: box.text, width: width, fixed: box.fixedWidth != nil, fontSize: box.fontSize,
                        color: "rgb(\(r),\(g),\(b))", bold: box.bold, align: align, markdown: box.isMarkdown,
-                       underline: UnderlineMark.css(box), airy: box.isAiry)
+                       underline: UnderlineMark.css(box), table: TableLook.css(box), airy: box.isAiry)
     }
 
     static func key(_ r: Request) -> String {
         var parts = [katexVersion + "-" + layoutRevision, r.text, "\(Int(r.width * 10))", r.fixed ? "f" : "a", "\(Int(r.fontSize * 10))",
                      r.color, r.bold ? "b" : "n", r.align]
         if r.markdown { parts.append("md2") }
+        if !r.table.isEmpty { parts.append("t1" + r.table) }  // 有表格的另外存；改了表格的樣式就換號碼
         if r.airy { parts.append("airy1") }                  // 寬鬆的另外存；改了 #box.airy 的樣式就換號碼
         let rf = renderFactor(r.width)
         if rf < scaleFactor { parts.append("rf\(Int(rf * 1000))") }         // v12.17.61：太寬用小倍數排的另外存（以前拍壞的空白圖不再用）
@@ -2984,8 +2986,8 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     }
     // 割刀（v12.17.78，使用者：要精準一點）：排好之後，畫面上每一行（含自動折的行）在原文的哪裡、行與行之間的高度。
     // 傳回 [整段高度, 縫的高度, 上一行結束在原文第幾個字, 下一行從第幾個字開始, 縫的高度, …]
-    async function measureRows(text, width, fixed, size, color, bold, align, md, underline, airy) {
-      var full = await renderBox(text, width, fixed, size, color, bold, align, md, underline, airy);
+    async function measureRows(text, width, fixed, size, color, bold, align, md, underline, airy, table) {
+      var full = await renderBox(text, width, fixed, size, color, bold, align, md, underline, airy, table);
       var box = document.getElementById('box'), top = full[3], items = [], pos = 0, ids = 0, range = document.createRange();
       function push(a, b, r, id) {
         if (r.height < 1) return;
@@ -3098,7 +3100,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     #box.md pre code { background: none; padding: 0; }
     #box.md hr { border: none; border-top: 1px solid currentColor; opacity: 0.4; margin: 0.6em 0; }
     #box.md table { border-collapse: collapse; margin: 0.4em 0; }
-    #box.md th, #box.md td { border: 1px solid rgba(127,127,127,0.6); padding: 0.2em 0.55em; }
+    #box.md th, #box.md td { border: var(--tw, 1px) solid var(--tc, rgba(127,127,127,0.6)); padding: 0.2em 0.55em; }
     #box.md mark { background: rgba(255,214,10,0.45); color: inherit; }
     /* v12.17.77（使用者：貼上的有點擠，要像 Claude 對話看到的那樣）：間距照 Claude 桌面版的畫面量的（以字的大小為單位）。
        標題的大小也照它（只比內文大一點），標題上面空得比下面多。留白放在這裡，方塊的程式不用知道 */
@@ -3116,11 +3118,12 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     #box.airy pre { margin: 1.1em 0; padding: 0.9em 1.1em; border-radius: 10px; }
     #box.airy hr { margin: 1.9em 0; opacity: 0.25; }
     #box.airy table { margin: 1.1em 0; }
-    #box.airy th, #box.airy td { border: none; border-bottom: 1px solid rgba(127,127,127,0.45); padding: 0.55em 1.1em 0.55em 0; text-align: left; }
-    #box.airy th { border-bottom-color: rgba(127,127,127,0.9); }
+    #box.airy th, #box.airy td { padding: 0.55em 1.1em 0.55em 0; text-align: left; }
+    #box.trows th, #box.trows td { border: none; border-bottom: var(--tw) solid var(--tc); }
+    #box.tgrid.airy th, #box.tgrid.airy td { padding: 0.55em 0.9em; }
     </style></head><body><div id="box"></div>
     <script>
-    async function renderBox(text, width, fixed, size, color, bold, align, md, underline, airy) {
+    async function renderBox(text, width, fixed, size, color, bold, align, md, underline, airy, table) {
       var b = document.getElementById('box');
       // v12.17.48（使用者：開頭是引用的 Markdown 方塊下面被切到）：以前固定寬度用 block，裡面第一段（引用裡的段落、$$ 式子）的上邊距
       // 會穿出方塊、把整塊往下推，量到的高度卻不含這段，從最上面拍就切掉最下面那截 → flow-root 讓邊距留在方塊裡
@@ -3133,6 +3136,12 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
       if (md) { b.className = 'md'; b.innerHTML = mdToHtml(text); }
       else { b.className = ''; b.textContent = text; }
       if (airy) { b.classList.add('airy'); }
+      if (table) {
+        var tl = table.split('|');
+        b.classList.add(tl[2] === 'g' ? 'tgrid' : 'trows');
+        b.style.setProperty('--tw', Math.max(1, Math.round(size * parseFloat(tl[0]))) + 'px');
+        b.style.setProperty('--tc', tl[1]);
+      }
       if (underline) {
         var parts = underline.split('|');
         var look = {'0': ['solid', '0.07em', '0.14em'], '1': ['solid', '0.15em', '0.12em'],
@@ -3191,16 +3200,16 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
               Math.floor(r.left), Math.floor(r.top)];
     }
     // 割刀（v12.17.13）：每個切點前面那一段排出來有多高（第一個是整段），用來把筆劃的高度對到真的行
-    async function measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline, airy) {
+    async function measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline, airy, table) {
       var lines = text.split('\\n');
       var out = [];
-      var full = await renderBox(text, width, fixed, size, color, bold, align, md, underline, airy);
+      var full = await renderBox(text, width, fixed, size, color, bold, align, md, underline, airy, table);
       out.push(full[1]);
       // 寬鬆的排版下面有留白：切點前面那一段的高度不能把它算進去
       var pad = parseFloat(getComputedStyle(document.getElementById('box')).paddingBottom) || 0;
       for (var i = 0; i < cuts.length; i++) {
         var pre = lines.slice(0, cuts[i]).join('\\n');
-        var r = await renderBox(pre, width, fixed, size, color, bold, align, md, underline, airy);
+        var r = await renderBox(pre, width, fixed, size, color, bold, align, md, underline, airy, table);
         out.push(r[1] - pad);
       }
       return out;
@@ -3282,10 +3291,10 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let args: [String: Any] = [
             "text": r.text, "cuts": cuts, "width": Double(layoutWidth), "fixed": r.fixed,
             "size": Double(r.fontSize * f), "color": r.color, "bold": r.bold, "align": r.align, "md": r.markdown,
-            "underline": r.underline, "airy": r.airy
+            "underline": r.underline, "airy": r.airy, "table": r.table
         ]
         guard let value = try? await web.callAsyncJavaScript(
-            "return await measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline, airy);",
+            "return await measureCuts(text, cuts, width, fixed, size, color, bold, align, md, underline, airy, table);",
             arguments: args, in: nil, contentWorld: .page),
               let arr = value as? [Any] else { return nil }
         return arr.map { CGFloat(($0 as? NSNumber)?.doubleValue ?? 0) }
@@ -3319,10 +3328,10 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let args: [String: Any] = [
             "text": r.text, "width": Double(layoutWidth), "fixed": r.fixed,
             "size": Double(r.fontSize * f), "color": r.color, "bold": r.bold, "align": r.align, "md": r.markdown,
-            "underline": r.underline, "airy": r.airy
+            "underline": r.underline, "airy": r.airy, "table": r.table
         ]
         guard let value = try? await web.callAsyncJavaScript(
-            "return await measureRows(text, width, fixed, size, color, bold, align, md, underline, airy);",
+            "return await measureRows(text, width, fixed, size, color, bold, align, md, underline, airy, table);",
             arguments: args, in: nil, contentWorld: .page),
               let n = (value as? [Any])?.map({ ($0 as? NSNumber)?.doubleValue ?? 0 }), let first = n.first, first > 0 else { return nil }
         var rows = Rows(height: CGFloat(first) / f, gaps: [])
@@ -3351,7 +3360,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
         let args: [String: Any] = [
             "text": r.text, "width": Double(layoutWidth), "fixed": r.fixed,
             "size": Double(r.fontSize * f), "color": r.color, "bold": r.bold, "align": r.align, "md": r.markdown,
-            "underline": r.underline, "airy": r.airy
+            "underline": r.underline, "airy": r.airy, "table": r.table
         ]
         let token = UUID()
         renderToken = token
@@ -3365,7 +3374,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
             self.busy = false
             self.pump()
         }
-        web.callAsyncJavaScript("return await renderBox(text, width, fixed, size, color, bold, align, md, underline, airy);",
+        web.callAsyncJavaScript("return await renderBox(text, width, fixed, size, color, bold, align, md, underline, airy, table);",
                                 arguments: args, in: nil, in: .page) { result in
             // 先在這裡把結果換成數字，再回到主執行緒處理
             var w: Double = 0

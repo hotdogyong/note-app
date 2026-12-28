@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 import noteapp  # noqa: E402
 
 SERVER_NAME = "noteapp"
-SERVER_VERSION = "1.11.0"
+SERVER_VERSION = "1.12.0"
 
 INSTRUCTIONS = """這個連接器可以讀寫使用者 iPad 上的筆記軟體（自己做的 App，用來準備研究所考試：物理、線性代數、工程數學）。
 條件：iPad 上筆記軟體開在前景、設定裡「讓 Claude 連進來」打開、跟這台 Mac 在同一個網路。連不到時照錯誤訊息請使用者檢查，不要一直重試。
@@ -63,6 +63,7 @@ BOX_SCHEMA = {
         "color": {"type": "string", "description": "字的顏色 #RRGGBB、white、black；不給照紙的深淺"},
         "frame": {"description": "none、blue、default、#RRGGBB，或 {color, mode: 0 填滿/1 外框＋上面一條/2 只有外框, shape: 0 方/1 圓角/2 圓頭}"},
         "backing": {"type": "string", "enum": ["none", "paper", "dark"], "description": "底，遮住後面的格線（外框照舊）：paper 跟紙一樣、dark 比紙深一點"},
+        "table": {"description": "Markdown 表格的線：{color: #RRGGBB 或 text（跟字一樣）, width: thin／medium／thick, lines: grid（格子）／rows（只有橫線）}；false＝回到使用者的預設"},
         "align": {"type": "string", "enum": ["left", "center", "right"]},
         "markdown": {"type": "boolean", "description": "用 Markdown 排版（標題、條列、表格）；# ～ ### 標題自動有天藍色底線，==螢光==、++底線++、**粗體**"},
         "sticky": {"type": "boolean", "description": "做成黃色便利貼"},
@@ -150,6 +151,7 @@ TOOLS = [
          "fixedWidth": {"description": "數字＝固定寬度（換行）；false＝自動寬度"},
          "viewHeight": {"description": "數字＝固定高度、使用者用手指在裡面滑（內容很長時用）；false＝全部顯示"},
          "airy": {"type": "boolean", "description": "寬鬆的排版（像 Claude 對話的間距，四周有留白）；整段貼長文時用，方塊會變高"},
+         "table": {"description": "Markdown 表格的線：{color: #RRGGBB 或 text（跟字一樣）, width: thin／medium／thick, lines: grid（格子）／rows（只有橫線）}；false＝回到使用者的預設"},
          "branchFolded": {"type": "boolean", "description": "心智圖：順著線往下的分支收起來"},
          "fill": {"type": "string", "description": "外框顏色 #RRGGBB；none＝沒有框"},
          "fillMode": {"description": "filled（填滿）／band（外框＋上面一條）／outline（只有外框），或 0／1／2"},
@@ -183,6 +185,7 @@ TOOLS = [
          "fixedWidth": {"description": "數字＝固定寬度（換行）；false＝自動寬度"},
          "viewHeight": {"description": "數字＝固定高度、使用者用手指在裡面滑（內容很長時用）；false＝全部顯示"},
          "airy": {"type": "boolean", "description": "寬鬆的排版（像 Claude 對話的間距，四周有留白）；整段貼長文時用，方塊會變高"},
+         "table": {"description": "Markdown 表格的線：{color: #RRGGBB 或 text（跟字一樣）, width: thin／medium／thick, lines: grid（格子）／rows（只有橫線）}；false＝回到使用者的預設"},
          "branchFolded": {"type": "boolean", "description": "心智圖：順著線往下的分支收起來"},
          "fill": {"type": "string", "description": "外框顏色 #RRGGBB；none＝沒有框"},
          "fillMode": {"description": "filled（填滿）／band（外框＋上面一條）／outline（只有外框），或 0／1／2"},
@@ -358,7 +361,7 @@ def run_tool(name, args):
         return text_result(api("POST", "/notebooks/%s/pages" % nb(args), body))
     if name == "notes_edit_text":
         body = pick(args, ["text", "x", "y", "width", "size", "bold", "underline", "underlineColor", "color", "frame",
-                           "markdown", "sticky", "folded", "url", "fixedWidth", "viewHeight", "airy", "branchFolded", "fill", "fillMode",
+                           "markdown", "sticky", "folded", "url", "fixedWidth", "viewHeight", "airy", "table", "branchFolded", "fill", "fillMode",
                            "shape", "backing", "locked", "align", "template"])
         box = urllib.parse.quote(str(args.get("box", "")), safe="")
         return text_result(api("PATCH", "/notebooks/%s/texts/%s" % (nb(args), box), body))

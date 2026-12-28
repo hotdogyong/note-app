@@ -155,6 +155,48 @@ struct TallStyle: Codable, Equatable {
     }
 }
 
+/// Markdown 表格的線（v12.17.80，使用者：預設的好淺，要能選顏色、粗細）
+struct TableLook: Codable, Hashable {
+    var rgb: [Double]? = nil         // nil＝跟字一樣（淡一點點）
+    var width: Int? = nil            // 0 細、1 中、2 粗；nil＝中
+    var lines: Int? = nil            // 1 格子、2 只有橫線；nil＝寬鬆的排版只有橫線，其他是格子
+
+    /// 線多粗（字級的幾倍）：字放大，線跟著粗
+    static let widths: [Double] = [0.03, 0.06, 0.115]
+
+    /// 有沒有表格可以選（Markdown 方塊才會排成表格）
+    static func applies(to box: TextBox) -> Bool { box.isMarkdown && box.text.contains("---") && HTMLListText.hasMarkdownTable(box.text) }
+
+    /// 「所有表格都用這個」：字是淺色的（深色紙）、深色的各存一個
+    private static func key(_ rgba: [Double]) -> String {
+        let l = rgba.count > 2 ? 0.3 * rgba[0] + 0.59 * rgba[1] + 0.11 * rgba[2] : 1
+        return "textTableLook" + (l > 0.5 ? ".dark" : ".light")
+    }
+
+    static func saved(for rgba: [Double]) -> TableLook {
+        guard let data = UserDefaults.standard.data(forKey: key(rgba)) else { return TableLook() }
+        return (try? JSONDecoder().decode(TableLook.self, from: data)) ?? TableLook()
+    }
+
+    static func save(_ look: TableLook?, for rgba: [Double]) {
+        if let look = look, look != TableLook(), let data = try? JSONEncoder().encode(look) {
+            UserDefaults.standard.set(data, forKey: key(rgba))
+        } else {
+            UserDefaults.standard.removeObject(forKey: key(rgba))
+        }
+    }
+
+    /// 給排版網頁的：「粗細|顏色|g 或 r」；沒有表格＝空字串（那些方塊的快取不受影響）
+    static func css(_ box: TextBox) -> String {
+        guard applies(to: box) else { return "" }
+        let look = box.table ?? saved(for: box.rgba)
+        func n(_ c: [Double], _ i: Int) -> Int { Int(((c.count > i ? c[i] : 1) * 255).rounded()) }
+        let c = look.rgb ?? box.rgba
+        let grid = look.lines.map { $0 == 1 } ?? !box.isAiry
+        return "\(widths[min(max(look.width ?? 1, 0), 2)])|rgba(\(n(c, 0)),\(n(c, 1)),\(n(c, 2)),\(look.rgb == nil ? "0.75" : "1"))|" + (grid ? "g" : "r")
+    }
+}
+
 enum TextBoxStyle {
     /// 面板上的 13 個顏色（第一個是「無」）
     static let palette: [[Double]?] = [
@@ -747,13 +789,20 @@ struct TextStylePanel: View {
     private let scrollToTemplates: Bool                      // 打開就捲到模板（自動測試截圖用）
     private let applySize: ((Double) -> Void)?               // 「套用預設」連字級一起（v12.17.77）
     @State private var note = ""
+    @State private var table: TableLook                      // 表格的線（v12.17.80）
+    private let hasTable: Bool
+    private let changeTable: ((TableLook, Bool) -> Void)?    // true＝所有表格都用這個
 
     init(fill: [Double]?, mode: Int, shape: Int, back: Int = 0, dark: Bool, tall: Bool = false, editingTall: Bool = false, tidy: (() -> Void)? = nil, align: (() -> Void)? = nil,
          editingDefault: Bool = false, close: (() -> Void)? = nil,
          applyTemplate: ((TextTemplate) -> Void)? = nil, currentTemplate: @escaping () -> TextTemplate? = { nil },
          scrollToTemplates: Bool = false, applySize: ((Double) -> Void)? = nil,
+         table: TableLook? = nil, changeTable: ((TableLook, Bool) -> Void)? = nil,
          change: @escaping ([Double]?, Int, Int, Int) -> Void) {
         _back = State(initialValue: back)
+        _table = State(initialValue: table ?? TableLook())
+        hasTable = table != nil
+        self.changeTable = changeTable
         _tallSaved = State(initialValue: TallStyle.load(dark: dark) != nil)
         self.tall = tall
         self.editingTall = editingTall
@@ -795,7 +844,11 @@ struct TextStylePanel: View {
                 .font(.headline)
                 .frame(maxWidth: .infinity)
             Divider()
-            Text("顏色")
+            if hasTable {
+                tableRows
+                Divider()
+            }
+            Text(hasTable ? "外框的顏色" : "顏色")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             HStack(spacing: 10) {
@@ -915,6 +968,78 @@ struct TextStylePanel: View {
 
     private func savedText(_ size: Double?) -> String {
         (fill == nil ? "沒有框" : "這個樣式") + (back > 0 && !covered ? "、有底" : "") + (size.map { "、字級 \($0.formatted())" } ?? "")
+    }
+
+    /// 表格的線（v12.17.80）：方塊裡有表格才出現，放最上面
+    private var tableRows: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("表格的線")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ForEach(0 ..< 3, id: \.self) { i in
+                    tablePill(selected: (table.width ?? 1) == i, name: ["細", "中", "粗"][i]) {
+                        Capsule().fill(Color.primary).frame(width: 34, height: [1, 2.5, 5][i])
+                    } tap: { table.width = i }
+                }
+            }
+            HStack(spacing: 8) {
+                tablePill(selected: table.lines == 1, name: "格子") { Label("格子", systemImage: "tablecells") } tap: { table.lines = 1 }
+                tablePill(selected: table.lines == 2, name: "只有橫線") { Label("只有橫線", systemImage: "line.3.horizontal") } tap: { table.lines = 2 }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 8) {
+                tableDot(nil)
+                ForEach(TextBoxStyle.palette.indices.filter { TextBoxStyle.palette[$0] != nil }, id: \.self) { i in
+                    tableDot(TextBoxStyle.palette[i])
+                }
+            }
+            action("所有表格都用這個") {
+                changeTable?(table, true)
+                note = "\(paperName)上的表格都換成這樣，之後的也是（另外選過的不變）"
+            }
+        }
+    }
+
+    private func tablePill<V: View>(selected: Bool, name: String, @ViewBuilder label: () -> V, tap: @escaping () -> Void) -> some View {
+        Button {
+            tap()
+            changeTable?(table, false)
+        } label: {
+            label()
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .background(RoundedRectangle(cornerRadius: 9).fill(Color.gray.opacity(0.18)))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.primary.opacity(selected ? 0.9 : 0), lineWidth: 2))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+    }
+
+    /// nil＝跟字一樣
+    private func tableDot(_ rgb: [Double]?) -> some View {
+        Button {
+            table.rgb = rgb
+            changeTable?(table, false)
+        } label: {
+            ZStack {
+                if let rgb = rgb {
+                    Circle().fill(Color(uiColor: TextBoxStyle.color(rgb)))
+                        .overlay(Circle().stroke(Color.gray.opacity(0.35), lineWidth: 1))
+                } else {
+                    Circle().stroke(Color.gray.opacity(0.5), lineWidth: 1)
+                    Text("字").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.primary)
+                }
+            }
+            .frame(width: 26, height: 26)
+            .padding(3)
+            .overlay(Circle().stroke(Color.primary.opacity(table.rgb == rgb ? 0.9 : 0), lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(rgb == nil ? "跟字一樣" : "線的顏色")
     }
 
     /// 可以滑的長方塊自己的預設（v12.17.78）：跟上面那三顆分開，不會動到一般的方塊

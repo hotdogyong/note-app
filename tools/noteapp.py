@@ -45,6 +45,7 @@ edit 的 JSON（PATCH texts/{方塊}；batch 的 update 每一項也一樣，多
    "fixedWidth": 320,             # 固定寬度；false＝自動寬度
    "viewHeight": 560,             # 固定高度、在裡面滑（v12.17.74）；false＝全部顯示
    "airy": true,                  # 寬鬆的排版（v12.17.77，像 Claude 對話的間距，四周有留白，會變高）
+   "table": {"color": "#73B8FF", "width": "thick", "lines": "grid"},   # Markdown 表格的線（v12.17.80）：color 也可以是 text；thin／medium／thick；grid／rows；false＝預設
    "branchFolded": true,          # 心智圖收起分支
    "fill": "#73B8FF", "fillMode": "outline", "shape": "rounded",   # 外框（fill: "none" 拿掉；filled／band／outline；square／rounded／pill）
    "backing": "dark",             # 底，遮住後面的格線（v12.17.78）：none／paper（跟紙一樣）／dark（深一點）；外框照舊

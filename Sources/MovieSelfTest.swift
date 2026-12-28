@@ -193,7 +193,7 @@ enum MovieSelfTest {
         try? await Task.sleep(for: .seconds(2))
         check(v.moviePanel != nil && (v.moviePanel?.now ?? 0) >= 2.9, "點時間戳記：從第 \(String(format: "%.1f", v.moviePanel?.now ?? -1)) 秒開始")
         v.moviePanel?.close()
-        check(YouTube.savedTime(got.id) >= 0 && v.moviePanel == nil, "關掉之後記住第 \(YouTube.savedTime(got.id)) 秒")
+        check(YouTube.savedTime(got.id) >= 3 && v.moviePanel?.superview == nil, "關掉之後記住第 \(YouTube.savedTime(got.id)) 秒")
         // 壓小（真的壓、直的要轉正）
         for (from, name, w, h) in [(wide, "橫的", 640.0, 360.0), (tall, "直的", 360.0, 640.0)] {
             let to = from.deletingLastPathComponent().appendingPathComponent("小.mp4"), start = CACurrentMediaTime()

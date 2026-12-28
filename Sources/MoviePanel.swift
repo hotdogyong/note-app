@@ -36,6 +36,8 @@ final class MoviePanel: UIView {
     private var target: Double?                                // 還沒跳到的位置：拉很快時只跳最後一個
     private var frameBeforeZoom: CGRect?
     private var closed = false
+    private var readyWatch: NSKeyValueObservation?
+    private var ready = false, wantsPlay = false               // 檔案打開之前不能跳、先記著
 
     static let barHeight: CGFloat = 40, controlHeight: CGFloat = 48, least: CGFloat = 320
     static let speeds: [Float] = [0.75, 1, 1.25, 1.5, 1.75, 2]
@@ -141,6 +143,10 @@ final class MoviePanel: UIView {
                 self.tick(self.now)
             }
         }
+        readyWatch = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            guard item.status == .readyToPlay else { return }
+            Task { @MainActor in self?.opened() }
+        }
         if start > 0, length <= 0 || start < length - 2 { jump(to: start) }
         tick(start)
         play()
@@ -170,7 +176,7 @@ final class MoviePanel: UIView {
     // MARK: 播放
 
     var now: Double { let t = player.currentTime().seconds; return t.isFinite ? t : 0 }
-    var playing: Bool { player.timeControlStatus != .paused }
+    var playing: Bool { wantsPlay || player.timeControlStatus != .paused }
     /// 自動測試看的
     var problem: String? { player.currentItem?.error?.localizedDescription }
     var rate: Float { player.rate }
@@ -183,17 +189,30 @@ final class MoviePanel: UIView {
             try? session.setCategory(.playback, mode: .moviePlayback)
             try? session.setActive(true)
         }
-        player.play()
+        if ready { player.play() } else { wantsPlay = true }
     }
 
-    func pause() { player.pause() }
+    func pause() {
+        wantsPlay = false
+        player.pause()
+    }
+
+    /// 檔案打開了：先跳到要的那一秒，再開始播（不會先閃一下開頭）
+    private func opened() {
+        guard !ready, !closed else { return }
+        ready = true
+        readyWatch = nil
+        chase()
+        if wantsPlay { player.play() }
+        wantsPlay = false
+    }
 
     @objc private func toggle() { if playing { pause() } else { play() } }
 
     func use(_ s: Float) {
         UserDefaults.standard.set(s, forKey: Self.speedKey)
         player.defaultRate = s
-        if playing { player.rate = s }
+        if player.timeControlStatus != .paused { player.rate = s }
         speed.setTitle(Self.words(s), for: .normal)
         speed.accessibilityLabel = "速度 \(Self.words(s))"
         speed.menu = UIMenu(title: "速度", children: Self.speeds.reversed().map { v in
@@ -212,7 +231,7 @@ final class MoviePanel: UIView {
     }
 
     private func chase() {
-        guard !seeking, let t = target else { return }
+        guard ready, !seeking, let t = target else { return }
         seeking = true
         let near = CMTime(value: 1, timescale: sliding ? 2 : 10)
         player.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: near, toleranceAfter: near) { [weak self] _ in
@@ -253,11 +272,12 @@ final class MoviePanel: UIView {
     func close() {
         guard !closed else { return }
         closed = true
-        if last > 0, length <= 0 || now < length - 2 { YouTube.saveTime(info.id, Int(now)) }
+        if last > 0, length <= 0 || now < length - 2 { YouTube.saveTime(info.id, Int(target ?? now)) }
         player.pause()
         if let w = watch { player.removeTimeObserver(w) }
         watch = nil
         rateWatch = nil
+        readyWatch = nil
         if let e = ended { NotificationCenter.default.removeObserver(e) }
         screen.player = nil
         player.replaceCurrentItem(with: nil)

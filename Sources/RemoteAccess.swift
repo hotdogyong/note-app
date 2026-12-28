@@ -634,6 +634,11 @@ enum RemoteAPI {
         if let w = t.fixedWidth { d["fixedWidth"] = round1(w) }          // 固定寬度（頁面座標）；沒有＝自動寬度
         if let h = t.viewHeight { d["viewHeight"] = round1(h) }          // 固定高度、在裡面滑（內容比它高才有作用）
         if t.isAiry { d["airy"] = true }                                  // 寬鬆的排版（v12.17.77）
+        if let look = t.table {
+            var v: [String: Any] = ["color": hex(look.rgb) ?? "text", "width": ["thin", "medium", "thick"][min(max(look.width ?? 1, 0), 2)]]
+            if let l = look.lines { v["lines"] = l == 1 ? "grid" : "rows" }
+            d["table"] = v
+        }
         if let u = t.url { d["url"] = u }
         if t.branchFolded == true { d["branchFolded"] = true }
         if t.align != 0 { d["align"] = t.align == 1 ? "center" : "right" }
@@ -919,6 +924,15 @@ enum RemoteAPI {
     /// airy（v12.17.77）：寬鬆的排版 開／關
     static func applyViewHeight(_ d: [String: Any], to box: inout TextBox) {
         if let a = d["airy"] as? Bool { box.airy = a }
+        if let t = d["table"] as? [String: Any] {                          // 表格的線（v12.17.80）
+            var look = box.table ?? TableLook()
+            if let c = t["color"] as? String { look.rgb = c == "text" ? nil : color(c).map { Array($0.prefix(3)) } ?? look.rgb }
+            if let i = ["thin", "medium", "thick"].firstIndex(of: t["width"] as? String ?? "") { look.width = i }
+            if let i = ["grid", "rows"].firstIndex(of: t["lines"] as? String ?? "") { look.lines = i + 1 }
+            box.table = look
+        } else if d["table"] as? Bool == false {
+            box.table = nil
+        }
         if let f = d["viewHeight"] as? Bool {
             if !f {
                 box.viewHeight = nil

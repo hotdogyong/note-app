@@ -388,6 +388,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         merged.text = TextSplit.merge(chosen.map { $0.text })
         if chosen.contains(where: { $0.isMarkdown }) { merged.markdown = true }
         if chosen.contains(where: { $0.isAiry }) { merged.airy = true }
+        merged.table = chosen.compactMap(\.table).first
         merged.x = chosen.map { $0.x }.min() ?? merged.x
         if merged.fixedWidth != nil { merged.fixedWidth = chosen.compactMap { $0.fixedWidth }.max() }
         let removed = Set(chosen.dropFirst().map { $0.id })
@@ -2691,7 +2692,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                                    applyTemplate: { [weak self] t in self?.applyTextTemplate(t) },
                                    currentTemplate: { [weak self] in self?.activeTextTemplate() },
                                    scrollToTemplates: SelfTest.scene == "templates",
-                                   applySize: { [weak self] size in self?.applyDefaultSize(size) }) { [weak self] fill, mode, shape, back in
+                                   applySize: { [weak self] size in self?.applyDefaultSize(size) },
+                                   table: tableLook(of: box),
+                                   changeTable: { [weak self] look, all in self?.applyTableLook(look, everywhere: all) }) { [weak self] fill, mode, shape, back in
             self?.applyTextStyle(fill: fill, mode: mode, shape: shape, back: back)
         }
         let vc = UIHostingController(rootView: panel)
@@ -4001,6 +4004,107 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let tv = activeText, let page = model.page(tv.pageID) else { return }
         let k = pageScaleFactor(page.spec)
         updateActive { $0.fontSize = CGFloat(size) * k }
+    }
+
+    /// 卡片樣式面板一打開要顯示的表格樣子（沒有表格＝nil，面板就沒有那一段）
+    private func tableLook(of box: TextBox) -> TableLook? {
+        guard TableLook.applies(to: box) else { return nil }
+        var look = box.table ?? TableLook.saved(for: box.rgba)
+        if look.lines == nil { look.lines = box.isAiry ? 2 : 1 }
+        return look
+    }
+
+    /// 表格的線（v12.17.80）。everywhere：存成預設，沒有另外選過的表格都跟著換
+    private func applyTableLook(_ look: TableLook, everywhere: Bool) {
+        guard everywhere, let tv = activeText else {
+            updateActive { $0.table = look }
+            return
+        }
+        TableLook.save(look, for: tv.box.rgba)
+        updateActive { $0.table = nil }
+        for view in Self.openViews.allObjects { view.refreshTables() }
+    }
+
+    private func refreshTables() {
+        for pv in pageViews.values {
+            for tv in pv.textViews.values where TableLook.applies(to: tv.box) { tv.update(tv.box) }
+        }
+    }
+
+    /// 自動測試（tablelook）：預設、顏色、粗細、格子和橫線、全部套用；最後打開面板截圖
+    func selfTestTableLook() async -> [String] {
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        guard let pv = boardPV else { return ["白板沒有打開：不對"] }
+        var out: [String] = []
+        let text = "| 力 | 傳遞粒子 | 範圍 |\n|---|---|---|\n| 強 | 膠子 | $10^{-15}$ m |\n| 電磁 | 光子 | 無限 |\n| 弱 | W、Z | $10^{-18}$ m |"
+        @MainActor func ready(_ id: UUID) async -> TextBoxView? {
+            for _ in 0 ..< 60 {
+                if let tv = pv.textViews[id], tv.renderedFrame != nil, MathRenderer.shared.cached(MathRenderer.request(for: tv.box, pageWidth: pv.page.spec.width)) != nil { break }
+                try? await Task.sleep(for: .seconds(0.5))
+            }
+            try? await Task.sleep(for: .seconds(0.4))
+            return pv.textViews[id]
+        }
+        @MainActor func add(_ x: CGFloat, _ y: CGFloat, airy: Bool, _ look: TableLook?) async -> TextBoxView? {
+            endTextSelection()
+            try? await Task.sleep(for: .seconds(0.3))
+            pasteNewText(text, at: CGPoint(x: x, y: y))
+            guard let id = activeText?.box.id else { return nil }
+            updateActive {
+                $0.airy = airy
+                $0.table = look
+            }
+            return await ready(id)
+        }
+        /// 匯出的樣子裡，這種顏色有幾個點
+        @MainActor func count(_ tv: TextBoxView, _ rgb: [Double]) -> Int {
+            let now = model.page(pv.page.id) ?? pv.page
+            guard let cg = PageRenderer.renderCrop(now, crop: PageRenderer.textFrameRect(tv.box, page: now)).cgImage else { return 0 }
+            var px = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+            CGContext(data: &px, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            return stride(from: 0, to: px.count, by: 4).filter { i in
+                (0 ..< 3).allSatisfy { abs(Int(px[i + $0]) - Int(rgb[$0] * 255)) < 14 }
+            }.count
+        }
+        let red = [0.94, 0.44, 0.29], blue = [0.451, 0.722, 1.0]
+        guard let plain = await add(30, 330, airy: false, nil), let thin = await add(30, 560, airy: false, TableLook(rgb: red, width: 0, lines: 1)),
+              let thick = await add(30, 790, airy: false, TableLook(rgb: red, width: 2, lines: 1)),
+              let rows = await add(420, 330, airy: true, nil), let grid = await add(420, 640, airy: true, TableLook(rgb: red, width: 1, lines: 1)) else { return out + ["沒有貼上：不對"] }
+        let a = count(thin, red), b = count(thick, red), g = count(grid, red)
+        out.append("選紅色：細 \(a) 點、粗 \(b) 點、寬鬆的格子 \(g) 點：\(ok(a > 200 && b > a * 2 && g > 200))")
+        out.append("沒選過：一般是格子、寬鬆只有橫線：\(ok(TableLook.css(plain.box).hasSuffix("|g") && TableLook.css(rows.box).hasSuffix("|r") && count(plain, red) < 20))")
+        var other = TextBox()
+        other.text = "沒有表格 $x$"
+        other.markdown = true
+        out.append("沒有表格的方塊不受影響：\(ok(TableLook.css(other).isEmpty && tableLook(of: other) == nil))")
+        activate(plain, edit: false)
+        let id = plain.box.id, rowsID = rows.box.id
+        applyTableLook(TableLook(rgb: blue, width: 2, lines: nil), everywhere: true)
+        _ = await ready(id)
+        _ = await ready(rowsID)
+        let p2 = pv.textViews[id].map { count($0, blue) } ?? 0, r2 = pv.textViews[rowsID].map { count($0, blue) } ?? 0, t2 = count(thin, red)
+        out.append("所有表格都用藍色粗線：另一個也變了 \(p2)、\(r2) 點，選過紅色的不變 \(t2) 點：\(ok(p2 > 200 && r2 > 200 && abs(t2 - a) < 20))")
+        TableLook.save(nil, for: plain.box.rgba)
+        refreshTables()
+        _ = await ready(id)
+        updateActive { $0.table = TableLook(rgb: blue, width: 1, lines: 1) }
+        endTextSelection()
+        try? await Task.sleep(for: .seconds(0.4))
+        history.undo()
+        try? await Task.sleep(for: .seconds(0.6))
+        let undone = pv.textViews[id]?.box.table == nil
+        history.redo()
+        try? await Task.sleep(for: .seconds(0.6))
+        out.append("上一步、重做：\(ok(undone && pv.textViews[id]?.box.table?.rgb == blue))")
+        if let tv = await ready(id) {
+            activate(tv, edit: false)
+            try? await Task.sleep(for: .seconds(0.6))
+            showTextStyle()
+        }
+        try? await Task.sleep(for: .seconds(2))
+        return out
     }
 
     private func applyTextStyle(fill: [Double]?, mode: Int, shape: Int, back: Int) {

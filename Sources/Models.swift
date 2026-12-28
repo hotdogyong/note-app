@@ -403,6 +403,7 @@ struct TextBox: Codable, Hashable, Identifiable {
     var viewHeight: CGFloat? = nil   // 固定高度、在裡面滑（v12.17.74；BoxReel.swift）：看得到多高，含留白；nil＝全部顯示
     var viewOver: CGFloat? = nil     // 內容超過這個高度才固定（貼上很長的內容自動設的）；nil＝比 viewHeight 高就固定
     var back: Int? = nil             // 底（v12.17.78）：nil／0 沒有（格線透出來）、1 跟紙一樣、2 比紙深一點；外框照舊。顏色看 PaperRenderer.plate
+    var table: TableLook? = nil      // 表格的線（v12.17.80）：顏色、粗細、格子或只有橫線；nil＝照預設（TableLook.saved）
     var tallNew: Bool? = nil         // 剛貼上、還不知道排好多高：真的變成在裡面滑的時候套長方塊的預設，套完就拿掉（TallStyle）
     var airy: Bool? = nil            // 寬鬆的排版（v12.17.77，照 Claude 對話的間距）：true 開、false 關；nil＝在裡面滑的才寬鬆，其他照舊
 

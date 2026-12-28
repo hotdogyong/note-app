@@ -36,6 +36,7 @@ final class VoiceInput {
     private var ending: Task<Void, Never>?                  // 正在收尾（聽最後一句）
     private var round = 0                                   // 第幾次開始：上一次開到一半的不要跑進這一次
     private func alive(_ me: Int) -> Bool { running && round == me }
+    private var stopped = false                             // 還沒真的開始就按了完成：不要再開麥克風（v12.17.80；以前會在背景開著、畫面上看不到）
     private var dropped = false                             // 筆記本關掉了：還沒聽完的不要送出去（不然會跑進下一本）
     private func deliver(_ text: String, _ mark: Int) { if !dropped { onFinal?(text, mark) } }
     // 講到一半換方塊（v12.17.80，使用者：按了第二個方塊，字還是跑進第一個）：每一句記住開始講的時候要放哪裡
@@ -87,6 +88,7 @@ final class VoiceInput {
     // MARK: 開始、結束
 
     func start() async {
+        stopped = false
         await ending?.value                                 // 上一次還在收尾：等它做完，兩次才不會打架（v12.17.70）
         guard !running else { return }
         if testAudio == nil {
@@ -95,7 +97,7 @@ final class VoiceInput {
                 return
             }
         }
-        guard !running, onFinal != nil else { return }      // 問權限的時候筆記本關掉了
+        guard !running, !stopped, onFinal != nil else { return }      // 問權限、等上一次收尾的時候，已經按了完成或關掉筆記本
         running = true
         dropped = false
         (hearing, liveMark) = (nil, nil)
@@ -128,7 +130,13 @@ final class VoiceInput {
     }
 
     /// 停下來：講到一半的那句也會定稿送出
-    func stop() async { await end()?.value }
+    func stop() async {
+        stopped = true
+        await end()?.value
+    }
+
+    /// 上一次收尾做完了（自動測試用）
+    func settled() async { await ending?.value }
 
     private func end() -> Task<Void, Never>? {
         if let t = ending { return t }
@@ -175,6 +183,7 @@ final class VoiceInput {
     /// 筆記本關掉了：麥克風馬上關（v12.17.70；以前會一直開著）
     func abandon() {
         (onPartial, onFinal, onStatus, onError, onInterrupted) = (nil, nil, nil, nil, nil)
+        stopped = true
         guard running || ending != nil else { return }
         dropped = true
         VoiceEngine.shared.cancel()

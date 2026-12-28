@@ -12172,6 +12172,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             guard let self = self else { return }
             var out = ["錄音 \(sounds.count) 段"]
             @MainActor func run(_ mode: VoiceMode, _ part: ArraySlice<[Float]>) async -> Double {
+                await VoiceInput.shared.settled()                     // 上一次收尾會清掉 testAudio
                 let t0 = CACurrentMediaTime()
                 VoiceInput.shared.testAudio = Array(part)
                 VoiceInput.shared.testModel = base.appendingPathComponent("model.gguf").path
@@ -12209,6 +12210,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             texts = self.model.texts(of: pv.page.id) + [left, right]
             self.model.setTexts(texts, pageID: pv.page.id)
             pv.syncTexts(texts)
+            await VoiceInput.shared.settled()
             VoiceInput.shared.testAudio = Array(sounds.dropFirst(4).prefix(2))
             VoiceInput.shared.testSwitch = 1
             VoiceInput.shared.testModel = base.appendingPathComponent("model.gguf").path

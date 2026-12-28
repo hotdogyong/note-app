@@ -165,6 +165,8 @@ enum SelfTest {
                 library.goHome()
             case "exportrun", "exportpanel", "exportpick", "exportboard", "tuckanim":
                 ExportSelfTest.setUp(library)                       // v12.17.79：匯出、筆盒收起的動畫
+            case let s where MovieSelfTest.scenes.contains(s):
+                MovieSelfTest.setUp(library)                        // v12.17.80：自己的影片
             case "samename":
                 // v12.17.76（使用者：白板跟筆記本應該可以同名）
                 sameName(library)
@@ -795,6 +797,11 @@ enum SelfTest {
 
     /// 筆記本／白板打開、回到上次位置之後（NotebookView 呼叫）：需要在開著的畫面上做事的場景
     static func notebookOpened(_ view: NotebookView) {
+        if MovieSelfTest.scenes.contains(scene ?? ""), !view.model.embedded, !sceneDone, let library = library {
+            sceneDone = true
+            MovieSelfTest.opened(view, library)
+            return
+        }
         if ["exportrun", "exportpanel", "exportpick", "exportboard", "tuckanim"].contains(scene ?? ""), !view.model.embedded, !sceneDone {
             sceneDone = true
             ExportSelfTest.opened(view)

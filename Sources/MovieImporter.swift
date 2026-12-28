@@ -197,7 +197,7 @@ final class MovieImporter: ObservableObject {
         return (kept.info, kept.fresh, kept.first, still)
     }
 
-    private func ask(_ name: String, _ p: MovieProbe, _ bytes: Int64, _ plans: [MovieSqueezer.Plan]) async throws -> MovieSqueezer.Plan? {
+    func ask(_ name: String, _ p: MovieProbe, _ bytes: Int64, _ plans: [MovieSqueezer.Plan]) async throws -> MovieSqueezer.Plan? {
         if let test = testChoice { return test(p, bytes) }
         let free = Store.freeSpace().map { "，iPad 還剩 \(BackupManager.sizeText($0))" } ?? ""
         let picked: Result<MovieSqueezer.Plan?, CancellationError> = await withCheckedContinuation { c in

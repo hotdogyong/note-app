@@ -68,7 +68,7 @@ final class MoviePanel: UIView {
         screen.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(toggle)))
         addSubview(screen)
 
-        for (v, corners) in [(bar, CACornerMask([.layerMinXMinYCorner, .layerMaxXMinYCorner])), (controls, [.layerMinXMaxYCorner, .layerMaxXMaxYCorner])] {
+        for (v, corners) in [(bar, CACornerMask([.layerMinXMinYCorner, .layerMaxXMinYCorner])), (controls, CACornerMask([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]))] {
             v.backgroundColor = UIColor(white: 0.14, alpha: 1)
             v.layer.cornerRadius = 12
             v.layer.maskedCorners = corners

@@ -127,6 +127,7 @@
 | `RemoteAccess.swift` | 讓 Mac 上的 Claude 透過區網讀寫筆記：服務、配對、API、設定裡的開關（Mac 端 `tools/noteapp.py`） |
 | `RemoteTools.swift` | 進階工具：批次 batch、實際大小 measure、放圖 images、搜尋 search、打開跳頁 open、手寫辨識 ocr |
 | `HTMLCard.swift` | HTML 卡片（貼上 Claude 回覆的 HTML／SVG）：認 HTML、外殼 CSS、排版拍照、浮動視窗 |
+| `HTMLStrip.swift`、`HTMLSweep.swift` | HTML 卡片下面的名片（v12.17.81）；刪掉卡片之後清掉沒人用的原始碼 |
 | `Backup.swift` | 備份到選的資料夾（Google 雲端硬碟）：zip、每天自動、匯出一份 |
 | `Restore.swift`、`RestorePage.swift` | 從備份還原（v12.17.75）：打開備份看有哪幾本（`BackupReader`）、換編號（`Renumber`，複製筆記本也用）、重開時換上去（`RestoreLaunch`）；操作和畫面（`RestoreManager`、`RestorePage`） |
 | `ZipReader.swift`、`RestoreSwap.swift`、`RangeDownload.swift`（只用 Foundation，可在 Mac 上單獨編譯測試） | 讀 zip＋核對 CRC；整份換上去的每一步（換到一半被關掉接得下去、失敗整個退回）；從雲端一段一段下載 |
@@ -190,6 +191,12 @@
 
 ## 7. 目前狀態（2026-12-28）
 
+- **v12.17.81 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.81.ipa`**：
+  - HTML 卡片（使用者：看不出來是 HTML；點一下要能移動，按右下角才放大）：下面多一條名片（`</> HTML`、名稱、打開鈕），8 種顏色，框同色；直接畫在卡片的圖裡（`HTMLStrip.swift`，`ImageBox.strip`＝第幾個顏色、nil＝還沒有名片；要換名片先 `HTMLCard.bare` 拿掉再 `dress`）。點卡片＝選取，點右下角（`HTMLCard.opens`，沒選取、在區塊裡也可以）或工具列黃色那顆＝打開。工具列：打開、改名（`ImageBox.caption`，點名片也可以）、顏色（可設成之後新貼的都用）、裁剪（不會裁到名片）、固定…；拿掉「縮成小圖」和「圖片上的字」。
+  - 以前貼的卡片打開筆記本時自動補名片（`dressOldHTMLCards`，不算修改、沒有上一步）：下面空的往下長，會壓到東西就整張縮一點、佔的地方不變。
+  - 刪掉卡片，原始碼也清掉（使用者；`HTMLSweep.swift`）：離開那本 4 秒後、下次打開 App 25 秒後才看，只清「刪掉過卡片」而且哪裡都沒在用的（全部 .json 找編號，含最近刪除、歷史版本；剪貼簿；還活著的畫面 `droppedHTML`）；有一本讀不出來、還有東西沒存進去就不清。卡片的圖檔照舊留著（所有圖片都是）。**放 HTML 卡片的新路徑，存完原始碼要叫 `HTMLSweep.keep`**。
+  - 連接器 1.13.0：notes_add_html 多 title、color。場景 `htmllook`、`htmlsweep`。
+  - 實機要測：右下角好不好按、選取後拖、以前的卡片補上名片後的樣子。
 - **v12.17.80 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.80.ipa`**：
   - 白板、筆記本可以放自己的影片檔（使用者）：相簿、「檔案」、直接拖進來 → 影片卡片（`ImageBox.url` = `video:<編號>.<副檔名>`，編號＝整個檔的 SHA-256 前 24 碼，同一部只存一份；時間戳記的 url 多 `?t=秒`）。點卡片開浮動視窗：播放、倒退／前進 10 秒、0.75～2 倍、時間戳記、放大、點名稱可以改；不用網路，記住看到哪。
   - 超過 150 MB、而且壓得小三成以上才問要不要壓小（1080p 約 2.8 Mbps、720p 約 1.4 Mbps，自己用 AVAssetReader／Writer 壓；要留在 App 裡等）。iPad 放進去之後至少要剩 500 MB，不夠就不放、說明要多少。

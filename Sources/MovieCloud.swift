@@ -60,13 +60,18 @@ final class MovieCloud: ObservableObject {
         defer { checking = false }
         if automatic, await BackupManager.onMobileData() { return }
         guard await !GoogleDrive.shared.sendingMovie() else { return }          // 上次開 App 時交給系統的還在傳
-        do {
-            let list = try await GoogleDrive.shared.movies()
-            var map: [String: String] = [:]
-            for f in list { if let id = Self.id(f.name) { map[id] = f.id } }
-            remember(map)
-        } catch { return }
+        guard await look() else { return }
         await next()
+    }
+
+    /// 問雲端上有哪幾部（重裝過、自己在雲端刪掉的，都以雲端為準）；問不到回 false
+    @discardableResult
+    func look() async -> Bool {
+        guard GoogleDrive.shared.connected, let list = try? await GoogleDrive.shared.movies() else { return false }
+        var map: [String: String] = [:]
+        for f in list { if let id = Self.id(f.name) { map[id] = f.id } }
+        remember(map)
+        return true
     }
 
     private func next() async {
@@ -277,7 +282,7 @@ struct MoviesPage: View {
             Button(cloud.known[i.id] != nil ? "iPad 和雲端的都刪掉" : "永久刪掉", role: .destructive) { drop(i, all: true) }
             Button("取消", role: .cancel) {}
         } message: { i in
-            Text((places[i.id].map { "還用在：\($0.joined(separator: "、"))。刪掉之後卡片還在，但不能播。" } ?? "現在沒有筆記本在用。") + (cloud.known[i.id] == nil ? "這部還沒有備份，刪掉就沒辦法復原。" : "全部刪掉就沒辦法復原。"))
+            Text((places[i.id].map { "還用在：\($0.joined(separator: "、"))。刪掉之後卡片還在，但不能播。" } ?? "現在沒有筆記本在用。") + (cloud.known[i.id] == nil ? "Google 雲端上沒有這一部，刪掉就沒辦法復原。" : "全部刪掉就沒辦法復原。"))
         }
     }
 
@@ -286,7 +291,7 @@ struct MoviesPage: View {
             Image(systemName: here.contains(i.id) ? "film" : "icloud").foregroundStyle(.secondary).frame(width: 26)
             VStack(alignment: .leading, spacing: 3) {
                 Text(i.name).lineLimit(2)
-                Text("\(YouTube.timeText(Int(i.seconds)))・\(BackupManager.sizeText(i.bytes))・" + (here.contains(i.id) ? (cloud.known[i.id] != nil ? "雲端也有" : "還沒備份") : "只在備份裡"))
+                Text("\(YouTube.timeText(Int(i.seconds)))・\(BackupManager.sizeText(i.bytes))・" + (here.contains(i.id) ? (cloud.known[i.id] != nil ? "雲端也有" : "雲端還沒有") : "只在備份裡"))
                     .font(.footnote).foregroundStyle(.secondary)
                 Text(places[i.id].map { "用在：" + $0.joined(separator: "、") } ?? "沒有筆記本在用").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
             }
@@ -302,6 +307,7 @@ struct MoviesPage: View {
         }.value
         (list, here, places) = got
         ready = true
+        await cloud.look()
     }
 
     private func drop(_ i: MovieInfo, all: Bool) {

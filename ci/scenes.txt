@@ -1,8 +1,8 @@
 board
-home
-exportrun
-exportpanel
-exportboard
-tuckanim
-boardsettings
+movie
+movielook
+moviepage
+voice
+dropfile
+restore
 notebook

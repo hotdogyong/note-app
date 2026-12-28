@@ -80,9 +80,9 @@ enum FrameSnapper {
             // 左上角空一段：習慣留給標題的，還沒寫也留著（一般只是沒接好的缺口很小，照舊接起來）
             let title = blank.contains { hypot($0.x - rect.minX, $0.y - rect.minY) < 1 } && gap > 0.12 * size
             if !inside.isEmpty || title {
-                // 線的頭或尾就在標題旁邊：那條邊對齊標題的中間
+                // 線的頭或尾就在標題旁邊：那條邊對齊標題的中間（方塊有留白，稍微壓到邊上也算旁邊）
                 for end in [pts[0], pts[pts.count - 1]] {
-                    guard let c = inside.filter({ $0.minY - near < end.y && end.y < $0.maxY + near && !($0.minX < end.x && end.x < $0.maxX) })
+                    guard let c = inside.filter({ $0.minY - near < end.y && end.y < $0.maxY + near && !($0.minX + 0.2 * $0.width < end.x && end.x < $0.maxX - 0.2 * $0.width) })
                         .min(by: { abs($0.midX - end.x) < abs($1.midX - end.x) }) else { continue }
                     if abs(end.y - t) < abs(end.y - b), abs(c.midY - t) < 0.06 * size { t = c.midY }
                     else if abs(end.y - b) < abs(end.y - t), abs(c.midY - b) < 0.06 * size { b = c.midY }

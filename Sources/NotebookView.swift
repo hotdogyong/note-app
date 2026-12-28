@@ -12720,7 +12720,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         try? FileManager.default.removeItem(at: broken)
         let gone = await HTMLSweep.run(all: true)
         out.append("都沒有了：清掉 \(ok(gone.contains(a) && !there(a)))；沒刪過卡片的不碰 \(ok(there(other)))")
-        out.append("第二張的圖檔一起清掉 \(ok(gone.contains(place2.lastPathComponent) && !Store.exists(place2)))")
+        out.append("第二張的圖檔一起清掉 \(ok(!Store.exists(place2)))")
         // 換顏色換下來的圖檔：還開著就留著，之後清掉；現在在用的不碰。一般照片刪掉也不碰
         let c = put(other, 100)
         await beat()

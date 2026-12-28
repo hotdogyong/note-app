@@ -12676,6 +12676,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         @MainActor func beat() async { try? await Task.sleep(for: .milliseconds(300)) }      // 每一步分開，上一步才會一步一步退
         let one = put(a, 100)
         await beat()
+        let file = model.images(of: page).first { $0.id == one }?.file ?? ""
+        let place = Store.imagesDir(page).appendingPathComponent(file)
+        Store.finishPendingSaves()
+        let had = Store.exists(place)
         let two = put(a, 400)
         await beat()
         remove(one)
@@ -12713,7 +12717,34 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         out.append("有一本壞掉：這次不清 \(ok(there(a)))")
         try? FileManager.default.removeItem(at: broken)
         let gone = await HTMLSweep.run(all: true)
-        out.append("都沒有了：清掉 \(ok(gone == [a] && !there(a)))；沒刪過卡片的不碰 \(ok(there(other)))")
+        out.append("都沒有了：清掉 \(ok(gone.contains(a) && !there(a)))；沒刪過卡片的不碰 \(ok(there(other)))")
+        out.append("卡片的圖檔：本來有 \(ok(had))、一起清掉 \(ok(gone.contains(file) && !Store.exists(place)))")
+        // 換顏色換下來的圖檔：還開著就留著，之後清掉；現在在用的不碰。一般照片刪掉也不碰
+        let c = put(other, 100)
+        await beat()
+        var photo = ImageBox(file: Store.saveImage(image, pageID: page) ?? "")
+        photo.x = 600; photo.y = 300; photo.width = 100; photo.height = 40
+        setImagesRecorded(model.images(of: page) + [photo], pageID: page)
+        await beat()
+        let old = model.images(of: page).first { $0.id == c }?.file ?? ""
+        if let c = c, let b = model.images(of: page).first(where: { $0.id == c }) {
+            selectImage(b, on: pv)
+            await beat()
+            changeHTMLStrip(c, caption: "換個名字", strip: 3)
+            await beat()
+            endImageSelection()
+        }
+        await beat()
+        remove(photo.id)
+        await beat()
+        Store.finishPendingSaves()
+        let now = model.images(of: page).first { $0.id == c }?.file ?? ""
+        func disk(_ f: String) -> Bool { !f.isEmpty && Store.exists(Store.imagesDir(page).appendingPathComponent(f)) }
+        await HTMLSweep.run(all: true)
+        let still = disk(old)
+        model.selfTestForgetDropped()
+        await HTMLSweep.run(all: true)
+        out.append("換顏色：還開著舊圖還在 \(ok(still && old != now))、之後清掉 \(ok(!disk(old)))；現在的圖還在 \(ok(disk(now)))；一般照片不碰 \(ok(disk(photo.file)))")
         // 剛記下要清、又貼了同樣的內容
         let again = HTMLCard.save("<p>又貼一次</p>") ?? ""
         HTMLSweep.dropped([again])
@@ -15870,7 +15901,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         let isMarker = isHighlighterInk(tool.inkType, tool.color)
         // 螢光筆停住只會變直線；其他筆才判斷圖形
-        guard let shape = isMarker ? ShapeSnapper.markerLine(for: pts) : ShapeSnapper.shapePoints(for: pts)
+        guard let shape = isMarker ? ShapeSnapper.markerLine(for: pts) : snapShape(pts, on: pv, strokes: canvas.drawing.strokes)
         else { return false }
 
         if isMarker, let a = shape.points.first, let b = shape.points.last {
@@ -15896,6 +15927,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         markerGuide.path = guide.cgPath
         return true
+    }
+
+    /// 停住時像什麼圖形。v12.17.82（使用者：長方形的左上角留給標題）：框的缺口裡有東西、或左上角空一段，缺口留著只拉直；
+    /// 其他的照舊（ShapeSnapper）
+    func snapShape(_ pts: [CGPoint], on pv: NotePageView, strokes: [PKStroke]) -> SnappedShape? {
+        let page = pv.page
+        let things = model.texts(of: page.id).map { PageRenderer.textFrameRect($0, page: page) }
+            + model.images(of: page.id).map { SelectionEditorView.imageBounds(of: $0) } + strokes.map(\.renderBounds)
+        if let f = FrameSnapper.frame(for: pts, content: things), f.open { return SnappedShape(kind: .closed, points: f.points) }
+        return ShapeSnapper.shapePoints(for: pts)
     }
 
     /// 停住時判斷出的圖形（頁面座標）；放開筆時換上去。holdEnd：停住那一刻筆尖的位置；isLine：是直線（不是圖形）
@@ -15929,10 +15970,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let p = pending, p.pageID == pv.page.id {
             let pts = drawn.path.interpolatedPoints(by: .distance(3)).map { $0.location.applying(drawn.transform) }
             let end = pts.last ?? p.holdEnd
-            if hypot(end.x - p.holdEnd.x, end.y - p.holdEnd.y) < 15 {
+            // 縮得很小時，抬筆晃一點點在頁面上就是很大一段：至少容許畫面上 10 點（v12.17.82）
+            let shake = max(15, 10 * pv.page.spec.width / max(pv.convert(pv.bounds, to: self).width, 1))
+            if hypot(end.x - p.holdEnd.x, end.y - p.holdEnd.y) < shake {
                 points = p.points                                   // 停住之後就放開：用停住時的圖形
                 isLine = p.isLine
-            } else if let again = ShapeSnapper.shapePoints(for: pts) {
+            } else if let again = snapShape(pts, on: pv, strokes: Array(all.dropLast())) {
                 points = again.points                               // 停住之後又繼續畫：以整筆重新判斷
                 isLine = again.kind == ShapeKind.line
             }
@@ -15953,6 +15996,65 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if snapOn(isLine ? SnapSettings.Item.lineEditor : SnapSettings.Item.shapeEditor) {
             showSelection(on: pv, indices: Array(countBefore..<(countBefore + pieces.count)), allowLine: pieces.count == 1)
         }
+    }
+
+    /// 場景 framesnap（v12.17.82）：左上角是標題的框，停住再放開
+    func selfTestFrameSnap() async -> String {
+        guard let pv = boardPV else { return "沒有白板：不對" }
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        let v = pv.convert(CGPoint(x: bounds.minX + 90, y: bounds.minY + 420), from: self)
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let o = CGPoint(x: v.x / s, y: v.y / s), k = 0.52 / max(pv.convert(pv.bounds, to: self).width / pv.page.spec.width, 0.001)
+        // 使用者截圖上畫的那個框（座標減掉左上角）
+        let hand: [(CGFloat, CGFloat)] = [(228, 23), (242, 19), (257, 19), (277, 17), (297, 11), (322, 6), (377, 5), (442, 12), (542, 22), (692, 35), (812, 42), (932, 54), (1032, 60), (1127, 59), (1147, 75), (1156, 100), (1161, 185), (1160, 285), (1154, 395), (1149, 485), (1145, 595), (1142, 675), (1142, 735), (1137, 770), (1122, 790), (1092, 802), (1042, 807), (992, 804), (932, 795), (832, 784), (762, 779), (632, 788), (492, 789), (352, 793), (292, 796), (172, 795), (132, 788), (97, 779), (79, 769), (73, 740), (75, 685), (78, 535), (76, 435), (78, 315), (80, 185), (83, 53)]
+        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: o.x + x * k, y: o.y + y * k) }
+        let path = hand.map { at($0.0, $0.1) }
+        let ink = PKInk(.pen, color: .white)
+        @MainActor func draw(_ pts: [CGPoint], hold: Bool) -> PKStroke? {
+            let before = pv.canvas.drawing.strokes
+            if hold {
+                let view = pts.map { convert(CGPoint(x: $0.x * pv.canvas.zoomScale, y: $0.y * pv.canvas.zoomScale), from: pv.canvas) }
+                pv.canvas.tool = PKInkingTool(.pen, color: .white, width: 3)
+                _ = snapWhileHolding(view)
+            }
+            let raw = ShapeSnapper.makeStroke(points: ShapeSnapper.resample(pts, step: 8 * k), ink: ink, template: nil, width: 3 * k)
+            pv.canvas.drawing = PKDrawing(strokes: before + [raw])
+            finishPenStroke(on: pv, countBefore: before.count)
+            return pv.canvas.drawing.strokes.last
+        }
+        func ends(_ st: PKStroke?) -> (CGPoint, CGPoint)? {
+            guard let a = st?.path.first?.location, let b = st?.path.last?.location else { return nil }
+            return (CGPoint(x: (a.x - o.x) / k, y: (a.y - o.y) / k), CGPoint(x: (b.x - o.x) / k, y: (b.y - o.y) / k))
+        }
+        func straight(_ st: PKStroke?) -> Bool {
+            guard let p = st?.path.map(\.location) else { return false }
+            return zip(p, p.dropFirst()).allSatisfy { min(abs($0.x - $1.x), abs($0.y - $1.y)) < 0.5 }
+        }
+        var out: [String] = []
+        let free = draw(path, hold: false)
+        out.append("沒有停住：照原樣 \(ok(!straight(free)))")
+        history.removeAllActions()
+        pv.replaceSilently(PKDrawing(), updateBaseline: true)
+        // 還沒寫標題就先畫框
+        let empty = draw(path, hold: true), e0 = ends(empty)
+        out.append("左上角還沒寫字：拉直、缺口留著 \(ok(straight(empty) && (e0.map { $0.0.x > 200 && $0.1.y > 40 } ?? false)))")
+        shapeEditor?.removeFromSuperview()
+        pv.replaceSilently(PKDrawing(), updateBaseline: true)
+        // 左上角有標題
+        var title = TextBox()
+        title.text = "布拉格繞射 反射"
+        title.x = at(0, 0).x
+        title.y = at(0, 0).y
+        title.fontSize = 30 * k
+        model.setTexts([title], pageID: pv.page.id)
+        pv.syncTexts([title])
+        let t = PageRenderer.textFrameRect(title, page: pv.page), mid = (t.midY - o.y) / k
+        let done = draw(path, hold: true), e1 = ends(done)
+        out.append("左上角有標題：拉直、缺口留著 \(ok(straight(done) && (e1.map { $0.0.x > 200 && $0.1.y > 40 } ?? false)))；上面那條對齊標題中間 \(ok(abs((e1?.0.y ?? 0) - mid) < 3))")
+        // 接好的框照舊是完整的長方形
+        let box = draw([at(300, 250), at(700, 256), at(702, 520), at(296, 516), at(302, 262)], hold: true), e2 = ends(box)
+        out.append("一般的長方形照舊接起來：\(ok(e2.map { hypot($0.0.x - $0.1.x, $0.0.y - $0.1.y) < 2 } ?? false))")
+        return out.joined(separator: "\n")
     }
 
     /// 自動測試（fracmerge，v12.17.7）：一條太短的分數線，從右端再畫一小段延長 → 應該併成一條；

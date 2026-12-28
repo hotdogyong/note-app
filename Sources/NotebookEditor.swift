@@ -537,7 +537,7 @@ struct SnapSettingsSections: View {
             } header: {
                 Text("畫完停住不放")
             } footer: {
-                Text("筆畫完先不要離開螢幕，停約半秒：直的線會拉直，像三角形、四邊形、圓的會變成標準圖形。")
+                Text("筆畫完先不要離開螢幕，停約半秒：直的線會拉直，像三角形、四邊形、圓的會變成標準圖形。框的左上角留給標題的，缺口會留著。")
             }
             Section {
                 row(SnapSettings.Item.lineEditor)
@@ -1348,11 +1348,9 @@ final class NotebookModel: ObservableObject {
         guard let loc = location(of: pageID) else { return }
         let previous = notebook.rows[loc.row].pages[loc.page].images ?? []
         if previous != images {
-            let lost = HTMLSweep.ids(previous).subtracting(HTMLSweep.ids(images))
-            if !lost.isEmpty {
-                droppedHTML.formUnion(lost)
-                HTMLSweep.dropped(lost)
-            }
+            let lost = HTMLSweep.changed(from: previous, to: images, notebook: meta.id)
+            droppedHTML.formUnion(lost.ids)
+            droppedHTML.formUnion(lost.files)                 // 圖檔也一樣（v12.17.82）
             notebook.rows[loc.row].pages[loc.page].modified = Date()
             ActivityLog.touch(pageID: pageID)                  // 修改紀錄（v12.9.5）
             if isBoard {

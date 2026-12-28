@@ -1091,6 +1091,7 @@ enum RemoteAPI {
                 if let i = data.rows[r].pages.firstIndex(where: { $0.id == pageID }) {
                     data.rows[r].pages[i].texts = texts.isEmpty ? nil : texts
                     data.rows[r].pages[i].links = links.isEmpty ? nil : links
+                    if let images = images { HTMLSweep.changed(from: data.rows[r].pages[i].images ?? [], to: images, notebook: t.meta.id) }
                     if let images = images { data.rows[r].pages[i].images = images.isEmpty ? nil : images }
                     data.rows[r].pages[i].modified = Date()
                 }

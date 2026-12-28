@@ -8,6 +8,7 @@ import Foundation
 //   或 App 內的剪貼簿、還活著的筆記本畫面（可能還能上一步）。
 // ・有任何一本讀不出來、還有東西沒存進去，這次就不清（不可以當成「沒人用」）。
 // ・只清「刪掉過卡片」的編號；其他的原始碼不碰。
+// v12.17.82（使用者同意）：卡片的圖檔也一起清（刪掉的、改名換顏色換下來的），條件一樣；一般的照片不碰。
 
 @MainActor
 enum HTMLSweep {
@@ -19,6 +20,44 @@ enum HTMLSweep {
     }
 
     static func ids(_ images: [ImageBox]) -> Set<String> { Set(images.compactMap { HTMLCard.parse($0.url)?.id }) }
+
+    // MARK: 圖檔
+
+    private static let fileKey = "htmlImagesLeft"
+    /// 換下來的圖檔「筆記本編號/檔名」→ 上次看過還在用的時間
+    private(set) static var leftFiles: [String: Double] {
+        get { (UserDefaults.standard.dictionary(forKey: fileKey) as? [String: Double]) ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: fileKey) }
+    }
+
+    /// 只認自己取的檔名：img-<編號>.png／.jpg
+    nonisolated static func isFile(_ name: String) -> Bool {
+        guard name.hasPrefix("img-"), name.hasSuffix(".png") || name.hasSuffix(".jpg") else { return false }
+        return UUID(uuidString: String(name.dropFirst(4).dropLast(4))) != nil
+    }
+
+    /// HTML 卡片的圖檔
+    static func files(_ images: [ImageBox]) -> Set<String> {
+        Set(images.filter { HTMLCard.parse($0.url) != nil }.map(\.file).filter(isFile))
+    }
+
+    static func droppedFiles(_ files: Set<String>, notebook: UUID) {
+        guard !files.isEmpty else { return }
+        var now = leftFiles
+        for f in files { now[notebook.uuidString + "/" + f] = 0 }
+        leftFiles = now
+    }
+
+    /// 頁面上的圖從 old 變成 new：少掉的卡片、圖檔記下來，回傳少了哪些
+    @discardableResult
+    static func changed(from old: [ImageBox], to new: [ImageBox], notebook: UUID) -> (ids: Set<String>, files: Set<String>) {
+        let ids = ids(old).subtracting(ids(new)), files = files(old).subtracting(new.map(\.file))
+        dropped(ids)
+        droppedFiles(files, notebook: notebook)
+        return (ids, files)
+    }
+
+    // MARK: 原始碼
 
     /// 頁面上少了這幾個編號的卡片
     static func dropped(_ ids: Set<String>) {
@@ -34,12 +73,15 @@ enum HTMLSweep {
         left[id] = nil
     }
 
-    /// 剪貼簿、還活著的畫面在用的
+    /// 剪貼簿、還活著的畫面在用的（編號和檔名）
     private static func held() -> Set<String> {
-        var out = ids(NotebookView.clipImages.map(\.box))
+        var out = ids(NotebookView.clipImages.map(\.box)).union(NotebookView.clipImages.map(\.box.file))
         for view in NotebookView.openViews.allObjects {
             out.formUnion(view.model.droppedHTML)
-            for page in view.model.notebook.rows.flatMap(\.pages) { out.formUnion(ids(page.images ?? [])) }
+            for page in view.model.notebook.rows.flatMap(\.pages) {
+                out.formUnion(ids(page.images ?? []))
+                out.formUnion((page.images ?? []).map(\.file))
+            }
         }
         return out
     }
@@ -49,7 +91,7 @@ enum HTMLSweep {
 
     /// 離開筆記本幾秒後看一次
     static func soon(_ seconds: Double = 4) {
-        guard SelfTest.scene == nil, !left.isEmpty else { return }
+        guard SelfTest.scene == nil, !left.isEmpty || !leftFiles.isEmpty else { return }
         token += 1
         let mine = token
         Task {
@@ -63,8 +105,11 @@ enum HTMLSweep {
     static func run(all: Bool = false) async -> [String] {
         guard !busy else { return [] }
         let holding = held(), now = Date().timeIntervalSince1970
-        let due = left.filter { !holding.contains($0.key) && (all || $0.value == 0 || abs(now - $0.value) > 86_400) }.map(\.key)
-        guard !due.isEmpty else { return [] }
+        func late(_ seen: Double) -> Bool { all || seen == 0 || abs(now - seen) > 86_400 }
+        func name(_ key: String) -> String { String(key.dropFirst(37)) }              // 筆記本編號 36 個字＋「/」
+        let due = left.filter { !holding.contains($0.key) && late($0.value) }.map(\.key)
+        let dueFiles = leftFiles.filter { !holding.contains(name($0.key)) && late($0.value) }.map(\.key)
+        guard !due.isEmpty || !dueFiles.isEmpty else { return [] }
         busy = true
         defer { busy = false }
         let books = Store.libraryCache.notebooks.map(\.id)
@@ -90,16 +135,28 @@ enum HTMLSweep {
             rest[id] = nil
         }
         left = rest
+        var restFiles = leftFiles
+        for key in dueFiles where restFiles[key] != nil && !again.contains(name(key)) {
+            guard let book = UUID(uuidString: String(key.prefix(36))), isFile(name(key)) else { restFiles[key] = nil; continue }
+            if used.contains(name(key)) { restFiles[key] = now; continue }
+            let file = Store.notebookDir(book).appendingPathComponent("圖片", isDirectory: true).appendingPathComponent(name(key))
+            if Store.exists(file) {
+                do { try FileManager.default.removeItem(at: file) } catch { continue }
+                gone.append(name(key))
+            }
+            restFiles[key] = nil
+        }
+        leftFiles = restFiles
         return gone
     }
 
-    /// 資料夾裡所有 .json 寫到的編號；有一個讀不出來就 nil
+    /// 資料夾裡所有 .json 寫到的編號、圖檔名稱；有一個讀不出來就 nil
     nonisolated static func usedIDs(in folder: URL) -> Set<String>? {
         var failed = false
         guard let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil, options: [],
                                                         errorHandler: { _, _ in failed = true; return false }) else { return nil }
         var out = Set<String>(), books = 0
-        let mark = Data(HTMLCard.prefix.utf8)
+        let mark = Data(HTMLCard.prefix.utf8), image = Data("img-".utf8)
         while let url = walk.nextObject() as? URL {
             guard url.pathExtension.lowercased() == "json" else { continue }
             let fine = autoreleasepool { () -> Bool in
@@ -114,6 +171,12 @@ enum HTMLSweep {
                 while let r = d.range(of: mark, in: from ..< d.endIndex) {
                     let id = String(decoding: d[r.upperBound ..< min(r.upperBound + 24, d.endIndex)], as: UTF8.self)
                     if HTMLCard.isID(id) { out.insert(id) }
+                    from = r.upperBound
+                }
+                from = d.startIndex
+                while let r = d.range(of: image, in: from ..< d.endIndex) {
+                    let file = String(decoding: d[r.lowerBound ..< min(r.lowerBound + 44, d.endIndex)], as: UTF8.self)
+                    if isFile(file) { out.insert(file) }
                     from = r.upperBound
                 }
                 return true

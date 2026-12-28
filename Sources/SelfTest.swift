@@ -529,7 +529,7 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "切割測試")
             case "htmldrop", "pastemix", "textpaste":
                 library.openNotebook = library.addBoard(in: nil, title: "拖 HTML 測試", width: 20 * 842, height: 20 * 595)
-            case "htmlcard", "htmllook", "htmlsweep":
+            case "htmlcard", "htmllook", "htmlsweep", "framesnap":
                 library.openNotebook = library.addBoard(in: nil, title: "HTML 卡片測試", width: 20 * 842, height: 20 * 595)
             case "video":
                 library.openNotebook = library.addNotebook(in: nil, title: "影片測試")
@@ -1161,6 +1161,14 @@ enum SelfTest {
             startHeartbeat()
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 view?.selfTestHTMLDrop { show($0) }
+            }
+            return
+        }
+        if scene == "framesnap", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            Task { [weak view] in
+                try? await Task.sleep(for: .seconds(2))
+                if let text = await view?.selfTestFrameSnap() { print(text); show(text) }
             }
             return
         }

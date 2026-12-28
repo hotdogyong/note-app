@@ -178,6 +178,7 @@ extension NotebookView {
                 new.strip = strip
                 self.model.notebook.rows[loc.row].pages[loc.page].images?[i] = new      // 不走 setImages：不要算成今天改過這一頁
                 self.model.save()
+                HTMLSweep.droppedFiles(HTMLSweep.files([box]), notebook: self.model.meta.id)      // 換下來的圖檔（v12.17.82）
                 self.pageViews[pageID]?.syncImages(self.model.images(of: pageID))
             }
         }

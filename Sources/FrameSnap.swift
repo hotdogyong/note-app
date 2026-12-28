@@ -91,7 +91,7 @@ enum FrameSnapper {
                 m = measure(rect)
                 around = 2 * (rect.width + rect.height)
                 guard abs(m.travel) < around else { return closed(rect, m.error) }
-                return FrameShape(rect: rect, points: dense(line(from: m.start, by: m.travel, rect)), open: true, error: m.error)
+                return FrameShape(rect: rect, points: dense(trimmed(line(from: m.start, by: m.travel, rect), 0.03 * size)), open: true, error: m.error)
             }
         }
         l = rect.minX; r = rect.maxX
@@ -137,6 +137,14 @@ enum FrameSnapper {
             }
         }
         return ([0] + stops.sorted() + [abs(length)]).map { point(start + $0 * (length < 0 ? -1 : 1), r) }
+    }
+
+    /// 頭尾剛好在轉角旁邊時會多出一小截：拿掉
+    private static func trimmed(_ line: [CGPoint], _ short: CGFloat) -> [CGPoint] {
+        var out = line
+        if out.count > 3, hypot(out[1].x - out[0].x, out[1].y - out[0].y) < short { out.removeFirst() }
+        if out.count > 3, hypot(out[out.count - 1].x - out[out.count - 2].x, out[out.count - 1].y - out[out.count - 2].y) < short { out.removeLast() }
+        return out
     }
 
     private static func dense(_ corners: [CGPoint]) -> [CGPoint] {

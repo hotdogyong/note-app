@@ -78,6 +78,8 @@ enum ShapeKind {
 struct SnappedShape {
     var kind: ShapeKind
     var points: [CGPoint]      // 頁面座標
+    /// 左上角留給標題的框（v12.17.82）：不跳調整框，不然整塊內容都被蓋住
+    var isFrame = false
 }
 
 @MainActor

@@ -226,15 +226,16 @@ struct MovieProgressPill: View {
                 } else {
                     ProgressView()
                 }
-                Text(busy.text).font(.callout).lineLimit(1).truncationMode(.middle).frame(maxWidth: 300)
+                Text(busy.text).font(.callout).lineLimit(1).truncationMode(.middle)
                 Button("取消") { movies.cancel() }.font(.callout.weight(.semibold))
             }
-            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .background(Capsule().fill(.regularMaterial))
             .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
-            .padding(.bottom, 26)
+            .frame(maxWidth: 560)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 84)                              // 白板下面那一排按鈕的上面
         }
     }
 }
@@ -304,8 +305,8 @@ extension NotebookView {
         let panel = MoviePanel(info: info, url: url, start: Double(from))
         let host: UIView = window ?? self
         let most = CGSize(width: min(bounds.width - 40, 620), height: bounds.height * 0.6)
-        let size = MoviePanel.fit(info.ratio, in: CGSize(width: min(max(bounds.width * 0.46, 340), most.width), height: most.height))
-        let origin = host.convert(CGPoint(x: bounds.width - size.width - 24, y: safeAreaInsets.top + 70), from: self)
+        let size = MoviePanel.fit(info.ratio, in: CGSize(width: min(max(bounds.width * 0.56, 340), most.width), height: most.height))
+        let origin = host.convert(CGPoint(x: bounds.width - size.width - 24, y: safeAreaInsets.top + 100), from: self)
         panel.frame = CGRect(origin: origin, size: size)
         panel.onTimestamp = { [weak self] t in self?.insertTimestamp(link: info.link + "?t=\(t)", seconds: t) }
         panel.onRename = { [weak self] new in self?.redrawMovieCards(new) }

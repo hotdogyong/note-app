@@ -32,7 +32,7 @@ final class MoviePanel: UIView {
     private var ended: NSObjectProtocol?
     private var length: Double
     private var last = -1                                      // 上次記到第幾秒
-    private var sliding = false, seeking = false
+    private var sliding = false, seeking = false, short = false
     private var target: Double?                                // 還沒跳到的位置：拉很快時只跳最後一個
     private var frameBeforeZoom: CGRect?
     private var closed = false
@@ -226,13 +226,17 @@ final class MoviePanel: UIView {
 
     private func tick(_ raw: Double) {
         let s = target ?? (raw.isFinite ? raw : 0)
-        time.text = "\(YouTube.timeText(Int(s)))／\(YouTube.timeText(Int(length.rounded())))"
+        writeTime(s)
         if !sliding, length > 0 { slider.value = Float(s / length) }
         guard Int(s) != last else { return }
         last = Int(s)
         guard playing else { return }
         StudyCenter.shared.moved()                             // 看影片也算在念
         YouTube.saveTime(info.id, last)
+    }
+
+    private func writeTime(_ s: Double) {
+        time.text = YouTube.timeText(Int(s)) + (short ? "" : "／" + YouTube.timeText(Int(length.rounded())))
     }
 
     private func showPlaying() {
@@ -300,11 +304,14 @@ final class MoviePanel: UIView {
         for (i, b) in [playButton, back, ahead].enumerated() { b.frame = CGRect(x: 4 + CGFloat(i) * 42, y: 0, width: 42, height: ch) }
         grip.frame = CGRect(x: w - 36, y: h - ch, width: 34, height: ch)
         speed.frame = CGRect(x: w - 36 - 52, y: 0, width: 52, height: ch)
-        // 窄的時候時間放不下就只留進度條
+        // 窄的時候只寫現在幾分幾秒
         let from: CGFloat = 4 + 3 * 42 + 8, to = speed.frame.minX - 4
-        time.isHidden = to - from < 190
-        let tw: CGFloat = time.isHidden ? 0 : 104
+        let room = to - from
+        short = room < 190
+        time.isHidden = room < 110
+        let tw: CGFloat = time.isHidden ? 0 : short ? 46 : 104
         time.frame = CGRect(x: to - tw, y: 0, width: tw, height: ch)
+        writeTime(target ?? now)
         slider.frame = CGRect(x: from, y: 0, width: max(to - tw - from - 4, 20), height: ch)
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: 12).cgPath
     }

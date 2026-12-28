@@ -8356,7 +8356,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         box.height = h
         box.url = url
         if url != nil {                                        // 影片卡片：白板 8 格寬、筆記本 220 點寬
-            let cw: CGFloat = flat ? 8 * unit : 220 * pageScaleFactor(spec)
+            var cw: CGFloat = flat ? 8 * unit : 220 * pageScaleFactor(spec)
+            if h > w { cw *= max(w / h * 1.1, 0.5) }             // 直的影片（v12.17.80）：高度差不多就好
             h = h * cw / w
             w = cw
             box.width = w

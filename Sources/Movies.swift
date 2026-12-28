@@ -169,7 +169,8 @@ enum Movies {
     /// 上面是影片的畫面（照影片的比例），下面深色一條寫名稱；右下角寫多長
     @MainActor
     static func cardImage(_ info: MovieInfo, still: UIImage?) -> UIImage {
-        let w: CGFloat = 640, videoH = min(max(w / info.ratio, 270), 760).rounded(), barH: CGFloat = 72
+        // 直的影片：卡片跟著窄，兩邊不留黑邊
+        let w = min(max(760 * CGFloat(info.ratio), 400), 640).rounded(), videoH = min(max(w / info.ratio, 270), 760).rounded(), barH: CGFloat = 72
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         format.opaque = true

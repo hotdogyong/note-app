@@ -3558,7 +3558,7 @@ struct BoardToolbarButtons: View {
                 Button {
                     model.documentView?.insertFromToolbar(InsertKind.photos)
                 } label: {
-                    Label("相簿的照片", systemImage: "photo")
+                    Label("相簿的照片、影片", systemImage: "photo")
                 }
                 Button {
                     model.documentView?.insertFromToolbar(InsertKind.camera)
@@ -3568,17 +3568,17 @@ struct BoardToolbarButtons: View {
                 Button {
                     model.documentView?.insertFromToolbar(InsertKind.files)
                 } label: {
-                    Label("檔案裡的圖片", systemImage: "folder")
+                    Label("檔案裡的圖片、影片", systemImage: "folder")
                 }
                 Button {
                     model.documentView?.insertFromToolbar(InsertKind.photosMany)
                 } label: {
-                    Label("相簿的照片（一次選很多張）", systemImage: "photo.on.rectangle.angled")
+                    Label("相簿（一次選很多個）", systemImage: "photo.on.rectangle.angled")
                 }
                 Button {
                     model.documentView?.insertFromToolbar(InsertKind.filesMany)
                 } label: {
-                    Label("檔案：圖片、PDF、Markdown（一次選很多個）", systemImage: "folder.badge.plus")
+                    Label("檔案：圖片、影片、PDF、Markdown（一次選很多個）", systemImage: "folder.badge.plus")
                 }
             }
             Section("筆記本（變成白板上的一張卡片，點了開浮動視窗）") {

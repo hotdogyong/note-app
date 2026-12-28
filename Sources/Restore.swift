@@ -300,6 +300,10 @@ final class BackupReader: @unchecked Sendable {
                         if !FileManager.default.fileExists(atPath: to.path) { try zip.extract(e, to: to) }
                     }
                     for image in page.images ?? [] {
+                        if let movie = Movies.parse(image.url)?.id {      // 影片的名稱、長度；檔案點卡片時再去拿（v12.17.80）
+                            try extra("影片/\(movie).json", as: "影片/\(movie).json", work, &extras)
+                            continue
+                        }
                         guard let id = HTMLCard.parse(image.url)?.id else { continue }
                         try extra("HTML卡片/\(id).html", as: "HTML卡片/\(id).html", work, &extras)
                     }

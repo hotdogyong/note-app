@@ -285,7 +285,7 @@ struct InsertPickers: ViewModifier {
 
     /// 白板上「文件」也收 PDF、Markdown（變成白板上的筆記本卡片）；筆記本裡只收圖片
     private var fileTypes: [UTType] {
-        [UTType.image, UTType.svg, UTType.html] + (model.isBoard ? importableDocumentTypes : [])      // HTML 卡片（v12.17.66）
+        [UTType.image, UTType.movie, UTType.svg, UTType.html] + (model.isBoard ? importableDocumentTypes : [])      // HTML 卡片（v12.17.66）
     }
 
     /// 白板：選到的文件各變成一本「家在這張白板裡」的筆記本，白板上放它的卡片（v12.14.0）
@@ -317,7 +317,8 @@ struct InsertPickers: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .photosPicker(isPresented: showing(InsertKind.photos), selection: $photoItem, matching: PHPickerFilter.images)
+            .photosPicker(isPresented: showing(InsertKind.photos), selection: $photoItem,
+                          matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)    // 影片（v12.17.80）；.current：照原檔給，不要轉檔
             .onChange(of: photoItem) { _, item in
                 guard let picked = item else { return }
                 loadPhoto(picked)
@@ -336,7 +337,7 @@ struct InsertPickers: ViewModifier {
             .background(
                 Color.clear
                     .photosPicker(isPresented: showing(InsertKind.photosMany), selection: $photoItems,
-                                  maxSelectionCount: 40, matching: PHPickerFilter.images)
+                                  maxSelectionCount: 40, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
                     .onChange(of: photoItems) { _, items in
                         guard !items.isEmpty else { return }
                         loadPhotos(items)
@@ -351,7 +352,17 @@ struct InsertPickers: ViewModifier {
             )
     }
 
-    private func loadPhotos(_ items: [PhotosPickerItem]) {
+    /// 影片；原況照片兩種都有，當照片
+    private static func isMovie(_ item: PhotosPickerItem) -> Bool {
+        let types = item.supportedContentTypes
+        return types.contains { $0.conforms(to: .movie) } && !types.contains { $0.conforms(to: .image) }
+    }
+
+    private func loadPhotos(_ all: [PhotosPickerItem]) {
+        let movies = all.filter(Self.isMovie), items = all.filter { !Self.isMovie($0) }
+        // 照片、影片一起選：影片放在照片下面，不要疊在一起
+        if !movies.isEmpty { model.documentView?.insertMovies(movies.map { .photo($0) }, below: items.count) }
+        if items.isEmpty { photoItems = []; return }
         Task { @MainActor in
             var sources: [NotebookView.PickedSource] = []
             for item in items {
@@ -363,7 +374,9 @@ struct InsertPickers: ViewModifier {
     }
 
     private func loadFiles(_ chosen: [URL]) {
-        let all = chosen.filter { !HTMLCard.isFile($0) }
+        let movies = chosen.filter { Movies.isMovie($0) }
+        let all = chosen.filter { !HTMLCard.isFile($0) && !Movies.isMovie($0) }
+        model.documentView?.insertMovies(movies.map { .file($0) }, below: all.count)
         for url in chosen where HTMLCard.isFile(url) { model.documentView?.placeHTMLFile(url, at: model.documentView?.insertLocation) }
         if all.isEmpty { return }
         var urls = all
@@ -378,6 +391,11 @@ struct InsertPickers: ViewModifier {
 
     /// 相簿選到的照片：讀成圖片後貼上
     private func loadPhoto(_ item: PhotosPickerItem) {
+        if Self.isMovie(item) {
+            photoItem = nil
+            model.documentView?.insertMovies([.photo(item)])
+            return
+        }
         Task { @MainActor in
             let data = try? await item.loadTransferable(type: Data.self)
             photoItem = nil
@@ -391,6 +409,10 @@ struct InsertPickers: ViewModifier {
 
     /// 「檔案」App 選到的圖片檔
     private func loadFile(_ url: URL) {
+        if Movies.isMovie(url) {                                // 影片（v12.17.80）
+            model.documentView?.insertMovies([.file(url)])
+            return
+        }
         if HTMLCard.isFile(url) {                               // HTML、SVG → 卡片（v12.17.66）
             model.documentView?.placeHTMLFile(url, at: model.documentView?.insertLocation)
             return

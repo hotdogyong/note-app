@@ -398,6 +398,7 @@ final class GoogleDrive: ObservableObject {
     func refreshCloud() async {
         guard connected, !fake, let list = await backups() else { return }
         var text = list.isEmpty ? "雲端上還沒有備份" : "雲端上有 \(list.count) 份整份備份"
+        if !MovieCloud.shared.known.isEmpty { text += "、\(MovieCloud.shared.known.count) 部影片" }
         if let q = await quota() { text += "，還剩 \(BackupManager.sizeText(max(q.left, 0)))（共 \(BackupManager.sizeText(q.limit))）" }
         cloud = text
     }
@@ -439,14 +440,29 @@ final class GoogleDrive: ObservableObject {
         let folder = try await folderID()
         BackupManager.shared.lastBytes = Int64(size)
         if let problem = await spaceProblem(for: Int64(size)) { throw problem }
+        let target = try await openUpload(name: zip.lastPathComponent, type: "application/zip", size: Int64(size), folder: folder)
+        // 搬到不會被系統清掉的地方，背景傳完再刪
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("待上傳", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent(zip.lastPathComponent)
+        try? FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: zip, to: file)
+        progress = 0
+        message = "上傳中…（App 到背景也會繼續傳）"
+        uploader.start(Self.put(target, type: "application/zip", wifiOnly: wifiOnly), file: file)
+    }
+
+    /// 跟 Google 開一個上傳，拿到要傳去的網址
+    private func openUpload(name: String, type: String, size: Int64, folder: String) async throws -> URL {
         var r = URLRequest(url: URL(string: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size")!)
         r.httpMethod = "POST"
         let t = try await token()
         r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization")
         r.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")
-        r.setValue("application/zip", forHTTPHeaderField: "X-Upload-Content-Type")
+        r.setValue(type, forHTTPHeaderField: "X-Upload-Content-Type")
         r.setValue("\(size)", forHTTPHeaderField: "X-Upload-Content-Length")
-        r.httpBody = try JSONSerialization.data(withJSONObject: ["name": zip.lastPathComponent, "parents": [folder]])
+        r.httpBody = try JSONSerialization.data(withJSONObject: ["name": name, "parents": [folder]])
         r.timeoutInterval = 30
         let (answer, resp) = try await URLSession.shared.data(for: r)
         if String(decoding: answer.prefix(2000), as: UTF8.self).contains("storageQuotaExceeded") {
@@ -456,21 +472,44 @@ final class GoogleDrive: ObservableObject {
               let location = http.value(forHTTPHeaderField: "Location"), let target = URL(string: location) else {
             throw DriveError("Google 雲端硬碟不讓上傳（HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0)）")
         }
-        // 搬到不會被系統清掉的地方，背景傳完再刪
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("待上傳", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let file = dir.appendingPathComponent(zip.lastPathComponent)
-        try? FileManager.default.removeItem(at: file)
-        try FileManager.default.moveItem(at: zip, to: file)
+        return target
+    }
+
+    private static func put(_ target: URL, type: String, wifiOnly: Bool) -> URLRequest {
         var put = URLRequest(url: target)
         put.httpMethod = "PUT"
-        put.setValue("application/zip", forHTTPHeaderField: "Content-Type")
+        put.setValue(type, forHTTPHeaderField: "Content-Type")
         put.allowsExpensiveNetworkAccess = !wifiOnly
         put.allowsConstrainedNetworkAccess = !wifiOnly
-        progress = 0
-        message = "上傳中…（App 到背景也會繼續傳）"
-        uploader.start(put, file: file)
+        return put
+    }
+
+    // MARK: 影片（v12.17.80；MovieCloud.swift）
+
+    /// 雲端上的影片，一部一個檔
+    func movies() async throws -> [CloudFile] {
+        try await find("trashed = false and name contains '\(MovieCloud.prefix)'").filter { MovieCloud.id($0.name) != nil }
+    }
+
+    func deleteMovie(_ id: String) async -> Bool {
+        guard let r = try? await api("DELETE", "https://www.googleapis.com/drive/v3/files/\(id)") else { return false }
+        return [200, 204, 404].contains(r.0)                    // 404：本來就不在了
+    }
+
+    /// 交給系統的影片還在傳
+    func sendingMovie() async -> Bool { await uploader.sendingMovie() }
+
+    /// 傳一部影片：直接從 App 裡的那個檔傳，傳完不刪
+    func upload(movie i: MovieInfo, file: URL, wifiOnly: Bool) async throws {
+        let size = Movies.size(file)
+        guard size > 0 else { throw DriveError("讀不到影片的檔案") }
+        let folder = try await folderID()
+        if let q = await quota(), !Self.fits(left: q.left, need: size) {
+            throw DriveError(MovieCloud.noSpaceText(need: size, left: q.left), noSpace: true)
+        }
+        let type = i.ext == "mov" ? "video/quicktime" : "video/mp4"
+        let target = try await openUpload(name: MovieCloud.fileName(i), type: type, size: size, folder: folder)
+        uploader.start(Self.put(target, type: type, wifiOnly: wifiOnly), movie: i.id, file: file)
     }
 
     /// 背景上傳回報（DriveUploader 叫的）
@@ -479,7 +518,12 @@ final class GoogleDrive: ObservableObject {
     func uploadFinished(ok: Bool, info: String, noSpace: Bool) {
         progress = nil
         BackupManager.shared.driveUploadFinished(ok: ok, info: info, noSpace: noSpace)
-        if ok { Task { await prune() } }
+        if ok {
+            Task {
+                await prune()
+                await MovieCloud.shared.sync(automatic: BackupManager.shared.driveAutomatic)      // 筆記好了，接著傳影片（v12.17.80）
+            }
+        }
     }
 }
 
@@ -495,6 +539,7 @@ final class DriveUploader: NSObject, URLSessionDataDelegate, @unchecked Sendable
         let config = URLSessionConfiguration.background(withIdentifier: GoogleDrive.sessionID)
         config.isDiscretionary = false
         config.sessionSendsLaunchEvents = true
+        config.timeoutIntervalForResource = 6 * 24 * 3600      // 大的影片等 Wi-Fi：Google 給的網址一個星期內有效
         session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }
 
@@ -502,6 +547,30 @@ final class DriveUploader: NSObject, URLSessionDataDelegate, @unchecked Sendable
         let task = session.uploadTask(with: request, fromFile: file)
         lock.lock(); files[task.taskIdentifier] = file; lock.unlock()
         task.resume()
+    }
+
+    /// 影片：從原本的檔直接傳，傳完不可以刪。編號記在工作的說明裡，App 重開後還認得出來（v12.17.80）
+    private static let movieMark = "video:"
+
+    func start(_ request: URLRequest, movie id: String, file: URL) {
+        let task = session.uploadTask(with: request, fromFile: file)
+        task.taskDescription = Self.movieMark + id
+        task.resume()
+    }
+
+    private static func movie(_ task: URLSessionTask) -> String? {
+        guard let t = task.taskDescription, t.hasPrefix(movieMark) else { return nil }
+        return String(t.dropFirst(movieMark.count))
+    }
+
+    func sendingMovie() async -> Bool { await session.allTasks.contains { Self.movie($0) != nil && $0.state == .running } }
+
+    private func movieDone(_ id: String, task: URLSessionTask, body: Data, error: Error?) {
+        let code = (task.response as? HTTPURLResponse)?.statusCode ?? 0
+        let file = error == nil && (code == 200 || code == 201) ? (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["id"] as? String : nil
+        let noSpace = String(decoding: body.prefix(2000), as: UTF8.self).contains("storageQuotaExceeded")
+        let why = noSpace ? "雲端空間不夠。雲端上原本的都沒有刪。" : (error?.localizedDescription ?? "Google 回覆 HTTP \(code)") + "。下次備份會再試。"
+        Task { @MainActor in MovieCloud.shared.uploaded(id, file: file, why: why, noSpace: noSpace) }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
@@ -512,6 +581,10 @@ final class DriveUploader: NSObject, URLSessionDataDelegate, @unchecked Sendable
                     totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
         guard totalBytesExpectedToSend > 0 else { return }
         let p = Double(totalBytesSent) / Double(totalBytesExpectedToSend)
+        if Self.movie(task) != nil {
+            Task { @MainActor in MovieCloud.shared.progress = p }
+            return
+        }
         Task { @MainActor in GoogleDrive.shared.uploadProgress(p) }
     }
 
@@ -520,6 +593,7 @@ final class DriveUploader: NSObject, URLSessionDataDelegate, @unchecked Sendable
         let file = files.removeValue(forKey: task.taskIdentifier)
         let body = bodies.removeValue(forKey: task.taskIdentifier) ?? Data()
         lock.unlock()
+        if let id = Self.movie(task) { return movieDone(id, task: task, body: body, error: error) }
         let code = (task.response as? HTTPURLResponse)?.statusCode ?? 0
         let size = (task.countOfBytesSent > 0 ? task.countOfBytesSent : 0)
         if let f = file { try? FileManager.default.removeItem(at: f) }

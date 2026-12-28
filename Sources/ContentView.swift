@@ -143,7 +143,9 @@ struct ContentView: View {
             }
         }
         .environmentObject(library)
+        .overlay(alignment: .bottom) { MovieProgressPill() }                 // 影片讀進來、壓小的進度（v12.17.80）
         .onAppear {
+            MovieImporter.sweepOnce()                  // 上次影片匯到一半被關掉留下的暫存檔
             RemoteAccess.shared.boot(library: library)  // 讓 Mac 上的 Claude 連進來（v12.17.0；打開過才會開服務）
             StudyCenter.shared.boot(library)           // 番茄鐘、讀書時間（v12.17.73）
             PetCenter.shared.boot(library)             // 寵物（v12.17.71）
@@ -157,7 +159,7 @@ struct ContentView: View {
         .onChange(of: library.logbookOpen) { _, _ in PetCenter.shared.roomChanged() }           // 日誌面板打開：站到旁邊（v12.17.73）
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             checkSpace()
-            if SelfTest.scene == nil { BackupManager.shared.scheduleAutoBackup() }   // 每天自動備份（v12.17.10）
+            if SelfTest.scene == nil { BackupManager.shared.scheduleAutoBackup(); MovieCloud.shared.schedule() }   // 每天自動備份（v12.17.10）
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             MemoryTrim.warned()                        // v12.17.66：系統說記憶體不夠，快取先放掉

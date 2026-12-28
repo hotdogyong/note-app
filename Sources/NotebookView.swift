@@ -525,6 +525,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 點網址捷徑：有裝 App 的（ChatGPT、Claude）系統會直接開 App，沒有就開 Safari
     func openLink(_ text: String) {
+        if Movies.parse(text) != nil { return openMovie(text) }        // 自己的影片（v12.17.80）
         guard let url = URL(string: text) else { return }
         if let vid = YouTube.videoID(url) {                    // YouTube（含時間戳記）：App 裡浮動播放
             showVideo(vid, start: YouTube.startSeconds(url))
@@ -566,6 +567,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // MARK: YouTube 影片卡片、浮動播放（v12.17.11；Video.swift）
 
     private(set) weak var videoPanel: VideoPlayerPanel?
+    /// 自己的影片（v12.17.80；MoviePanel.swift、MovieImporter.swift）
+    weak var moviePanel: MoviePanel?
     /// 打開中的 HTML 卡片（v12.17.66；HTMLCard.swift）
     weak var htmlPanel: HTMLCardPanel?
 
@@ -593,6 +596,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         videoPanel?.removeFromSuperview()
+        moviePanel?.close()
         let from = start ?? YouTube.savedTime(id)
         let panel = VideoPlayerPanel(videoID: id, start: from)
         let w = min(max(bounds.width * 0.42, 320), 560)
@@ -616,13 +620,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// ⏱：畫面中間插一個「⏱ 12:34」，點了跳到那一秒
-    func insertTimestamp(_ id: String, seconds: Int) {
+    func insertTimestamp(_ id: String, seconds: Int) { insertTimestamp(link: "https://youtu.be/\(id)?t=\(seconds)", seconds: seconds) }
+
+    func insertTimestamp(link: String, seconds: Int) {
         let p = CGPoint(x: bounds.midX - 40, y: bounds.midY)
         createText(at: p)
         guard activeText != nil else { return }
         updateActive { box in
             box.text = "⏱ " + YouTube.timeText(seconds)
-            box.url = "https://youtu.be/\(id)?t=\(seconds)"
+            box.url = link
             box.fill = [0.86, 0.2, 0.2]
             box.fillMode = 0
             box.shape = 2
@@ -1556,7 +1562,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         // 筆記本關掉：放在最上層的影片視窗也一起關（v12.17.22）
         if window == nil, let panel = videoPanel, panel.superview !== self { panel.close() }
-        if window == nil { htmlPanel?.close(); closeVoice() }
+        if window == nil { moviePanel?.close(); htmlPanel?.close(); closeVoice() }
     }
 
     func refocus() {
@@ -2160,6 +2166,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 endTextSelection()
                 endImageSelection()
                 openHTMLCard(hit.1, pageID: hit.0.page.id)
+                return
+            }
+            // 自己的影片（v12.17.80）
+            if imageEditor?.box.id != hit.1.id, let link = hit.1.url, Movies.parse(link) != nil {
+                endTextSelection()
+                endImageSelection()
+                openMovie(link)
                 return
             }
             // 影片卡片（v12.17.11）：點一下播放；要移動、拉大小用長按選取
@@ -8296,14 +8309,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 畫面上的一點 → 那一頁的頁面座標
-    private func pagePoint(_ p: CGPoint, on pv: NotePageView) -> CGPoint {
+    func pagePoint(_ p: CGPoint, on pv: NotePageView) -> CGPoint {
         let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
         let local = pv.convert(p, from: self)
         return CGPoint(x: local.x / s, y: local.y / s)
     }
 
     /// 要貼在哪一頁：那個位置底下的頁，沒有就是目前這一頁
-    private func pasteTarget(_ viewPoint: CGPoint?) -> NotePageView? {
+    func pasteTarget(_ viewPoint: CGPoint?) -> NotePageView? {
         var target: NotePageView?
         if let vp = viewPoint {
             target = pageViews.values.first(where: { $0.bounds.contains($0.convert(vp, from: self)) })
@@ -8319,7 +8332,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 存好的圖放到頁面上並選取它。center：圖的中心（頁面座標）；沒給就放在這一頁的上方中間
-    private func placeImage(file: String, size: CGSize, pageID id: UUID, center: CGPoint?, url: String? = nil) {
+    func placeImage(file: String, size: CGSize, pageID id: UUID, center: CGPoint?, url: String? = nil) {
         let pv = pageViews[id]
         guard let spec = pv?.page.spec ?? model.page(id)?.spec else { return }
         let pw = spec.width
@@ -15748,7 +15761,7 @@ extension NotebookView: UIDropInteractionDelegate {
 
     func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
         guard !readOnly, session.localDragSession == nil else { return false }   // App 裡面自己的拖曳不收
-        let ids = ([UTType.image, UTType.html] + Self.dropDocumentTypes).map { $0.identifier }
+        let ids = ([UTType.image, UTType.html, UTType.movie] + Self.dropDocumentTypes).map { $0.identifier }
         return session.hasItemsConforming(toTypeIdentifiers: ids)
     }
 
@@ -15763,6 +15776,10 @@ extension NotebookView: UIDropInteractionDelegate {
     /// 拖進來的每一樣東西：文件先存一份到暫存（系統給的檔案在回呼結束就會刪掉），回到主執行緒再放
     func receiveDropped(_ providers: [NSItemProvider], at point: CGPoint) {
         insertLocation = point
+        // 影片（v12.17.80）：一放手就要跟系統拿檔案，讀好的排隊放
+        let clips = providers.compactMap { p in Self.droppedMovieType(p).map { (p, $0) } }
+        insertMovies(clips.map { Self.arrivingMovie($0.0, type: $0.1) }, at: point)
+        let providers = providers.filter { Self.droppedMovieType($0) == nil }
         let docTypes = Self.dropDocumentTypes
         // 圖片最寬 10 格、文件的卡片 7 格：有圖片就隔 12 格，不然左右會疊到（v12.17.69；以前一律 8 格）
         let withImages = providers.contains { $0.canLoadObject(ofClass: UIImage.self) }
@@ -15814,6 +15831,31 @@ extension NotebookView: UIDropInteractionDelegate {
                 }
             }
         }
+    }
+
+    private static func droppedMovieType(_ provider: NSItemProvider) -> String? {
+        let ids = provider.registeredTypeIdentifiers
+        if ids.contains(where: { UTType($0)?.conforms(to: .image) == true }) { return nil }       // 原況照片：當照片
+        if let id = ids.first(where: { UTType($0)?.conforms(to: .movie) == true }) { return id }
+        guard let name = provider.suggestedName, Movies.isMovie(URL(fileURLWithPath: name)) else { return nil }
+        return ids.first { UTType($0)?.conforms(to: .data) == true }
+    }
+
+    private static func arrivingMovie(_ provider: NSItemProvider, type: String) -> MovieSource {
+        let (stream, out) = AsyncStream<Result<URL, MovieProblem>>.makeStream()
+        let name = provider.suggestedName
+        provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
+            // 這個檔案回呼結束就會被系統刪掉：先抄到自己的暫存夾（同一顆硬碟，不會真的多佔一份）
+            if let url = url {
+                do { out.yield(.success(try MovieImporter.take(url, move: false, name: name))) } catch {
+                    out.yield(.failure(MovieProblem(message: MovieImporter.words(error))))
+                }
+            } else {
+                out.yield(.failure(MovieProblem(message: "系統沒有把影片交過來。" + (error?.localizedDescription ?? ""))))
+            }
+            out.finish()
+        }
+        return .arriving(stream)
     }
 
     /// 拖進來的是不是 HTML／SVG：回傳要讀哪一種型別

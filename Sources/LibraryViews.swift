@@ -1073,6 +1073,7 @@ struct SettingsSheet: View {
                 StorageCheckSection()                            // 儲存空間（檢查用，v12.9.6）
                 RemoteAccessSection()                            // 讓 Mac 上的 Claude 連進來（v12.17.0）
                 BackupSection(close: { dismiss() })               // 備份到 Google 雲端硬碟（選的資料夾）（v12.17.10）
+                MoviesSection()                                  // 影片：佔多少、備份了沒、刪掉（v12.17.80）
                 VoiceModelSection()                              // 語音輸入的模型：下載、選哪一個（v12.17.70）
                 Section {
                     NavigationLink {

@@ -172,7 +172,7 @@ final class BackupManager: ObservableObject {
         }
     }
 
-    private var driveAutomatic = false
+    private(set) var driveAutomatic = false
 
     func driveZipReady(_ result: Result<URL, BackupError>, automatic: Bool) async {
         switch result {
@@ -223,6 +223,15 @@ final class BackupManager: ObservableObject {
         }
         alert.addAction(UIAlertAction(title: "好", style: .cancel))
         Presenter.present(alert)
+    }
+
+    /// 影片沒有傳上去（v12.17.80）：筆記的備份是好的，分開說；自動的一天說一次
+    func movieFailed(_ message: String, automatic: Bool, noSpace: Bool) {
+        status = message
+        let key = "movieFailTold", day = ActivityLog.dayKey(Date())
+        if automatic, UserDefaults.standard.string(forKey: key) == day { return }
+        UserDefaults.standard.set(day, forKey: key)
+        MovieImporter.say(noSpace ? "雲端空間不夠放影片" : "影片沒有備份到", message)
     }
 
     /// 自己按的一定說；自動的一天說一次
@@ -338,7 +347,9 @@ final class BackupManager: ObservableObject {
                 }
             }
         }
-        return .success("\(sizeText(zipSize))，放在「\(folder.lastPathComponent)」")
+        let clips = MovieCloud.copyOut(to: folder)             // 影片一部只抄一次（v12.17.80）
+        let more = (clips.made > 0 ? "，新放了 \(clips.made) 部影片" : "") + (clips.why.map { "。有影片沒放進去：\($0)" } ?? "")
+        return .success("\(sizeText(zipSize))，放在「\(folder.lastPathComponent)」\(more)")
     }
 
     /// 「匯出一份…」：壓好之後用分享選單（可以選「儲存到檔案」→ Google 雲端硬碟，或 Google 雲端硬碟 App）
@@ -437,7 +448,7 @@ struct BackupSection: View {
         } header: {
             Text(drive.connected ? "備案：放進「檔案」裡的資料夾（已連上 Google 時不用）" : "備案：放進「檔案」裡的資料夾")
         } footer: {
-            Text("在「檔案」選 Google 雲端硬碟裡的一個資料夾（要先裝 Google 雲端硬碟 App，並在「檔案」的位置打開它）。每次都是整份：全部的筆記本、白板、手寫、圖片、PDF 和設定壓成一個 zip 放進去，Google 雲端硬碟會自己上傳。最近 \(BackupManager.keep) 次的整份都會留著，再舊的才刪。")
+            Text("在「檔案」選 Google 雲端硬碟裡的一個資料夾（要先裝 Google 雲端硬碟 App，並在「檔案」的位置打開它）。每次都是整份：全部的筆記本、白板、手寫、圖片、PDF 和設定壓成一個 zip 放進去，Google 雲端硬碟會自己上傳。最近 \(BackupManager.keep) 次的整份都會留著，再舊的才刪。放進筆記的影片另外放在裡面的「影片」資料夾，一部只放一次。\n\n「匯出一份」不包含影片的檔案（太大），影片在「設定 → 影片」看。")
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.folder]) { result in
             if case .success(let url) = result { backup.chooseFolder(url) }

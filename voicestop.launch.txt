@@ -1,0 +1,15 @@
+silero_vad: using cpu backend (strict)
+silero_vad: weights memory-mapped: 1.2 MiB in CPU_Mapped
+silero_vad@109: sched buffer CPU -> 0.7 MB
+qwen3_asr: using cpu backend (with accel)
+qwen3_asr: weights memory-mapped: 652.7 MiB in CPU_Mapped
+qwen3_asr: gate+up aliased for 28/28 blocks (137.8 MiB not duplicated)
+qwen3_asr@594: sched buffer CPU -> 19.3 MB
+[畫面好了]
+qwen3_asr@594: sched buffer CPU -> 57.9 MB
+2026-12-28 03:29:29.106 NoteApp[16824:49014] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-28 03:29:29.106 NoteApp[16824:49014] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+silero_vad: using cpu backend (strict)
+silero_vad: weights memory-mapped: 1.2 MiB in CPU_Mapped
+silero_vad@109: sched buffer CPU -> 0.7 MB
+qwen3_asr@594: sched buffer CPU -> 57.9 MB

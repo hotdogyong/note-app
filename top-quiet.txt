@@ -1,0 +1,57 @@
+Processes: 668 total, 103 running, 44 stuck, 521 sleeping, 2282 threads 
+2026/12/28 03:26:51
+Load Avg: 238.95, 251.27, 161.59 
+CPU usage: 68.26% user, 31.73% sys, 0.0% idle 
+SharedLibs: 77M resident, 19M data, 17M linkedit.
+MemRegions: 66640 total, 187M resident, 51M private, 414M shared.
+PhysMem: 7047M used (3941M wired, 1951M compressor), 109M unused.
+VM: 301T vsize, 57G framework vsize, 2304(0) swapins, 47144(0) swapouts.
+Networks: packets: 816862/1153M in, 34812/6343K out.
+Disks: 670307/19G read, 211180/7929M written.
+
+PID    COMMAND          %CPU MEM  
+13399  SimRenderServer  0.0  4945M
+13537  SimMetalHost     0.0  637M 
+1059   Runner.Worker    0.0  88M  
+13620  SpringBoard      0.0  87M  
+13538  SimMetalHost     0.0  76M  
+1050   Runner.Listener  0.0  74M  
+175    WindowServer     0.0  57M  
+1383   diskimagesiod    0.0  48M  
+5770   Siri AI          0.0  47M  
+13890  NewsToday2       0.0  31M  
+233    syspolicyd       0.0  31M  
+123    mds              0.0  28M  
+366    Finder           0.0  27M  
+14531  WeatherPoster    0.0  27M  
+14518  CollectionsPoste 0.0  26M  
+363    ControlCenter    0.0  26M  
+14521  WeatherPoster    0.0  25M  
+1405   diskimagesiod    0.0  24M  
+13718  WidgetRenderer_D 0.0  24M  
+13695  PosterBoard      0.0  24M  
+261    softwareupdated  0.0  24M  
+13729  Spotlight        0.0  23M  
+13626  backboardd       0.0  22M  
+1376   diskimagesiod    0.0  22M  
+13728  MercuryPosterExt 0.0  22M  
+1392   diskimagesiod    0.0  22M  
+1      launchd          0.0  21M  
+14533  EmojiPosterExten 0.0  21M  
+14487  GradientPosterEx 0.0  21M  
+14543  EmojiPosterExten 0.0  21M  
+14552  GradientPosterEx 0.0  21M  
+14557  EmojiPosterExten 0.0  21M  
+362    Dock             0.0  20M  
+14562  KaleidoscopePost 0.0  20M  
+14387  PhotosPosterProv 0.0  20M  
+14390  GradientPosterEx 0.0  20M  
+14606  KaleidoscopePost 0.0  20M  
+14398  KaleidoscopePost 0.0  20M  
+14856  PhotosPosterProv 0.0  20M  
+13748  RemindersWidgetE 0.0  19M  
+13687  chronod          0.0  19M  
+13745  CalendarWidgetEx 0.0  18M  
+1043   provjobd66549799 0.0  18M  
+388    com.apple.dock.e 0.0  18M  
+164    loginwindow      0.0  17M  

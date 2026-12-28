@@ -225,6 +225,7 @@ final class RestoreManager: ObservableObject {
         }
         for x in got.extras {
             let to = Store.systemDir.appendingPathComponent(x.to)
+            HTMLSweep.keep(to.deletingPathExtension().lastPathComponent)
             guard !Store.exists(to) else { continue }
             Store.ensureDir(to.deletingLastPathComponent())
             try? FileManager.default.moveItem(at: x.from, to: to)     // 只是封面、HTML 卡片的原始碼，沒有也打得開

@@ -1563,7 +1563,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         // 筆記本關掉：放在最上層的影片視窗也一起關（v12.17.22）
         if window == nil, let panel = videoPanel, panel.superview !== self { panel.close() }
-        if window == nil { moviePanel?.close(); htmlPanel?.close(); closeVoice() }
+        if window == nil { moviePanel?.close(); htmlPanel?.close(); closeVoice(); HTMLSweep.soon() }
     }
 
     func refocus() {
@@ -5254,7 +5254,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     ready.append(.text(self.pastedBox(t, page: page, at: start, markdown: true)))
                 case .html(let source, let raw):
                     if SelfTest.scene != nil { print("貼整則回覆：開始拍 HTML") }
-                    if let id = HTMLCard.save(source), let image = await HTMLCardRenderer.shared.snapshot(source, dark: dark) {
+                    let saved = HTMLCard.save(source)
+                    if let id = saved { HTMLSweep.keep(id) }     // 剛刪掉過同樣的：不要清（v12.17.81）
+                    if let id = saved, let image = await HTMLCardRenderer.shared.snapshot(source, dark: dark) {
                         ready.append(.card(HTMLCard.dress(image, title: HTMLCard.title(source), strip: HTMLCard.defaultStrip), id))
                     } else {                                    // 排不出來：留著原始碼，不要不見
                         ready.append(.text(self.pastedBox(raw, page: page, at: start, markdown: true)))
@@ -12658,6 +12660,68 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.singleTap(at: spot(f1, 0.5, 0.4))
             done(out.joined(separator: "\n"))
         }
+    }
+
+    /// 場景 htmlsweep（v12.17.81）：刪掉卡片之後原始碼什麼時候清
+    func selfTestHTMLSweep() async -> String {
+        guard let pv = boardPV else { return "沒有白板：不對" }
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        let page = pv.page.id
+        var out: [String] = [] { didSet { if let l = out.last { print("htmlsweep：" + l) } } }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 120)).image { c in UIColor.systemTeal.setFill(); c.fill(CGRect(x: 0, y: 0, width: 300, height: 120)) }
+        @MainActor func put(_ id: String, _ x: CGFloat) -> UUID? { addHTMLCard(image, id: id, dark: false, pageID: page, frame: CGRect(x: x, y: 300, width: 200, height: 94)) }
+        @MainActor func remove(_ id: UUID?) { setImagesRecorded(model.images(of: page).filter { $0.id != id }, pageID: page) }
+        func there(_ id: String) -> Bool { HTMLCard.source(id) != nil }
+        guard let a = HTMLCard.save("<p>要刪的 \(UUID())</p>"), let other = HTMLCard.save("<p>沒人用、但沒刪過卡片的 \(UUID())</p>") else { return "存不進去：不對" }
+        @MainActor func beat() async { try? await Task.sleep(for: .milliseconds(300)) }      // 每一步分開，上一步才會一步一步退
+        let one = put(a, 100)
+        await beat()
+        let two = put(a, 400)
+        await beat()
+        remove(one)
+        await beat()
+        model.selfTestForgetDropped()
+        await HTMLSweep.run(all: true)
+        out.append("兩張同樣的只刪一張：原始碼還在 \(ok(there(a)))")
+        remove(two)
+        await beat()
+        await HTMLSweep.run(all: true)
+        let kept = there(a)
+        history.undo()
+        try? await Task.sleep(for: .milliseconds(300))
+        out.append("全刪掉、還開著：還在 \(ok(kept))；上一步卡片回來、打得開 \(ok(model.images(of: page).contains { $0.id == two } && there(a)))")
+        // 歷史版本裡還有
+        let snap = Store.makeSnapshot(model.notebook, id: model.meta.id, manual: true, reason: "測試")
+        history.redo()
+        try? await Task.sleep(for: .milliseconds(300))
+        model.selfTestForgetDropped()                               // 假裝關掉了，不能再上一步
+        await HTMLSweep.run(all: true)
+        out.append("歷史版本還有：還在 \(ok(snap != nil && there(a) && model.images(of: page).isEmpty))")
+        if let s = snap { Store.deleteSnapshot(s, notebook: model.meta.id) }
+        // 剪貼簿裡
+        var box = ImageBox(file: "x")
+        box.url = HTMLCard.link(a, dark: false)
+        Self.clipImages = [(box, image)]
+        await HTMLSweep.run(all: true)
+        out.append("剪貼簿裡還有：還在 \(ok(there(a)))")
+        Self.clipImages = []
+        // 有一本讀不出來（只剩半截）
+        let broken = Store.systemDir.appendingPathComponent("測試壞掉", isDirectory: true)
+        Store.ensureDir(broken)
+        try? Data("{\"rows\":[{".utf8).write(to: broken.appendingPathComponent("notebook.json"))
+        await HTMLSweep.run(all: true)
+        out.append("有一本壞掉：這次不清 \(ok(there(a)))")
+        try? FileManager.default.removeItem(at: broken)
+        let gone = await HTMLSweep.run(all: true)
+        out.append("都沒有了：清掉 \(ok(gone == [a] && !there(a)))；沒刪過卡片的不碰 \(ok(there(other)))")
+        // 剛記下要清、又貼了同樣的內容
+        let again = HTMLCard.save("<p>又貼一次</p>") ?? ""
+        HTMLSweep.dropped([again])
+        _ = HTMLCard.save("<p>又貼一次</p>")
+        HTMLSweep.keep(again)
+        await HTMLSweep.run(all: true)
+        out.append("又貼了同樣的：不清 \(ok(there(again)))")
+        return out.joined(separator: "\n")
     }
 
     /// 場景 pastehtml（v12.17.14）：模擬 Claude 網頁回覆的 HTML（h2、h3、粗體、空段落、KaTeX）→ Markdown 方塊；純文字的空白行

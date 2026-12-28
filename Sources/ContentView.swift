@@ -151,6 +151,7 @@ struct ContentView: View {
             PetCenter.shared.boot(library)             // 寵物（v12.17.71）
             PerfLog.start()                            // 卡頓紀錄（v12.17.48；Claude 用 GET /perf 讀）
             VoiceModels.wakeIfBusy()                   // 語音模型在背景下載的話，接回來（v12.17.70）
+            HTMLSweep.soon(25)                         // 刪掉的 HTML 卡片：沒人用的原始碼清掉（v12.17.81）
             RestoreLaunch.tell()                       // 剛剛換上備份的話說一聲（v12.17.75）
             SelfTest.run(library)                      // 自動測試的場景（v12.9.9）；平常不會做任何事
             checkSpace()

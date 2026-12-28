@@ -1340,10 +1340,19 @@ final class NotebookModel: ObservableObject {
         return notebook.rows[loc.row].pages[loc.page].images ?? []
     }
 
+    /// 打開之後從頁面上拿掉過的 HTML 卡片：這一本還開著就可能按上一步拿回來，原始碼不能清（v12.17.81；HTMLSweep.swift）
+    private(set) var droppedHTML = Set<String>()
+    func selfTestForgetDropped() { droppedHTML = [] }
+
     func setImages(_ images: [ImageBox], pageID: UUID) {
         guard let loc = location(of: pageID) else { return }
         let previous = notebook.rows[loc.row].pages[loc.page].images ?? []
         if previous != images {
+            let lost = HTMLSweep.ids(previous).subtracting(HTMLSweep.ids(images))
+            if !lost.isEmpty {
+                droppedHTML.formUnion(lost)
+                HTMLSweep.dropped(lost)
+            }
             notebook.rows[loc.row].pages[loc.page].modified = Date()
             ActivityLog.touch(pageID: pageID)                  // 修改紀錄（v12.9.5）
             if isBoard {

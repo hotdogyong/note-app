@@ -745,6 +745,7 @@ extension NotebookView {
             showMessage("exclamationmark.triangle", "這張卡片存不進去（iPad 空間不夠？）")
             return
         }
+        HTMLSweep.keep(id)                                       // 剛刪掉過同樣的：不要清（v12.17.81）
         let page = pv.page
         let s = max(pv.bounds.width / max(page.spec.width, 1), 0.0001)
         let local = pv.convert(point, from: self)
@@ -778,6 +779,7 @@ extension NotebookView {
     /// 真的放上去（一步復原）。image 已經接好名片（HTMLCard.dress）
     @discardableResult
     func addHTMLCard(_ image: UIImage, id: String, dark: Bool, pageID: UUID, frame: CGRect) -> UUID? {
+        HTMLSweep.keep(id)
         guard model.location(of: pageID) != nil, let file = Store.saveImage(image, pageID: pageID) else { return nil }
         var box = ImageBox(file: file)
         box.x = frame.minX

@@ -311,6 +311,7 @@ extension RemoteAPI {
         }
         let dark = body["dark"] as? Bool ?? HTMLCard.parse(old?.url)?.dark ?? firstPage.isDarkBackground
         guard let id = HTMLCard.save(source) else { throw RemoteError(500, "存不進去（空間不夠？）") }
+        HTMLSweep.keep(id)
         guard let shot = await HTMLCardRenderer.shared.snapshot(source, dark: dark) else {
             throw RemoteError(500, "這段 HTML 排不出來（程式卡住，或 App 不在前景）")
         }

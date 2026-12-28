@@ -1319,6 +1319,8 @@ enum Store {
         finishPendingSaves()
         let notebook = loadNotebook(id)
         let folder = notebookDir(id).path + "/"
+        let cards = Set(notebook.rows.flatMap(\.pages).flatMap { $0.images ?? [] }.compactMap { HTMLCard.parse($0.url)?.id })
+        if !cards.isEmpty { Task { @MainActor in HTMLSweep.dropped(cards); HTMLSweep.soon() } }     // HTML 卡片的原始碼：別的地方沒在用就清掉（v12.17.81）
         saveLock.lock()
         pendingNotebooks[id] = nil
         // 沒存進去、還在等重試的也不要了，不然之後會把刪掉的資料夾又寫出來（v12.17.69）

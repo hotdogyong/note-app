@@ -56,19 +56,33 @@ final class RadialMenuView: UIView {
     private static let half: CGFloat = 30       // 每一顆的半徑
     private static let config = UIImage.SymbolConfiguration(pointSize: 23, weight: .semibold)
 
-    /// frame：蓋住整個筆記本畫面；point：長按的位置
-    init(frame: CGRect, at point: CGPoint, items: [Item?]) {
+    private static let radius: CGFloat = 98
+
+    /// 圓盤的中心：太靠邊就往裡面移，整圈都看得到。
+    /// v12.17.83（使用者：四邊最旁邊不要出圓盤，不然一跳出來手指幾乎就在圈上）：要移超過 44 點才放得下的位置回傳 nil＝不出圓盤
+    /// （離邊大約 92 點以內）。按鈕離中心 98 點、42 點以內算碰到，所以跳出來時手指一定不在任何一顆上
+    static func center(for point: CGPoint, in size: CGSize) -> CGPoint? {
+        let pad = radius + half + 8
+        func fit(_ v: CGFloat, _ length: CGFloat) -> CGFloat {
+            length < pad * 2 ? length / 2 : min(max(v, pad), length - pad)      // 很窄的浮動視窗：放中間
+        }
+        let c = CGPoint(x: fit(point.x, size.width), y: fit(point.y, size.height))
+        return hypot(c.x - point.x, c.y - point.y) <= 44 ? c : nil
+    }
+
+    /// 自動測試：手指現在選到第幾顆；每一顆的位置
+    var selfTestPicked: Int? { picked }
+    var selfTestSpots: [CGPoint] { spots }
+
+    /// frame：蓋住整個筆記本畫面；point：長按的位置；middle：center(for:in:) 算好的中心
+    init(frame: CGRect, at point: CGPoint, middle: CGPoint, items: [Item?]) {
         self.items = items
         super.init(frame: frame)
         backgroundColor = UIColor.clear
         isUserInteractionEnabled = false
-        let radius: CGFloat = 98
+        let radius = Self.radius
         let half = Self.half
-        // 太靠邊就往裡面移，整圈都看得到
-        let pad = radius + half + 8
-        middle = point
-        middle.x = min(max(middle.x, pad), max(frame.width - pad, pad))
-        middle.y = min(max(middle.y, pad), max(frame.height - pad, pad))
+        self.middle = middle
         // 中間的圓點：在手指按的地方
         dot.frame = CGRect(x: point.x - 26, y: point.y - 26, width: 52, height: 52)
         dot.backgroundColor = UIColor(white: 0.6, alpha: 0.35)

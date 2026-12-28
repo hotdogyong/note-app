@@ -5090,6 +5090,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private(set) var insertLocation: CGPoint?                    // 長按的位置：選到的圖片、貼上的東西放在這裡
 
     private func showRadialMenu(at p: CGPoint) {
+        guard let middle = RadialMenuView.center(for: p, in: bounds.size) else { return }      // 四邊最旁邊不出（v12.17.83）
         radialPalm = false
         radialMenu?.removeFromSuperview()
         hidePasteButton()
@@ -5150,7 +5151,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             items.append(RadialMenuView.Item(symbol: "character.textbox", title: "新卡片", tint: UIColor.systemOrange,
                                              action: { [weak self] in self?.createText(at: p) }))
         }
-        let menu = RadialMenuView(frame: bounds, at: p, items: items)
+        let menu = RadialMenuView(frame: bounds, at: p, middle: middle, items: items)
         addSubview(menu)
         radialMenu = menu
         setScrolling(false)                                    // 手指滑去選按鈕時，頁面不要跟著捲
@@ -16003,6 +16004,42 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if !isFrame, snapOn(isLine ? SnapSettings.Item.lineEditor : SnapSettings.Item.shapeEditor) {
             showSelection(on: pv, indices: Array(countBefore..<(countBefore + pieces.count)), allowLine: pieces.count == 1)
         }
+    }
+
+    /// 場景 ringedge（v12.17.83）：四邊最旁邊不出圓盤；出得來的地方手指不會在按鈕上
+    func selfTestRingEdge() -> String {
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        let w = bounds.width, h = bounds.height
+        @MainActor func shows(_ x: CGFloat, _ y: CGFloat) -> Bool {
+            radialMenu?.removeFromSuperview()
+            showRadialMenu(at: CGPoint(x: x, y: y))
+            return radialMenu?.superview != nil
+        }
+        var out: [String] = []
+        let edges = [(20, h / 2), (w - 20, h / 2), (w / 2, 20), (w / 2, h - 20), (80, h / 2), (w - 80, h / 2), (30, 30), (w - 30, 30), (30, h - 30), (w - 30, h - 30)]
+        out.append("最旁邊（四邊、四角 \(edges.count) 個位置）：都不出 \(ok(!edges.contains { shows($0.0, $0.1) }))")
+        out.append("頁面照樣可以捲 \(ok(outer.isScrollEnabled))")
+        let inside = [(w / 2, h / 2), (100, h / 2), (w - 100, h / 2), (w / 2, 100), (w / 2, h - 100)]
+        out.append("裡面（離邊 100 點、正中間）：都出 \(ok(inside.allSatisfy { shows($0.0, $0.1) }))")
+        // 整個畫面每 12 點試一次
+        var count = 0, touched = 0, cut = 0, nearest = CGFloat.greatestFiniteMagnitude
+        for x in stride(from: CGFloat(2), to: w, by: 12) {
+            for y in stride(from: CGFloat(2), to: h, by: 12) {
+                let p = CGPoint(x: x, y: y)
+                guard let c = RadialMenuView.center(for: p, in: bounds.size) else { continue }
+                count += 1
+                let menu = RadialMenuView(frame: bounds, at: p, middle: c, items: Array(repeating: RadialMenuView.Item(symbol: "circle", title: "", action: {}), count: 8))
+                menu.track(p)
+                if menu.selfTestPicked != nil { touched += 1 }
+                for s in menu.selfTestSpots {
+                    nearest = min(nearest, hypot(s.x - x, s.y - y))
+                    if !bounds.insetBy(dx: 30, dy: 30).contains(s) { cut += 1 }
+                }
+            }
+        }
+        out.append("出得來的 \(count) 個位置：一跳出來就選到按鈕的 \(touched) 個 \(ok(touched == 0))、超出畫面的 \(cut) 顆 \(ok(cut == 0))；手指離最近的按鈕中心 \(Int(nearest)) 點")
+        out.append("圖上是離右邊 95 點長按的樣子（灰圈＝手指） \(ok(shows(w - 95, h * 0.6)))")
+        return out.joined(separator: "\n")
     }
 
     /// 場景 framesnap（v12.17.82）：左上角是標題的框，停住再放開

@@ -5,7 +5,7 @@ import CryptoKit
 // HTMLCard.swift（v12.17.66，使用者：白板可以貼上 Claude 對話回覆的 HTML）
 // ・貼上（長按 →「貼上」）的是 HTML 原始碼（對話裡的圖解、互動小工具、artifact 的 HTML、SVG）→ 排版好的卡片。
 //   卡片就是一張圖（ImageBox，url = "htmlcard:<編號>"，深色版後面多 "#d"），可以移動、拉大小、複製、跟別的東西一起匯出。
-// ・點卡片：開一個浮動視窗，裡面是真的網頁，按鈕、滑桿都能操作；相機鈕把操作後的樣子換到卡片上。
+// ・點卡片＝選取（移動、改名、換顏色）；點右下角（v12.17.81）：開一個浮動視窗，裡面是真的網頁，按鈕、滑桿都能操作；相機鈕把操作後的樣子換到卡片上。
 // ・原始碼存在 _App資料/HTML卡片/<編號>.html（編號 = 內容的雜湊），全部筆記本共用：複製、搬卡片、歷史版本都不用另外搬檔案。
 // ・Claude 的小工具只有一小段（沒有 <html>），顏色、按鈕樣子、c-blue 這些類別、箭頭都靠它的外殼給 → 這裡補一份一樣的外殼。
 // ・安全：網頁讀不到筆記；只能從幾個常用的函式庫網站載入程式，不能自己跳到別的網頁；資料不留在 App 裡。
@@ -145,6 +145,13 @@ enum HTMLCard {
             }
             t = t.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
             if !t.isEmpty { return String(t.prefix(60)) }
+        }
+        // 沒有標題（v12.17.81）：用網頁裡第一段看得到的字
+        let plain = source.replacingOccurrences(of: "<(script|style|head)[\\s>][\\s\\S]*?</\\1>|<!--[\\s\\S]*?-->", with: "\n", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "<[^>]*>|&[a-z#0-9]+;", with: "\n", options: [.regularExpression, .caseInsensitive])
+        for line in plain.components(separatedBy: .newlines) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.count >= 2, t.contains(where: { $0.isLetter }) { return String(t.prefix(30)) }
         }
         return "HTML 卡片"
     }
@@ -527,7 +534,7 @@ final class HTMLCardPanel: UIView {
     var onUpdate: ((UIImage, Bool) -> Void)?             // 相機：把現在的樣子換到卡片上
     var onMessage: ((String, String) -> Void)?
 
-    init(imageID: UUID, source: String, dark: Bool) {
+    init(imageID: UUID, source: String, dark: Bool, title: String) {
         self.imageID = imageID
         self.source = source
         self.dark = dark
@@ -540,7 +547,7 @@ final class HTMLCardPanel: UIView {
         layer.shadowRadius = 14
         bar.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragPanel(_:))))
         addSubview(bar)
-        titleLabel.text = HTMLCard.title(source)
+        titleLabel.text = title
         titleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
         titleLabel.textColor = .white
         bar.addSubview(titleLabel)
@@ -752,7 +759,7 @@ extension NotebookView {
                 Store.tell("剛剛的 HTML 沒有放進去", "排版還沒好就離開了那一本，請回去再放一次。", always: true)
                 return
             }
-            guard let image = image else {
+            guard let image = image.map({ HTMLCard.dress($0, title: HTMLCard.title(source), strip: HTMLCard.defaultStrip) }) else {
                 self.showMessage("exclamationmark.triangle", "這段 HTML 排不出來，沒有放上去（剪貼簿裡還在）")
                 return
             }
@@ -764,11 +771,11 @@ extension NotebookView {
                 self.showMessage("exclamationmark.triangle", "這張卡片存不進去（iPad 空間不夠？）")
                 return
             }
-            self.showMessage("chevron.left.forwardslash.chevron.right", "放好了：點一下打開來操作，長按可以移動、拉大小")
+            self.showMessage("chevron.left.forwardslash.chevron.right", "放好了：點一下可以移動、改名、換顏色，點右下角打開來操作")
         }
     }
 
-    /// 真的放上去（一步復原）
+    /// 真的放上去（一步復原）。image 已經接好名片（HTMLCard.dress）
     @discardableResult
     func addHTMLCard(_ image: UIImage, id: String, dark: Bool, pageID: UUID, frame: CGRect) -> UUID? {
         guard model.location(of: pageID) != nil, let file = Store.saveImage(image, pageID: pageID) else { return nil }
@@ -778,14 +785,15 @@ extension NotebookView {
         box.width = frame.width
         box.height = frame.height
         box.url = HTMLCard.link(id, dark: dark)
+        box.strip = HTMLCard.defaultStrip
         setImagesRecorded(model.images(of: pageID) + [box], pageID: pageID)
         return box.id
     }
 
-    /// 點卡片：打開浮動視窗
+    /// 點卡片右下角、工具列的「打開」：浮動視窗
     func openHTMLCard(_ box: ImageBox, pageID: UUID) {
         guard let (id, dark) = HTMLCard.parse(box.url) else { return }
-        if let panel = htmlPanel {
+        if let panel = htmlPanel, panel.superview != nil {             // 關掉、還沒釋放的不算（v12.17.81）
             if panel.imageID == box.id {
                 panel.superview?.bringSubviewToFront(panel)
                 return
@@ -796,7 +804,7 @@ extension NotebookView {
             showMessage("exclamationmark.triangle", "找不到這張卡片的原始碼，只剩圖片")
             return
         }
-        let panel = HTMLCardPanel(imageID: box.id, source: source, dark: dark)
+        let panel = HTMLCardPanel(imageID: box.id, source: source, dark: dark, title: HTMLCard.name(box))
         let host: UIView = window ?? self
         let area = host.convert(bounds, from: self).inset(by: UIEdgeInsets(top: safeAreaInsets.top + 60, left: 20, bottom: 30, right: 20))
         let natural = HTMLCard.isDocument(source) ? HTMLCard.documentWidth : HTMLCard.widgetWidth
@@ -821,6 +829,8 @@ extension NotebookView {
             showMessage("exclamationmark.triangle", "這張卡片已經不在這一頁了")
             return
         }
+        let strip = images[i].strip ?? HTMLCard.defaultStrip
+        let image = HTMLCard.dress(image, title: HTMLCard.name(images[i]), strip: strip)
         guard let file = Store.saveImage(image, pageID: pageID) else {
             showMessage("exclamationmark.triangle", "存不進去（iPad 空間不夠？）")
             return
@@ -828,6 +838,7 @@ extension NotebookView {
         images[i].file = file
         images[i].height = images[i].width * image.size.height / max(image.size.width, 1)
         images[i].url = HTMLCard.link(id, dark: dark)
+        images[i].strip = strip
         setImagesRecorded(images, pageID: pageID)
         showMessage("camera", "卡片換成現在的樣子了")
     }

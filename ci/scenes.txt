@@ -1,4 +1,4 @@
 board
-movielook
-tablelook
+htmllook
+htmlcard
 notebook

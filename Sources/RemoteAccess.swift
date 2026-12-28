@@ -704,6 +704,7 @@ enum RemoteAPI {
                         var x: [String: Any] = ["id": b.id.uuidString, "x": round1(b.x), "y": round1(b.y),
                                                 "w": round1(b.width), "h": round1(b.height)]
                         if let c = b.caption { x["caption"] = c }
+                        if let i = b.strip { x["color"] = HTMLCard.tint(i).name }
                         if b.link != nil { x["card"] = true }
                         if let g = b.groupID { x["group"] = g.uuidString }
                         if let u = b.url { x["url"] = u }

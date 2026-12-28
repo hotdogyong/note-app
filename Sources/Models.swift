@@ -281,6 +281,7 @@ struct ImageBox: Codable, Hashable, Identifiable {
     var sourceRect: CGRect? = nil
     var groupID: UUID? = nil        // 一組（v12.17.12）：吸附接起來的圖，拖一張整組一起動
     var chapter: ChapterRef? = nil  // 章節分冊的卡片（v12.17.36；Chapters.swift）：只開大本的這一段
+    var strip: Int? = nil           // HTML 卡片下面的名片是第幾個顏色（v12.17.81；HTMLStrip.swift）；nil：沒有名片
     var url: String? = nil          // 影片卡片（v12.17.11）：YouTube 網址；點一下浮動播放（Video.swift）
 
     var isLocked: Bool { locked ?? false }

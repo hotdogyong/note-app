@@ -86,8 +86,11 @@ final class ImageEditorView: UIView, EdgeDragging {
     /// 整組的代表框（v12.17.23）：點成組的圖第一下選到的是整組，框在最外面；只能移動、等比例縮放
     var isGroupProxy: Bool { box.file == ImageBox.groupProxyFile }
 
+    /// HTML 卡片（v12.17.81）：右下角是名片上的「打開」；裁剪、改名、顏色在工具列
+    private var isHTML: Bool { HTMLCard.parse(box.url) != nil }
+
     private var hasToolPill: Bool {
-        !isGroupProxy && box.link == nil && !box.isLocked && !cropping && box.width * scale > 150 && box.height * scale > 80
+        !isGroupProxy && !isHTML && box.link == nil && !box.isLocked && !cropping && box.width * scale > 150 && box.height * scale > 80
     }
 
     /// 右下角那一塊的中心（頁面座標）
@@ -304,7 +307,8 @@ final class ImageEditorView: UIView, EdgeDragging {
             // 章節分冊（v12.17.36）：選章，每章一張卡片
             all.insert(("book.pages", .systemOrange, { [weak self] in self?.host?.makeChapterFromCard() }), at: 1)
         }
-        if box.link == nil {
+        if isHTML { all.remove(at: all.count - 2) }                  // 「縮成小圖」：圖示像「打開」，也不需要
+        if box.link == nil, !isHTML {
             // 圖片上的字（v12.17.21）：選字（原況文字）、變成文字方塊
             let b = UIButton(type: .system)
             b.setImage(UIImage(systemName: "text.viewfinder"), for: .normal)
@@ -317,6 +321,19 @@ final class ImageEditorView: UIView, EdgeDragging {
             bar.addSubview(b)
             barItems.append(b)
         }
+        if isHTML {
+            // 打開、改名、顏色、裁剪
+            all.insert(("arrow.up.left.and.arrow.down.right", .systemYellow, { [weak self] in self?.host?.openSelectedHTMLCard() }), at: 0)
+            all.insert(("pencil", .white, { [weak self] in self?.host?.renameHTMLCard() }), at: 1)
+            all.insert(("crop", .white, { [weak self] in self?.startCrop() }), at: 2)
+            let b = UIButton(type: .system)
+            b.setImage(UIImage(systemName: "paintpalette"), for: .normal)
+            b.tintColor = .white
+            b.showsMenuAsPrimaryAction = true
+            b.menu = UIMenu(title: "卡片的顏色", children: [UIDeferredMenuElement.uncached { [weak self] done in done(self?.tintMenu() ?? []) }])
+            bar.addSubview(b)
+            barItems.append(b)
+        }
         for item in all {
             let b = UIButton(type: .system)
             b.setImage(UIImage(systemName: item.0), for: .normal)
@@ -326,8 +343,28 @@ final class ImageEditorView: UIView, EdgeDragging {
             bar.addSubview(b)
             barItems.append(b)
         }
+        if isHTML, barItems.count > 5 {                                // 打開、改名、顏色、裁剪、固定、其他
+            barItems = [2, 3, 1, 4, 0].map { barItems[$0] } + barItems[5...]
+        }
         addSubview(bar)
         refreshLock()
+    }
+
+    /// HTML 卡片的顏色（v12.17.81）
+    private func tintMenu() -> [UIMenuElement] {
+        let id = box.id, now = box.strip
+        let colors = HTMLCard.tints.enumerated().map { i, t in
+            UIAction(title: t.name, image: UIImage(systemName: "circle.fill")?.withTintColor(t.color, renderingMode: .alwaysOriginal),
+                     state: i == now ? .on : .off) { [weak self] _ in self?.host?.changeHTMLStrip(id, caption: nil, strip: i) }
+        }
+        let same = now == HTMLCard.defaultStrip
+        let keep = UIAction(title: same ? "之後新貼的也是這個顏色" : "之後新貼的都用這個顏色", image: UIImage(systemName: "pin"),
+                            attributes: same ? .disabled : [], state: same ? .on : .off) { [weak self] _ in
+            guard let i = self?.box.strip else { return }
+            HTMLCard.defaultStrip = i
+            self?.host?.showMessage("pin", "之後新貼的 HTML 卡片都用\(HTMLCard.tint(i).name)色")
+        }
+        return [UIMenu(options: .displayInline, children: colors), UIMenu(options: .displayInline, children: [keep])]
     }
 
     private func setUpCropBar() {
@@ -362,18 +399,25 @@ final class ImageEditorView: UIView, EdgeDragging {
 
     // MARK: 裁剪
 
+    /// 內容佔整張圖高度的多少（HTML 卡片下面那條名片不能裁）
+    private var contentShare: CGFloat {
+        box.strip != nil && isHTML ? max(1 - box.width * HTMLCard.stripRatio / max(box.height, 1), 0.1) : 1
+    }
+
     private func startCrop() {
         cropping = true
-        cropRect = CGRect(x: 0, y: 0, width: 1, height: 1)
+        cropRect = CGRect(x: 0, y: 0, width: 1, height: contentShare)
         setNeedsLayout()
     }
 
     /// 結束裁剪：apply = true 就把框外面切掉（存成一張新的圖，原本的檔案留著，復原回得去）
     private func endCrop(apply: Bool) {
-        let r = cropRect
+        var r = cropRect
+        let share = contentShare
+        r.size.height = min(r.height, share - r.minY)
         cropping = false
         defer { setNeedsLayout() }
-        guard apply, r.width < 0.995 || r.height < 0.995, let pv = pageView,
+        guard apply, r.height > 0.01, r.width < 0.995 || r.height < share * 0.995, let pv = pageView,
               let image = Store.loadImage(box.file, pageID: pv.page.id) else { return }
         let size = CGSize(width: max(image.size.width * r.width, 1), height: max(image.size.height * r.height, 1))
         let format = UIGraphicsImageRendererFormat()
@@ -382,7 +426,8 @@ final class ImageEditorView: UIView, EdgeDragging {
         let cropped = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             image.draw(at: CGPoint(x: -image.size.width * r.minX, y: -image.size.height * r.minY))
         }
-        guard let file = Store.saveImage(cropped, pageID: pv.page.id) else { return }
+        let dressed = share < 1 ? HTMLCard.dress(cropped, title: HTMLCard.name(box), strip: box.strip ?? 0) : cropped     // 名片接回去
+        guard let file = Store.saveImage(dressed, pageID: pv.page.id) else { return }
         var changed = box
         let center = fromUnit(CGPoint(x: r.midX, y: r.midY))
         changed.width = box.width * r.width
@@ -390,6 +435,7 @@ final class ImageEditorView: UIView, EdgeDragging {
         changed.x = center.x - changed.width / 2
         changed.y = center.y - changed.height / 2
         changed.file = file
+        if share < 1 { changed.height = changed.width * dressed.size.height / max(dressed.size.width, 1) }
         if let source = box.sourceRect {                      // 剪下來的範圍也跟著縮
             changed.sourceRect = CGRect(x: source.minX + source.width * r.minX, y: source.minY + source.height * r.minY,
                                         width: source.width * r.width, height: source.height * r.height)
@@ -397,6 +443,11 @@ final class ImageEditorView: UIView, EdgeDragging {
         box = changed
         host?.imageEdited(box, commit: true)
     }
+
+    /// 自動測試：按在這一點會做什麼；裁剪
+    func selfTestMode(at v: CGPoint) -> String { "\(modeAt(v))" }
+    func selfTestCrop(_ r: CGRect) { startCrop(); cropRect = r; endCrop(apply: true) }
+    var selfTestBar: CGRect { layoutIfNeeded(); return convert(bar.frame, to: nil) }
 
     private func toUnit(_ p: CGPoint) -> CGPoint {
         let l = local(p)
@@ -472,7 +523,12 @@ final class ImageEditorView: UIView, EdgeDragging {
                 }
             }
         }
-        bar.frame = CGRect(x: midX - w / 2, y: barY, width: w, height: 44)
+        var barX = midX - w / 2
+        if isHTML, !cropping, let win = window, w < win.bounds.width - 16 {     // 按鈕比較多：靠近畫面邊邊時往裡面挪，不要跑出去
+            let left = convert(CGPoint(x: barX, y: barY), to: nil).x
+            barX += min(max(left, 8), win.bounds.width - 8 - w) - left
+        }
+        bar.frame = CGRect(x: barX, y: barY, width: w, height: 44)
         for (i, b) in barItems.enumerated() {
             b.frame = CGRect(x: CGFloat(i) * 50, y: 0, width: 50, height: 44)
         }
@@ -557,6 +613,8 @@ final class ImageEditorView: UIView, EdgeDragging {
             let dy = (p.y - c.y) * s
             if abs(dx) <= Self.pillSize.width / 2 && abs(dy) <= Self.pillSize.height / 2 { return dx < 0 ? .crop : .expand }
         }
+        // HTML 卡片名片上的「打開」；最角落的那一點點留給拉大小
+        if hypot((p.x - corners[2].x) * s, (p.y - corners[2].y) * s) > 15, HTMLCard.opens(box, at: p, scale: s) { return .expand }
         for c in corners where hypot((p.x - c.x) * s, (p.y - c.y) * s) < 24 { return .scale }
         let l = local(p)
         let pad = 8 / s
@@ -691,6 +749,7 @@ final class ImageEditorView: UIView, EdgeDragging {
             case .expand:
                 if g.state == .ended, modeAt(v) == .expand, let pv = pageView, let host = host {
                     let shown = box
+                    if isHTML { host.openSelectedHTMLCard(); return }
                     host.endImageSelection()
                     host.showImageViewer(shown, on: pv)
                 }
@@ -714,6 +773,14 @@ final class ImageEditorView: UIView, EdgeDragging {
                     host?.editCardCaption()
                     return
                 }
+            }
+            // 選取中的 HTML 卡片：點名片上的名稱＝改名（跟筆記本卡片一樣；v12.17.81）
+            if pressed == .move, g.state == .ended, contentShare < 1, hypot(p.x - startPoint.x, p.y - startPoint.y) * s < 8,
+               local(p).y > box.height * (contentShare - 0.5) {
+                if box != startBox { host?.imageEdited(box, commit: true) }
+                host?.inkOnImageCancel()
+                host?.renameHTMLCard()
+                return
             }
             if let index = Self.cardModes.firstIndex(of: pressed) {
                 // 卡片的按鈕：手指放開時還在同一顆上才算按到

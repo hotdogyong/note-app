@@ -311,9 +311,20 @@ extension RemoteAPI {
         }
         let dark = body["dark"] as? Bool ?? HTMLCard.parse(old?.url)?.dark ?? firstPage.isDarkBackground
         guard let id = HTMLCard.save(source) else { throw RemoteError(500, "存不進去（空間不夠？）") }
-        guard let image = await HTMLCardRenderer.shared.snapshot(source, dark: dark) else {
+        guard let shot = await HTMLCardRenderer.shared.snapshot(source, dark: dark) else {
             throw RemoteError(500, "這段 HTML 排不出來（程式卡住，或 App 不在前景）")
         }
+        // 下面的名片（v12.17.81）：title 自己取名、color 顏色
+        let named = (body["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let caption = named.map { $0.isEmpty ? nil : String($0.prefix(80)) } ?? old?.caption
+        var strip = old?.strip ?? HTMLCard.defaultStrip
+        if let c = body["color"] as? String {
+            guard let i = HTMLCard.tints.firstIndex(where: { $0.name == c || $0.name + "色" == c }) else {
+                throw RemoteError(400, "color 要是：" + HTMLCard.tints.map(\.name).joined(separator: "、"))
+            }
+            strip = i
+        }
+        let image = HTMLCard.dress(shot, title: caption ?? HTMLCard.title(source), strip: strip)
         // 排版等了幾秒：這段時間使用者可能改過東西，重新拿一次再放
         var t = try target(key)
         let loc = try page(firstPage.id.uuidString, in: t)
@@ -325,6 +336,8 @@ extension RemoteAPI {
         if let old = old {
             guard let i = images.firstIndex(where: { $0.id == old.id }) else { throw RemoteError(404, "那張卡片剛剛被刪掉了") }
             box = images[i]
+            box.caption = caption
+            box.strip = strip
             box.file = file
             if let w = number(body["width"]) { box.width = max(w, 40) }
             if let x = number(body["x"]) { box.x = x }
@@ -334,6 +347,8 @@ extension RemoteAPI {
             images[i] = box
         } else {
             let start = autoStart(page, view: t.view, board: t.isBoard)
+            box.caption = caption
+            box.strip = strip
             let size = HTMLCard.cardSize(image, page: page.spec, seen: nil)
             box.width = max(number(body["width"]) ?? size.width, 40)
             box.height = box.width * aspect
@@ -345,7 +360,7 @@ extension RemoteAPI {
         commit(&t, row: loc.row, index: loc.index, texts: page.texts ?? [], links: page.links ?? [], images: images,
                focus: CGRect(x: box.x, y: box.y, width: box.width, height: box.height),
                message: old == nil ? "放了 1 張 HTML 卡片" : "換了 1 張 HTML 卡片")
-        return ["page": loc.row + 1, "id": box.id.uuidString, "html": id, "title": HTMLCard.title(source),
+        return ["page": loc.row + 1, "id": box.id.uuidString, "html": id, "title": caption ?? HTMLCard.title(source), "color": HTMLCard.tint(strip).name,
                 "x": round1(box.x), "y": round1(box.y), "w": round1(box.width), "h": round1(box.height)]
     }
 

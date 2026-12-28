@@ -2098,6 +2098,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         stopReeling()
+        // HTML 卡片名片上的「打開」（v12.17.81）：直接打開，不用先選取；在區塊裡也可以。點卡片其他地方照一般圖片（選取、移動）
+        if !readOnly, textBox(at: p) == nil, let hit = imageHit(at: p), HTMLCard.opens(hit.1, at: pagePoint(p, on: hit.0), scale: hit.0.bounds.width / max(hit.0.page.spec.width, 1)) {
+            endTextSelection()
+            endImageSelection()
+            openHTMLCard(hit.1, pageID: hit.0.page.id)
+            return
+        }
         // v12.17.63（使用者選：區塊設好之後裡面的東西通常不動）：點區塊裡任何地方（包括裡面的字、圖）＝選取整個區塊（再點一次取消）；
         // 要改裡面的東西按區塊工具列的「編輯裡面」。以前只有縮到 30% 以下才這樣
         if isBoard, !readOnly, let id = frameAt(p), id != editingFrameID, !tapKeepsCurrentSelection(at: p) {
@@ -2160,13 +2167,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     return
                 }
                 showImageViewer(hit.1, on: hit.0)
-                return
-            }
-            // HTML 卡片（v12.17.66）：點一下打開來操作
-            if imageEditor?.box.id != hit.1.id, HTMLCard.parse(hit.1.url) != nil {
-                endTextSelection()
-                endImageSelection()
-                openHTMLCard(hit.1, pageID: hit.0.page.id)
                 return
             }
             // 自己的影片（v12.17.80）
@@ -5255,7 +5255,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 case .html(let source, let raw):
                     if SelfTest.scene != nil { print("貼整則回覆：開始拍 HTML") }
                     if let id = HTMLCard.save(source), let image = await HTMLCardRenderer.shared.snapshot(source, dark: dark) {
-                        ready.append(.card(image, id))
+                        ready.append(.card(HTMLCard.dress(image, title: HTMLCard.title(source), strip: HTMLCard.defaultStrip), id))
                     } else {                                    // 排不出來：留著原始碼，不要不見
                         ready.append(.text(self.pastedBox(raw, page: page, at: start, markdown: true)))
                     }
@@ -5294,7 +5294,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 }
             }
             self.setTextsRecorded(texts, pageID: page.id)
-            self.showMessage("chevron.left.forwardslash.chevron.right", "放好了：HTML 的部分是卡片，點一下打開來操作")
+            self.showMessage("chevron.left.forwardslash.chevron.right", "放好了：HTML 的部分是卡片，點右下角打開來操作")
         }
         return true
     }
@@ -6575,6 +6575,39 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         imageEditor?.update(changed)
         imageSnapshot = (id, images)                     // 預覽、翻頁不算一步復原
         Task { @MainActor [weak self] in await self?.redrawCard(changed.id, meta: meta) }
+    }
+
+    var isSelectingImage: Bool { imageEditor != nil }
+
+    /// 工具列的「打開」：選取中的 HTML 卡片
+    func openSelectedHTMLCard() {
+        guard let box = imageEditor?.box, let pageID = imageEditor?.pageView?.page.id else { return }
+        endImageSelection()
+        openHTMLCard(box, pageID: pageID)
+    }
+
+    /// 改 HTML 卡片的名稱（v12.17.81）
+    func renameHTMLCard() {
+        guard let box = imageEditor?.box else { return }
+        TextPrompt.show(title: "卡片的名稱", initial: HTMLCard.name(box)) { [weak self] text in
+            self?.changeHTMLStrip(box.id, caption: text, strip: nil)
+        }
+    }
+
+    /// 選取中的 HTML 卡片換名稱、換顏色：名片重畫（跟這次選取的其他改動合成一步復原）
+    func changeHTMLStrip(_ id: UUID, caption: String?, strip: Int?) {
+        guard let editor = imageEditor, editor.box.id == id, let pageID = editor.pageView?.page.id,
+              let image = Store.loadImage(editor.box.file, pageID: pageID) else { return }
+        var box = editor.box
+        if let c = caption { box.caption = c }
+        let fresh = box.strip == nil
+        box.strip = strip ?? box.strip ?? HTMLCard.defaultStrip
+        let made = HTMLCard.dress(fresh ? image : HTMLCard.bare(image), title: HTMLCard.name(box), strip: box.strip ?? 0)
+        guard let file = Store.saveImage(made, pageID: pageID) else { return }
+        box.file = file
+        box.height = box.width * made.size.height / max(made.size.width, 1)
+        editor.update(box)
+        imageEdited(box, commit: true)
     }
 
     /// 選取中的卡片：改卡片下面顯示的名稱（不會改到筆記本的檔名）
@@ -8941,6 +8974,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             dailySnapshotIfNeeded()                        // 每天第一次打開：存一份歷史版本
             SelfTest.notebookOpened(self)                  // 自動測試的場景才會做事
             if isBoard { refreshCardCovers() }             // 白板上的卡片：封面換成最新的（v12.12.2）
+            dressOldHTMLCards()                            // 以前貼的 HTML 卡片補上名片（v12.17.81）
             if model.meta.draftOf != nil { Drafts.drawerDoc = self }   // 抽屜裡的隨手記（v12.16.0）
         }
         if isBoard {
@@ -12515,6 +12549,113 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 out.append("拷貝貼上：\(all.count) 張（應該 3），還是 HTML 卡片：\(HTMLCard.parse(all.last?.url) != nil ? "是" : "否")")
                 self.history.undo()
             }
+            done(out.joined(separator: "\n"))
+        }
+    }
+
+    /// 場景 htmllook（v12.17.81）：舊卡片補名片、點一下選取、右下角打開、區塊裡也打得開、改名、換顏色、裁剪、上一步
+    func selfTestHTMLLook(_ done: @escaping (String) -> Void) {
+        guard let pv = boardPV else { done("沒有白板"); return }
+        let page = pv.page
+        func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+        let source = """
+        <!DOCTYPE html><html><head><title>無限深方井的能階</title><style>body{font-family:sans-serif;margin:24px;background:#fff;color:#222}
+        .r{display:flex;gap:12px;margin:14px 0}.b{flex:1;padding:18px;border-radius:10px;background:#eef2ff;text-align:center}</style></head>
+        <body><h2>無限深方井的能階</h2><div class="r"><div class="b">n = 1<br>E</div><div class="b">n = 2<br>4E</div><div class="b">n = 3<br>9E</div></div>
+        <button style="padding:10px 18px">下一個能階</button><p>能量跟 n 的平方成正比。</p></body></html>
+        """
+        let plain = "<div style=\"padding:20px;font-size:20px\"><style>.a{color:red}</style><p>沒有標題的小工具，名片寫第一段字</p><button>按我</button></div>"
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            var out: [String] = [] { didSet { if let l = out.last { print("htmllook：" + l) } } }
+            @MainActor func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            HTMLCard.defaultStrip = 0
+            guard let id = HTMLCard.save(source), let id2 = HTMLCard.save(plain),
+                  let shot = await HTMLCardRenderer.shared.snapshot(source, dark: false),
+                  let shot2 = await HTMLCardRenderer.shared.snapshot(plain, dark: true) else { done("拍不到：不對"); return }
+            out.append("名稱：\(HTMLCard.title(source))／\(HTMLCard.title(plain))：\(ok(HTMLCard.title(plain).hasPrefix("沒有標題的小工具")))")
+            let a = self.pagePoint(CGPoint(x: 0, y: 0), on: pv), b = self.pagePoint(CGPoint(x: self.bounds.width, y: self.bounds.height), on: pv)
+            let seen = CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
+            @MainActor func card(_ image: UIImage, _ link: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, dark: Bool) -> ImageBox {
+                var c = ImageBox(file: Store.saveImage(image, pageID: page.id) ?? "")
+                c.x = seen.minX + seen.width * x
+                c.y = seen.minY + seen.height * y
+                c.width = seen.width * w
+                c.height = c.width * image.size.height / image.size.width
+                c.url = HTMLCard.link(link, dark: dark)
+                return c
+            }
+            // 舊的卡片：一張下面是空的、一張下面緊接著字
+            let free = card(shot, id, 0.05, 0.16, 0.4, dark: false), tight = card(shot2, id2, 0.5, 0.16, 0.34, dark: true)
+            var under = TextBox()
+            under.text = "緊接在下面的字"
+            under.x = tight.x + 20
+            under.y = tight.y + tight.height + 6
+            under.fontSize = 18
+            under.rgba = [1, 1, 1, 1]
+            self.model.setImages([free, tight], pageID: page.id)
+            self.model.setTexts([under], pageID: page.id)
+            pv.syncImages([free, tight])
+            pv.syncTexts([under])
+            self.dressOldHTMLCards()
+            for _ in 0 ..< 60 where self.model.images(of: page.id).contains(where: { $0.strip == nil }) { await pause(0.1) }
+            await pause(0.4)
+            func now(_ i: UUID) -> ImageBox? { self.model.images(of: page.id).first { $0.id == i } }
+            guard let f1 = now(free.id), let t1 = now(tight.id) else { done("卡片不見：不對"); return }
+            out.append("舊卡片補名片：下面空的往下長 \(ok(f1.strip == 0 && f1.width == free.width && f1.height > free.height))；下面有字的不壓到 \(ok(t1.strip == 0 && abs(t1.height - tight.height) < 0.5 && t1.width < tight.width))")
+            // 點一下：選取，不打開
+            func spot(_ box: ImageBox, _ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                let s = pv.bounds.width / page.spec.width
+                return self.convert(CGPoint(x: (box.x + box.width * x) * s, y: (box.y + box.height * y) * s), from: pv)
+            }
+            self.singleTap(at: spot(f1, 0.5, 0.4))
+            await pause(0.3)
+            out.append("點中間：選取 \(ok(self.imageEditor?.box.id == f1.id))、沒有打開 \(ok(self.htmlPanel?.superview == nil))")
+            if let e = self.imageEditor {
+                let bar = e.selfTestBar, win = self.window?.bounds ?? .zero
+                func mode(_ x: CGFloat, _ y: CGFloat) -> String { e.selfTestMode(at: e.convert(spot(f1, x, y), from: self)) }
+                out.append("選取後：中間＝\(mode(0.5, 0.4))、右下角的鈕＝\(mode(0.94, 0.955))、最角落＝\(mode(1, 1))：\(ok(mode(0.5, 0.4) == "move" && mode(0.94, 0.955) == "expand" && mode(1, 1) == "scale"))；工具列在畫面裡 \(ok(win.insetBy(dx: -1, dy: -1).contains(bar)))")
+            }
+            // 改名、換顏色、裁剪、上一步
+            self.changeHTMLStrip(f1.id, caption: "方井能階（自己取的名字）", strip: 4)
+            let c1 = now(f1.id)
+            out.append("改名換顏色：\(ok(c1?.strip == 4 && c1?.file != f1.file && abs((c1?.height ?? 0) - f1.height) < 1 && c1.map { HTMLCard.name($0) } == "方井能階（自己取的名字）"))")
+            self.imageEditor?.selfTestCrop(CGRect(x: 0, y: 0.1, width: 0.7, height: 0.6))
+            let c2 = now(f1.id)
+            let want = f1.width * 0.7 * HTMLCard.stripRatio + f1.height * 0.6
+            out.append(String(format: "裁剪：高 %.1f（應該 %.1f）：", c2?.height ?? 0, want) + ok(abs((c2?.height ?? 0) - want) < 2 && c2?.strip == 4))
+            self.endImageSelection()
+            self.history.undo()
+            await pause(0.3)
+            out.append("上一步：\(ok(now(f1.id) == f1))")
+            // 沒選取，直接按右下角
+            self.singleTap(at: spot(f1, 0.94, 0.955))
+            await pause(0.5)
+            out.append("沒選取直接按右下角：打開 \(ok(self.htmlPanel?.superview != nil && self.htmlPanel?.imageID == f1.id))")
+            self.htmlPanel?.close()
+            // 在區塊裡：點中間選到區塊，右下角照樣打開
+            self.setBoardMarks(frames: [BoardFrame(name: "區塊", x: t1.x - 20, y: t1.y - 20, width: t1.width + 40, height: t1.height + 90)], pins: self.boardPins)
+            await pause(0.3)
+            self.singleTap(at: spot(t1, 0.5, 0.4))
+            await pause(0.3)
+            let framed = self.selectedFrameID != nil && self.htmlPanel?.superview == nil
+            self.deselectFrame()
+            self.singleTap(at: spot(t1, 0.94, 0.93))
+            await pause(0.5)
+            out.append("在區塊裡：點中間選到區塊 \(ok(framed))、右下角打開 \(ok(self.htmlPanel?.superview != nil && self.htmlPanel?.imageID == t1.id))")
+            self.htmlPanel?.close()
+            // 看樣子：八個顏色，選取其中一張
+            var show = self.model.images(of: page.id)
+            for i in 0 ..< 8 {
+                var c = card(HTMLCard.dress(i % 2 == 0 ? shot : shot2, title: "\(HTMLCard.tint(i).name)：" + HTMLCard.title(i % 2 == 0 ? source : plain), strip: i),
+                             i % 2 == 0 ? id : id2, 0.03 + CGFloat(i % 4) * 0.22, i < 4 ? 0.46 : 0.7, 0.2, dark: i % 2 == 1)
+                c.strip = i
+                show.append(c)
+            }
+            self.model.setImages(show, pageID: page.id)
+            pv.syncImages(show)
+            await pause(0.3)
+            self.singleTap(at: spot(f1, 0.5, 0.4))
             done(out.joined(separator: "\n"))
         }
     }

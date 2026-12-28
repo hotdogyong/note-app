@@ -501,7 +501,7 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "語音整理測試")
             case "voicemath":
                 library.openNotebook = library.addNotebook(in: nil, title: "語音數學測試")
-            case "voicefile":
+            case "voicefile", "voicestop":
                 // v12.17.70：錄音檔走完整段流程（斷句、新模型、挑詞再聽一次、變成方塊）；模型和聲音在 VOICE_TEST_DIR
                 library.openNotebook = library.addBoard(in: nil, title: "語音實測", width: 100 * 842, height: 100 * 595)
             case "voicemodel", "voiceask", "voicewords", "googleset", "googlelogin", "googlefull":
@@ -1138,10 +1138,11 @@ enum SelfTest {
             }
             return
         }
-        if ["voicefile", "voicemodel", "voiceask", "voicewords", "googleset", "googlelogin", "googlefull"].contains(scene), view.model.isBoard, !view.model.embedded, !sceneDone {
+        if ["voicefile", "voicestop", "voicemodel", "voiceask", "voicewords", "googleset", "googlelogin", "googlefull"].contains(scene), view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
                 if scene == "voicefile" { view?.selfTestVoiceFile { show($0) } }
+                else if scene == "voicestop" { view?.selfTestVoiceStop { show($0) } }
                 else if scene == "voicewords" { view?.selfTestVoiceWords() }
                 else if ["googleset", "googlelogin", "googlefull"].contains(scene) { view?.selfTestGoogle(login: scene == "googlelogin", full: scene == "googlefull") }
                 else { view?.selfTestVoiceModel(ask: scene == "voiceask") }

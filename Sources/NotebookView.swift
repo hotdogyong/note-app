@@ -12146,6 +12146,58 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 場景 voicestop（v12.17.80）：按兩次完成、馬上再開、又馬上按完成 → 不可以在背景開始聽；之後再開還是正常
+    func selfTestVoiceStop(_ done: @escaping (String) -> Void) {
+        guard let pv = boardPV, let dir = ProcessInfo.processInfo.environment["VOICE_TEST_DIR"] else { done("沒有 VOICE_TEST_DIR"); return }
+        let base = URL(fileURLWithPath: dir)
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).filter { $0.hasSuffix(".flac") }.sorted()
+        guard names.count > 2, let f = try? AVAudioFile(forReading: base.appendingPathComponent(names[2])),
+              let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)),
+              (try? f.read(into: b)) != nil, let d = b.floatChannelData?[0] else { done("讀不到錄音：不對"); return }
+        let sound = Array(UnsafeBufferPointer(start: d, count: Int(b.frameLength)))
+        let boxes = (0 ..< 3).map { i -> TextBox in
+            var t = TextBox()
+            t.x = 60; t.y = 500 + CGFloat(i) * 120; t.width = 380; t.fixedWidth = 380; t.fontSize = 18; t.rgba = [1, 1, 1, 1]
+            return t
+        }
+        let page = pv.page.id, voice = VoiceInput.shared
+        @MainActor func put(_ t: TextBox) {
+            let texts = model.texts(of: page) + [t]
+            model.setTexts(texts, pageID: page)
+            pv.syncTexts(texts)
+        }
+        @MainActor func begin(_ t: TextBox) {
+            put(t)
+            voice.testAudio = [sound]
+            voice.testModel = base.appendingPathComponent("model.gguf").path
+            startVoice(.box(t.id, pageID: page))
+        }
+        Task { [weak self] in
+            guard let self = self else { return }
+            var out: [String] = []
+            begin(boxes[0])
+            try? await Task.sleep(for: .seconds(3))
+            self.stopVoice()
+            self.stopVoice()                                             // 不等了
+            begin(boxes[1])                                              // 上一次還在收尾，馬上再開
+            try? await Task.sleep(for: .milliseconds(100))
+            let waiting = !voice.running
+            self.stopVoice()                                             // 又馬上按完成
+            await voice.settled()
+            try? await Task.sleep(for: .seconds(2))
+            out.append("馬上再開又馬上按完成（那時候\(waiting ? "還沒" : "已經")開始）：沒有在背景聽：\(!voice.running && self.voiceMode == nil && self.voiceBar.superview == nil ? "對" : "不對")")
+            let t0 = CACurrentMediaTime()
+            begin(boxes[2])
+            try? await Task.sleep(for: .seconds(2))
+            self.stopVoice()
+            while self.voiceMode != nil, CACurrentMediaTime() - t0 < 240 { try? await Task.sleep(for: .milliseconds(200)) }
+            self.endTextSelection()
+            let got = self.model.texts(of: page).first { $0.id == boxes[2].id }?.text ?? "不見了"
+            out.append("之後再開，照樣打進方塊（\(Int(CACurrentMediaTime() - t0)) 秒）：\(got)：\(got.contains("歸一化") ? "對" : "不對")")
+            done(out.joined(separator: "\n"))
+        }
+    }
+
     /// 場景 voicefile（v12.17.70）：不開麥克風，把錄音檔餵進去，走跟真的講話一樣的流程。
     /// 一次一句一個方塊、一次全部打進同一個方塊
     func selfTestVoiceFile(_ done: @escaping (String) -> Void) {
@@ -12179,7 +12231,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 self.startVoice(mode)
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 self.stopVoice()
-                while self.voiceMode != nil, CACurrentMediaTime() - t0 < 220 { try? await Task.sleep(nanoseconds: 200_000_000) }
+                while self.voiceMode != nil, CACurrentMediaTime() - t0 < 150 { try? await Task.sleep(nanoseconds: 200_000_000) }
                 let used = CACurrentMediaTime() - t0
                 if self.voiceMode != nil {                             // 太久：再按一次「完成」，膠囊要馬上收掉
                     self.stopVoice()

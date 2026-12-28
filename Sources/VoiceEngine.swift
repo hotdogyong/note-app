@@ -79,6 +79,16 @@ final class VoiceSplitter: @unchecked Sendable {
         return out
     }
 
+    /// 換方塊了（v12.17.80）：講到一半的到這裡算一句，後面的重新開始
+    func breakHere() -> VoiceClip? {
+        guard speaking else { return nil }
+        let done = voiced >= Self.least ? clip(to: base + buffer.count) : nil
+        base += buffer.count
+        buffer = []
+        speaking = false; onset = 0; silent = 0; voiced = 0; probs = []
+        return done
+    }
+
     private func step(_ p: Float) -> VoiceClip? {
         let f = next
         next += 1

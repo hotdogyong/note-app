@@ -2405,6 +2405,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
         }
         activeText = tv
+        voiceFollow(tv)
         tv.onChange = { [weak self, weak tv] in
             guard let self = self, let tv = tv else { return }
             self.commit(tv)
@@ -2506,8 +2507,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         growMarkdownPageIfNeeded(tv)
         // 空的方塊拿掉；有線接著的留著（v12.13.0：從點拉出來的新方塊還沒打字，也要看得到）
         // 正在用語音打進這個方塊（v12.16.2）：還沒講完、字還沒進來，先留著
-        var voiceTarget = false
-        if case .box(let id, _) = voiceMode, id == tv.box.id { voiceTarget = true }
+        let voiceTarget = voicePlaces.contains { if case .box(let id, _) = $0 { return id == tv.box.id } else { return false } }
         if !voiceTarget, let i = texts.firstIndex(where: { $0.id == tv.box.id }), !texts[i].isMarkdownPage,   // Markdown 頁的方塊空了也留著
            !tv.linked, texts[i].sticky != true,                                           // 便利貼空的也留著（可能只有手寫）
            texts[i].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -2706,6 +2706,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         case notes(pageID: UUID, x: CGFloat, y: CGFloat)   // 每句一個新方塊，下一個放在 (x, y)（頁面座標）
     }
     private var voiceMode: VoiceMode?
+    private var voicePlaces: [VoiceMode] = []          // 這一次講話選過的方塊（v12.17.80）：每一句放到「開始講的時候」選的那一個
     private var voiceLastBox: UUID?                    // 一句一個方塊：上一句的方塊
     private var voiceStopping = false                  // 按了完成，還在聽最後一句
     private var voiceRound = 0                         // 第幾次：上一次收尾晚回來，不要把這一次的膠囊收掉
@@ -2742,9 +2743,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private func startVoice(_ mode: VoiceMode) {
         voiceRound += 1
         voiceMode = mode
+        voicePlaces = [mode]
         voiceLastBox = nil
         voiceTyped = nil
         let voice = VoiceInput.shared
+        voice.setMark(0)
         (voice.near, voice.book) = voiceContext(mode)
         if case .notes = mode { voice.pause = 0.95 } else { voice.pause = 0.75 }
         voice.onInterrupted = { [weak self] in
@@ -2752,11 +2755,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self?.showMessage("mic.slash", "語音輸入停下來了（離開 App，或麥克風被別的東西用走）")
         }
         voice.onPartial = { [weak self] text in self?.voiceBar.show(text: text) }
-        voice.onFinal = { [weak self] text in self?.voiceFinal(text) }
+        voice.onFinal = { [weak self] text, mark in self?.voiceFinal(text, mark: mark) }
         voice.onStatus = { [weak self] text in self?.voiceBar.show(status: text) }
         voice.onError = { [weak self] text in
             guard let self = self else { return }
             self.voiceMode = nil
+            self.voicePlaces = []
             self.voiceStopping = false
             self.voiceNext = nil
             self.voiceBar.removeFromSuperview()
@@ -2832,18 +2836,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 收完了：空方塊、膠囊收掉，有排隊的就接著開始
     private func voiceEnded() {
         voiceStopping = false
-        // 打進方塊的：已經不在選取中、又沒講到字的空方塊，收掉（跟平常一樣）
-        if case .box(let id, let pageID) = voiceMode, activeText?.box.id != id {
-            var texts = model.texts(of: pageID)
-            if let i = texts.firstIndex(where: { $0.id == id }),
-               texts[i].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-               pageViews[pageID]?.textViews[id]?.linked != true, texts[i].sticky != true {
-                texts.remove(at: i)
-                model.setTexts(texts, pageID: pageID)
-                pageViews[pageID]?.syncTexts(texts)
-            }
-        }
+        voiceTidy(voicePlaces)
         voiceMode = nil
+        voicePlaces = []
         voiceBar.removeFromSuperview()
         textBar.setVoice(false)
         if let next = voiceNext {
@@ -2853,11 +2848,69 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 打進方塊的：已經不在選取中、又沒講到字的空方塊，收掉（跟平常一樣）
+    private func voiceTidy<S: Sequence>(_ places: S) where S.Element == VoiceMode {
+        for place in places {
+            guard case .box(let id, let pageID) = place, activeText?.box.id != id else { continue }
+            var texts = model.texts(of: pageID)
+            guard let i = texts.firstIndex(where: { $0.id == id }),
+                  texts[i].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  pageViews[pageID]?.textViews[id]?.linked != true, texts[i].sticky != true, !texts[i].isMarkdownPage else { continue }
+            texts.remove(at: i)
+            model.setTexts(texts, pageID: pageID)
+            pageViews[pageID]?.syncTexts(texts)
+        }
+    }
+
+    /// 講話時選了另一個方塊（v12.17.80，使用者：按了第二個方塊，語音還是在第一個）：接下來講的打進新的這一個
+    private func voiceFollow(_ tv: TextBoxView) {
+        guard case .box(let id, _) = voiceMode, id != tv.box.id, !voiceStopping, tv.box.jump == nil, tv.box.url == nil else { return }
+        let mode = VoiceMode.box(tv.box.id, pageID: tv.pageID)
+        voiceMode = mode
+        voicePlaces.append(mode)
+        VoiceInput.shared.setMark(voicePlaces.count - 1)
+    }
+
+    /// 上一個方塊講的那一句現在才聽完：寫進那個方塊，不搶走現在選的
+    private func voiceAppend(_ text: String, to id: UUID, pageID: UUID, polish base: String?) {
+        var texts = model.texts(of: pageID)
+        guard let i = texts.firstIndex(where: { $0.id == id }) else { return }
+        let old = texts[i].text
+        texts[i].text = old + (old.last.map { $0.isLetter || $0.isNumber || "$)）".contains($0) } ?? false ? "，" : "") + text
+        setTextsRecorded(texts, pageID: pageID)
+        voiceKeep(texts[i], pageID: pageID)
+        VoiceLearn.record(box: id, inserted: text, fullText: texts[i].text)
+        guard let base = base else { return }
+        Task { [weak self] in
+            guard let new = await VoicePolish.polish(base) else { return }
+            self?.voiceSwap(text, new, in: id, pageID: pageID)
+        }
+    }
+
+    /// AI 整理好了，但那個方塊已經沒有選取：直接改資料裡的那一句
+    private func voiceSwap(_ old: String, _ new: String, in id: UUID, pageID: UUID) {
+        var texts = model.texts(of: pageID)
+        guard new != old, activeText?.box.id != id, let i = texts.firstIndex(where: { $0.id == id }),
+              let r = texts[i].text.range(of: old, options: .backwards) else { return }
+        texts[i].text.replaceSubrange(r, with: new)
+        model.setTexts(texts, pageID: pageID)
+        pageViews[pageID]?.syncTexts(texts)
+        voiceKeep(texts[i], pageID: pageID)
+        VoiceLearn.replace(box: id, old: old, new: new, fullText: texts[i].text)
+    }
+
+    /// 正在改另一個方塊時，它的「上一步」記的是整頁：剛剛補進去的那一句也要算在裡面，不然上一步會一起不見
+    private func voiceKeep(_ box: TextBox, pageID: UUID) {
+        guard textSnapshot?.pageID == pageID else { return }
+        if let i = textSnapshot?.texts.firstIndex(where: { $0.id == box.id }) { textSnapshot?.texts[i] = box } else { textSnapshot?.texts.append(box) }
+    }
+
     /// 筆記本關掉、換分頁：麥克風馬上關（v12.17.70；以前會一直聽下去）
     func closeVoice() {
         guard voiceMode != nil else { return }
         VoiceInput.shared.abandon()
         voiceMode = nil
+        voicePlaces = []
         voiceNext = nil
         voiceStopping = false
         voiceBar.removeFromSuperview()
@@ -2870,23 +2923,22 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 定稿的一句
-    private func voiceFinal(_ raw: String) {
+    private func voiceFinal(_ raw: String, mark: Int? = nil) {
         // 詞庫改字、拿掉句號 → 拿掉贅字、處理改口 → 數學式。規則處理不了的才請 Apple 智慧看（v12.17.70；以前每一句都叫它）：
         // 先放規則整理的字（淡淡的），整理好再換掉
         let base = VoiceWords.clean(raw, math: false)
         let text = SpokenMath.convertIfOn(VoicePolish.dropFillers(base))
         let aiOn = VoicePolish.enabled && VoicePolish.worthIt(text) && VoicePolish.unavailableReason() == nil
         voiceBar.show(text: "")
-        guard !text.isEmpty, let mode = voiceMode else { return }
+        guard !text.isEmpty, let now = voiceMode else { return }
+        let late = mark.map { $0 < voicePlaces.count - 1 } ?? false     // 換方塊之前講的
+        let mode = late ? voicePlaces[mark ?? 0] : now
+        if let m = mark, m > 0 { voiceTidy(voicePlaces.prefix(min(m, voicePlaces.count))) }     // 更早那幾個不會再有字了
         switch mode {
         case .box(let id, let pageID):
-            guard let tv = pageViews[pageID]?.textViews[id] else {
-                // 講話時捲到很遠的頁，方塊不在畫面上：直接寫進資料，那一句才不會不見（v12.17.70）
-                var texts = model.texts(of: pageID)
-                guard let i = texts.firstIndex(where: { $0.id == id }) else { return }
-                let old = texts[i].text
-                texts[i].text = old + (old.last.map { $0.isLetter || $0.isNumber || $0 == "$" } ?? false ? "，" : "") + text
-                setTextsRecorded(texts, pageID: pageID)
+            // 換方塊之前講的；或講話時捲到很遠的頁，方塊不在畫面上（v12.17.70）：直接寫進資料，那一句才不會不見
+            guard !late || activeText?.box.id == id, let tv = pageViews[pageID]?.textViews[id] else {
+                voiceAppend(text, to: id, pageID: pageID, polish: aiOn ? base : nil)
                 return
             }
             if activeText !== tv { activate(tv, edit: true) }
@@ -2973,6 +3025,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard NSMaxRange(range) <= tvw.textStorage.length else { return }
         let color = normal[.foregroundColor] ?? UIColor.label
         tvw.textStorage.addAttribute(.foregroundColor, value: color, range: range)
+        guard activeText === tv else {                         // 已經換到別的方塊（v12.17.80）：以前改了畫面、資料沒改到
+            voiceSwap(old, new, in: tv.box.id, pageID: tv.pageID)
+            return
+        }
         guard new != old, (tvw.text as NSString).substring(with: range) == old else { return }
         let sel = tvw.selectedRange
         tvw.selectedRange = range
@@ -5778,10 +5834,43 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 self.endTextSelection()
                 let got = self.model.texts(of: pv.page.id).first { $0.id == box.id }?.text ?? "不見了"
                 let want = "先看邊界條件，Boundary condition 要代在$r = a$的地方，再解特徵值"
-                SelfTest.show(notes + "\n同一個方塊講三句：" + got + (got == want ? "（對）" : "（錯，應該是「\(want)」）"))
+                let same = "\n同一個方塊講三句：" + got + (got == want ? "（對）" : "（錯，應該是「\(want)」）")
+                SelfTest.show(notes + same + self.selfTestVoiceSwitch(pv, x: local.x / s + 460, y: local.y / s))
             }
         }
         return "講三句中…"
+    }
+
+    /// 語音講到一半換方塊（v12.17.80）：先講的一句晚回來，要進第一個、不搶走第二個的選取；之後講的進第二個
+    private func selfTestVoiceSwitch(_ pv: NotePageView, x: CGFloat, y: CGFloat) -> String {
+        var a = TextBox(), b = TextBox(), c = TextBox()
+        for (i, k) in [CGFloat(0), 90, 180].enumerated() {
+            var t = TextBox()
+            t.x = x; t.y = y + k; t.width = 300; t.fontSize = 18; t.rgba = [1, 1, 1, 1]
+            if i == 0 { a = t } else if i == 1 { b = t } else { c = t }
+        }
+        let id = pv.page.id
+        model.setTexts(model.texts(of: id) + [a, b, c], pageID: id)
+        pv.syncTexts(model.texts(of: id))
+        func text(_ t: TextBox) -> String { model.texts(of: id).first { $0.id == t.id }?.text ?? "收掉了" }
+        guard let ta = pv.textViews[a.id], let tb = pv.textViews[b.id], let tc = pv.textViews[c.id] else { return "\n換方塊：方塊沒出來" }
+        activate(ta, edit: true)
+        voiceMode = .box(a.id, pageID: id)
+        voicePlaces = [.box(a.id, pageID: id)]
+        voiceFinal("晶體結構", mark: 0)
+        activate(tc, edit: false)                              // 經過第三個，什麼都沒講
+        activate(tb, edit: true)
+        voiceFinal("晶格", mark: 0)
+        let stay = activeText === tb
+        voiceFinal("基底", mark: 2)
+        voiceFinal("兩個合起來", mark: 2)
+        let third = text(c)
+        voiceEnded()
+        let kept = textSnapshot?.texts.first { $0.id == a.id }?.text ?? "沒有"
+        endTextSelection()
+        let after = "\(text(a))／\(text(b))／\(third)"
+        let good = after == "晶體結構，晶格／基底，兩個合起來／收掉了" && stay && kept == "晶體結構，晶格"
+        return "\n講到一半換方塊：\(after)；選取\(stay ? "沒有被搶走" : "被搶走")；上一步會回到 \(kept)" + (good ? "（對）" : "（錯）")
     }
 
     /// 自動測試（mathpaste，v12.16.3）：使用者白板上沒排出來的兩段數學式（從 AI 貼過來的）原樣放上去，看排不排得出來
@@ -11992,6 +12081,28 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let b = await run(.box(box.id, pageID: pv.page.id), sounds.dropFirst(4))
             self.endTextSelection()
             out.append("打進同一個方塊（\(String(format: "%.1f", b)) 秒）：" + (self.model.texts(of: pv.page.id).first { $0.id == box.id }?.text ?? "不見了"))
+            // 講到一半換方塊（v12.17.80）：第 5 段後面沒有停，直接換到第二個方塊再講第 6 段
+            var left = TextBox(), right = TextBox()
+            for (i, k) in [CGFloat(0), 120].enumerated() {
+                var t = TextBox()
+                t.x = at.x / s + 480; t.y = at.y / s + 200 + k; t.width = 380; t.fixedWidth = 380; t.fontSize = 18; t.rgba = [1, 1, 1, 1]
+                if i == 0 { left = t } else { right = t }
+            }
+            texts = self.model.texts(of: pv.page.id) + [left, right]
+            self.model.setTexts(texts, pageID: pv.page.id)
+            pv.syncTexts(texts)
+            VoiceInput.shared.testAudio = Array(sounds.dropFirst(4).prefix(2))
+            VoiceInput.shared.testSwitch = 1
+            VoiceInput.shared.testModel = base.appendingPathComponent("model.gguf").path
+            self.startVoice(.box(left.id, pageID: pv.page.id))
+            self.voicePlaces.append(.box(right.id, pageID: pv.page.id))
+            self.voiceMode = .box(right.id, pageID: pv.page.id)
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            self.stopVoice()
+            let t1 = CACurrentMediaTime()
+            while self.voiceMode != nil, CACurrentMediaTime() - t1 < 150 { try? await Task.sleep(nanoseconds: 200_000_000) }
+            self.endTextSelection()
+            out.append("講到一半換方塊：" + [left, right].map { t in self.model.texts(of: pv.page.id).first { $0.id == t.id }?.text ?? "收掉了" }.joined(separator: "／"))
             for i in VoiceLog.items { print("紀錄", i) }
             done(out.joined(separator: "\n"))
         }

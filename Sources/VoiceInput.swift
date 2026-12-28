@@ -16,8 +16,8 @@ final class VoiceInput {
 
     /// 邊講邊出來的字（還會變）
     var onPartial: ((String) -> Void)?
-    /// 定稿的一句
-    var onFinal: ((String) -> Void)?
+    /// 定稿的一句；數字＝開始講這一句的時候是第幾個目標（setMark）
+    var onFinal: ((String, Int) -> Void)?
     /// 狀態文字（下載模型中、哪個引擎）或錯誤
     var onStatus: ((String) -> Void)?
     var onError: ((String) -> Void)?
@@ -37,7 +37,19 @@ final class VoiceInput {
     private var round = 0                                   // 第幾次開始：上一次開到一半的不要跑進這一次
     private func alive(_ me: Int) -> Bool { running && round == me }
     private var dropped = false                             // 筆記本關掉了：還沒聽完的不要送出去（不然會跑進下一本）
-    private func deliver(_ text: String) { if !dropped { onFinal?(text) } }
+    private func deliver(_ text: String, _ mark: Int) { if !dropped { onFinal?(text, mark) } }
+    // 講到一半換方塊（v12.17.80，使用者：按了第二個方塊，字還是跑進第一個）：每一句記住開始講的時候要放哪裡
+    private(set) var mark = 0
+    private var hearing: Int?                               // 正在聽的那一句的
+    private var liveMark: Int?                              // 內建辨識：還會變的那一段的
+
+    /// 接下來講的放到第 n 個目標；講到一半的，到這裡先算一句（還是放原本那個）
+    func setMark(_ n: Int) {
+        mark = n
+        if let feed = feed { feed.setMark(n) } else if running, let analyzer = analyzer {
+            Task { try? await analyzer.finalize(through: nil) }
+        }
+    }
     private(set) var engineName = ""
 
     private var audio = AVAudioEngine()                     // 每次開始、換麥克風都用新的：舊的會記著上一支麥克風的格式，裝上去會當掉（v12.17.70）
@@ -56,6 +68,7 @@ final class VoiceInput {
     /// 自動測試：不開麥克風，改餵這幾段聲音
     var testAudio: [[Float]]?
     var testModel: String?
+    var testSwitch: Int?                                    // 餵到第幾段時換方塊
     // 舊的
     private var recognizer: SFSpeechRecognizer?
     private var recognitionTask: SFSpeechRecognitionTask?
@@ -85,6 +98,7 @@ final class VoiceInput {
         guard !running, onFinal != nil else { return }      // 問權限的時候筆記本關掉了
         running = true
         dropped = false
+        (hearing, liveMark) = (nil, nil)
         round += 1
         let me = round
         let path = testModel ?? VoiceModels.shared.usable.map { VoiceModels.location($0).path }
@@ -153,7 +167,7 @@ final class VoiceInput {
     func hurry() {
         guard ending != nil, !dropped else { return }
         let rest = preview(upTo: nil)
-        if !rest.isEmpty { deliver(rest) }
+        if !rest.isEmpty { deliver(rest, hearing ?? liveMark ?? mark) }
         dropped = true
         VoiceEngine.shared.cancel()
     }
@@ -180,6 +194,7 @@ final class VoiceInput {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
         testAudio = nil
+        testSwitch = nil
         UIApplication.shared.isIdleTimerDisabled = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -214,10 +229,15 @@ final class VoiceInput {
         }.value
         guard alive(me), let feed = made else { return !alive(me) }
         self.feed = feed
+        feed.setMark(mark)
         (fixed, live, base, cuts, recent, talking) = ("", "", 0, [], [], false)
         VoiceEngine.shared.resume()                         // 上一次按了「不等」：這次重新開始
         if let audio = testAudio {
-            for pcm in audio { feed.push(pcm); feed.push([Float](repeating: 0, count: 16000)) }
+            for (i, pcm) in audio.enumerated() {
+                if i == testSwitch { feed.setMark(mark + 1) }      // 上一句後面沒有停就換方塊
+                feed.push(pcm)
+                if i + 1 != testSwitch { feed.push([Float](repeating: 0, count: 16000)) }
+            }
         } else {
             guard openMic(feed) else { return true }
             watch()
@@ -304,7 +324,8 @@ final class VoiceInput {
         let pick = await picking.value
         if running { onStatus?("聽寫中　講完一句停一下") }
         var firstOne = true
-        for await clip in feed.clips {
+        for await (clip, place) in feed.clips {
+            hearing = place
             onStatus?("整理這一句…")
             var text = ""
             if firstOne { VoiceGuard.begin(mode) }                  // 第一次真的聽一句，記憶體用最多：這時候被系統關掉也要記得
@@ -317,7 +338,7 @@ final class VoiceInput {
                 recent = Array((said + recent.filter { !said.contains($0) }).prefix(8))
             } catch VoiceEngineError.stopped {
                 let rest = preview(upTo: nil)
-                if !rest.isEmpty { deliver(rest) }
+                if !rest.isEmpty { deliver(rest, place) }
                 break
             } catch {
                 VoiceLog.note("這一句聽不出來：\(error.localizedDescription)")
@@ -328,7 +349,8 @@ final class VoiceInput {
             let end = cuts.count > 1 || talking ? (cuts.first ?? all) : all
             if !cuts.isEmpty { cuts.removeFirst() }
             base = max(base, end)
-            if !text.isEmpty { deliver(text) }
+            if !text.isEmpty { deliver(text, place) }
+            hearing = nil
             onPartial?(preview(upTo: nil))
             if running { onStatus?("聽寫中　講完一句停一下") }
         }
@@ -345,7 +367,7 @@ final class VoiceInput {
         feed = nil
         VoiceEngine.shared.release(after: 60)
         let heard = preview(upTo: nil)
-        if keep, !heard.isEmpty { deliver(heard) }
+        if keep, !heard.isEmpty { deliver(heard, hearing ?? mark) }
         guard running else { return }
         let me = round
         onStatus?(why)
@@ -410,7 +432,11 @@ final class VoiceInput {
     /// 內建辨識聽到的：定稿的送出去；還會變的先顯示，記著（按「不等」時用它頂著）
     private func builtIn(_ text: String, _ isFinal: Bool) {
         live = isFinal ? "" : text
-        if isFinal { deliver(text) } else { onPartial?(text) }
+        if liveMark == nil, !text.isEmpty { liveMark = mark }
+        if isFinal {
+            deliver(text, liveMark ?? mark)
+            liveMark = nil
+        } else { onPartial?(text) }
     }
 
     // MARK: 內建的：SpeechAnalyzer（iPadOS 26）
@@ -614,8 +640,10 @@ private final class TapBox: @unchecked Sendable {
 
 /// 麥克風 → 16 kHz → 斷句 → 一句一句排隊等模型聽（v12.17.70）
 private final class VoiceFeed: @unchecked Sendable {
-    let clips: AsyncStream<VoiceClip>
-    private let out: AsyncStream<VoiceClip>.Continuation
+    typealias Item = (clip: VoiceClip, mark: Int)
+    let clips: AsyncStream<Item>
+    private let out: AsyncStream<Item>.Continuation
+    private var mark = 0                                       // 這一句要放哪個目標；只在 queue 上碰
     private let queue = DispatchQueue(label: "voice.split", qos: .userInitiated)
     private let splitter: VoiceSplitter                        // 只在 queue 上碰
     private let onSpeaking: @Sendable (Bool) -> Void
@@ -635,7 +663,7 @@ private final class VoiceFeed: @unchecked Sendable {
         self.onSpeaking = onSpeaking
         self.onCut = onCut
         self.onBroken = onBroken
-        (clips, out) = AsyncStream<VoiceClip>.makeStream()
+        (clips, out) = AsyncStream<Item>.makeStream()
     }
 
     /// 麥克風的格式（換麥克風會變）
@@ -689,7 +717,7 @@ private final class VoiceFeed: @unchecked Sendable {
             do {
                 for clip in try self.splitter.feed(pcm) {
                     self.onCut()
-                    self.out.yield(clip)
+                    self.out.yield((clip, self.mark))
                 }
             } catch {
                 self.broken = true
@@ -697,6 +725,20 @@ private final class VoiceFeed: @unchecked Sendable {
                 return
             }
             if before != self.splitter.speaking { self.onSpeaking(!before) }
+        }
+    }
+
+    /// 換方塊：講到一半的先切成一句，用原本的目標
+    func setMark(_ n: Int) {
+        queue.async {
+            guard n != self.mark else { return }
+            let before = self.splitter.speaking
+            if let clip = self.splitter.breakHere() {
+                self.onCut()
+                self.out.yield((clip, self.mark))
+            }
+            if before { self.onSpeaking(false) }
+            self.mark = n
         }
     }
 
@@ -712,7 +754,7 @@ private final class VoiceFeed: @unchecked Sendable {
         queue.async {
             for clip in self.splitter.finish() {
                 self.onCut()
-                self.out.yield(clip)
+                self.out.yield((clip, self.mark))
             }
             self.out.finish()
         }

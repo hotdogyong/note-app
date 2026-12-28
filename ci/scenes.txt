@@ -1,8 +1,4 @@
 board
-movie
 movielook
-moviepage
-voice
-dropfile
-restore
+tablelook
 notebook

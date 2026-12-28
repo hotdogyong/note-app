@@ -306,7 +306,10 @@ extension NotebookView {
         let host: UIView = window ?? self
         let most = CGSize(width: min(bounds.width - 40, 620), height: bounds.height * 0.6)
         let size = MoviePanel.fit(info.ratio, in: CGSize(width: min(max(bounds.width * 0.56, 340), most.width), height: most.height))
-        let origin = host.convert(CGPoint(x: bounds.width - size.width - 24, y: safeAreaInsets.top + 100), from: self)
+        // 右上角：在工具列下面、筆盒左邊，兩個都不要蓋到
+        let pens = PenBoxModel.shared
+        let side: CGFloat = pens.dock == .right && !pens.minimized ? 78 : 24
+        let origin = host.convert(CGPoint(x: max(bounds.width - size.width - side, 12), y: safeAreaInsets.top + 118), from: self)
         panel.frame = CGRect(origin: origin, size: size)
         panel.onTimestamp = { [weak self] t in self?.insertTimestamp(link: info.link + "?t=\(t)", seconds: t) }
         panel.onRename = { [weak self] new in self?.redrawMovieCards(new) }

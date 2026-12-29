@@ -1,0 +1,57 @@
+Processes: 696 total, 181 running, 2 stuck, 513 sleeping, 2482 threads 
+2026/12/29 06:34:48
+Load Avg: 301.80, 265.49, 170.17 
+CPU usage: 53.1% user, 46.98% sys, 0.0% idle 
+SharedLibs: 65M resident, 15M data, 17M linkedit.
+MemRegions: 69205 total, 328M resident, 76M private, 416M shared.
+PhysMem: 7037M used (3516M wired, 2090M compressor), 120M unused.
+VM: 314T vsize, 57G framework vsize, 1500(0) swapins, 53872(0) swapouts.
+Networks: packets: 371134/509M in, 33573/6447K out.
+Disks: 709132/21G read, 232711/7874M written.
+
+PID    COMMAND          %CPU MEM  
+12911  SimRenderServer  0.0  5101M
+12919  SimMetalHost     0.0  367M 
+1079   Runner.Worker    0.0  94M  
+12933  SpringBoard      0.0  81M  
+1063   Runner.Listener  0.0  77M  
+167    WindowServer     0.0  65M  
+12920  SimMetalHost     0.0  59M  
+14498  MercuryPosterExt 0.0  58M  
+14449  MercuryPosterExt 0.0  58M  
+5545   Siri AI          0.0  50M  
+1409   diskimagesiod    0.0  48M  
+243    syspolicyd       0.0  31M  
+13140  NewsToday2       0.0  30M  
+123    mds              0.0  29M  
+386    ControlCenter    0.0  28M  
+388    Finder           0.0  27M  
+14533  MercuryPosterExt 0.0  25M  
+13012  PosterBoard      0.0  24M  
+14411  Unity2025Poster  0.0  24M  
+277    softwareupdated  0.0  24M  
+13069  Spotlight        0.0  24M  
+14468  Unity2025Poster  0.0  24M  
+13059  WidgetRenderer_D 0.0  23M  
+1404   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+13147  CalendarWidgetEx 0.0  22M  
+1430   diskimagesiod    0.0  22M  
+13061  MercuryPosterExt 0.0  22M  
+1418   diskimagesiod    0.0  22M  
+14473  GradientPosterEx 0.0  21M  
+14511  EmojiPosterExten 0.0  21M  
+14454  EmojiPosterExten 0.0  21M  
+14268  EmojiPosterExten 0.0  21M  
+14488  GradientPosterEx 0.0  21M  
+12939  backboardd       0.0  21M  
+14276  GradientPosterEx 0.0  20M  
+14267  KaleidoscopePost 0.0  20M  
+385    Dock             0.0  20M  
+14281  KaleidoscopePost 0.0  20M  
+14265  KaleidoscopePost 0.0  20M  
+14266  ExtragalacticPos 0.0  19M  
+14527  UnityPoster      0.0  19M  
+13136  RemindersWidgetE 0.0  19M  
+14535  UnityPoster      0.0  19M  
+14652  ExtragalacticPos 0.0  19M  

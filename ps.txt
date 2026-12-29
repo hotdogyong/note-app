@@ -1,0 +1,46 @@
+{ 88.57 168.20 161.60 }
+%CPU RSS  %CPU    RSS COMM
+99.7 402384 NoteApp
+25.2 113344 spindump
+20.9 27536 provjobd168233074
+10.2 28144 apsd
+9.6 17136   9.6  17136 launchd_sim
+4.8 13600 ModelCatalogAgent
+3.3 33232 facetimemessagestored
+1.5 11056 callservicesd
+1.3 1584 bash
+1.1 16208 logd
+1.0 19664 launchd
+0.9 39184 trustd
+0.7 20528 securityd
+0.6 12976 mds
+0.6 365920 SpringBoard
+0.6 6304 symptomsd
+0.6 7136 fseventsd
+0.4 6608 mDNSResponder
+0.4 17408 logd
+0.3 10960 com.apple.CoreSimulator.CoreSimulatorService
+0.3 8400 cfprefsd
+0.2 4656 configd_sim
+0.2 16512 BiomeAgent
+0.2 3328 com.apple.FaceTime.FTConversationService
+0.1 4432 coreservicesd
+0.1 4496 notifyd
+0.1 3040 DeviceFS
+0.1 35088 SimRenderServer
+0.1 2400 jetpackassetd
+0.1 10000 modelcatalogd
+0.1 5232 cfprefsd
+0.0 13856 PasscodeSettingsSubscriber
+0.0 13856 LegacyProfilesSubscriber
+0.0 15648 ScreenSharingSubscriber
+0.0 10928   0.0  10928 cloudphotod
+0.0 6384 AuthenticationServicesAgent
+0.0 13872 InteractiveLegacyProfilesSubscriber
+0.0 9184 SecuritySubscriber
+0.0 18720 CallHistorySyncHelper
+0.0 15808 imageplaygroundd
+0.0 11856 appleaccounttransparencyd
+0.0 121600 splashboardd
+0.0 55008 swcd
+0.0 145296 coreidvd

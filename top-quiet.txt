@@ -1,0 +1,57 @@
+Processes: 644 total, 16 running, 113 stuck, 515 sleeping, 2206 threads 
+2026/12/29 07:05:25
+Load Avg: 257.81, 269.14, 178.74 
+CPU usage: 88.95% user, 11.4% sys, 0.0% idle 
+SharedLibs: 85M resident, 17M data, 27M linkedit.
+MemRegions: 58948 total, 205M resident, 45M private, 283M shared.
+PhysMem: 6559M used (4896M wired, 444M compressor), 598M unused.
+VM: 291T vsize, 57G framework vsize, 5970(0) swapins, 72492(0) swapouts.
+Networks: packets: 389661/529M in, 39247/7827K out.
+Disks: 679100/19G read, 233101/7899M written.
+
+PID    COMMAND          %CPU MEM  
+13723  SimRenderServer  0.0  3988M
+13884  SimMetalHost     0.0  144M 
+13889  SimMetalHost     0.0  108M 
+13915  SpringBoard      0.0  100M 
+1070   Runner.Worker    0.0  85M  
+1063   Runner.Listener  0.0  73M  
+178    WindowServer     0.0  57M  
+1382   diskimagesiod    0.0  48M  
+6086   Siri AI          0.0  47M  
+239    syspolicyd       0.0  32M  
+14063  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+387    Finder           0.0  27M  
+385    ControlCenter    0.0  26M  
+14006  Spotlight        0.0  24M  
+262    softwareupdated  0.0  24M  
+13977  PosterBoard      0.0  24M  
+14003  WidgetRenderer_D 0.0  23M  
+1377   diskimagesiod    0.0  22M  
+14005  MercuryPosterExt 0.0  22M  
+1402   diskimagesiod    0.0  22M  
+1391   diskimagesiod    0.0  22M  
+14068  CalendarWidgetEx 0.0  22M  
+1      launchd          0.0  22M  
+384    Dock             0.0  20M  
+13920  backboardd       0.0  20M  
+14020  RemindersWidgetE 0.0  19M  
+189    mobileassetd     0.0  19M  
+13969  chronod          0.0  18M  
+406    com.apple.dock.e 0.0  18M  
+165    loginwindow      0.0  18M  
+6351   homed            0.0  18M  
+1057   provjobd87863302 0.0  17M  
+94     logd             0.0  17M  
+6333   assistantd       0.0  16M  
+1494   DeviceFS         0.0  15M  
+14001  DockFolderViewSe 0.0  15M  
+13893  launchd_sim      0.0  15M  
+13971  InputUI          0.0  15M  
+372    MenuBarAgent     0.0  15M  
+454    TextInputMenuAge 0.0  15M  
+13972  callservicesd    0.0  15M  
+425    chronod          0.0  14M  
+579    siriactionsd     0.0  14M  
+1479   CoreDeviceServic 0.0  14M  

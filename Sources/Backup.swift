@@ -289,7 +289,19 @@ final class BackupManager: ObservableObject {
         var coordError: NSError?
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(fileName())
         try? FileManager.default.removeItem(at: temp)
-        NSFileCoordinator().coordinate(readingItemAt: source, options: [.forUploading], error: &coordError) { zip in
+        // v12.17.84：先照一份不會再變的再壓（以前壓到一半剛好在存檔，系統就整個放棄：「無法打開檔案「修改紀錄.json」」）
+        var still = source, box: URL?
+        do {
+            if let copy = try BackupSnapshot.take(source, temp: FileManager.default.temporaryDirectory) {
+                still = copy
+                box = copy.deletingLastPathComponent()
+            }
+        } catch {
+            let p = error as? BackupSnapshot.Problem
+            return .failure(BackupError("有檔案讀不出來，這次沒有備份：\(p.map { "「\($0.file)」\($0.why)" } ?? error.localizedDescription)"))
+        }
+        defer { if let box { try? FileManager.default.removeItem(at: box) } }
+        NSFileCoordinator().coordinate(readingItemAt: still, options: [.forUploading], error: &coordError) { zip in
             do {
                 try FileManager.default.moveItem(at: zip, to: temp)   // 這個 zip 離開這裡就會被刪掉：先搬走
                 made = temp

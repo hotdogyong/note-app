@@ -38,6 +38,7 @@ enum SelfTest {
         var asked: Int { get { lock.withLock { a } } set { lock.withLock { a = newValue } } }
         var answered: Int { get { lock.withLock { b } } set { lock.withLock { b = newValue } } }
     }
+    static var windowFrame: CGRect?                       // winover：新開的浮動視窗放在這裡
     static var windowMode: BoardWindowMode?
     static var otherNotebook: NotebookMeta?            // draftend：寫完隨手記之後換過去的那一本          // winsplit、winfull：新開的浮動視窗一開就是這個樣子
 
@@ -73,6 +74,10 @@ enum SelfTest {
             }
             if scene.hasPrefix("pet") {                                  // 寵物（v12.17.71；PetSelfTest.swift）
                 PetSelfTest.run(scene, library)
+                return
+            }
+            if scene.hasPrefix("browser") || scene == "backupbusy" {     // 選筆記本的畫面、備份（v12.17.84；BrowserSelfTest.swift）
+                BrowserSelfTest.run(scene, library)
                 return
             }
             if scene.hasPrefix("restore") {                              // 從備份還原（v12.17.75；RestoreSelfTest.swift）
@@ -333,10 +338,14 @@ enum SelfTest {
                     }
                 }
                 library.openNotebook = meta
-            case "winsplit", "winfull", "clip", "tidytree", "pills", "wintuck":
+            case "winsplit", "winfull", "clip", "tidytree", "pills", "wintuck", "winover", "winovertabs":
                 // v12.15.0：分屏、全屏的浮動視窗；視窗裡剪一塊貼到白板；四層的一鍵整理
                 if scene == "winsplit" || scene == "pills" || scene == "wintuck" { windowMode = .split }
                 if scene == "winfull" { windowMode = .full }
+                if scene.hasPrefix("winover") {                    // 浮動視窗拖到最上面，蓋住左上、右上的工具列（v12.17.84）
+                    windowFrame = CGRect(x: 30, y: -400, width: 620, height: 520)
+                    UserDefaults.standard.set(scene == "winover", forKey: "tabsCollapsed")
+                }
                 library.openNotebook = library.addBoard(in: nil, title: "視窗測試 " + scene, width: 100 * 842, height: 100 * 595)
             case "textzone":
                 library.openNotebook = library.addNotebook(in: nil, title: "文字方塊測試")
@@ -1510,7 +1519,7 @@ enum SelfTest {
             }
             return
         }
-        if scene == "winsplit" || scene == "winfull" || scene == "clip" || scene == "pills" || scene == "wintuck", view.model.isBoard,
+        if scene == "winsplit" || scene == "winfull" || scene == "clip" || scene == "pills" || scene == "wintuck" || scene.hasPrefix("winover"), view.model.isBoard,
            !view.model.embedded, !sceneDone,
            let library = library {
             sceneDone = true
@@ -1524,6 +1533,16 @@ enum SelfTest {
                 guard let open = meta else { return }
                 view.placeCard(for: open, at: CGPoint(x: view.bounds.width * 0.75, y: view.bounds.height * 0.3))
                 view.model.openCard(open.id)
+                if scene.hasPrefix("winover") {
+                    // 視窗左上那顆「關閉」在螢幕上的位置，真的點得到視窗、點不到底下的工具列
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in
+                        guard let view = view, let window = view.window else { return }
+                        let inner = NotebookView.openViews.allObjects.first { $0.model.embedded && $0.window != nil }
+                        let r = inner.map { $0.convert($0.bounds, to: nil) } ?? .zero
+                        let ok = inner != nil && r.minY < 160 && r.minX < 60
+                        print("[場景結果] \(ok ? "對" : "不對")：視窗裡的筆記本在螢幕上 \(Int(r.minX)), \(Int(r.minY))，螢幕 \(Int(window.bounds.width))×\(Int(window.bounds.height))；白板工具列高 \(Int(view.topBarHeight))")
+                    }
+                }
                 if scene == "wintuck" {
                     // v12.16.0：分屏之後按「收起視窗」：左下角的百分比那一排要回到最左邊
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in

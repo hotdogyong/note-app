@@ -1471,6 +1471,7 @@ struct NotebookEditorView: View {
     @AppStorage("boardLeftToolsHidden") private var leftToolsHidden = false
     @AppStorage("boardRightToolsHidden") private var rightToolsHidden = false
     @State private var toolRowHeight: CGFloat = 58
+    @State private var barsHeight: CGFloat = 72            // 白板上面兩排（含留白）的高度（v12.17.84）
     @State private var barWidth: CGFloat = 0
     private let onClose: (() -> Void)?
     /// 內嵌模式（v12.12.0）：開在白板的浮動視窗裡。沒有分頁那一排、沒有自己的筆盒（用白板的），不鋪滿螢幕
@@ -1899,6 +1900,47 @@ struct NotebookEditorView: View {
         }
     }
 
+    /// 白板的分頁、工具列畫在浮動視窗底下（v12.17.84，使用者：浮窗要可以再上一層，蓋住左上右上）
+    private var barsUnder: Bool { model.isBoard && !embedded }
+
+    /// 上面兩排：分頁、工具列
+    private var topBars: some View {
+        VStack(spacing: 0) {
+            // 分頁那一排可以收起來（︿）；浮動視窗裡沒有；白板分屏時先藏起來（v12.15.1，左半邊整個給視窗）
+            // 全屏（v12.15.2，使用者要求）也先把分頁那一排收起來
+            // 全屏時可以從視窗左上的 ﹀ 叫回來（v12.15.3）
+            // 隨手記全開（v12.17.42）：分頁、工具列都藏起來，抽屜蓋滿整個畫面
+            if !embedded && !hasSplitWindow && !drawer.coversBars && (hasFullWindow ? fullTabsShown : !tabsCollapsed) { NotebookTabBar() }
+            // 白板上有全屏的視窗：白板自己的工具列先收起來（v12.15.0）；兩個膠囊都收起來也不佔位置（v12.15.1）
+            if !hasFullWindow && !boardToolsFloating && !drawer.coversBars {
+                toolRow
+                    .padding(.top, embeddedTopGap)
+                    .padding(.leading, splitPad)
+                    .background(GeometryReader { g in
+                        Color.clear
+                            .onAppear { toolRowHeight = g.size.height }
+                            .onChange(of: g.size.height) { _, h in toolRowHeight = h }
+                    })
+            }
+        }
+        .padding(.top, drawer.coversBars ? 0 : boardTopGap)   // 白板沒有狀態列：上面留一點距離，不要貼著螢幕邊（v12.15.5）
+        .background(
+            // 量上面兩排的高度，告訴白板：那一塊的觸控交給按鈕（v12.8.8）
+            GeometryReader { g in
+                Color.clear
+                    .onAppear {
+                        model.documentView?.topBarHeight = g.size.height; barsHeight = g.size.height
+                        if g.size.width > 0 { barWidth = g.size.width }
+                    }
+                    .onChange(of: g.size) { _, size in
+                        model.documentView?.topBarHeight = size.height; barsHeight = size.height
+                        // 上面兩排都藏起來時這裡量到 0：保留上一次的寬度（v12.15.2：分屏時左邊的小圓鈕跑到視窗上面）
+                        if size.width > 0 { barWidth = size.width }
+                    }
+            }
+        )
+    }
+
     var body: some View {
         DocumentRepresentable(model: model)
             // 白板（v12.8）：白板一路鋪到最上面，工具列浮在白板上（上面不要有一條黑色）
@@ -1908,12 +1950,31 @@ struct NotebookEditorView: View {
                 // 筆記本裡隨手記全開：分頁、工具列收起來後，時間那一列會露出白底，鋪成黑的跟抽屜一樣（v12.17.69）
                 if drawer.coversBars && !model.isBoard { Color.black.ignoresSafeArea(edges: .top) }
             }
+            .overlay(alignment: .top) {
+                if barsUnder { topBars.offset(y: -barsHeight) }
+            }
+            .overlay(alignment: .top) {
+                // 白板上面兩個膠囊都收起來（v12.15.1）：兩顆小圓鈕浮在白板上，點了放回來
+                if boardToolsFloating {
+                    HStack {
+                        if showsCloseCapsule {
+                            revealPill("chevron.right") { leftToolsHidden = false }
+                        }
+                        Spacer()
+                        revealPill("chevron.left") { rightToolsHidden = false }
+                    }
+                    .padding(.leading, 16 + splitPad)
+                    .padding(.trailing, 16)
+                    .padding(.top, 6 + boardTopGap)
+                }
+            }
             .overlay {
-                // 白板上的浮動視窗（v12.12.0）：在白板上面、筆盒下面
+                // 白板上的浮動視窗（v12.12.0）：在白板、上面兩排的上面、筆盒下面
                 if model.isBoard && !embedded {
                     BoardWindowsLayer(windows: $windows, tucked: $windowsTucked,
                                       topExtend: windowTopExtend + Self.topGap,
-                                      floatTop: (showsCloseCapsule && !leftToolsHidden) ? 8 : 6 - windowTopExtend,
+                                      floatTop: 6 - barsHeight,          // 可以一路拖到螢幕最上面（v12.17.84）
+                                      snapTop: (showsCloseCapsule && !leftToolsHidden) ? 8 : 6 - windowTopExtend,
                                       tabsShown: fullTabsShown,
                                       toggleTabs: { withAnimation(.easeInOut(duration: 0.2)) { fullTabsShown.toggle() } },
                                       openCard: { id, target in openWindow(id, jump: target) },
@@ -1940,21 +2001,6 @@ struct NotebookEditorView: View {
                                           model.documentView?.showMessage("house", "「\(window.meta.title)」搬到首頁了，卡片還是連得到")
                                       },
                                       isInBoard: { library.notebook($0.meta.id)?.boardID != nil })
-                }
-            }
-            .overlay(alignment: .top) {
-                // 白板上面兩個膠囊都收起來（v12.15.1）：兩顆小圓鈕浮在白板上，點了放回來
-                if boardToolsFloating {
-                    HStack {
-                        if showsCloseCapsule {
-                            revealPill("chevron.right") { leftToolsHidden = false }
-                        }
-                        Spacer()
-                        revealPill("chevron.left") { rightToolsHidden = false }
-                    }
-                    .padding(.leading, 16 + splitPad)
-                    .padding(.trailing, 16)
-                    .padding(.top, 6 + boardTopGap)
                 }
             }
             .overlay {
@@ -1992,40 +2038,8 @@ struct NotebookEditorView: View {
             // 最上面一排分頁，下面一排工具（兩個膠囊：左邊面板、概覽、剪刀；右邊復原、重做…⋯）。白板的話兩排都浮在白板上
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
-                VStack(spacing: 0) {
-                    // 分頁那一排可以收起來（︿）；浮動視窗裡沒有；白板分屏時先藏起來（v12.15.1，左半邊整個給視窗）
-                    // 全屏（v12.15.2，使用者要求）也先把分頁那一排收起來
-                    // 全屏時可以從視窗左上的 ﹀ 叫回來（v12.15.3）
-                    // 隨手記全開（v12.17.42）：分頁、工具列都藏起來，抽屜蓋滿整個畫面
-                    if !embedded && !hasSplitWindow && !drawer.coversBars && (hasFullWindow ? fullTabsShown : !tabsCollapsed) { NotebookTabBar() }
-                    // 白板上有全屏的視窗：白板自己的工具列先收起來（v12.15.0）；兩個膠囊都收起來也不佔位置（v12.15.1）
-                    if !hasFullWindow && !boardToolsFloating && !drawer.coversBars {
-                        toolRow
-                            .padding(.top, embeddedTopGap)
-                            .padding(.leading, splitPad)
-                            .background(GeometryReader { g in
-                                Color.clear
-                                    .onAppear { toolRowHeight = g.size.height }
-                                    .onChange(of: g.size.height) { _, h in toolRowHeight = h }
-                            })
-                    }
-                }
-                .padding(.top, drawer.coversBars ? 0 : boardTopGap)   // 白板沒有狀態列：上面留一點距離，不要貼著螢幕邊（v12.15.5）
-                .background(
-                    // 量上面兩排的高度，告訴白板：那一塊的觸控交給按鈕（v12.8.8）
-                    GeometryReader { g in
-                        Color.clear
-                            .onAppear {
-                                model.documentView?.topBarHeight = g.size.height
-                                if g.size.width > 0 { barWidth = g.size.width }
-                            }
-                            .onChange(of: g.size) { _, size in
-                                model.documentView?.topBarHeight = size.height
-                                // 上面兩排都藏起來時這裡量到 0：保留上一次的寬度（v12.15.2：分屏時左邊的小圓鈕跑到視窗上面）
-                                if size.width > 0 { barWidth = size.width }
-                            }
-                    }
-                )
+                // 白板（v12.17.84）：這裡只留位置，真的那兩排畫在浮動視窗底下（topBars），視窗才蓋得過去
+                if barsUnder { Color.clear.frame(height: barsHeight).allowsHitTesting(false) } else { topBars }
             }
             .fullScreenCover(isPresented: $showOverview, onDismiss: { model.documentView?.refocus() }) {
                 OverviewSheet(model: model, library: library)
@@ -2281,8 +2295,8 @@ struct NotebookEditorView: View {
                 library.expandOpen(meta)
             }
             .sheet(isPresented: $showCardPicker) {
-                CardNotebookPicker(library: library, boardID: model.meta.id, boards: cardPickerBoards, pick: { meta in
-                    model.documentView?.placeCard(for: meta)
+                CardNotebookPicker(library: library, boardID: model.meta.id, boards: cardPickerBoards, pick: { metas in
+                    if metas.count == 1 { model.documentView?.placeCard(for: metas[0]) } else { model.documentView?.placeCards(for: metas) }
                 }, pickChapters: { meta, refs in
                     model.documentView?.placeChapterCards(for: meta, refs)
                 })
@@ -2400,6 +2414,7 @@ struct NotebookEditorView: View {
         if data.board != true, let first = data.rows.first?.pages.first, first.spec.width > 0 {
             window.aspect = first.spec.height / first.spec.width
         }
+        if let forced = SelfTest.windowFrame { window.frame = forced }
         if let forced = SelfTest.windowMode { window.mode = forced }   // 自動測試：一開就是分屏／全屏
         windows.append(window)
     }

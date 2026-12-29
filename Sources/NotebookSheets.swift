@@ -796,6 +796,7 @@ struct MovePagesSheet: View {
     let onPick: (NotebookMeta, Bool, Int?) -> Void   // 目的地、旁頁要不要一起搬、插在目的地第幾列前面（nil＝最後面）
     @Environment(\.dismiss) private var dismiss
     @State private var withSides = true
+    @State private var search = ""
     @State private var target: (meta: NotebookMeta, rows: [PageRow])?   // 選好哪一本：接著選放在哪裡（v12.15.10）
 
     var body: some View {
@@ -817,9 +818,17 @@ struct MovePagesSheet: View {
             }
         } else {
             NavigationStack {
-                // v12.6：像選檔案一樣一層一層進資料夾；每一層可以點某一本移過去，或在這一層新建一本
-                MoveFolderLevel(library: library, folderID: nil, sourceID: sourceID, header: AnyView(headerSections),
-                                pick: { meta in choose(meta) })
+                // v12.17.84：跟「檔案」一樣的圖形畫面；點某一本移過去，或在這個資料夾新建一本
+                VStack(spacing: 0) {
+                    header
+                    Divider()
+                    NoteBrowser(library: library, allow: { $0.id != sourceID && $0.boardID == nil }, picked: .constant([]), search: search,
+                                shortcuts: library.quickNotebook.map { $0.id == sourceID ? [] : [$0] } ?? [],
+                                create: { create(in: $0) }, choose: { choose($0) })
+                }
+                .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜尋筆記本")
+                .navigationTitle(copy ? "複製到哪一本？" : "移到哪一本？")
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("取消") { dismiss() }
@@ -840,212 +849,45 @@ struct MovePagesSheet: View {
         }
     }
 
-    @ViewBuilder
-    private var headerSections: some View {
-        if sideCount > 0 {
-            Section("這一頁還有 \(sideCount) 張旁頁") {
+    /// 在這個資料夾新建一本，頁面放進去
+    private func create(in folder: UUID?) {
+        let place = folder.flatMap { library.folder($0)?.name } ?? "所有文件"
+        let suggested = (library.notebook(sourceID)?.title ?? "筆記") + (copy ? " 複製" : " 移出")
+        TextPrompt.show(title: "在「\(place)」新建筆記本", initial: suggested) { text in
+            let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            choose(library.addNotebook(in: folder, title: name.isEmpty ? suggested : name, data: NotebookData(rows: [])))
+        }
+    }
+
+    /// 要搬什麼、旁頁要不要一起
+    private var header: some View {
+        HStack(spacing: 14) {
+            Image(systemName: copy ? "doc.on.doc.fill" : "tray.and.arrow.up.fill")
+                .font(.system(size: 22))
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(RoundedRectangle(cornerRadius: 12).fill(copy ? Color.teal.gradient : Color.accentColor.gradient))
+            VStack(alignment: .leading, spacing: 3) {
+                Text((copy ? "複製 " : "移出 ") + summary(withSides)).font(.headline)
+                Text(copy ? "選好哪一本，再選放在第幾頁後面。這一本不動。"
+                          : "選好哪一本，再選放在第幾頁後面。搬之前會自動存一份歷史版本。")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if sideCount > 0, !withSides, !copy {
+                    Text("旁頁留在原處，最靠近的那一張會變成新的主頁。").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            if sideCount > 0 {
                 Picker("旁頁", selection: $withSides) {
-                    Text(copy ? "一起複製" : "一起搬").tag(true)
-                    Text(copy ? "只複製主頁" : "只搬主頁").tag(false)
+                    Text("連 \(sideCount) 張旁頁").tag(true)
+                    Text("只有主頁").tag(false)
                 }
                 .pickerStyle(.segmented)
-                Text(copy ? (withSides ? "旁頁跟著主頁一起複製過去，維持原本的左右順序。" : "只複製主頁，旁頁不帶過去。")
-                          : (withSides ? "旁頁跟著主頁搬過去，維持原本的左右順序。"
-                                       : "旁頁留在原處，最靠近的旁頁（右邊優先）會變成新的主頁。"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .frame(width: 220)
             }
         }
-        Section {
-            Text((copy ? "要複製：" : "要移出：") + summary(withSides))
-                .font(.callout)
-            Text(copy ? "選好哪一本之後，再選要放在第幾頁後面。筆跡、文字、圖片、PDF 頁都會帶過去，這一本不動。"
-                      : "選好哪一本之後，再選要放在第幾頁後面。搬之前會自動保存一份歷史版本，搬錯可以從「⋯ → 恢復歷史版本」找回來。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        if let quick = library.quickNotebook, quick.id != sourceID {
-            Section("隨手記") {
-                MoveNotebookRow(library: library, meta: quick, pick: { meta in choose(meta) })
-            }
-        }
-    }
-}
-
-/// 移出頁面：資料夾的一層（v12.6）。上面是子資料夾（點進去下一層），下面是這一層的筆記本（點了就移過去），
-/// 最下面「在這裡新建筆記本」
-struct MoveFolderLevel: View {
-    @ObservedObject var library: LibraryModel
-    let folderID: UUID?
-    let sourceID: UUID
-    var header: AnyView? = nil
-    let pick: (NotebookMeta) -> Void
-    var pickSection = "移到這一本"               // 跳轉捷徑也用這個畫面（v12.15.11）：字換掉
-    var rootTitle = "移到哪一本？"
-    var allowCreate = true
-
-    private var title: String {
-        folderID.flatMap { library.folder($0)?.name } ?? "所有文件"
-    }
-
-    /// 這一層的子資料夾（照首頁的順序，不含最近刪除裡的）
-    private var subfolders: [NoteFolder] {
-        library.items(in: folderID).compactMap { (ref: ItemRef) -> NoteFolder? in
-            if case .folder(let id) = ref { return library.folder(id) }
-            return nil
-        }
-    }
-
-    private var notebooks: [NotebookMeta] {
-        library.items(in: folderID).compactMap { (ref: ItemRef) -> NotebookMeta? in
-            if case .notebook(let id) = ref, let meta = library.notebook(id), meta.id != sourceID, meta.deletedAt == nil {
-                return meta
-            }
-            return nil
-        }
-    }
-
-    var body: some View {
-        List {
-            if let header = header { header }
-            if !subfolders.isEmpty {
-                Section("資料夾") {
-                    ForEach(subfolders) { (folder: NoteFolder) in
-                        NavigationLink {
-                            MoveFolderLevel(library: library, folderID: folder.id, sourceID: sourceID, pick: pick,
-                                            pickSection: pickSection, rootTitle: rootTitle, allowCreate: allowCreate)
-                        } label: {
-                            Label {
-                                Text(folder.name)
-                            } icon: {
-                                Image(systemName: "folder.fill")
-                                    .foregroundStyle(folderColor(folder.colorIndex))
-                            }
-                        }
-                    }
-                }
-            }
-            Section(notebooks.isEmpty ? "這裡沒有筆記本" : pickSection) {
-                ForEach(notebooks) { (meta: NotebookMeta) in
-                    MoveNotebookRow(library: library, meta: meta, pick: pick)
-                }
-            }
-            if allowCreate {
-            Section {
-                Button {
-                    let suggested = (library.notebook(sourceID)?.title ?? "筆記") + " 移出"
-                    TextPrompt.show(title: "在「\(title)」新建筆記本", initial: suggested) { text in
-                        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let meta = library.addNotebook(in: folderID, title: name.isEmpty ? suggested : name,
-                                                       data: NotebookData(rows: []))
-                        pick(meta)
-                    }
-                } label: {
-                    Label("在「\(title)」新建筆記本並移過去…", systemImage: "plus.rectangle.on.rectangle")
-                }
-            }
-            }
-        }
-        .navigationTitle(folderID == nil ? rootTitle : title)
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// 移出頁面：一本可以移過去的筆記本
-struct MoveNotebookRow: View {
-    @ObservedObject var library: LibraryModel
-    let meta: NotebookMeta
-    let pick: (NotebookMeta) -> Void
-
-    var body: some View {
-        Button {
-            pick(meta)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: meta.isBoard == true ? "rectangle.dashed" : "book.closed")
-                    .foregroundStyle(Color.accentColor)
-                Text(meta.title)
-                    .foregroundStyle(.primary)
-            }
-        }
-    }
-}
-
-/// 移出頁面 → 新建筆記本：先選放在哪個資料夾（可以順便新增資料夾），再取名字
-struct NewNotebookTargetView: View {
-    @ObservedObject var library: LibraryModel
-    let initialFolder: UUID?
-    let suggestedName: String
-    let onCreate: (NotebookMeta) -> Void
-    @State private var folder: UUID?
-    @State private var started = false
-
-    private var folderName: String {
-        folder.flatMap { library.folder($0)?.name } ?? "所有文件"
-    }
-
-    var body: some View {
-        List {
-            Section("放在哪裡") {
-                folderRow(nil, name: "所有文件（最外層）", depth: 0)
-                ForEach(library.moveTargets(excluding: []), id: \.id) { item in
-                    folderRow(item.id, name: item.name.components(separatedBy: " / ").last ?? item.name,
-                              depth: item.name.components(separatedBy: " / ").count)
-                }
-            }
-            Section {
-                Button {
-                    TextPrompt.show(title: "在「\(folderName)」裡新增資料夾", initial: "") { text in
-                        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !name.isEmpty else { return }
-                        let created = library.addFolder(in: folder, name: name)
-                        folder = created.id
-                    }
-                } label: {
-                    Label("在「\(folderName)」裡新增資料夾…", systemImage: "folder.badge.plus")
-                }
-            }
-        }
-        .navigationTitle("新筆記本放在…")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("建立並移過去") {
-                    TextPrompt.show(title: "新筆記本的名稱（放在「\(folderName)」）", initial: suggestedName) { text in
-                        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let meta = library.addNotebook(in: folder, title: name.isEmpty ? suggestedName : name,
-                                                       data: NotebookData(rows: []))
-                        onCreate(meta)
-                    }
-                }
-                .fontWeight(.semibold)
-            }
-        }
-        .onAppear {
-            if !started {
-                started = true
-                folder = initialFolder
-            }
-        }
-    }
-
-    private func folderRow(_ id: UUID?, name: String, depth: Int) -> some View {
-        Button {
-            folder = id
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: id == nil ? "tray.full" : "folder.fill")
-                    .foregroundStyle(id == nil ? Color.secondary : folderColor(id.flatMap { library.folder($0)?.colorIndex }))
-                Text(name)
-                    .foregroundStyle(.primary)
-                Spacer()
-                if folder == id {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
-                }
-            }
-            .padding(.leading, CGFloat(max(depth - 1, 0)) * 18)
-        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
     }
 }
 

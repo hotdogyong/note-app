@@ -79,6 +79,7 @@ struct JumpPickerSheet: View {
     var pins: [BoardPin] = []
     let done: (PageJump, String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
     @State private var target: (meta: NotebookMeta?, title: String, rows: [PageRow])?
 
     var body: some View {
@@ -103,16 +104,18 @@ struct JumpPickerSheet: View {
             }
         } else {
             NavigationStack {
-                MoveFolderLevel(library: library, folderID: nil, sourceID: currentID,
-                                header: AnyView(currentSection),
-                                pick: { meta in
-                                    let rows = Store.loadNotebook(meta.id).rows
-                                    if rows.isEmpty { return }
-                                    target = (meta, meta.title, rows)
-                                },
-                                pickSection: "別本筆記本",
-                                rootTitle: "跳到哪一本？",
-                                allowCreate: false)
+                VStack(spacing: 0) {
+                    here
+                    Divider()
+                    NoteBrowser(library: library, allow: { $0.id != currentID && $0.boardID == nil }, picked: .constant([]), search: search, choose: { meta in
+                        let rows = Store.loadNotebook(meta.id).rows
+                        if rows.isEmpty { return }
+                        target = (meta, meta.title, rows)
+                    })
+                }
+                .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜尋別本")
+                .navigationTitle("跳到哪裡？")
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("取消") { dismiss() }
@@ -124,37 +127,60 @@ struct JumpPickerSheet: View {
 }
 
 extension JumpPickerSheet {
-    @ViewBuilder
-    var currentSection: some View {
-        if isBoard {
-            let boardPage = currentRows.first?.pages.first?.id ?? UUID()
-            Section(frames.isEmpty && pins.isEmpty ? "這張白板還沒有區塊、圖釘" : "這張白板的區塊、圖釘") {
-                ForEach(frames) { frame in
-                    Button {
-                        done(PageJump(notebook: nil, page: boardPage, frame: frame.id), "→ " + frame.name)
-                        dismiss()
-                    } label: {
-                        Label(frame.name, systemImage: "rectangle.dashed")
+    /// 最上面那一條：這一本的某一頁；白板是這張白板的區塊、圖釘
+    var here: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                if isBoard {
+                    let boardPage = currentRows.first?.pages.first?.id ?? UUID()
+                    let shownPins = pins.filter { $0.pageID == nil }
+                    if frames.isEmpty && shownPins.isEmpty {
+                        Label("這張白板還沒有區塊、圖釘", systemImage: "rectangle.dashed").font(.subheadline).foregroundStyle(.secondary).frame(height: 56)
                     }
-                }
-                ForEach(pins.filter { $0.pageID == nil }) { pin in
-                    Button {
-                        done(PageJump(notebook: nil, page: boardPage, pin: pin.id), "→ " + pin.name)
-                        dismiss()
-                    } label: {
-                        Label(pin.name, systemImage: "mappin.circle")
+                    ForEach(frames) { f in
+                        card(f.name, "區塊", "rectangle.dashed", Color(uiColor: BoardFrame.uiColor(f.color))) {
+                            done(PageJump(notebook: nil, page: boardPage, frame: f.id), "→ " + f.name)
+                            dismiss()
+                        }
+                    }
+                    ForEach(shownPins) { pin in
+                        card(pin.name, "圖釘", "mappin", pinColor(pin)) {
+                            done(PageJump(notebook: nil, page: boardPage, pin: pin.id), "→ " + pin.name)
+                            dismiss()
+                        }
+                    }
+                } else {
+                    card(currentTitle, "這一本，\(currentRows.count) 頁", "book.closed.fill", .accentColor) {
+                        target = (nil, currentTitle, currentRows)
                     }
                 }
             }
-        } else {
-            Section("這一本") {
-                Button {
-                    target = (nil, currentTitle, currentRows)
-                } label: {
-                    Label(currentTitle, systemImage: "book.closed.fill")
-                }
-            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
         }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func pinColor(_ pin: BoardPin) -> Color {
+        let hex = PinStyle.palette[min(max(pin.colorIndex, 0), PinStyle.palette.count - 1)]
+        return Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+    }
+
+    private func card(_ name: String, _ kind: String, _ symbol: String, _ color: Color, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 38, height: 38).background(RoundedRectangle(cornerRadius: 10).fill(color.gradient))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(kind).font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: 190, alignment: .leading)
+            }
+            .padding(9)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemBackground)))
+        }
+        .buttonStyle(PressDown())
     }
 }
 

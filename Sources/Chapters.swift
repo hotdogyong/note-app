@@ -272,76 +272,27 @@ struct ChapterPickView: View {
         return out
     }
 
+    @AppStorage("chapterStyle") private var style = BrowserStyle.icons
+    @StateObject private var thumbs = OverviewThumbStore()
+
     var body: some View {
-        List {
-            if allowWhole {
-                Section {
-                    Button {
-                        whole.toggle()
-                        if whole { picked = [] }
-                    } label: {
-                        HStack {
-                            Image(systemName: whole ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(whole ? Color.accentColor : Color.secondary)
-                            Text("整本").foregroundStyle(Color.primary)
-                            Spacer()
-                            Text("\(data.rows.count) 頁").foregroundStyle(.secondary).font(.footnote)
-                        }
-                    }
-                }
-            }
-            if entries.isEmpty {
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if entries.isEmpty { byPages } else {
                     HStack {
-                        Text("第")
-                        TextField("1", text: $fromPage).keyboardType(.numberPad).frame(width: 60).textFieldStyle(.roundedBorder)
-                        Text("頁到第")
-                        TextField("1", text: $toPage).keyboardType(.numberPad).frame(width: 60).textFieldStyle(.roundedBorder)
-                        Text("頁")
-                    }
-                } header: {
-                    Text("這本沒有大綱：輸入頁碼範圍")
-                } footer: {
-                    Text("在筆記本的大綱加上章節，之後就能直接選章，大本插頁、刪頁時範圍也會跟著變。")
-                }
-            } else {
-                Section {
-                    ForEach(visible) { e in
-                        HStack(spacing: 8) {
-                            if e.hasChildren {
-                                Button {
-                                    if folded.contains(e.id) { folded.remove(e.id) } else { folded.insert(e.id) }
-                                } label: {
-                                    Image(systemName: folded.contains(e.id) ? "chevron.right" : "chevron.down")
-                                        .font(.footnote.weight(.semibold))
-                                        .frame(width: 22)
-                                }
-                                .buttonStyle(.plain)
-                            } else {
-                                Color.clear.frame(width: 22, height: 1)
-                            }
-                            Button {
-                                whole = false
-                                if let i = picked.firstIndex(of: e.id) { picked.remove(at: i) } else { picked.append(e.id) }
-                            } label: {
-                                HStack {
-                                    Image(systemName: picked.contains(e.id) ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(picked.contains(e.id) ? Color.accentColor : Color.secondary)
-                                    Text(e.title).foregroundStyle(Color.primary).lineLimit(2)
-                                    Spacer()
-                                    Text("p\(e.rows.lowerBound + 1)–\(e.rows.upperBound + 1)")
-                                        .foregroundStyle(.secondary).font(.footnote).monospacedDigit()
-                                }
-                            }
-                            .buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("要放哪幾章？").font(.title3.weight(.semibold))
+                            Text("可以選好幾章，每一章一張卡片。").font(.footnote).foregroundStyle(.secondary)
                         }
-                        .padding(.leading, CGFloat(e.depth) * 18)
+                        Spacer()
+                        BrowserStylePicker(style: $style, styles: [.icons, .list])
                     }
-                } header: {
-                    Text("章節（可以勾好幾章，每章一張卡片）")
+                    if style == .list { rows } else { cards }
                 }
             }
+            .padding(20)
         }
+        .background(Color(.systemBackground))
         .navigationTitle(meta.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -364,6 +315,138 @@ struct ChapterPickView: View {
         }
     }
 
+    private func toggle(_ e: ChapterEntry) {
+        UISelectionFeedbackGenerator().selectionChanged()
+        whole = false
+        if let i = picked.firstIndex(of: e.id) { picked.remove(at: i) } else { picked.append(e.id) }
+    }
+
+    private func order(_ e: ChapterEntry) -> Int? { picked.firstIndex(of: e.id).map { $0 + 1 } }
+
+    private func page(_ i: Int) -> NotePage? {
+        guard data.rows.indices.contains(i) else { return nil }
+        let row = data.rows[i]
+        return row.pages.indices.contains(row.mainIndex) ? row.pages[row.mainIndex] : row.pages.first
+    }
+
+    private func fold(_ e: ChapterEntry) {
+        withAnimation(.easeInOut(duration: 0.2)) { if folded.contains(e.id) { folded.remove(e.id) } else { folded.insert(e.id) } }
+    }
+
+    /// 一章一張：那一章的第一頁（v12.17.84）
+    private var cards: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130, maximum: 176), spacing: 18, alignment: .top)], spacing: 22) {
+            if allowWhole {
+                Button {
+                    whole.toggle()
+                    if whole { picked = [] }
+                } label: {
+                    ChapterTile(title: "整本", note: "\(data.rows.count) 頁", page: page(0), pile: true, thumbs: thumbs, on: whole, order: nil, small: false)
+                }
+                .buttonStyle(PressDown())
+            }
+            ForEach(visible) { e in
+                VStack(spacing: 4) {
+                    Button { toggle(e) } label: {
+                        ChapterTile(title: e.title, note: "第 \(e.rows.lowerBound + 1)–\(e.rows.upperBound + 1) 頁", page: page(e.rows.lowerBound), pile: false,
+                                    thumbs: thumbs, on: picked.contains(e.id), order: order(e), small: e.depth > 0)
+                    }
+                    .buttonStyle(PressDown())
+                    if e.hasChildren {
+                        Button { fold(e) } label: {
+                            Label(folded.contains(e.id) ? "看小節" : "收起小節", systemImage: folded.contains(e.id) ? "chevron.right.circle.fill" : "chevron.left.circle.fill")
+                                .font(.caption.weight(.medium)).padding(.vertical, 5).padding(.horizontal, 8)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            if allowWhole {
+                line(title: "整本", note: "\(data.rows.count) 頁", page: page(0), depth: 0, on: whole, order: nil, entry: nil) {
+                    whole.toggle()
+                    if whole { picked = [] }
+                }
+            }
+            ForEach(visible) { e in
+                line(title: e.title, note: "第 \(e.rows.lowerBound + 1)–\(e.rows.upperBound + 1) 頁", page: page(e.rows.lowerBound), depth: e.depth,
+                     on: picked.contains(e.id), order: order(e), entry: e) { toggle(e) }
+            }
+        }
+    }
+
+    private func line(title: String, note: String, page: NotePage?, depth: Int, on: Bool, order: Int?, entry: ChapterEntry?, _ tap: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            if let e = entry, e.hasChildren {
+                Button { fold(e) } label: {
+                    Image(systemName: folded.contains(e.id) ? "chevron.right" : "chevron.down").font(.footnote.weight(.bold)).frame(width: 30, height: 44).contentShape(Rectangle())
+                }
+            } else { Color.clear.frame(width: 30, height: 1) }
+            Button(action: tap) {
+                HStack(spacing: 12) {
+                    ChapterMark(on: on, order: order)
+                    ChapterThumb(page: page, width: 40, thumbs: thumbs).frame(width: 40, height: 50)
+                    Text(title).font(depth == 0 ? .body.weight(.medium) : .body).lineLimit(2).multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    Text(note).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                .foregroundStyle(Color.primary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, CGFloat(depth) * 22)
+        .padding(.vertical, 5)
+        .background(on ? Color.accentColor.opacity(0.12) : Color.clear)
+        .overlay(alignment: .bottom) { Divider().padding(.leading, 40) }
+    }
+
+    /// 沒有大綱：看著第一頁、最後一頁選範圍
+    private var byPages: some View {
+        VStack(spacing: 18) {
+            if allowWhole {
+                Button {
+                    whole.toggle()
+                } label: {
+                    HStack(spacing: 10) {
+                        ChapterMark(on: whole, order: nil)
+                        Text("整本（\(data.rows.count) 頁）").font(.headline).foregroundStyle(Color.primary)
+                        Spacer()
+                    }
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(whole ? Color.accentColor.opacity(0.14) : Color(.secondarySystemBackground)))
+                }
+                .buttonStyle(PressDown())
+            }
+            HStack(alignment: .center, spacing: 24) {
+                ender("從", $fromPage)
+                Image(systemName: "arrow.right").font(.title2.weight(.semibold)).foregroundStyle(.secondary)
+                ender("到", $toPage)
+            }
+            .frame(maxWidth: .infinity)
+            .opacity(whole ? 0.35 : 1)
+            Text("這本沒有大綱，所以用頁碼選。在大綱加上章節，之後就能直接選章，大本插頁、刪頁時範圍也會跟著變。")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    private func ender(_ name: String, _ text: Binding<String>) -> some View {
+        let n = max(data.rows.count, 1), now = min(max(Int(text.wrappedValue) ?? 1, 1), n)
+        return VStack(spacing: 10) {
+            ChapterThumb(page: page(now - 1), width: 150, thumbs: thumbs).frame(height: 210)
+            HStack(spacing: 6) {
+                Button { text.wrappedValue = "\(max(now - 1, 1))"; whole = false } label: { Image(systemName: "minus.circle.fill").font(.title2) }
+                Text("\(name)第")
+                TextField("1", text: text).keyboardType(.numberPad).multilineTextAlignment(.center).frame(width: 56).textFieldStyle(.roundedBorder)
+                Text("頁")
+                Button { text.wrappedValue = "\(min(now + 1, n))"; whole = false } label: { Image(systemName: "plus.circle.fill").font(.title2) }
+            }
+        }
+    }
+
     private func finish() {
         if whole { done(true, []); return }
         if entries.isEmpty {
@@ -373,6 +456,68 @@ struct ChapterPickView: View {
         }
         let refs = picked.compactMap { id in entries.first { $0.id == id }.flatMap { Chapters.ref(for: $0, in: data) } }
         done(false, refs)
+    }
+}
+
+private struct ChapterMark: View {
+    let on: Bool
+    let order: Int?
+    var body: some View {
+        if on, order == nil {
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 25)).foregroundStyle(.white, Color.accentColor).frame(width: 26, height: 26)
+        } else { PickMark(order: order) }
+    }
+}
+
+private struct ChapterThumb: View {
+    let page: NotePage?
+    let width: CGFloat
+    let thumbs: OverviewThumbStore
+    @State private var image: UIImage?
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 5).fill(Color(.tertiarySystemFill))
+            if let image { Image(uiImage: image).resizable().scaledToFit() }
+        }
+        .aspectRatio(page.map { $0.spec.width / max($0.spec.height, 1) } ?? 0.7, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(0.16), lineWidth: 0.7) }
+        .task(id: page?.id) { if let page { image = await thumbs.make(page, width: width) } }
+    }
+}
+
+private struct ChapterTile: View {
+    let title: String
+    let note: String
+    let page: NotePage?
+    let pile: Bool                 // 整本：後面多疊兩張
+    let thumbs: OverviewThumbStore
+    let on: Bool
+    let order: Int?
+    let small: Bool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ChapterThumb(page: page, width: 150, thumbs: thumbs)
+                .background {
+                    if pile {
+                        ForEach([2, 1], id: \.self) { i in
+                            RoundedRectangle(cornerRadius: 5).fill(Color(.systemGray4)).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.7))
+                                .offset(x: CGFloat(i) * 5, y: CGFloat(i) * -5)
+                        }
+                    }
+                }
+                .overlay { if on { RoundedRectangle(cornerRadius: 5).stroke(Color.accentColor, lineWidth: 4) } }
+                .overlay(alignment: .topTrailing) { ChapterMark(on: on, order: order).offset(x: 8, y: -8) }
+                .shadow(color: .black.opacity(0.16), radius: 4, y: 2)
+                .frame(height: small ? 130 : 172, alignment: .bottom)
+                .frame(height: 176, alignment: .bottom)
+            Text(title).font(small ? .footnote : .subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
+                .foregroundStyle(on ? Color.accentColor : Color.primary)
+            Text(note).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
     }
 }
 
@@ -394,5 +539,6 @@ struct ChapterPickSheet: View {
                 }
             }
         }
+        .presentationSizing(.page)
     }
 }

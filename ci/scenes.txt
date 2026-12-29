@@ -1,3 +1,4 @@
 board
-ringedge
-notebook
+browser
+winover
+backupbusy

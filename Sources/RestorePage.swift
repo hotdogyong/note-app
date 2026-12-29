@@ -320,9 +320,7 @@ struct RestorePage: View {
                     Text("還沒登入 Google。回上一頁按「用 Google 帳號登入」，之前放上去的備份就會列在這裡。").foregroundStyle(.secondary)
                 } else if let list = restore.cloud {
                     if list.isEmpty { Text("雲端上還沒有備份").foregroundStyle(.secondary) }
-                    ForEach(list) { file in
-                        row(BackupReader.dates(file.name).label, file.size) { ask(file) }
-                    }
+                    if !list.isEmpty { days(list.map { f in (f.id, f.name, f.size, { ask(f) }) }, "icloud.and.arrow.down") }
                 } else if let why = restore.cloudProblem {
                     Text(why).foregroundStyle(.secondary)
                     Button("再試一次") { Task { await restore.refresh() } }
@@ -336,11 +334,7 @@ struct RestorePage: View {
             }
             if !restore.local.isEmpty {
                 Section("備份資料夾「\(BackupManager.shared.folderName ?? "")」裡的") {
-                    ForEach(restore.local) { file in
-                        row(BackupReader.dates(file.id).label, file.size) {
-                            restore.open(file.url, folder: BackupManager.shared.resolveFolder())
-                        }
-                    }
+                    days(restore.local.map { f in (f.id, f.id, f.size, { restore.open(f.url, folder: BackupManager.shared.resolveFolder()) }) }, "folder")
                 }
             }
             Section {
@@ -392,17 +386,58 @@ struct RestorePage: View {
         }
     }
 
-    private func row(_ title: String, _ size: Int64, _ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
-            HStack {
-                Text(title).foregroundStyle(.primary)
-                Spacer()
-                Text(BackupManager.sizeText(size)).foregroundStyle(.secondary)
-                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+    /// 一天一張月曆（v12.17.84）
+    private func days(_ list: [(id: String, name: String, size: Int64, tap: () -> Void)], _ symbol: String) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 150), spacing: 12)], spacing: 12) {
+            ForEach(list, id: \.id) { d in
+                Button(action: d.tap) { BackupDay(name: d.name, size: d.size, symbol: symbol) }.buttonStyle(PressDown())
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 6)
+    }
+}
+
+/// 一份備份：像撕下來的月曆，上面月份、中間幾號、下面時間和大小
+struct BackupDay: View {
+    let name: String
+    let size: Int64
+    let symbol: String
+
+    private var date: Date? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd-HHmm"
+        let bare = (name as NSString).deletingPathExtension
+        return f.date(from: String(bare.suffix(15)))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Text(date.map { $0.formatted(.dateTime.month(.wide).locale(Locale(identifier: "zh_TW"))) } ?? "備份")
+                Image(systemName: symbol).font(.caption2.bold()).opacity(0.85)
+            }
+            .font(.footnote.weight(.bold)).foregroundStyle(.white)
+            .frame(maxWidth: .infinity).frame(height: 26)
+            .background(Color.red.gradient)
+            VStack(spacing: 2) {
+                if let date {
+                    Text("\(Calendar.current.component(.day, from: date))").font(.system(size: 36, weight: .semibold, design: .rounded))
+                    Text(date.formatted(.dateTime.weekday(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "zh_TW")))).font(.caption)
+                } else {
+                    Text(BackupReader.dates(name).label).font(.footnote.weight(.medium)).lineLimit(3).multilineTextAlignment(.center).padding(.vertical, 8)
+                }
+                Text(BackupManager.sizeText(size)).font(.caption2).foregroundStyle(.secondary)
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.7) }
+        .shadow(color: .black.opacity(0.12), radius: 3, y: 1.5)
+        .contentShape(Rectangle())
     }
 }
 
@@ -412,6 +447,7 @@ struct BackupContentsPage: View {
     @EnvironmentObject private var library: LibraryModel
     @ObservedObject private var restore = RestoreManager.shared
     @State private var search = ""
+    @AppStorage("restoreStyle") private var style = BrowserStyle.icons
 
     var body: some View {
         List {
@@ -426,10 +462,22 @@ struct BackupContentsPage: View {
                     Text("會先把每個檔案核對過，再問你一次才換。讀書時間、寵物、設定也會一起回到那一天。現在的整份留著，所以 iPad 要多出 \(BackupManager.sizeText(b.total)) 的空間。")
                 }
                 Section {
-                    ForEach(shown(b)) { book in row(book) }
+                    if style == .list {
+                        ForEach(shown(b)) { book in row(book, b) }
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 128, maximum: 180), spacing: 16, alignment: .top)], spacing: 20) {
+                            ForEach(shown(b)) { book in tile(book, b) }
+                        }
+                        .padding(.vertical, 8)
+                    }
                     if shown(b).isEmpty { Text("沒有名字裡有「\(search)」的").foregroundStyle(.secondary) }
                 } header: {
-                    Text("只拿回一本")
+                    HStack {
+                        Text("只拿回一本")
+                        Spacer()
+                        BrowserStylePicker(style: $style, styles: [.icons, .list])
+                    }
+                    .textCase(nil)
                 } footer: {
                     Text("放成新的一本，名字後面會加「（備份\(b.tag.isEmpty ? "" : " " + b.tag)）」，現在的那一本不會動。歷史版本不會一起帶回來。")
                 }
@@ -447,20 +495,37 @@ struct BackupContentsPage: View {
         return key.isEmpty ? b.books : b.books.filter { $0.title.localizedCaseInsensitiveContains(key) || $0.place.localizedCaseInsensitiveContains(key) }
     }
 
-    private func row(_ book: BackupReader.Book) -> some View {
+    /// 一本一格：那一天的封面，下面一顆「放回來」（v12.17.84）
+    private func tile(_ book: BackupReader.Book, _ b: BackupReader) -> some View {
+        VStack(spacing: 6) {
+            BackupCover(backup: b, book: book).frame(height: 136, alignment: .bottom)
+            Text(book.title).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.center)
+            Text("\(book.place)・\(BackupManager.sizeText(book.size))").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text("\(book.modified.formatted(.dateTime.month().day().hour().minute())) 改過").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            action(book)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func action(_ book: BackupReader.Book) -> some View {
+        if let meta = restore.made[book.id] {
+            Button("打開") { open(meta) }.buttonStyle(.borderedProminent)
+        } else {
+            Button("放回來") { restore.bringBack(book, library: library, open: open) }.buttonStyle(.bordered)
+        }
+    }
+
+    private func row(_ book: BackupReader.Book, _ b: BackupReader) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: book.isBoard ? "rectangle.dashed" : "book.closed").foregroundStyle(.secondary).frame(width: 24)
+            BackupCover(backup: b, book: book).frame(width: 44, height: 52)
             VStack(alignment: .leading, spacing: 2) {
                 Text(book.title).lineLimit(2)
                 Text("\(book.place)・\(book.modified.formatted(.dateTime.month().day().hour().minute())) 改過・\(BackupManager.sizeText(book.size))")
                     .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 8)
-            if let meta = restore.made[book.id] {
-                Button("打開") { open(meta) }.buttonStyle(.borderedProminent)
-            } else {
-                Button("放回來") { restore.bringBack(book, library: library, open: open) }.buttonStyle(.bordered)
-            }
+            action(book)
         }
     }
 
@@ -469,6 +534,30 @@ struct BackupContentsPage: View {
         close()
         restore.closeBackup()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { library.openNotebook = now }
+    }
+}
+
+/// 備份裡那一本的封面；沒有存到就畫一本空的
+private struct BackupCover: View {
+    let backup: BackupReader
+    let book: BackupReader.Book
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image { Image(uiImage: image).resizable().scaledToFit() } else {
+                Rectangle().fill((book.isBoard ? Color.teal : Color.indigo).gradient.opacity(0.75)).aspectRatio(book.isBoard ? 1.4 : 0.72, contentMode: .fit)
+                    .overlay { Image(systemName: book.isBoard ? "rectangle.on.rectangle.angled" : "book.closed.fill").foregroundStyle(.white.opacity(0.9)) }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.7) }
+        .shadow(color: .black.opacity(0.16), radius: 3, y: 1.5)
+        .task(id: book.id) {
+            let b = backup, id = book.id
+            guard let data = await Task.detached(priority: .userInitiated, operation: { b.cover(id) }).value else { return }
+            image = await UIImage(data: data)?.byPreparingForDisplay()
+        }
     }
 }
 

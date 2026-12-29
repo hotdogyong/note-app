@@ -104,6 +104,17 @@ final class BackupReader: @unchecked Sendable {
     private let root: String
     private let owned: [UUID: [(name: String, entry: ZipEntry)]]     // 每一本的檔案（name：在那一本資料夾裡的位置）
     private let loose: [String: ZipEntry]                            // 不屬於哪一本的
+    private let covers: [UUID: ZipEntry]                             // 備份裡存著的封面（v12.17.84）
+    private let coverZip: ZipReader?                                 // 封面另外開一個讀（跟「放回來」同時讀同一個會亂掉）
+    private let coverLock = NSLock()
+
+    /// 那一天的封面
+    func cover(_ id: UUID) -> Data? {
+        guard let e = covers[id], let zip = coverZip else { return nil }
+        coverLock.lock()
+        defer { coverLock.unlock() }
+        return try? zip.data(e)
+    }
 
     init(_ url: URL, name: String) throws {
         let zip = try ZipReader(url)
@@ -147,6 +158,18 @@ final class BackupReader: @unchecked Sendable {
         self.root = root
         self.owned = owned
         self.loose = loose
+        // 封面：自己選的照片 > 白板離開時的畫面 > 自動畫的第一頁（檔名後面是時間，拿最新的）
+        var covers: [UUID: ZipEntry] = [:], best: [UUID: (Int, String)] = [:]
+        for (path, e) in loose where path.hasSuffix(".jpg") && path.contains("/封面") {
+            let file = (path as NSString).lastPathComponent
+            guard let id = UUID(uuidString: String(file.prefix(36))) else { continue }
+            let rank = (file.hasSuffix("-照片.jpg") ? 2 : file.hasSuffix("-畫面.jpg") ? 1 : 0, file)
+            if let old = best[id], old >= rank { continue }
+            best[id] = rank
+            covers[id] = e
+        }
+        self.covers = covers
+        coverZip = covers.isEmpty ? nil : try? ZipReader(url)
         library = lib
         total = sum
         files = n

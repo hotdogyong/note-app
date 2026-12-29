@@ -243,7 +243,8 @@ struct BoardWindowsLayer: View {
     @Binding var windows: [BoardWindow]
     @Binding var tucked: Bool                      // 全部先收到旁邊（還開著，只是看不到）
     let topExtend: CGFloat                         // 分屏時往上多蓋多少（白板工具列那一條的高度）
-    let floatTop: CGFloat                          // 浮著的視窗最高可以到哪（v12.15.3：左上收起來時可以往上蓋過工具列那一條）
+    let floatTop: CGFloat                          // 浮著的視窗最高可以到哪（v12.17.84：螢幕最上面，蓋過分頁和工具列）
+    let snapTop: CGFloat                           // 選單「靠左半邊」這些：讓開工具列
     let tabsShown: Bool
     let toggleTabs: () -> Void
     let openCard: (UUID, WindowJump?) -> Void
@@ -265,6 +266,7 @@ struct BoardWindowsLayer: View {
                                     inBoard: isInBoard(window),
                                     topExtend: topExtend,
                                     floatTop: floatTop,
+                                    snapTop: snapTop,
                                     tabsShown: tabsShown,
                                     toggleTabs: toggleTabs,
                                     openCard: openCard,
@@ -305,6 +307,7 @@ struct BoardWindowView: View {
     let inBoard: Bool
     let topExtend: CGFloat
     let floatTop: CGFloat
+    let snapTop: CGFloat
     let tabsShown: Bool
     let toggleTabs: () -> Void
     let openCard: (UUID, WindowJump?) -> Void
@@ -352,14 +355,14 @@ struct BoardWindowView: View {
         var r = rect
         r.size.width = min(max(r.width, Self.minSize.width), max(container.width, Self.minSize.width))
         r.size.height = min(max(r.height, Self.minSize.height), max(container.height - floatTop - 4, Self.minSize.height))
-        // 上面的把手至少留在畫面裡，才抓得回來；不要鑽到最上面的工具列底下（左上收起來時可以往上蓋過那一條，v12.15.3）
+        // 上面的把手至少留在畫面裡，才抓得回來；最高到螢幕上緣（v12.17.84：蓋在分頁、工具列上面）
         r.origin.x = min(max(r.minX, 160 - r.width), container.width - 160)
         r.origin.y = min(max(r.minY, floatTop), container.height - Self.gripHeight - 8)
         return r
     }
 
     private func snapFrame(_ snap: BoardWindowSnap, from base: CGRect) -> CGRect {
-        let top: CGFloat = floatTop                // 讓開最上面的分頁和工具列
+        let top: CGFloat = snapTop                 // 讓開最上面的分頁和工具列
         let margin: CGFloat = 10
         let fullH = max(container.height - top - margin, Self.minSize.height)
         let fullW = max(container.width - margin * 2, Self.minSize.width)
@@ -658,80 +661,70 @@ struct BoardWindowMenu: View {
 
 // MARK: - 匯入現有的筆記本
 
-/// 選一本現有的筆記本放到白板上（只是連結；筆記本還是在原本的資料夾）
+/// 選現有的筆記本、白板放到白板上（只是連結；還是在原本的資料夾）。v12.17.84：圖形的，可以一次選好幾本
 struct CardNotebookPicker: View {
     @ObservedObject var library: LibraryModel
     let boardID: UUID
     var boards = false                     // true：列白板（子白板「匯入現有的」；v12.14.0）
-    let pick: (NotebookMeta) -> Void
+    let pick: ([NotebookMeta]) -> Void
     var pickChapters: ((NotebookMeta, [ChapterRef]) -> Void)? = nil   // 選好一本後勾章（v12.17.36）
     @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
+    @State var picked: [UUID] = []
+    @State private var chapterOf: NotebookMeta?
 
-    private var groups: [(path: String, items: [NotebookMeta])] {
-        let key = searchText.trimmingCharacters(in: .whitespaces).lowercased()
-        var byPath: [String: [NotebookMeta]] = [:]
-        for meta in library.library.notebooks {
-            guard meta.deletedAt == nil, meta.draftOf == nil, (meta.isBoard == true) == boards, meta.id != boardID else { continue }
-            if !key.isEmpty && !meta.title.lowercased().contains(key) { continue }
-            var path = library.folderPathText(meta.folderID)
-            if let board = meta.boardID, let owner = library.notebook(board) {
-                path = "白板「\(owner.title)」裡的"
-            }
-            byPath[path, default: []].append(meta)
-        }
-        var out: [(path: String, items: [NotebookMeta])] = []
-        for path in byPath.keys.sorted() {
-            let items = (byPath[path] ?? []).sorted { (a: NotebookMeta, b: NotebookMeta) -> Bool in a.title < b.title }
-            out.append((path, items))
-        }
-        return out
-    }
+    private var chosen: [NotebookMeta] { picked.compactMap { library.notebook($0) } }
 
     var body: some View {
         NavigationStack {
-            List {
-                if groups.isEmpty {
-                    Text(searchText.isEmpty ? (boards ? "沒有別的白板可以放" : "還沒有可以放的筆記本")
-                                            : "找不到名稱裡有「\(searchText)」的" + (boards ? "白板" : "筆記本"))
-                        .foregroundStyle(.secondary)
+            NoteBrowser(library: library, allow: { ($0.isBoard == true) == boards && $0.id != boardID }, multi: true, picked: $picked,
+                        search: searchText, empty: boards ? "這裡沒有別的白板" : "這裡沒有筆記本", choose: { _ in })
+                .safeAreaInset(edge: .bottom, spacing: 0) { if !picked.isEmpty { bottom.transition(.move(edge: .bottom)) } }
+                .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: boards ? "搜尋白板" : "搜尋筆記本")
+                .navigationTitle(boards ? "放哪一張白板到這裡？" : "放哪一本到白板上？")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Button("取消") { dismiss() } }
                 }
-                ForEach(groups, id: \.path) { group in
-                    Section(group.path) {
-                        ForEach(group.items) { (meta: NotebookMeta) in
-                            if !boards, let chapters = pickChapters {
-                                // 筆記本（v12.17.36）：下一個畫面選「整本」或勾章
-                                NavigationLink {
-                                    ChapterPickView(meta: meta) { whole, refs in
-                                        dismiss()
-                                        if whole { pick(meta) } else if !refs.isEmpty { chapters(meta, refs) }
-                                    }
-                                } label: {
-                                    Label(meta.title, systemImage: "book.closed")
-                                        .foregroundStyle(Color.primary)
-                                }
-                            } else {
-                                Button {
-                                    dismiss()
-                                    pick(meta)
-                                } label: {
-                                    Label(meta.title, systemImage: boards ? "rectangle.dashed" : "book.closed")
-                                        .foregroundStyle(Color.primary)
-                                }
-                            }
-                        }
+                .navigationDestination(item: $chapterOf) { meta in
+                    ChapterPickView(meta: meta) { whole, refs in
+                        dismiss()
+                        if whole { pick([meta]) } else if !refs.isEmpty { pickChapters?(meta, refs) }
                     }
                 }
-            }
-            .searchable(text: $searchText, prompt: boards ? "搜尋白板" : "搜尋筆記本")
-            .navigationTitle(boards ? "放哪一張白板到這裡？" : "放哪一本到白板上？")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { dismiss() }
-                }
-            }
         }
+        .presentationSizing(.page)
+    }
+
+    /// 選了哪幾本、放上去
+    private var bottom: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: -16) {
+                ForEach(chosen.suffix(4)) { ShelfCover(library: library, meta: $0, small: true).frame(width: 34, height: 44) }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(chosen.count == 1 ? chosen[0].title : "選了 \(chosen.count) \(boards ? "張" : "本")").font(.headline).lineLimit(1)
+                Button("全部不選") { withAnimation { picked = [] } }.font(.footnote)
+            }
+            Spacer(minLength: 8)
+            if !boards, pickChapters != nil, chosen.count == 1 {
+                Button { chapterOf = chosen[0] } label: { Label("只放幾章", systemImage: "book.pages") }
+                    .buttonStyle(.bordered)
+            }
+            Button {
+                dismiss()
+                pick(chosen)
+            } label: {
+                Label(chosen.count > 1 ? "放 \(chosen.count) \(boards ? "張" : "本")到白板" : boards ? "放到白板" : "整本放到白板", systemImage: "plus.rectangle.on.rectangle")
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 }
 
@@ -744,67 +737,44 @@ struct BoardFilesSheet: View {
     @Environment(\.dismiss) private var dismiss
     // v12.17.43（使用者：能不能多一個全選，然後全部搬到外面）：選取模式
     @State private var selecting = false
-    @State private var selected: Set<UUID> = []
+    @State private var selected: [UUID] = []
 
     var body: some View {
         let files = library.boardFiles(board.id)
         return NavigationStack {
-            List {
+            Group {
                 if files.isEmpty {
-                    Text("這張白板裡還沒有筆記本。在白板上長按空白處 →「新筆記本」，或右上角 ＋ 就可以加。")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(files) { (meta: NotebookMeta) in
-                    Button {
-                        if selecting {
-                            if selected.contains(meta.id) { selected.remove(meta.id) } else { selected.insert(meta.id) }
-                        } else {
-                            dismiss()
-                            library.openRequest = meta
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
+                    ContentUnavailableView("這張白板裡還沒有筆記本", systemImage: "books.vertical",
+                                           description: Text("在白板上長按空白處 →「新筆記本」，或右上角 ＋ 就可以加。"))
+                } else {
+                    NoteBrowser(library: library, allow: { _ in true }, fixed: files, multi: selecting, picked: $selected, menu: { m in
+                        AnyView(Group {
+                            Button { open(m) } label: { Label("打開", systemImage: "book") }
+                            Button { library.setBoardHome(m.id, board: nil) } label: { Label("搬到首頁", systemImage: "house") }
+                        })
+                    }, choose: open)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        VStack(spacing: 8) {
                             if selecting {
-                                Image(systemName: selected.contains(meta.id) ? "checkmark.circle.fill" : "circle")
-                                    .font(.title3)
-                                    .foregroundStyle(selected.contains(meta.id) ? Color.blue : Color.secondary)
+                                Button {
+                                    for id in selected where files.contains(where: { $0.id == id }) { library.setBoardHome(id, board: nil) }
+                                    selected = []
+                                    selecting = false
+                                } label: {
+                                    Label(selected.isEmpty ? "先選要搬的筆記本" : "把選到的 \(selected.count) 本搬到首頁", systemImage: "house.fill")
+                                        .frame(maxWidth: 320)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.large)
+                                .disabled(selected.isEmpty)
                             }
-                            Label(meta.title, systemImage: "book.closed")
-                                .foregroundStyle(Color.primary)
+                            Text(selecting ? "會出現在白板所在的資料夾裡；白板上的卡片還是連得到。" : "點一下打開，長按可以搬到首頁。")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
-                    }
-                    .swipeActions(edge: .trailing) {
-                        if !selecting {
-                            Button {
-                                library.setBoardHome(meta.id, board: nil)
-                            } label: {
-                                Label("搬到首頁", systemImage: "house")
-                            }
-                            .tint(Color.blue)
-                        }
-                    }
-                }
-                if selecting && !files.isEmpty {
-                    Section {
-                        Button {
-                            for id in selected where files.contains(where: { $0.id == id }) {
-                                library.setBoardHome(id, board: nil)
-                            }
-                            selected = []
-                            selecting = false
-                        } label: {
-                            Label(selected.isEmpty ? "先勾要搬的筆記本" : "把選到的 \(selected.count) 本搬到首頁", systemImage: "house")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .disabled(selected.isEmpty)
-                    }
-                }
-                if !files.isEmpty {
-                    Section {
-                        Text(selecting ? "勾好之後按上面的按鈕，一次搬到首頁（會出現在白板所在的資料夾裡；白板上的卡片還是連得到）。"
-                                       : "點一下：單獨打開。往左滑：搬到首頁（會出現在白板所在的資料夾裡；白板上的卡片還是連得到）。左上「選取」可以一次搬很多本。")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        .padding(12)
+                        .frame(maxWidth: .infinity)
+                        .background(.bar)
                     }
                 }
             }
@@ -815,7 +785,7 @@ struct BoardFilesSheet: View {
                     if !files.isEmpty {
                         if selecting {
                             Button(selected.count == files.count ? "全不選" : "全選") {
-                                selected = selected.count == files.count ? [] : Set(files.map { $0.id })
+                                selected = selected.count == files.count ? [] : files.map { $0.id }
                             }
                             Button("取消") {
                                 selecting = false
@@ -831,5 +801,11 @@ struct BoardFilesSheet: View {
                 }
             }
         }
+        .presentationSizing(.page)
+    }
+
+    private func open(_ meta: NotebookMeta) {
+        dismiss()
+        library.openRequest = meta
     }
 }

@@ -1,0 +1,57 @@
+Processes: 630 total, 57 running, 1 stuck, 572 sleeping, 2190 threads 
+2026/12/29 07:13:23
+Load Avg: 231.27, 232.74, 140.22 
+CPU usage: 49.5% user, 50.94% sys, 0.0% idle 
+SharedLibs: 253M resident, 60M data, 52M linkedit.
+MemRegions: 58311 total, 476M resident, 136M private, 396M shared.
+PhysMem: 4089M used (1678M wired, 339M compressor), 3068M unused.
+VM: 284T vsize, 57G framework vsize, 8070(0) swapins, 53732(0) swapouts.
+Networks: packets: 368861/493M in, 41116/8847K out.
+Disks: 677710/20G read, 220117/7441M written.
+
+PID    COMMAND          %CPU MEM 
+10163  SimRenderServer  0.0  182M
+10166  SimMetalHost     0.0  142M
+1083   Runner.Worker    0.0  89M 
+10213  SpringBoard      0.0  78M 
+1066   Runner.Listener  0.0  76M 
+166    WindowServer     0.0  58M 
+1438   diskimagesiod    0.0  48M 
+4432   Siri AI          0.0  47M 
+123    mds              0.0  32M 
+240    syspolicyd       0.0  31M 
+10428  NewsToday2       0.0  30M 
+10168  SimMetalHost     0.0  29M 
+347    ControlCenter    0.0  27M 
+350    Finder           0.0  27M 
+1433   diskimagesiod    0.0  25M 
+10468  NewsTag          0.0  25M 
+10328  Spotlight        0.0  24M 
+10318  WidgetRenderer_D 0.0  23M 
+276    softwareupdated  0.0  23M 
+10290  PosterBoard      0.0  23M 
+10326  MercuryPosterExt 0.0  22M 
+1458   diskimagesiod    0.0  22M 
+1446   diskimagesiod    0.0  22M 
+10436  CalendarWidgetEx 0.0  22M 
+1      launchd          0.0  21M 
+346    Dock             0.0  20M 
+10220  backboardd       0.0  20M 
+594    StocksWidget     0.0  19M 
+10284  chronod          0.0  19M 
+164    loginwindow      0.0  18M 
+370    com.apple.dock.e 0.0  18M 
+1057   provjobd49633466 0.0  18M 
+94     logd             0.0  17M 
+584    HomeEnergyWidget 0.0  16M 
+451    chronod          0.0  16M 
+10315  DockFolderViewSe 0.0  16M 
+1572   DeviceFS         0.0  15M 
+11646  GeneralMapsWidge 0.0  15M 
+4908   assistantd       0.0  15M 
+337    MenuBarAgent     0.0  15M 
+417    TextInputMenuAge 0.0  15M 
+10517  NewsTodayIntents 0.0  15M 
+10286  InputUI          0.0  14M 
+10287  callservicesd    0.0  14M 
+10364  PhotosReliveWidg 0.0  14M 

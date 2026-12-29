@@ -13145,7 +13145,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         Task { @MainActor [weak self] in
             guard let self else { return }
             var lines: [String] = [], jumped: [Int] = []
-            func tryUndo(_ name: String, old: Bool, times: Int, watch: Double) async {
+            @MainActor func tryUndo(_ name: String, old: Bool, times: Int, watch: Double) async {
                 NotePageView.oldSwap = old
                 NotePageView.spareSwaps = 0
                 let start = PKDrawing(strokes: BoardTileCheck.makeStrokes(count: 1500, markers: 0, origin: seen.origin, spread: seen.size, seed: 5))

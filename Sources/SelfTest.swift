@@ -1519,7 +1519,7 @@ enum SelfTest {
             }
             return
         }
-        if scene == "winsplit" || scene == "winfull" || scene == "clip" || scene == "pills" || scene == "wintuck" || scene.hasPrefix("winover"), view.model.isBoard,
+        if scene == "winsplit" || scene == "winfull" || scene == "clip" || scene == "pills" || scene == "wintuck" || (scene == "winover" || scene == "winovertabs"), view.model.isBoard,
            !view.model.embedded, !sceneDone,
            let library = library {
             sceneDone = true
@@ -1533,7 +1533,7 @@ enum SelfTest {
                 guard let open = meta else { return }
                 view.placeCard(for: open, at: CGPoint(x: view.bounds.width * 0.75, y: view.bounds.height * 0.3))
                 view.model.openCard(open.id)
-                if scene.hasPrefix("winover") {
+                if (scene == "winover" || scene == "winovertabs") {
                     // 視窗左上那顆「關閉」在螢幕上的位置，真的點得到視窗、點不到底下的工具列
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in
                         guard let view = view, let window = view.window else { return }

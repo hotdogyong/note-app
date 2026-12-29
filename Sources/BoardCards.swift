@@ -411,7 +411,7 @@ struct BoardWindowView: View {
         let shape = RoundedRectangle(cornerRadius: floating ? Self.corner : 0, style: .continuous)
         let frameNow = base.offsetBy(dx: origin.x, dy: origin.y)     // 螢幕座標（白板那邊換算，v12.15.3）
         return VStack(spacing: 0) {
-            if floating { grip(base) }
+            if floating { grip(base).zIndex(1) }           // 在最上面：視窗拖到螢幕上緣時，下面工具列的黑底會往上長、蓋住把手（v12.17.84）
             NotebookEditorView(meta: window.meta, embedded: true, chapter: window.chapter, chapterCard: window.card,
                                windowActions: BoardWindowActions(close: { animateOut(close) },
                                                                  expand: { setMode(.full) },

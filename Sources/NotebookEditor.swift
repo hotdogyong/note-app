@@ -1551,7 +1551,7 @@ struct NotebookEditorView: View {
         .padding(.vertical, embedded ? 4 : 6)
         .background {
             if !model.isBoard {
-                Color.black.ignoresSafeArea(edges: .top)      // 筆記本：黑色的工具列（跟以前系統的一樣）；白板：浮在白板上
+                Color.black.ignoresSafeArea(edges: embedded && windowActions?.mode == .float ? [] : .top)      // 筆記本：黑色的工具列（跟以前系統的一樣）；白板：浮在白板上
             }
         }
     }

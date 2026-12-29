@@ -286,6 +286,7 @@ struct NoteBrowser: View {
                 }
             }
             .defaultScrollAnchor(.trailing)
+            .defaultScrollAnchor(.leading, for: .alignment)          // 放得下就靠左
             .fixedSize(horizontal: false, vertical: true)
         } else {
             let p = places(Shelf(), all: true).first { $0.place == place }
@@ -346,7 +347,7 @@ struct NoteBrowser: View {
             .padding(10)
         }
         .frame(width: 196)
-        .background(Color(.secondarySystemBackground))
+        .background(Color(.secondarySystemBackground).ignoresSafeArea(edges: .bottom))
     }
 
     private func inside(_ id: UUID) -> Bool {

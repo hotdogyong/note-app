@@ -49,6 +49,7 @@ enum BrowserSelfTest {
             head.bold = true
             head.x = 60
             head.y = 70
+            head.fixedWidth = 460
             data.rows[0].pages[0].texts = [head]
             let made = library.addNotebook(in: folder, title: title, data: data)
             _ = Store.loadNotebook(made.id)

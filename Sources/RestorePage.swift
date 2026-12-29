@@ -423,7 +423,7 @@ struct BackupDay: View {
             VStack(spacing: 2) {
                 if let date {
                     Text("\(Calendar.current.component(.day, from: date))").font(.system(size: 36, weight: .semibold, design: .rounded))
-                    Text(date.formatted(.dateTime.weekday(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "zh_TW")))).font(.caption)
+                    Text(date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "zh_TW"))) + " " + name.replacingOccurrences(of: ".zip", with: "").suffix(4).prefix(2) + ":" + name.replacingOccurrences(of: ".zip", with: "").suffix(2)).font(.caption)
                 } else {
                     Text(BackupReader.dates(name).label).font(.footnote.weight(.medium)).lineLimit(3).multilineTextAlignment(.center).padding(.vertical, 8)
                 }

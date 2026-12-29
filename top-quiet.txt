@@ -1,0 +1,57 @@
+Processes: 709 total, 171 running, 8 stuck, 530 sleeping, 2408 threads 
+2026/12/29 06:53:11
+Load Avg: 316.13, 276.02, 179.34 
+CPU usage: 46.32% user, 53.67% sys, 0.0% idle 
+SharedLibs: 27M resident, 7280K data, 5264K linkedit.
+MemRegions: 71941 total, 153M resident, 37M private, 226M shared.
+PhysMem: 7070M used (5580M wired, 878M compressor), 86M unused.
+VM: 320T vsize, 57G framework vsize, 244(0) swapins, 32236(0) swapouts.
+Networks: packets: 378587/497M in, 49843/11M out.
+Disks: 639374/18G read, 218928/7363M written.
+
+PID    COMMAND          %CPU MEM  
+12027  SimRenderServer  0.0  3855M
+12050  SimMetalHost     0.0  142M 
+12090  SpringBoard      0.0  92M  
+1054   Runner.Worker    0.0  85M  
+12052  SimMetalHost     0.0  75M  
+1043   Runner.Listener  0.0  73M  
+166    WindowServer     0.0  57M  
+4430   Siri AI          0.0  48M  
+1419   diskimagesiod    0.0  48M  
+236    syspolicyd       0.0  31M  
+12258  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+405    Finder           0.0  27M  
+400    ControlCenter    0.0  26M  
+14123  RhizomePoster    0.0  26M  
+14121  RhizomePoster    0.0  26M  
+13984  MercuryPosterExt 0.0  25M  
+14127  MercuryPosterExt 0.0  25M  
+14253  MercuryPosterExt 0.0  25M  
+12139  PosterBoard      0.0  24M  
+13977  Unity2025Poster  0.0  24M  
+12176  WidgetRenderer_D 0.0  23M  
+263    softwareupdated  0.0  23M  
+13818  AegirPoster      0.0  23M  
+12184  Spotlight        0.0  23M  
+13972  EmojiPosterExten 0.0  23M  
+14175  EmojiPosterExten 0.0  22M  
+1413   diskimagesiod    0.0  22M  
+13963  GradientPosterEx 0.0  22M  
+12095  backboardd       0.0  22M  
+12180  MercuryPosterExt 0.0  22M  
+1439   diskimagesiod    0.0  22M  
+1428   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+13961  EmojiPosterExten 0.0  21M  
+13965  GradientPosterEx 0.0  21M  
+12883  CalendarWidgetEx 0.0  21M  
+13967  KaleidoscopePost 0.0  20M  
+14120  ExtragalacticPos 0.0  20M  
+399    Dock             0.0  20M  
+14198  GradientPosterEx 0.0  20M  
+14236  AegirPoster      0.0  20M  
+12263  RemindersWidgetE 0.0  19M  
+14143  ExtragalacticPos 0.0  19M  
+12131  chronod          0.0  18M  

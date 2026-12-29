@@ -1,0 +1,46 @@
+{ 24.72 138.23 143.15 }
+%CPU RSS  %CPU    RSS COMM
+30.3 29056 apsd
+29.9 14640  29.9  14640 launchd_sim
+15.8 28320 provjobd4292218321
+12.0 68448 backboardd
+7.4 332192 SpringBoard
+6.2 19152 logd
+5.1 18560 SimMetalHost
+4.2 40288 trustd
+3.9 33920 SimRenderServer
+2.4 27168 securityd
+2.2 1664 bash
+1.3 10608 cfprefsd
+1.2 13248 com.apple.CoreSimulator.CoreSimulatorService
+0.8 12144 symptomsd
+0.8 7184 mDNSResponder
+0.7 10240 airportd
+0.6 7264 fseventsd
+0.6 12576 mds
+0.6 7728 configd_sim
+0.6 33808 diskimagesiod
+0.4 4672 notifyd
+0.3 11024 cloudtelemetryd
+0.3 68176 DockFolderViewService
+0.3 14896 trustd
+0.3 136112 WidgetRenderer_Default
+0.2 43712 runningboardd
+0.2 50608 InputUI
+0.2 1440   0.2   1440 sleep
+0.1 26576 mediaremoted
+0.1 21008 logd
+0.1 6640 locationd
+0.1 10080 bluetoothd
+0.1 11984 trustd
+0.1 47424 locationd
+0.1 88224 callservicesd
+0.0 14272 AccountSubscriber
+0.0 13472 PasscodeSettingsSubscriber
+0.0 13488 LegacyProfilesSubscriber
+0.0 150416 AuthenticationServicesAgent
+0.0 15568 ScreenSharingSubscriber
+0.0 14272 parsec-fbf
+0.0 13488 InteractiveLegacyProfilesSubscriber
+0.0 9200 SecuritySubscriber
+0.0 10944   0.0  10944 cloudphotod

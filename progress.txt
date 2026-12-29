@@ -1,0 +1,19 @@
+06:41:56 先開一次，登記 149 個不要開的服務
+06:48:02 登記好了，關機
+06:48:07 boot
+06:48:58 bootstatus
+06:50:30 開好了：負載 { 253.10 276.40 161.03 }
+06:50:33 正在跑的服務 48 個，其中該關沒關掉的 0 個
+06:52:35 負載 236
+06:53:15 install
+06:54:01 scene board
+06:54:36 截圖 board
+06:54:41 scene browser
+06:55:17 截圖 browser
+06:55:22 scene browserlist
+06:55:56 截圖 browserlist
+06:56:02 scene browsercolumns
+06:56:45 截圖 browsercolumns
+06:56:49 scene browsergallery
+06:57:21 截圖 browsergallery
+06:57:24 done

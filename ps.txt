@@ -1,0 +1,46 @@
+{ 64.88 182.34 157.57 }
+%CPU RSS  %CPU    RSS COMM
+98.9 402096 NoteApp
+29.6 11232  29.6  11232 launchd_sim
+25.4 15840 symptomsd-diag
+21.5 13168 modelcatalogd
+13.6 30752 apsd
+9.9 26848 spotlightknowledged.updater
+9.7 18912 logd
+6.4 226400 GeneralMapsWidget
+6.0 115456 corespotlightd
+4.2 134752 com.apple.MapKit.SnapshotService
+4.2 60096 iconservicesagent
+3.7 13264 com.apple.Safari.SafeBrowsing.Service
+2.5 13424 ASPCarryLog
+2.4 40256 trustd
+2.3 5536 cfprefsd
+1.9 18800 dasd
+1.9 6496 cfprefsd
+1.7 7856 sharingd
+1.7 18624 backgroundassets.user
+1.4 19984 launchd
+1.3 1584 bash
+1.0 14384 symptomsd
+1.0 27408 provjobd3792143680
+0.9 30192 managedcorespotlightd
+0.8 6688 fseventsd
+0.8 6976 UserEventAgent
+0.8 19600 logd
+0.7 14032 mds
+0.7 28144 securityd
+0.6 13072 cfprefsd
+0.5 39584 jetpackassetd
+0.5 86464 callservicesd
+0.5 7024 mDNSResponder
+0.5 30592 photoanalysisd
+0.5 28480 ScreenTimeSettingsAgent
+0.4 4896 coreservicesd
+0.4 23536 fileproviderd
+0.3 3408 notifyd
+0.3 4624 notifyd
+0.3 11120 com.apple.CoreSimulator.CoreSimulatorService
+0.3 6912 UserEventAgent
+0.2 4352 iconservicesd
+0.2 371568 SpringBoard
+0.2 1584 dirhelper

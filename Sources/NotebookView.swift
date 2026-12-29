@@ -1532,6 +1532,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let visibleTop = outer.contentOffset.y
         let visibleBottom = visibleTop + outer.bounds.height
         if top >= visibleTop && bottom <= visibleBottom { return }            // 已經看得到就不動
+        // v12.17.84：看得到一部分也不動（寫在畫面邊邊、一筆很長時，每按一次上一步整個畫面就捲一下）
+        let seen = min(bottom, visibleBottom) - max(top, visibleTop)
+        if seen > min(40, (bottom - top) * 0.3) { return }
         let y = clampOuterY((top + bottom) / 2 - outer.bounds.height / 2)
         outer.setContentOffset(CGPoint(x: outer.contentOffset.x, y: y), animated: true)
     }
@@ -13114,6 +13117,79 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             out.append("再打開一次白板：又畫了 \(self.cardCoversDrawn - before) 張（應該 0）")
             done(out.joined(separator: "\n"))
+        }
+    }
+
+    /// 場景 undojump（v12.17.84）：1500 筆的白板按 6 次上一步，每一格都拍下來。
+    /// 前後都一樣的那些點，中間不應該變；變了幾個點＝筆跡在跳。舊、新做法各跑一輪
+    func selfTestUndoJump(_ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id], let seen = boardVisibleRect() else { done("找不到白板"); return }
+        let area = CGRect(x: outer.bounds.midX - 300, y: outer.bounds.midY - 250, width: 600, height: 500)
+        func shot() -> [UInt8] {
+            let w = Int(area.width), h = Int(area.height)
+            var out = [UInt8](repeating: 0, count: w * h)
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = 1
+            f.opaque = true
+            let image = UIGraphicsImageRenderer(size: area.size, format: f).image { _ in
+                outer.drawHierarchy(in: CGRect(x: -(area.minX - outer.bounds.minX), y: -(area.minY - outer.bounds.minY), width: outer.bounds.width, height: outer.bounds.height),
+                                    afterScreenUpdates: false)
+            }
+            out.withUnsafeMutableBytes { raw in
+                guard let c = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue), let cg = image.cgImage else { return }
+                c.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            }
+            return out
+        }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            var lines: [String] = [], jumped: [Int] = []
+            for old in [true, false] {
+                NotePageView.oldSwap = old
+                let start = PKDrawing(strokes: BoardTileCheck.makeStrokes(count: 1500, markers: 0, origin: seen.origin, spread: seen.size, seed: 5))
+                pv.replaceSilently(start, updateBaseline: true)
+                try? await Task.sleep(for: .seconds(2))
+                for k in 0 ..< 6 {
+                    let more = BoardTileCheck.makeStrokes(count: 3, markers: 0, origin: CGPoint(x: seen.midX - 60, y: seen.midY - 60), spread: CGSize(width: 120, height: 120), seed: UInt64(70 + k))
+                    pv.setDrawingRecorded(pv.canvas.drawing.appending(PKDrawing(strokes: more)))
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+                try? await Task.sleep(for: .seconds(1))
+                var worst = 0, bad = 0, frames = 0, late: [Int] = []
+                for _ in 0 ..< 6 {
+                    let before = shot(), t0 = Date()
+                    self.undoManager?.undo()
+                    var list: [(Int, [UInt8])] = []
+                    while Date().timeIntervalSince(t0) < 1.2 {
+                        try? await Task.sleep(for: .milliseconds(12))
+                        list.append((Int(Date().timeIntervalSince(t0) * 1000), shot()))
+                    }
+                    guard let after = list.last?.1 else { continue }
+                    var same: [Int] = [], gone: [Int] = []
+                    for i in after.indices {
+                        let d = abs(Int(after[i]) - Int(before[i]))
+                        if d <= 2 { same.append(i) } else if d > 40 { gone.append(i) }
+                    }
+                    for (_, f) in list {
+                        frames += 1
+                        let n = same.reduce(0) { $0 + (abs(Int(f[$1]) - Int(after[$1])) > 20 ? 1 : 0) }
+                        worst = max(worst, n)
+                        if n > 60 { bad += 1 }
+                    }
+                    if let t = list.first(where: { _, f in gone.filter { abs(Int(f[$0]) - Int(after[$0])) > 20 }.count * 10 < max(gone.count, 1) })?.0 { late.append(t) }
+                }
+                jumped.append(worst)
+                lines.append("\(old ? "舊" : "新")做法：拍了 \(frames) 格，有在跳的 \(bad) 格，最多 \(worst) 個點變了；按下去到那一筆不見 \(late.map { "\($0)" }.joined(separator: "、")) ms；剩 \(pv.canvas.drawing.strokes.count) 筆，畫布 \(pv.subviews.filter { $0 is NoteCanvas }.count) 張")
+            }
+            NotePageView.oldSwap = false
+            // 連按：最後要是對的那一步
+            for _ in 0 ..< 6 { self.undoManager?.redo(); try? await Task.sleep(for: .milliseconds(60)) }
+            try? await Task.sleep(for: .seconds(1))
+            let n = pv.canvas.drawing.strokes.count, c = pv.subviews.filter { $0 is NoteCanvas }.count
+            lines.append((n == 1518 && c == 1 && pv.canvas.alpha == 1 ? "對：" : "不對：") + "連按 6 次重做：\(n) 筆（應該 1518）、畫布 \(c) 張、透明度 \(pv.canvas.alpha)")
+            lines.append((jumped.last ?? 99_999) <= 60 ? "對：新做法沒有跳" : "不對：新做法還在跳")
+            done(lines.joined(separator: "\n"))
         }
     }
 

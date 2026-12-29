@@ -1524,6 +1524,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// 畫布（和格線）放在哪裡（v12.5）。一般頁：蓋住整頁。
     /// 白板：只蓋住 canvasWindow 那一塊；畫布的捲動位置等於它在頁面上的位置，所以畫布裡的座標跟整頁時一模一樣
     func layoutCanvasWindow(scale s: CGFloat) {
+        if let w = waitingSwap, abs(w.scale - s) > 0.0001 { commitSwap() }      // 縮放了：底下那張舊的大小不對
         let full = bounds
         var area = full
         if isFlat {
@@ -1680,6 +1681,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+        commitSwap()                                    // 上一步的新畫布還沒換上去就下筆：馬上換
         host?.pencilActivity(down: true)               // 手掌防誤觸（v12.16.2）
         PetCenter.pen(at: canvasView.drawingGestureRecognizer.location(in: nil))   // 寵物：跟著忙、寫到牠旁邊就跑開（v12.17.71）
         host?.dismissShapeEditor()                     // 開始寫下一筆：結束調整
@@ -1880,15 +1882,65 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// 復原、重做（v12.17.45）：PencilKit 有時會殘留已經復原掉的筆跡畫面，要換一張新的畫布。
     /// 以前整頁重建（每張圖重新解碼、每個文字方塊和數學式重排，白板上幾百個）→ 圖多的頁按上一步很卡。
     /// 現在只換畫布這一層，圖片、文字方塊都不動
+    ///
+    /// v12.17.84（使用者：按上一步筆跡都在跳一下跳一下）：以前舊的那張先換成新的內容（換的那一瞬間整張重畫），
+    /// 新的疊在底下、0.25 秒後才拿掉舊的 → 中間筆跡會不見一下、又疊兩層變粗再變細。
+    /// 現在舊的完全不動，新的先藏在底下畫，等它說畫好了（canvasViewDidFinishRendering）同一格換過去
     func swapCanvas(showing drawing: PKDrawing) {
-        let old = canvas
-        replaceSilently(drawing, updateBaseline: true)          // 新畫布出來之前，舊的先顯示正確內容
+        if Self.oldSwap { swapCanvasOld(showing: drawing); return }
+        // 連按上一步：上一張還沒畫好就直接換成更新的；等太久了就先換上去，不要讓畫面一直停在原地
+        if let w = waitingSwap {
+            if Date().timeIntervalSince(w.since) > 0.35 { commitSwap() } else { canvas.removeFromSuperview() }
+        }
+        let shown = waitingSwap?.shown ?? canvas
+        let like = canvas
+        let fresh = makeCanvas(like: like, showing: drawing)
+        fresh.alpha = 0.02                                       // 看不到，但系統照樣會畫、筆也寫得上去
+        insertSubview(fresh, belowSubview: shown)
+        like.delegate = nil
+        canvas = fresh
+        committedDrawing = drawing
+        committedCount = nil
+        changedDuringTool = false
+        toolActive = false
+        shown.delegate = nil
+        shown.isUserInteractionEnabled = false
+        shown.drawingGestureRecognizer.isEnabled = false
+        waitingSwap = WaitingSwap(shown: shown, alpha: waitingSwap?.alpha ?? shown.alpha, scale: fresh.zoomScale, since: waitingSwap?.since ?? Date())
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self, weak fresh] in      // 一直沒說畫好：不要卡著
+            guard let self, let fresh, self.canvas === fresh else { return }
+            self.commitSwap()
+        }
+        syncOverlay()
+        scheduleSave()
+    }
+
+    private struct WaitingSwap { let shown: NoteCanvas; let alpha: CGFloat; let scale: CGFloat; let since: Date }
+    private var waitingSwap: WaitingSwap?
+    static var oldSwap = false                                   // 自動測試比較用
+
+    /// 新的那張畫好了：同一格換過去
+    private func commitSwap() {
+        guard let w = waitingSwap else { return }
+        waitingSwap = nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        canvas.alpha = w.alpha
+        w.shown.removeFromSuperview()
+        CATransaction.commit()
+    }
+
+    func canvasViewDidFinishRendering(_ canvasView: PKCanvasView) {
+        guard waitingSwap != nil, canvasView === canvas else { return }
+        commitSwap()
+    }
+
+    private func makeCanvas(like old: NoteCanvas, showing drawing: PKDrawing) -> NoteCanvas {
         let fresh = NoteCanvas()
         configureCanvas(fresh)
         fresh.tool = old.tool
         fresh.drawingGestureRecognizer.isEnabled = old.drawingGestureRecognizer.isEnabled
         fresh.isHidden = old.isHidden
-        fresh.alpha = old.alpha
         fresh.transform = old.transform
         fresh.frame = old.frame
         fresh.minimumZoomScale = old.minimumZoomScale
@@ -1898,13 +1950,22 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         fresh.contentSize = old.contentSize
         fresh.contentOffset = old.contentOffset
         fresh.delegate = self
+        return fresh
+    }
+
+    /// v12.17.45～.83 的做法（只有自動測試拿來比）
+    private func swapCanvasOld(showing drawing: PKDrawing) {
+        let old = canvas
+        replaceSilently(drawing, updateBaseline: true)
+        let fresh = makeCanvas(like: old, showing: drawing)
+        fresh.alpha = old.alpha
         insertSubview(fresh, belowSubview: old)
         canvas = fresh
         committedDrawing = drawing
         old.delegate = nil
         old.isUserInteractionEnabled = false
         old.drawingGestureRecognizer.isEnabled = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { old.removeFromSuperview() }   // 新的畫好再拿掉，不閃
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { old.removeFromSuperview() }
         syncOverlay()
         scheduleSave()
     }

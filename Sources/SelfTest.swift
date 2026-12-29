@@ -538,7 +538,7 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "切割測試")
             case "htmldrop", "pastemix", "textpaste":
                 library.openNotebook = library.addBoard(in: nil, title: "拖 HTML 測試", width: 20 * 842, height: 20 * 595)
-            case "htmlcard", "htmllook", "htmlsweep", "framesnap", "ringedge":
+            case "htmlcard", "htmllook", "htmlsweep", "framesnap", "ringedge", "undojump":
                 library.openNotebook = library.addBoard(in: nil, title: "HTML 卡片測試", width: 20 * 842, height: 20 * 595)
             case "video":
                 library.openNotebook = library.addNotebook(in: nil, title: "影片測試")
@@ -974,6 +974,13 @@ enum SelfTest {
                 guard let view = view, let page = view.model.notebook.rows.first?.pages.first else { return }
                 let cx = page.spec.width / 2, cy = page.spec.height / 2
                 view.jumpTo(pageID: page.id, rect: CGRect(x: cx - 450, y: cy - 300, width: 900, height: 560))
+            }
+            return
+        }
+        if scene == "undojump", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
+                view?.selfTestUndoJump { show("上一步筆跡會不會跳（v12.17.84）\n" + $0) }
             }
             return
         }

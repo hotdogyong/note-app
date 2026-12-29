@@ -13145,23 +13145,25 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         Task { @MainActor [weak self] in
             guard let self else { return }
             var lines: [String] = [], jumped: [Int] = []
-            for old in [true, false] {
-                NotePageView.oldSwap = old
+            NotePageView.swapLimit = 3
+            for mode in [-1, 0, 1, 2, 3, 4] {
+                NotePageView.swapMode = max(mode, 0)
                 let start = PKDrawing(strokes: BoardTileCheck.makeStrokes(count: 1500, markers: 0, origin: seen.origin, spread: seen.size, seed: 5))
                 pv.replaceSilently(start, updateBaseline: true)
                 try? await Task.sleep(for: .seconds(2))
-                for k in 0 ..< 6 {
+                for k in 0 ..< 3 {
                     let more = BoardTileCheck.makeStrokes(count: 3, markers: 0, origin: CGPoint(x: seen.midX - 60, y: seen.midY - 60), spread: CGSize(width: 120, height: 120), seed: UInt64(70 + k))
                     pv.setDrawingRecorded(pv.canvas.drawing.appending(PKDrawing(strokes: more)))
                     try? await Task.sleep(for: .milliseconds(300))
                 }
                 try? await Task.sleep(for: .seconds(1))
-                var worst = 0, bad = 0, frames = 0, late: [Int] = []
-                for _ in 0 ..< 6 {
+                var worst = 0
+                for _ in 0 ..< 3 {
+                    NotePageView.swapLog = []
                     let before = shot(), t0 = Date()
-                    self.undoManager?.undo()
+                    if mode >= 0 { self.undoManager?.undo() }
                     var list: [(Int, [UInt8])] = []
-                    while Date().timeIntervalSince(t0) < 1.2 {
+                    while Date().timeIntervalSince(t0) < 3.5 {
                         try? await Task.sleep(for: .milliseconds(12))
                         list.append((Int(Date().timeIntervalSince(t0) * 1000), shot()))
                     }
@@ -13171,23 +13173,26 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                         let d = abs(Int(after[i]) - Int(before[i]))
                         if d <= 2 { same.append(i) } else if d > 40 { gone.append(i) }
                     }
-                    for (_, f) in list {
-                        frames += 1
+                    var text: [String] = []
+                    for (t, f) in list {
                         let n = same.reduce(0) { $0 + (abs(Int(f[$1]) - Int(after[$1])) > 20 ? 1 : 0) }
+                        let g = gone.filter { abs(Int(f[$0]) - Int(after[$0])) > 20 }.count
                         worst = max(worst, n)
-                        if n > 60 { bad += 1 }
+                        text.append("\(t):\(n)/\(g)")
                     }
-                    if let t = list.first(where: { _, f in gone.filter { abs(Int(f[$0]) - Int(after[$0])) > 20 }.count * 10 < max(gone.count, 1) })?.0 { late.append(t) }
+                    lines.append("做法 \(mode)　系統說畫好了 \(NotePageView.swapLog.joined(separator: "、"))\n  " + text.joined(separator: " "))
                 }
                 jumped.append(worst)
-                lines.append("\(old ? "舊" : "新")做法：拍了 \(frames) 格，有在跳的 \(bad) 格，最多 \(worst) 個點變了；按下去到那一筆不見 \(late.map { "\($0)" }.joined(separator: "、")) ms；剩 \(pv.canvas.drawing.strokes.count) 筆，畫布 \(pv.subviews.filter { $0 is NoteCanvas }.count) 張")
+                if mode < 0 { self.undoManager?.undo(); self.undoManager?.undo(); self.undoManager?.undo() }
             }
-            NotePageView.oldSwap = false
+            NotePageView.swapMode = 2
+            NotePageView.swapLimit = 0.6
+            lines.append("各做法最多跳幾個點：\(jumped)")
             // 連按：最後要是對的那一步
-            for _ in 0 ..< 6 { self.undoManager?.redo(); try? await Task.sleep(for: .milliseconds(60)) }
+            for _ in 0 ..< 3 { self.undoManager?.redo(); try? await Task.sleep(for: .milliseconds(60)) }
             try? await Task.sleep(for: .seconds(1))
             let n = pv.canvas.drawing.strokes.count, c = pv.subviews.filter { $0 is NoteCanvas }.count
-            lines.append((n == 1518 && c == 1 && pv.canvas.alpha == 1 ? "對：" : "不對：") + "連按 6 次重做：\(n) 筆（應該 1518）、畫布 \(c) 張、透明度 \(pv.canvas.alpha)")
+            lines.append((n == 1509 && c == 1 && pv.canvas.alpha == 1 ? "對：" : "不對：") + "連按 3 次重做：\(n) 筆（應該 1509）、畫布 \(c) 張、透明度 \(pv.canvas.alpha)")
             lines.append((jumped.last ?? 99_999) <= 60 ? "對：新做法沒有跳" : "不對：新做法還在跳")
             done(lines.joined(separator: "\n"))
         }

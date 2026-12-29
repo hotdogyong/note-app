@@ -1887,7 +1887,15 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// 新的疊在底下、0.25 秒後才拿掉舊的 → 中間筆跡會不見一下、又疊兩層變粗再變細。
     /// 現在舊的完全不動，新的先藏在底下畫，等它說畫好了（canvasViewDidFinishRendering）同一格換過去
     func swapCanvas(showing drawing: PKDrawing) {
-        if Self.oldSwap { swapCanvasOld(showing: drawing); return }
+        if Self.swapMode == 0 { swapCanvasOld(showing: drawing); return }
+        if Self.swapMode == 1 {
+            replaceSilently(drawing, updateBaseline: true)
+            Self.swapAsked = Date()
+            syncOverlay()
+            scheduleSave()
+            return
+        }
+        Self.swapAsked = Date()
         // 連按上一步：上一張還沒畫好就直接換成更新的；等太久了就先換上去，不要讓畫面一直停在原地
         if let w = waitingSwap {
             if Date().timeIntervalSince(w.since) > 0.35 { commitSwap() } else { canvas.removeFromSuperview() }
@@ -1895,8 +1903,12 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         let shown = waitingSwap?.shown ?? canvas
         let like = canvas
         let fresh = makeCanvas(like: like, showing: drawing)
+        if Self.swapMode == 3 {                                  // 舊的那張也先換成新的內容
+            shown.delegate = nil
+            shown.drawing = drawing
+        }
         fresh.alpha = 0.02                                       // 看不到，但系統照樣會畫、筆也寫得上去
-        insertSubview(fresh, belowSubview: shown)
+        if Self.swapMode == 4 { fresh.alpha = 1; insertSubview(fresh, at: 0) } else { insertSubview(fresh, belowSubview: shown) }
         like.delegate = nil
         canvas = fresh
         committedDrawing = drawing
@@ -1907,7 +1919,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         shown.isUserInteractionEnabled = false
         shown.drawingGestureRecognizer.isEnabled = false
         waitingSwap = WaitingSwap(shown: shown, alpha: waitingSwap?.alpha ?? shown.alpha, scale: fresh.zoomScale, since: waitingSwap?.since ?? Date())
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self, weak fresh] in      // 一直沒說畫好：不要卡著
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.swapLimit) { [weak self, weak fresh] in      // 一直沒說畫好：不要卡著
             guard let self, let fresh, self.canvas === fresh else { return }
             self.commitSwap()
         }
@@ -1917,7 +1929,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     private struct WaitingSwap { let shown: NoteCanvas; let alpha: CGFloat; let scale: CGFloat; let since: Date }
     private var waitingSwap: WaitingSwap?
-    static var oldSwap = false                                   // 自動測試比較用
+    static var swapMode = 2, swapLimit = 0.6                     // 自動測試比較用
+    static var swapAsked = Date(), swapLog: [String] = []
 
     /// 新的那張畫好了：同一格換過去
     private func commitSwap() {
@@ -1926,11 +1939,13 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         canvas.alpha = w.alpha
+        if Self.swapMode == 4 { insertSubview(canvas, belowSubview: w.shown) }
         w.shown.removeFromSuperview()
         CATransaction.commit()
     }
 
     func canvasViewDidFinishRendering(_ canvasView: PKCanvasView) {
+        Self.swapLog.append("\(Int(Date().timeIntervalSince(Self.swapAsked) * 1000))")
         guard waitingSwap != nil, canvasView === canvas else { return }
         commitSwap()
     }

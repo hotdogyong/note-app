@@ -501,7 +501,7 @@ struct BackupContentsPage: View {
             BackupCover(backup: b, book: book).frame(height: 136, alignment: .bottom)
             Text(book.title).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.center)
             Text("\(book.place)・\(BackupManager.sizeText(book.size))").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Text("\(book.modified.formatted(.dateTime.month().day().hour().minute())) 改過").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text("\(shortTime(book.modified)) 改過").font(.caption).foregroundStyle(.secondary).lineLimit(1)
             action(book)
         }
         .frame(maxWidth: .infinity)
@@ -521,7 +521,7 @@ struct BackupContentsPage: View {
             BackupCover(backup: b, book: book).frame(width: 44, height: 52)
             VStack(alignment: .leading, spacing: 2) {
                 Text(book.title).lineLimit(2)
-                Text("\(book.place)・\(book.modified.formatted(.dateTime.month().day().hour().minute())) 改過・\(BackupManager.sizeText(book.size))")
+                Text("\(book.place)・\(shortTime(book.modified)) 改過・\(BackupManager.sizeText(book.size))")
                     .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 8)

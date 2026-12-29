@@ -13145,25 +13145,24 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         Task { @MainActor [weak self] in
             guard let self else { return }
             var lines: [String] = [], jumped: [Int] = []
-            NotePageView.swapLimit = 3
-            for mode in [-1, 0, 1, 2, 3, 4] {
-                NotePageView.swapMode = max(mode, 0)
+            func tryUndo(_ name: String, old: Bool, times: Int, watch: Double) async {
+                NotePageView.oldSwap = old
+                NotePageView.spareSwaps = 0
                 let start = PKDrawing(strokes: BoardTileCheck.makeStrokes(count: 1500, markers: 0, origin: seen.origin, spread: seen.size, seed: 5))
                 pv.replaceSilently(start, updateBaseline: true)
                 try? await Task.sleep(for: .seconds(2))
-                for k in 0 ..< 3 {
+                for k in 0 ..< times {
                     let more = BoardTileCheck.makeStrokes(count: 3, markers: 0, origin: CGPoint(x: seen.midX - 60, y: seen.midY - 60), spread: CGSize(width: 120, height: 120), seed: UInt64(70 + k))
                     pv.setDrawingRecorded(pv.canvas.drawing.appending(PKDrawing(strokes: more)))
                     try? await Task.sleep(for: .milliseconds(300))
                 }
                 try? await Task.sleep(for: .seconds(1))
-                var worst = 0
-                for _ in 0 ..< 3 {
-                    NotePageView.swapLog = []
+                var worst = 0, bad = 0, frames = 0, late: [Int] = []
+                for _ in 0 ..< times {
                     let before = shot(), t0 = Date()
-                    if mode >= 0 { self.undoManager?.undo() }
+                    self.undoManager?.undo()
                     var list: [(Int, [UInt8])] = []
-                    while Date().timeIntervalSince(t0) < 3.5 {
+                    while Date().timeIntervalSince(t0) < watch {
                         try? await Task.sleep(for: .milliseconds(12))
                         list.append((Int(Date().timeIntervalSince(t0) * 1000), shot()))
                     }
@@ -13173,27 +13172,35 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                         let d = abs(Int(after[i]) - Int(before[i]))
                         if d <= 2 { same.append(i) } else if d > 40 { gone.append(i) }
                     }
-                    var text: [String] = []
-                    for (t, f) in list {
+                    for (_, f) in list {
+                        frames += 1
                         let n = same.reduce(0) { $0 + (abs(Int(f[$1]) - Int(after[$1])) > 20 ? 1 : 0) }
-                        let g = gone.filter { abs(Int(f[$0]) - Int(after[$0])) > 20 }.count
                         worst = max(worst, n)
-                        text.append("\(t):\(n)/\(g)")
+                        if n > 60 { bad += 1 }
                     }
-                    lines.append("做法 \(mode)　系統說畫好了 \(NotePageView.swapLog.joined(separator: "、"))\n  " + text.joined(separator: " "))
+                    if let t = list.first(where: { _, f in gone.filter { abs(Int(f[$0]) - Int(after[$0])) > 20 }.count * 10 < max(gone.count, 1) })?.0 { late.append(t) }
                 }
                 jumped.append(worst)
-                if mode < 0 { self.undoManager?.undo(); self.undoManager?.undo(); self.undoManager?.undo() }
+                lines.append("\(name)：拍了 \(frames) 格，有在跳的 \(bad) 格，最多 \(worst) 個點；那一筆多久不見 \(late.map { "\($0)" }.joined(separator: "、")) ms；清殘影換了 \(NotePageView.spareSwaps) 次")
             }
-            NotePageView.swapMode = 2
-            NotePageView.swapLimit = 0.6
-            lines.append("各做法最多跳幾個點：\(jumped)")
-            // 連按：最後要是對的那一步
-            for _ in 0 ..< 3 { self.undoManager?.redo(); try? await Task.sleep(for: .milliseconds(60)) }
-            try? await Task.sleep(for: .seconds(1))
+            await tryUndo("舊做法", old: true, times: 2, watch: 2)
+            await tryUndo("新做法，連按", old: false, times: 3, watch: 0.7)
+            await tryUndo("新做法，按完停著（含換畫布）", old: false, times: 2, watch: 5.5)
+            NotePageView.oldSwap = false
+            let swapped = NotePageView.spareSwaps
+            // 按完馬上又寫：準備到一半的那張要丟掉，寫的不能不見
+            self.undoManager?.redo()
+            try? await Task.sleep(for: .seconds(2))                  // 底下那張已經放進去了
+            let mine = BoardTileCheck.makeStrokes(count: 2, markers: 0, origin: CGPoint(x: seen.midX, y: seen.midY), spread: CGSize(width: 80, height: 80), seed: 99)
+            pv.setDrawingRecorded(pv.canvas.drawing.appending(PKDrawing(strokes: mine)))
+            try? await Task.sleep(for: .seconds(2.2))
+            let early = pv.canvas.drawing.strokes.count
+            try? await Task.sleep(for: .seconds(4))
             let n = pv.canvas.drawing.strokes.count, c = pv.subviews.filter { $0 is NoteCanvas }.count
-            lines.append((n == 1509 && c == 1 && pv.canvas.alpha == 1 ? "對：" : "不對：") + "連按 3 次重做：\(n) 筆（應該 1509）、畫布 \(c) 張、透明度 \(pv.canvas.alpha)")
-            lines.append((jumped.last ?? 99_999) <= 60 ? "對：新做法沒有跳" : "不對：新做法還在跳")
+            let ok = early == 1505 && n == 1505 && c == 1 && pv.canvas.alpha == 1 && pv.canvas.isUserInteractionEnabled && pv.canvas.delegate === pv
+            lines.append((ok ? "對：" : "不對：") + "準備到一半又寫：\(early)、\(n) 筆（應該 1505）、畫布 \(c) 張、透明度 \(pv.canvas.alpha)")
+            lines.append((swapped == 2 ? "對：" : "不對：") + "停著的時候換了 \(swapped) 次（應該 2）")
+            lines.append(jumped.dropFirst().allSatisfy { $0 <= 60 } ? "對：新做法沒有跳" : "不對：新做法還在跳")
             done(lines.joined(separator: "\n"))
         }
     }

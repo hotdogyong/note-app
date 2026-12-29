@@ -22,6 +22,10 @@
 - 他覺得每版都要用 Sideloadly 裝很累：**一版多做一點，自己在模擬器看過、修好才請他裝**。只說「已經做好」之前一定要真的編譯成功、看過截圖。
 - 做不到、不確定的地方要老實講；實機才測得出來的（Pencil 手寫、手勢衝突、順不順）要明講請他測哪幾項。
 
+## 2.5 開始一版之前
+
+- 看使用者 Notion 的「軟體／Notee」頁下面的「Notee 工作表」：誰在做什麼、會動到哪些檔案；別人「正在做」的先不要碰。做完更新那一列和頁面上的「現在的狀態」。網址不寫在這裡（repo 是公開的）；只看、只改這幾頁，不要讀使用者其他的 Notion。給其他 AI 的入口是 `AGENTS.md`。
+
 ## 3. 硬性規則（一定要遵守）
 
 - **GitHub 權杖不可以寫進任何檔案**（包括這個 repo、設定檔、腳本）。用 `gh auth login` 存在 Mac 鑰匙圈裡的登入就好。
@@ -62,6 +66,7 @@
 - **commit 的身分**：repo 是公開的，用 `git -c user.name=Yuan -c user.email=100113296+hotdogyong@users.noreply.github.com commit …`，不要用這台 Mac 的 git 設定（那是使用者的 gmail）。這個 repo 的 `.git/config` 2026-12-24 已設成隱藏信箱；新 clone 的資料夾要自己再設。
 - **2026-12-24 改寫過整個歷史**（把 gmail 和名字拿掉）：更早的 commit 編號全部換了，對不上是正常的。改寫前的備份在 `../repo備份-改寫歷史前-20261224.bundle`，裡面有 gmail，只能留在本機，**不可以把舊歷史推回去**。
 - 偶爾會是 GitHub 自己的問題（例如「Upload full log」失敗但編譯成功）：看 `gh run view <id>` 每一步的結果再判斷，必要時重跑 `gh run rerun <id>`。
+- 等結果、檢查安裝檔的腳本（v12.17.84）：`tools/waitfor.sh <結果分支> <commit>`、`tools/ipacheck.sh 12.x.y`（下載、驗 zip、版本、語音程式庫）。
 - 安裝檔：`gh release download latest -p NoteApp.ipa -O ../安裝檔/NoteApp-v12.x.y.ipa --clobber`（`安裝檔` 資料夾在這個 repo 的上一層；舊的不要刪）。
 
 ### 4.4 模擬器截圖（自動測試）
@@ -83,6 +88,7 @@
 - `tallstyle`（v12.17.78：方塊的底、長方塊自己的預設，用匯出的像素看格線有沒有遮住）、`tallpanel`（同一套，最後打開卡片樣式面板）。
 - 匯出（v12.17.79）：`exportrun`（真的匯出再讀回來逐項檢查）、`exportpanel`、`exportpick`（面板）、`exportboard`（白板匯出＋面板）；`tuckanim`（筆盒收起來的動畫，放慢 20 倍拍幾格）。
 - 影片（v12.17.80，影片都是程式畫的）：`movie`（放進來、同一部一份、直的、播不了的、拖進來、播放、時間戳記、壓小、取消、備份 zip 不含影片、從備份拿回來、壞的不收）、`movielook`、`movieask`、`moviepage`、`moviebusy`（畫面）。
+- 選檔畫面（v12.17.84，`BrowserSelfTest.swift`）：`browser`（圖示）、`browserlist`、`browsercolumns`、`browsergallery`、`browsermove`、`browserjump`、`browserfiles`、`browserpick`（沒有大綱的選章）；`backupbusy`（一直存檔、刪檔的時候真的備份）；`winover`、`winovertabs`（浮動視窗拖到最上面）；`undojump`（上一步每一格都拍，看沒動到的筆跡有沒有變，舊新做法各跑一輪）。
 - `samename`（v12.17.76：筆記本、白板、資料夾同名）。
 - v12.17.76：`imageboard` 最後多量「捏下去」「放手」主執行緒停多久（舊、新做法輪流，兩個開關 `cullImages`、`spreadTexts`）；`tallbox` 測點一下才滑。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
@@ -129,6 +135,8 @@
 | `RemoteTools.swift` | 進階工具：批次 batch、實際大小 measure、放圖 images、搜尋 search、打開跳頁 open、手寫辨識 ocr |
 | `HTMLCard.swift` | HTML 卡片（貼上 Claude 回覆的 HTML／SVG）：認 HTML、外殼 CSS、排版拍照、浮動視窗 |
 | `HTMLStrip.swift`、`HTMLSweep.swift` | HTML 卡片下面的名片（v12.17.81）；刪掉卡片之後清掉沒人用的原始碼 |
+| `NoteBrowser.swift` | 選筆記本、白板的共用畫面（v12.17.84）：圖示／列表／分欄／圖庫、側欄、封面 `ShelfCover`、資料夾圖 `FolderArt` |
+| `BackupSnapshot.swift`（只用 Foundation） | 備份前先照一份不會再變的（v12.17.84） |
 | `Backup.swift` | 備份到選的資料夾（Google 雲端硬碟）：zip、每天自動、匯出一份 |
 | `Restore.swift`、`RestorePage.swift` | 從備份還原（v12.17.75）：打開備份看有哪幾本（`BackupReader`）、換編號（`Renumber`，複製筆記本也用）、重開時換上去（`RestoreLaunch`）；操作和畫面（`RestoreManager`、`RestorePage`） |
 | `ZipReader.swift`、`RestoreSwap.swift`、`RangeDownload.swift`（只用 Foundation，可在 Mac 上單獨編譯測試） | 讀 zip＋核對 CRC；整份換上去的每一步（換到一半被關掉接得下去、失敗整個退回）；從雲端一段一段下載 |
@@ -188,10 +196,19 @@
 - 首頁拖曳：碰到就換位置會讓資料夾一直從手指底下跑掉（看起來在閃）；一定要停一下才讓開，而且拖曳的狀態不可以放在 `LibraryModel` 的 `@Published`（每變一次整個首頁、側邊欄重畫）。
 - 影片檔不可以放進 `Store.dir`（我的 iPad／Notee）：每天的備份整份壓 zip、雲端留 7 份，影片會重複傳 7 次、也要多一份暫存空間。放 `Application Support/影片`，只有名稱長度的小檔跟著備份。背景上傳影片是從原檔直接傳，**傳完不可以刪**（zip 那條路會刪）。
 - 寵物追會動的東西：目標、站哪一邊在出發時就決定，不要每一格重算方向（球快停時會左右來回換動作，看起來跳針）。
+- 換 PencilKit 畫布（上一步）：新的那張模擬器上要 1.3 秒才畫好，太早拿掉舊的 → 整片筆跡不見一下；新畫布上的 `canvasViewDidFinishRendering` 沒有等到過，不能靠它。直接在原本那張上換 `drawing` 不會閃、0.1 秒內就變；清殘影的新畫布等停手才在底下準備（`refreshCanvasWhenIdle`，v12.17.84）。
+- 壓整個資料夾要好幾分鐘，這期間 App 照樣存檔，壓到一半檔案被換掉就整個失敗：先用 `BackupSnapshot` 抄一份（APFS 複製，不佔空間）再壓。
+- 黑底 `.ignoresSafeArea(edges: .top)` 的東西放在浮動視窗裡，視窗靠近螢幕上緣時黑底會往上長、蓋住上面的東西，也會把觸控吃掉。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
 ## 7. 目前狀態（2026-12-28）
 
+- **v12.17.84 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.84.ipa`**：
+  - 自動備份「壓縮失敗：無法打開檔案」（使用者截圖）：先抄一份再壓；真的有檔案讀不出來會講是哪一個。
+  - 選檔案的畫面重做（使用者：感覺都純文字，參考 Mac、iPad 的檔案，至少可以選風格）：`NoteBrowser`，四種看法、排序、大小都記住、全部共用。用在白板匯入現有的（一次可以選好幾本，選一本時可以只放幾章）、白板裡的檔案、移出／複製頁面、跳轉捷徑；選章是每章第一頁的縮圖，沒有大綱就看著兩頁選範圍；從備份還原是一天一張月曆、裡面是那一天的封面。系統的檔案選取畫面是 iPad 的，不能改。首頁沒動。
+  - 浮動視窗可以拖到螢幕最上面，蓋住左上、右上的工具列和分頁（使用者）：白板的 `topBars` 改畫在視窗底下，safeAreaInset 只留位置（`barsUnder`）。選單的「靠左半邊」那些照舊讓開工具列（`snapTop`）。
+  - 白板按上一步筆跡跳一下（使用者）：直接在原本的畫布上換內容，清殘影的新畫布等停手 1.2 秒才在底下準備、再 2.5 秒才換（中間動到就取消重來）；改的地方已經看得到一部分就不捲畫面。
+  - 實機要測：上一步還跳不跳；視窗拖上去、拖回來；四種看法順不順、封面出來的速度；自動備份。
 - **v12.17.83 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.83.ipa`**：長按圓盤，四邊最旁邊（離邊約 92 點）不出（使用者：一跳出來手指幾乎就在圈上）；規則在 `RadialMenuView.center(for:in:)`，圓盤最多往裡面移 44 點。場景 `ringedge`。
 - **v12.17.82 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.82.ipa`**：
   - 手畫的框拉直（使用者的習慣：長方形左上角有一個方塊（標題），少畫幾筆；「其他情況的不一定要拉直，就這個」，畫完停一下才拉直）：`FrameSnap.swift`（只用 Foundation，可在 Mac 上測），缺口裡有標題、或左上角空一段就留著，上面那條對齊標題的中間；以前停住會變成完整的長方形、把標題封住。其他圖形照舊走 `ShapeSnapper`（入口 `NotebookView.snapShape`）。縮很小時抬筆晃一下的容許改照畫面算。場景 `framesnap`。

@@ -724,7 +724,7 @@ struct CardNotebookPicker: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .background(.bar)
-        .overlay(alignment: .top) { Divider() }
+        .overlay(alignment: .top) { HairLine() }
     }
 }
 

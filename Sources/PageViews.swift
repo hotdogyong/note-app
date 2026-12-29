@@ -1524,7 +1524,6 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// 畫布（和格線）放在哪裡（v12.5）。一般頁：蓋住整頁。
     /// 白板：只蓋住 canvasWindow 那一塊；畫布的捲動位置等於它在頁面上的位置，所以畫布裡的座標跟整頁時一模一樣
     func layoutCanvasWindow(scale s: CGFloat) {
-        if let w = waitingSwap, abs(w.scale - s) > 0.0001 { commitSwap() }      // 縮放了：底下那張舊的大小不對
         let full = bounds
         var area = full
         if isFlat {
@@ -1681,7 +1680,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
-        commitSwap()                                    // 上一步的新畫布還沒換上去就下筆：馬上換
+        inkMoves += 1
+        dropSpare()                                     // 下筆了：底下準備的那張不用了，等停手再說（v12.17.84）
         host?.pencilActivity(down: true)               // 手掌防誤觸（v12.16.2）
         PetCenter.pen(at: canvasView.drawingGestureRecognizer.location(in: nil))   // 寵物：跟著忙、寫到牠旁邊就跑開（v12.17.71）
         host?.dismissShapeEditor()                     // 開始寫下一筆：結束調整
@@ -1821,6 +1821,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
+        inkMoves += 1
         if toolActive && !silent { host?.pencilActivity(down: nil) }   // 程式自己改筆跡（白板載入）不算 Pencil 在寫
         // v12.17.69：寫一筆只把整頁的筆跡轉一次（以前要轉兩、三次，PDF 頁還要把上面那層整張換掉）
         var count: Int?
@@ -1883,71 +1884,73 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// 以前整頁重建（每張圖重新解碼、每個文字方塊和數學式重排，白板上幾百個）→ 圖多的頁按上一步很卡。
     /// 現在只換畫布這一層，圖片、文字方塊都不動
     ///
-    /// v12.17.84（使用者：按上一步筆跡都在跳一下跳一下）：以前舊的那張先換成新的內容（換的那一瞬間整張重畫），
-    /// 新的疊在底下、0.25 秒後才拿掉舊的 → 中間筆跡會不見一下、又疊兩層變粗再變細。
-    /// 現在舊的完全不動，新的先藏在底下畫，等它說畫好了（canvasViewDidFinishRendering）同一格換過去
+    /// v12.17.84（使用者：按上一步筆跡都在跳一下跳一下）：以前 0.25 秒後就把舊的那張拿掉，新的還沒畫好 → 整片筆跡不見一下。
+    /// 量過：直接在原本那張上換內容，不會閃、那一筆馬上不見。所以上一步就直接換內容；
+    /// 清殘影的新畫布等停手之後才在底下準備，準備好、這段時間什麼都沒動過，才換過去（refreshCanvasWhenIdle）
     func swapCanvas(showing drawing: PKDrawing) {
-        if Self.swapMode == 0 { swapCanvasOld(showing: drawing); return }
-        if Self.swapMode == 1 {
-            replaceSilently(drawing, updateBaseline: true)
-            Self.swapAsked = Date()
-            syncOverlay()
-            scheduleSave()
-            return
-        }
-        Self.swapAsked = Date()
-        // 連按上一步：上一張還沒畫好就直接換成更新的；等太久了就先換上去，不要讓畫面一直停在原地
-        if let w = waitingSwap {
-            if Date().timeIntervalSince(w.since) > 0.35 { commitSwap() } else { canvas.removeFromSuperview() }
-        }
-        let shown = waitingSwap?.shown ?? canvas
-        let like = canvas
-        let fresh = makeCanvas(like: like, showing: drawing)
-        if Self.swapMode == 3 {                                  // 舊的那張也先換成新的內容
-            shown.delegate = nil
-            shown.drawing = drawing
-        }
-        fresh.alpha = 0.02                                       // 看不到，但系統照樣會畫、筆也寫得上去
-        if Self.swapMode == 4 { fresh.alpha = 1; insertSubview(fresh, at: 0) } else { insertSubview(fresh, belowSubview: shown) }
-        like.delegate = nil
-        canvas = fresh
-        committedDrawing = drawing
-        committedCount = nil
-        changedDuringTool = false
-        toolActive = false
-        shown.delegate = nil
-        shown.isUserInteractionEnabled = false
-        shown.drawingGestureRecognizer.isEnabled = false
-        waitingSwap = WaitingSwap(shown: shown, alpha: waitingSwap?.alpha ?? shown.alpha, scale: fresh.zoomScale, since: waitingSwap?.since ?? Date())
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.swapLimit) { [weak self, weak fresh] in      // 一直沒說畫好：不要卡著
-            guard let self, let fresh, self.canvas === fresh else { return }
-            self.commitSwap()
-        }
+        if Self.oldSwap { swapCanvasOld(showing: drawing); return }
+        replaceSilently(drawing, updateBaseline: true)
         syncOverlay()
         scheduleSave()
+        refreshCanvasWhenIdle()
     }
 
-    private struct WaitingSwap { let shown: NoteCanvas; let alpha: CGFloat; let scale: CGFloat; let since: Date }
-    private var waitingSwap: WaitingSwap?
-    static var swapMode = 2, swapLimit = 0.6                     // 自動測試比較用
-    static var swapAsked = Date(), swapLog: [String] = []
+    private var spare: NoteCanvas?                               // 在底下準備的那一張（看不到、摸不到）
+    private var spareTask: Task<Void, Never>?
+    private var inkMoves = 0                                     // 筆跡動過幾次（換上去之前看有沒有變）
+    static var oldSwap = false                                   // 自動測試比較用
+    static var spareSwaps = 0
 
-    /// 新的那張畫好了：同一格換過去
-    private func commitSwap() {
-        guard let w = waitingSwap else { return }
-        waitingSwap = nil
+    private func refreshCanvasWhenIdle() {
+        spareTask?.cancel()
+        dropSpare()
+        spareTask = Task { @MainActor [weak self] in
+            for _ in 0 ..< 40 {                                  // 一直在寫就一直往後延
+                guard let start = self?.inkMoves else { return }
+                try? await Task.sleep(for: .seconds(1.2))
+                guard !Task.isCancelled, let self else { return }
+                guard self.inkMoves == start, !self.toolActive, self.window != nil, !self.canvas.isHidden,
+                      self.pinchInkView?.superview == nil else { continue }
+                let fresh = self.makeCanvas(like: self.canvas, showing: self.canvas.drawing)
+                fresh.alpha = 0.02                               // 看不到，但系統照樣會畫
+                fresh.isUserInteractionEnabled = false
+                self.insertSubview(fresh, belowSubview: self.canvas)
+                self.spare = fresh
+                let made = self.inkMoves
+                try? await Task.sleep(for: .seconds(2.5))        // 系統沒有可靠的「畫好了」：模擬器上最久 1.3 秒
+                guard !Task.isCancelled else { return }
+                if self.inkMoves == made, !self.toolActive, self.spare === fresh, self.window != nil, !self.canvas.isHidden,
+                   fresh.frame == self.canvas.frame, fresh.zoomScale == self.canvas.zoomScale, fresh.contentOffset == self.canvas.contentOffset {
+                    self.useSpare(fresh)
+                    return
+                }
+                self.dropSpare()
+            }
+        }
+    }
+
+    private func dropSpare() {
+        spare?.removeFromSuperview()
+        spare = nil
+    }
+
+    private func useSpare(_ fresh: NoteCanvas) {
+        let old = canvas
+        spare = nil
+        Self.spareSwaps += 1
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        canvas.alpha = w.alpha
-        if Self.swapMode == 4 { insertSubview(canvas, belowSubview: w.shown) }
-        w.shown.removeFromSuperview()
+        fresh.tool = old.tool
+        fresh.drawingGestureRecognizer.isEnabled = old.drawingGestureRecognizer.isEnabled
+        fresh.layer.compositingFilter = old.layer.compositingFilter
+        fresh.isUserInteractionEnabled = old.isUserInteractionEnabled
+        fresh.alpha = old.alpha
+        fresh.delegate = self
+        old.delegate = nil
+        insertSubview(fresh, belowSubview: old)
+        canvas = fresh
+        old.removeFromSuperview()
         CATransaction.commit()
-    }
-
-    func canvasViewDidFinishRendering(_ canvasView: PKCanvasView) {
-        Self.swapLog.append("\(Int(Date().timeIntervalSince(Self.swapAsked) * 1000))")
-        guard waitingSwap != nil, canvasView === canvas else { return }
-        commitSwap()
     }
 
     private func makeCanvas(like old: NoteCanvas, showing drawing: PKDrawing) -> NoteCanvas {
@@ -1964,7 +1967,6 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         fresh.drawing = drawing
         fresh.contentSize = old.contentSize
         fresh.contentOffset = old.contentOffset
-        fresh.delegate = self
         return fresh
     }
 
@@ -1974,6 +1976,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         replaceSilently(drawing, updateBaseline: true)
         let fresh = makeCanvas(like: old, showing: drawing)
         fresh.alpha = old.alpha
+        fresh.delegate = self
         insertSubview(fresh, belowSubview: old)
         canvas = fresh
         committedDrawing = drawing

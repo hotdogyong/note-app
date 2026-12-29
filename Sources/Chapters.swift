@@ -401,7 +401,7 @@ struct ChapterPickView: View {
         .padding(.leading, CGFloat(depth) * 22)
         .padding(.vertical, 5)
         .background(on ? Color.accentColor.opacity(0.12) : Color.clear)
-        .overlay(alignment: .bottom) { Divider().padding(.leading, 40) }
+        .overlay(alignment: .bottom) { HairLine().padding(.leading, 40) }
     }
 
     /// 沒有大綱：看著第一頁、最後一頁選範圍

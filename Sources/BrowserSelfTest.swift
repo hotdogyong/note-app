@@ -13,6 +13,7 @@ enum BrowserSelfTest {
         let made = shelf(library)
         UserDefaults.standard.set(["browserlist": "list", "browsercolumns": "columns", "browsergallery": "gallery"][scene] ?? "icons", forKey: "browserStyle")
         UserDefaults.standard.set("home", forKey: "browserSort")
+        UserDefaults.standard.set(scene == "browserlist" ? "list" : "icons", forKey: "chapterStyle")
         let root: AnyView
         switch scene {
         case "browsermove":

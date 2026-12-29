@@ -472,7 +472,7 @@ struct NoteBrowser: View {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 1)
                 .background(RoundedRectangle(cornerRadius: 5).fill(n != nil ? Color.accentColor : Color.clear))
-            Text(mixed ? whereIs(m) : m.modified.formatted(.dateTime.month().day().hour().minute()))
+            Text(mixed ? whereIs(m) : shortTime(m.modified))
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .contentShape(Rectangle())
@@ -498,6 +498,7 @@ struct NoteBrowser: View {
                     ForEach(fs) { f in
                         Button { go(.folder(f.id)) } label: {
                             HStack(spacing: 12) {
+                                if multi { Color.clear.frame(width: 26, height: 1) }
                                 Image(systemName: "folder.fill").font(.system(size: 30)).foregroundStyle(folderColor(f.colorIndex)).frame(width: 44, height: 48)
                                 Text(f.name).font(.body.weight(.medium)).lineLimit(1)
                                 Spacer(minLength: 8)
@@ -553,7 +554,7 @@ struct NoteBrowser: View {
             if width >= 760 || (fixed != nil && width >= 560) {
                 Text(whereIs(m)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).frame(width: 150, alignment: .leading)
             }
-            Text(m.modified.formatted(.dateTime.month().day().hour().minute()))
+            Text(shortTime(m.modified))
                 .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).frame(width: 120, alignment: .leading)
         }
         .modifier(RowLook(on: n != nil))
@@ -581,6 +582,9 @@ struct NoteBrowser: View {
                         BookPreview(library: library, meta: m, place: whereIs(m), cover: 210, on: picked.contains(m.id) && multi, multi: multi) { tap(m) }
                             .frame(width: 280)
                             .id("看")
+                    } else {
+                        Text("點一本，這裡會出現大的封面").font(.subheadline).foregroundStyle(.tertiary)
+                            .frame(width: 280).frame(maxHeight: .infinity)
                     }
                 }
             }
@@ -708,6 +712,19 @@ struct NoteBrowser: View {
 
 // MARK: - 小零件
 
+/// 12/29 06:36；不是今年的加上年
+func shortTime(_ d: Date) -> String {
+    let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: d)
+    let day = "\(c.month ?? 1)/\(c.day ?? 1)"
+    return c.year == Calendar.current.component(.year, from: Date())
+        ? day + String(format: " %02d:%02d", c.hour ?? 0, c.minute ?? 0) : "\(c.year ?? 0)/" + day
+}
+
+/// 一條橫的細線（Divider 放在 overlay 裡會照外面那一排的方向變成直的）
+struct HairLine: View {
+    var body: some View { Rectangle().fill(Color(.separator)).frame(height: 0.5) }
+}
+
 /// 按下去縮一點點
 struct PressDown: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -726,7 +743,7 @@ private struct RowLook: ViewModifier {
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(on ? Color.accentColor.opacity(0.14) : Color.clear)
-            .overlay(alignment: .bottom) { Divider().padding(.leading, 76) }
+            .overlay(alignment: .bottom) { HairLine().padding(.leading, 76) }
             .contentShape(Rectangle())
     }
 }
@@ -850,7 +867,7 @@ struct BookPreview: View {
             ShelfCover(library: library, meta: meta).frame(maxHeight: cover)
             VStack(spacing: 3) {
                 Text(meta.title).font(.title3.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
-                Text([meta.isBoard == true ? "白板" : pages.map { "\($0) 頁" }, place, meta.modified.formatted(.dateTime.month().day().hour().minute())]
+                Text([meta.isBoard == true ? "白板" : pages.map { "\($0) 頁" }, place, shortTime(meta.modified)]
                     .compactMap { $0 }.joined(separator: "・"))
                     .font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center)
             }

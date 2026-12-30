@@ -1,0 +1,23 @@
+09:14:24 先開一次，登記 149 個不要開的服務
+09:19:56 登記好了，關機
+09:20:01 boot
+09:20:39 bootstatus
+09:22:15 開好了：負載 { 208.08 253.08 147.95 }
+09:22:17 正在跑的服務 47 個，其中該關沒關掉的 0 個
+09:24:17 負載 259
+09:24:36 install
+09:25:01 scene board
+09:25:32 截圖 board
+09:25:37 scene windock
+09:26:43 截圖 windock
+09:26:49 scene wintuck
+09:27:55 截圖 wintuck
+09:27:59 scene winover
+09:28:31 截圖 winover
+09:28:36 scene winsplit
+09:29:02 截圖 winsplit
+09:29:06 scene winfull
+09:29:32 截圖 winfull
+09:29:35 scene inkpen
+09:30:52 截圖 inkpen
+09:30:56 scene pet

@@ -1,0 +1,6 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+對：整排後面的 ＋：打開挑顏色的視窗
+對：整排後面的 ＋：打開挑顏色的視窗
+[場景結果]
+[畫面好了]
+com.yuan.noteapp: 20758

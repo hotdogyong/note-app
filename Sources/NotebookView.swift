@@ -12395,6 +12395,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pv.canvasViewDidEndUsingTool(c)
     }
 
+    /// 遠的方塊重新判斷一次要不要藏
+    func selfTestRefreshFar() {
+        guard let pv = boardPV else { return }
+        for t in pv.textViews.values { t.conceal(t.distant) }
+    }
+
     /// 捲動停下來（selfTestScroll 自己改捲動位置，系統不會叫這個）
     func selfTestScrollEnded() { scrollSettled() }
 

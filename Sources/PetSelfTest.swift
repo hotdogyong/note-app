@@ -31,6 +31,7 @@ enum PetSelfTest {
         case "petdrag": drag(library)
         case "pettuck": tuck(library)
         case "petpower": PowerSelfTest.run(library)
+        case "petlayers": PowerSelfTest.layers(library)
         case "petsleep": sleep(library)
         default: break
         }
@@ -109,14 +110,32 @@ enum PetSelfTest {
             }
             let idle = await moving(10.5)
             out.append("站著 10 秒：\(idle)% 的時間在動（以前 100%；應該 25～45%）\(idle >= 20 && idle <= 50 ? "：對" : "：不對")")
+            // 畫面系統每秒花幾毫秒：以前（動畫一直掛著）和現在輪流各三次，最後拿掉寵物當底
+            var before: [String] = [], after: [String] = []
+            for _ in 0 ..< 3 {
+                for old in [true, false] {
+                    PetSprite.oldLoop = old
+                    pet.resume()
+                    await wait(0.5)
+                    let v = await ScreenServer.cost { await wait(7) }
+                    if old { before.append(ScreenServer.text(v)) } else { after.append(ScreenServer.text(v)) }
+                }
+            }
+            pet.isHidden = true
+            await wait(0.5)
+            let none = await ScreenServer.cost { await wait(7) }
+            pet.isHidden = false
+            out.append("站著，畫面系統每秒幾毫秒：以前 \(before.joined(separator: "、"))｜現在 \(after.joined(separator: "、"))｜沒有寵物 \(ScreenServer.text(none))")
             pet.sleep()
             await wait(4.5)
             shoot("剛睡著，Z 往上飄")
             let first = await moving(14)
             await wait(9)                                      // 25 秒多：第一段結束
+            let used = ScreenServer.ms, from = CACurrentMediaTime()
             let still = await moving(6)
+            let quiet = ScreenServer.rate(from: used, at: from)
             shoot("靜靜睡")
-            out.append("剛睡著：\(first)%（應該 100%）\(first > 95 ? "：對" : "：不對")；之後靜靜睡 \(still)%（應該 0%）\(still == 0 ? "：對" : "：不對")")
+            out.append("剛睡著：\(first)%（應該 100%）\(first > 95 ? "：對" : "：不對")；之後靜靜睡 \(still)%（應該 0%）\(still == 0 ? "：對" : "：不對")，畫面系統每秒 \(ScreenServer.text(quiet)) 毫秒")
             await wait(26)
             shoot("過一會兒又呼吸")
             out.append("過一會兒又動：\(pet.testMoving ? "對" : "不對")")

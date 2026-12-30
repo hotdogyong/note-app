@@ -1388,6 +1388,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     /// 自動測試會關掉比較快慢（v12.17.43）
     static var cullTexts = true
+    /// 離畫面很遠的方塊整個藏起來（v12.17.85）
+    static var hideFar = true
 
     /// 畫面移到附近了：先前只縮放、沒重排的方塊現在排好（v12.17.43）
     /// v12.17.66：順便管排好的圖——離開附近的放掉、進到附近的載入（以前 800 多個方塊的圖全部留著，iEM 白板 4.4 GB）
@@ -1504,6 +1506,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         guard isFlat, Self.cullTexts else { return }
         let s = bounds.width / max(page.spec.width, 1)
         guard s > 0 else { return }
+        for view in textViews.values where view.distant && visible.intersects(view.approxPageRect) { view.conceal(false) }
         var bars = 0, full = 0
         let paused = linkLayoutPaused
         linkLayoutPaused = true

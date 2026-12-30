@@ -1514,8 +1514,17 @@ final class TextBoxView: UIView, UITextViewDelegate {
     var mathNotShown: Bool { MathRenderer.needsRender(box) && mathView.isHidden }
     /// 在畫面外、只粗估大小（v12.17.66；Claude 量實際大小時不能用這個）
     private(set) var laidDistant = false
-    /// 離畫面很遠（NotePageView 設）：不建輸入框、不載入排好的圖
-    var distant = false
+    /// 離畫面很遠（NotePageView 設）：不建輸入框、不載入排好的圖；整個先藏起來
+    var distant = false { didSet { conceal(distant) } }
+    /// 看不到的方塊，畫面系統每一格還是要一層一層走過（八百多個方塊就是七、八千層；v12.17.85）。
+    /// 用 alpha：isHidden 是心智圖收起分支、拖區塊在用的
+    private var concealed = false
+    func conceal(_ on: Bool) {
+        let want = on && NotePageView.hideFar && !isActive
+        guard want != concealed else { return }
+        concealed = want
+        alpha = want ? 0 : 1
+    }
     /// 排好的圖在方塊裡的位置（沒有用排好的圖就 nil；割刀用來對準高度，v12.17.13）
     /// 自動測試：畫面上這張數學式圖佔多少位元組
     var hasTextView: Bool { madeTextView != nil }

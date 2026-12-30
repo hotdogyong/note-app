@@ -3184,7 +3184,7 @@ struct NotePanel: View {
             .overlay(alignment: .topLeading) { outlineDragOverlay }
             .task(id: outlineDrag?.id) {
                 // 拖到列表上下緣：手指不動也一直捲
-                while outlineDrag != nil {
+                while outlineDrag != nil, !Task.isCancelled {  // 拖到一半面板關掉：不看取消的話 sleep 會馬上回來，一直空轉
                     outlineAutoScroll(mine, proxy: proxy)
                     try? await Task.sleep(nanoseconds: 220_000_000)
                 }

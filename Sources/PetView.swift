@@ -153,13 +153,28 @@ final class PetSprite: UIView {
     /// 就算這幾秒什麼都沒動，系統每秒還是要更新畫面 15 次，看書的時候螢幕和顯示卡都休息不到
     private func again(_ action: PetAction, _ mine: Int) {
         guard turn == mine, !UIAccessibility.isReduceMotionEnabled else { return }
-        var wait = action.pause
         if PowerLog.hot || window == nil || superview?.isHidden == true {
-            wait = window == nil ? 1 : 5                       // 太熱、藏起來了：先站著，過一下再看
-        } else {
-            wait += start(action, times: 1)
+            later(window == nil ? 1 : 5, mine) { $0.again(action, mine) }      // 太熱、藏起來了：先站著，過一下再看
+            return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.again(action, mine) }
+        if Self.oldLoop {                                      // 自動測試比較用：以前一直掛著
+            start(action, times: .infinity)
+            return
+        }
+        // 做完要自己拿掉：系統等到下一次畫面有變動才會拿，這段時間照樣一直更新
+        later(start(action, times: 1), mine) {
+            $0.pose(action)
+            $0.later(action.pause, mine) { $0.again(action, mine) }
+        }
+    }
+    static var oldLoop = false
+
+    /// 過幾秒做；這段時間換了動作就不做
+    private func later(_ seconds: Double, _ mine: Int, _ work: @escaping @MainActor (PetSprite) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, self.turn == mine else { return }
+            work(self)
+        }
     }
 
     /// 一直做這個動作（同一個就不用重來）
@@ -212,7 +227,7 @@ final class PetSprite: UIView {
     private func breathe(_ mine: Int, times: Int, first: Bool = false) {
         guard sleeping, turn == mine else { return }
         guard !UIAccessibility.isReduceMotionEnabled, !PowerLog.hot, window != nil, superview?.isHidden != true else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.breathe(mine, times: 2) }
+            later(20, mine) { $0.breathe(mine, times: 2) }
             return
         }
         let breath = CABasicAnimation(keyPath: "transform.scale.y")
@@ -224,12 +239,17 @@ final class PetSprite: UIView {
         breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         breath.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 15)
         figure.add(breath, forKey: "breath")
-        for (i, z) in (snore.sublayers ?? []).enumerated() { floatUp(z, i, times: times, first: first) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.8 * Double(times) + 36) { [weak self] in self?.breathe(mine, times: 2) }
+        var end = 3.8 * Double(times)
+        for (i, z) in (snore.sublayers ?? []).enumerated() { end = max(end, floatUp(z, i, times: times, first: first)) }
+        later(end + 0.05, mine) {                              // 做完自己拿掉（同上）
+            $0.figure.removeAnimation(forKey: "breath")
+            $0.snore.sublayers?.forEach { $0.removeAnimation(forKey: "z") }
+        }
+        later(end + 34, mine) { $0.breathe(mine, times: 2) }
     }
 
-    /// 一個 z 往上飄 times 輪；飄完回到頭上的位置慢慢出現
-    private func floatUp(_ z: CALayer, _ i: Int, times: Int, first: Bool) {
+    /// 一個 z 往上飄 times 輪；飄完回到頭上的位置慢慢出現。回傳一共幾秒
+    private func floatUp(_ z: CALayer, _ i: Int, times: Int, first: Bool) -> Double {
         let b = sheet?.body ?? .zero
         let start = CGPoint(x: bounds.width * min(b.maxX, 0.82), y: bounds.height * max(b.minY, 0.04) + 12)
         let rise = CAKeyframeAnimation(keyPath: "position")
@@ -255,6 +275,7 @@ final class PetSprite: UIView {
         all.duration = hide.duration + 0.8
         all.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 15)
         z.add(all, forKey: "z")
+        return all.duration
     }
 
     private func wake() {

@@ -101,6 +101,52 @@ enum PowerSelfTest {
         }
     }
 
+    /// 場景 petlayers：同一張很滿的白板，遠的方塊藏起來前後，畫面系統花的力氣差多少（輪流各三次）
+    static func layers(_ library: LibraryModel) {
+        Task { @MainActor in
+            var out = [await PetSelfTest.oneGhost()]
+            let board = makeBoard(library, texts: 822)
+            await open(library, board)
+            guard let v = view, let pv = v.pageViews.values.first else { return report(out + ["白板沒有打開：不對"]) }
+            v.selfTestZoom(percent: 0.6)
+            await wait(12)
+            for hide in [false, true] {
+                NotePageView.hideFar = hide
+                v.selfTestRefreshFar()
+                await wait(1)
+                let n = ScreenServer.layers(pv.layer)
+                out.append("\(hide ? "藏起來" : "以前")：這一頁的圖層 \(n.all) 個，畫面系統每一格要走過 \(n.walked) 個")
+            }
+            let work: [(String, @MainActor () async -> Void)] = [
+                ("停著", { await wait(5) }),
+                ("寵物在動", {
+                    PetCenter.shared.host?.pet.play(.wave, times: 9)
+                    await wait(5)
+                }),
+                ("捲動 4 秒", { await scroll(2, 14); await scroll(2, -14) }),
+                ("縮放 2 次", { await v.selfTestPinch(0.7); await wait(0.5); await v.selfTestPinch(1 / 0.7); await wait(0.5) })
+            ]
+            for (name, run) in work {
+                var old: [String] = [], new: [String] = []
+                for _ in 0 ..< 3 {
+                    for hide in [false, true] {
+                        NotePageView.hideFar = hide
+                        v.selfTestRefreshFar()
+                        await wait(0.8)
+                        let mine = PowerMark.now()
+                        let server = await ScreenServer.cost(run)
+                        let used = PowerMark.now().since(mine)
+                        let line = "\(ScreenServer.text(server))＋App \(Int(used.cpu / max(used.at, 0.001) * 1000))"
+                        if hide { new.append(line) } else { old.append(line) }
+                    }
+                }
+                out.append("\(name)，每秒毫秒（畫面系統＋App）：以前 \(old.joined(separator: "、"))｜藏起來 \(new.joined(separator: "、"))")
+                print(out.last ?? "")
+            }
+            report(out)
+        }
+    }
+
     /// PencilKit 畫布裡面的圖層：有內容的有幾張、多大（畫布開大一點，它是不是也跟著變大）
     static func layers(_ canvas: PKCanvasView) -> String {
         var rows: [String: Int] = [:]
@@ -175,13 +221,13 @@ enum PowerSelfTest {
     }
 
     /// 300 個方塊（180 個有數學式）、60 張圖、6000 筆：跟使用者的工數、微積分白板差不多滿
-    private static func makeBoard(_ library: LibraryModel) -> NotebookMeta {
+    private static func makeBoard(_ library: LibraryModel, texts count: Int = 300) -> NotebookMeta {
         let meta = library.addBoard(in: nil, title: "耗電測試白板", width: 100 * 842, height: 100 * 595)
         var data = Store.loadNotebook(meta.id)
         guard var page = data.rows.first?.pages.first else { return meta }
         let mid = CGPoint(x: page.spec.width / 2, y: page.spec.height / 2)
         var texts: [TextBox] = []
-        for i in 0 ..< 300 {
+        for i in 0 ..< count {
             var b = TextBox()
             if i % 5 < 2 {
                 b.text = "### 第 \(i) 節　拉氏轉換\n- 線性：$\\mathcal{L}\\{af+bg\\}=aF(s)+bG(s)$\n- 平移：$\\mathcal{L}\\{e^{at}f\\}=F(s-a)$\n$$F(s)=\\int_0^\\infty e^{-st}f(t)\\,dt$$"

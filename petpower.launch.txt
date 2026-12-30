@@ -1,0 +1,258 @@
+4BLLyyFyyYbScMYccfU_
+    1398 CoreFoundation`_CFXNotificationPost
+     798 NoteApp`$s7NoteApp12NotebookViewC15clipSyncChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFToTm
+      602 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+     252 CoreFoundation`CFXNotificationRegistrarFind
+    931 Combine`$s7Combine9PublishedV18_enclosingInstance7wrapped7storagexqd___s24ReferenceWritableKeyPathCyqd__xGAHyqd__ACyxGGtcRld__CluigZ
+     398 libswiftCore.dylib`_ZL7tryCastPN5swift11OpaqueValueEPKNS_14TargetMetadataINS_9InProcessEEES1_S6_RS6_S7_bbb
+      314 libswiftCore.dylib`swift_conformsToProtocolWithExecutionContext
+       269 libswiftCore.dylib`_ZL52swift_conformsToProtocolMaybeInstantiateSuperclassesPKN5swift14TargetMetadataINS_9InProcessEEEPKNS_24TargetProtocolDescriptorIS1_EEb
+  350 libsystem_blocks.dylib`_Block_release
+ 312 libswift_Concurrency.dylib`_ZN5swift34runJobInEstablishedExecutorContextEPNS_3JobENS_17SerialExecutorRefENS_15TaskExecutorRefE
+  244 NoteApp`$s7NoteApp13PowerSelfTestO3runyyAA12LibraryModelCFZyyYacfU_yyYaYbScMYccfU0_TY4_
+其他執行緒 892 輪裡 2344 次在忙
+2331 libdispatch.dylib`_dispatch_root_queue_drain_deferred_wlh
+ 1381 libdispatch.dylib`_dispatch_client_callout
+  968 libdispatch.dylib`_dispatch_call_block_and_release
+   764 PencilKit`-[PKStrokeProvider encodedStrokeIdentifier:]
+    600 Foundation`+[NSKeyedArchiver archivedDataWithRootObject:requiringSecureCoding:error:]
+     280 CoreFoundation`__CFBinaryPlistWriteOrPresize
+      130 CoreFoundation`_flattenPlist
+       104 CoreFoundation`_flattenPlist
+        81 CoreFoundation`_flattenPlist
+      64 CoreFoundation`_appendObject
+     189 Foundation`_encodeObject
+      120 PencilKit`-[PKStrokeProviderSliceIdentifierConcrete encodeWithCoder:]
+       78 PencilKit`-[PKStrokeProviderSliceIdentifier encodeWithCoder:]
+        58 Foundation`_encodeObject
+     50 Foundation`-[NSKeyedArchiver dealloc]
+     38 Foundation`-[NSKeyedArchiver initRequiringSecureCoding:]
+    78 PencilKit`-[PKStrokeProvider sliceForIdentifier:]
+     46 CoreFoundation`-[__NSOrderedSetM indexOfObject:]
+    54 CoreFoundation`-[__NSDictionaryM objectForKey:]
+   63 PencilKit`__28-[PKTileController runTasks]_block_invoke
+    40 PencilKit`-[PKMetalRenderer updateTile:strokes:clear:waitUntilCompleted:offscreen:stopBlock:]
+  355 libdispatch.dylib`_dispatch_block_async_invoke2
+   254 PencilKit`__74-[PKStrokeSpatialCache _generateStrokesOnCanvasForVisibleFrame:inDrawing:]_block_invoke
+    128 libobjcMsgSend.dylib`objc_msgSend
+    63 PencilKit`-[PKDrawing(IntersectionAdditions) _eraserStrokeBounds]
+   101 libobjcMsgSend.dylib`objc_msgSend
+  56 QuartzCore`_ZL22CABackingStoreCollect_db
+ 41 MTLSimDriver`_Z27handleMainConnectionRepliesPU24objcproto13OS_xpc_object8NSObjectP12MTLSimDevice
+ 892 CoreHandwriting`CHGetSynthesisModelVersionForLocale
+  790 CoreFoundation`-[NSSet initWithArray:range:copyItems:]
+   680 CoreFoundation`__NSSetI_new
+    411 CoreFoundation`____NSSetI_new_block_invoke
+     153 CoreHandwriting+33428
+      107 libsystem_platform.dylib`_platform_memcmp
+     45 libobjc.A.dylib`objc_retain
+     45 CoreHandwriting`CHGetSynthesisModelVersionForLocale
+     38 libobjc.A.dylib`objc_retain_x19
+    118 libobjc.A.dylib`objc_retain
+    77 libobjcMsgSend.dylib`objc_msgSend
+    50 libsystem_kernel.dylib`madvise
+   47 libsystem_kernel.dylib`madvise
+   40 CoreFoundation`-[__NSPlaceholderSet initWithObjects:count:]
+  52 libobjc.A.dylib`objc_release
+  35 CoreFoundation`-[__NSSetI dealloc]
+[取樣] 捲一下停一下 5 次：主執行緒 4875 次裡 4763 次在忙
+4763 NoteApp`main
+ 4335 libdispatch.dylib`_dispatch_client_callout
+  3820 NoteApp`$sIegh_IeyBh_TR
+   3652 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFyyYbScMYccfU_
+    1773 CoreFoundation`_CFXNotificationPost
+     1084 NoteApp`$s7NoteApp12NotebookViewC15clipSyncChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFToTm
+      829 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+       199 libswiftDispatch.dylib`$sSo17OS_dispatch_queueC8DispatchE11asyncUnsafe5group3qos5flags7executeySo0a1_b1_G0CSg_AC0D3QoSVAC0D13WorkItemFlagsVyyXBtFTm
+     288 CoreFoundation`CFXNotificationRegistrarFind
+    1261 Combine`$s7Combine9PublishedV18_enclosingInstance7wrapped7storagexqd___s24ReferenceWritableKeyPathCyqd__xGAHyqd__ACyxGGtcRld__CluigZ
+     514 libswiftCore.dylib`_ZL7tryCastPN5swift11OpaqueValueEPKNS_14TargetMetadataINS_9InProcessEEES1_S6_RS6_S7_bbb
+      400 libswiftCore.dylib`swift_conformsToProtocolWithExecutionContext
+       340 libswiftCore.dylib`_ZL52swift_conformsToProtocolMaybeInstantiateSuperclassesPKN5swift14TargetMetadataINS_9InProcessEEEPKNS_24TargetProtocolDescriptorIS1_EEb
+     211 libswiftCore.dylib`swift_getAtKeyPath
+  433 libsystem_blocks.dylib`_Block_release
+其他執行緒 975 輪裡 857 次在忙
+857 libsystem_pthread.dylib`_pthread_wqthread
+ 671 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+  533 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+   286 CoreHandwriting`CHGetSynthesisModelVersionForLocale
+    251 CoreFoundation`__NSSetI_new
+     207 CoreFoundation`____NSSetI_new_block_invoke
+      84 CoreHandwriting+33428
+       58 libsystem_platform.dylib`_platform_memcmp
+   125 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+    96 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+     81 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+   52 PencilKit`-[PKStrokeProviderSlice enumeratePointsWithDistanceStep:usingBlock:]
+  120 CoreHandwriting`CHGetSynthesisModelVersionForLocale
+   72 PencilKit`-[PKStrokeProviderSlice enumeratePointsWithDataStep:usingBlock:]
+    64 PencilKit`-[PKStrokeProviderSlice _interpolatedPointForSplineSegment:t:transform:]
+     42 PencilKit`-[PKStrokeProviderSlice _splineControlPoint:transform:]
+ 44 libdispatch.dylib`_dispatch_lane_serial_drain
+ 101 libswift_Concurrency.dylib`_ZN5swift34runJobInEstablishedExecutorContextEPNS_3JobENS_17SerialExecutorRefENS_15TaskExecutorRefE
+[取樣] 縮放 4 次：主執行緒 4591 次裡 3979 次在忙
+3938 NoteApp`main
+ 3934 CoreFoundation`__CFRunLoopRun
+  3450 libdispatch.dylib`_dispatch_main_queue_drain
+   2750 libdispatch.dylib`_dispatch_client_callout
+    2391 NoteApp`$sIegh_IeyBh_TR
+     2275 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFyyYbScMYccfU_
+      1113 CoreFoundation`_CFXNotificationPost
+       687 NoteApp`$s7NoteApp12NotebookViewC15clipSyncChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFToTm
+        531 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+      774 Combine`$s7Combine9PublishedV18_enclosingInstance7wrapped7storagexqd___s24ReferenceWritableKeyPathCyqd__xGAHyqd__ACyxGGtcRld__CluigZ
+       315 libswiftCore.dylib`_ZL7tryCastPN5swift11OpaqueValueEPKNS_14TargetMetadataINS_9InProcessEEES1_S6_RS6_S7_bbb
+        249 libswiftCore.dylib`swift_conformsToProtocolWithExecutionContext
+         208 libswiftCore.dylib`_ZL52swift_conformsToProtocolMaybeInstantiateSuperclassesPKN5swift14TargetMetadataINS_9InProcessEEEPKNS_24TargetProtocolDescriptorIS1_EEb
+    272 libsystem_blocks.dylib`_Block_release
+   417 NoteApp`$sIegh_IeyBh_TR
+    415 NoteApp`$s7NoteApp0A8PageViewC10refineSoon33_C955DE46AD4973BDE7967E7E651B0BF7LLyyFyyYbScMYccfU0_
+     411 NoteApp`$s7NoteApp0A8PageViewC11refineTexts33_C955DE46AD4973BDE7967E7E651B0BF7LL6budgetySd_tF
+      408 NoteApp`$s7NoteApp11TextBoxViewC8relayout33_380F3D13362F6822F364CAEE67B740ADLLyyF
+   191 NoteApp`$s7NoteApp12NotebookViewC13selfTestPinch_5stepsy12CoreGraphics7CGFloatV_SitYaFTY3_
+其他執行緒 918 輪裡 1287 次在忙
+1280 libsystem_pthread.dylib`_pthread_wqthread
+ 775 libdispatch.dylib`_dispatch_lane_serial_drain
+  458 libsystem_kernel.dylib`__bsdthread_ctl
+  169 libsystem_kernel.dylib`__bsdthread_ctl
+  144 libdispatch.dylib`_dispatch_client_callout
+   101 libdispatch.dylib`_dispatch_call_block_and_release
+    59 PencilKit`__69-[PKRecognitionSessionManager setDrawing:withVisibleOnscreenStrokes:]_block_invoke
+     49 PencilKit`-[PKStrokeProvider encodedStrokeIdentifier:]
+      37 Foundation`+[NSKeyedArchiver archivedDataWithRootObject:requiringSecureCoding:error:]
+ 498 libswift_Concurrency.dylib`_ZN5swift34runJobInEstablishedExecutorContextEPNS_3JobENS_17SerialExecutorRefENS_15TaskExecutorRefE
+  343 NoteApp`$s7NoteApp12MathRendererC4load_5level4doneySS_SiySo7UIImageCSgctFyyYacfU0_AIyYaYbXEfU_TY0_
+   343 NoteApp`$s7NoteApp12ImageDisplayO6decode_8maxPixelSo7UIImageCSg10Foundation3URLV_SitFZTf4nnd_n
+    279 ImageIO`_ZN14IIOImageSource22createThumbnailAtIndexEmP13IIODictionaryPiPj
+     227 CoreGraphics`ripc_DrawImage
+      186 CoreGraphics`img_data_lock
+       94 CoreGraphics`img_raw_read
+        50 ImageIO`_ZN13PNGReadPlugin14decodeImageImpEP18IIODecodeParameter12IIOImageTypePP11__IOSurfacePP10__CVBufferPP15CGImageBlockSet
+         40 ImageIO`_ZN13PNGReadPlugin19DecodeFrameStandardEP19IIOImageReadSessionRK14ReadPluginDataRK13PNGPluginDataR20IIODecodeFrameParams
+        38 vImage`vImageConvert_AnyToAny
+       52 CoreGraphics`_Z19resample_horizontalIhiLi2ELb0EEvPK15resample_filterjjiPPvPKPKvPiiS8_
+      40 CoreGraphics`_ZL17GRAYa8_image_markPK8BltDepthPK5BltOpP6_ImgOp4MODE
+    47 ImageIO`_ZN14IIOImageSourceC2EPK7__CFURLP13IIODictionary
+  56 NoteApp`$s7NoteApp12MathRendererC4load_5level4doneySS_SiySo7UIImageCSgctFyyYacfU0_AIyYaYbXEfU_TY0_
+   56 NoteApp`$s7NoteApp12ImageDisplayO6decode_8maxPixelSo7UIImageCSg10Foundation3URLV_SitFZTf4nnd_n
+    39 ImageIO`_ZN14IIOImageSource22createThumbnailAtIndexEmP13IIODictionaryPiPj
+  53 NoteApp`$s7NoteApp12ImageDisplayO4show_6pageID2in4sizeyAA0C3BoxV_10Foundation4UUIDVSo11UIImageViewCSitFZyyYacfU_So0M0CSgyYaYbXEfU_TY2_
+   53 NoteApp`$s7NoteApp12ImageDisplayO6decode_8maxPixelSo7UIImageCSg10Foundation3URLV_SitFZTf4nnd_n
+    38 CoreGraphics`img_data_lock
+  41 NoteApp`$s7NoteApp12NotebookViewC15preparePinchInk5forceySb_tFyyYacfU0_AA16ImageBoxSendableVyYacfU0_TY0_
+   41 NoteApp`$s7NoteApp12NotebookViewC5punch_4holeSo7UIImageCAG_So6CGRectVtFZTf4nnd_n
+    41 CoreGraphics`_ZN2CG11DisplayList14executeEntriesENSt3__111__wrap_iterIPNS1_10shared_ptrIKNS_16DisplayListEntryEEEEES8_P17CGContextDelegateP16CGRenderingStateP8CGGStackPK6CGRectPK14__CFDictionaryb
+[取樣] 關掉再打開 2 次：主執行緒 4748 次裡 4568 次在忙
+4119 NoteApp`main
+ 4114 CoreFoundation`__CFRunLoopRun
+  3310 libdispatch.dylib`_dispatch_main_queue_drain
+   2280 NoteApp`$sIegh_IeyBh_TR
+    2157 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFyyYbScMYccfU_
+     1109 CoreFoundation`_CFXNotificationPost
+      658 NoteApp`$s7NoteApp12NotebookViewC15clipSyncChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFToTm
+       501 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+     682 Combine`$s7Combine9PublishedV18_enclosingInstance7wrapped7storagexqd___s24ReferenceWritableKeyPathCyqd__xGAHyqd__ACyxGGtcRld__CluigZ
+      261 libswiftCore.dylib`_ZL7tryCastPN5swift11OpaqueValueEPKNS_14TargetMetadataINS_9InProcessEEES1_S6_RS6_S7_bbb
+       214 libswiftCore.dylib`swift_conformsToProtocolWithExecutionContext
+   189 libsystem_blocks.dylib`_Block_release
+   650 NoteApp`$s7NoteApp12NotebookViewC14layoutSubviewsyyFyyYaYbScMYccfU_TY0_
+    650 NoteApp`$s7NoteApp12NotebookViewC19restoreLastPosition33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+     650 NoteApp`$s7NoteApp12NotebookViewC012restoreBoardD033_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+      627 NoteApp`$s7NoteApp12NotebookViewC15placeFlagTapped33_880E07B79426ACDC87561ECF1CACCC4BLLyySo22UITapGestureRecognizerCFToTm
+       627 NoteApp`$s7NoteApp12NotebookViewC06scrollD9DidScrollyySo08UIScrollD0CF
+        609 NoteApp`$s7NoteApp12NotebookViewC17updateLoadedPages33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+         609 NoteApp`$s7NoteApp12NotebookViewC17buildVisiblePages33_880E07B79426ACDC87561ECF1CACCC4BLL2in5pagesyAA07PageRowD0C_SayAA0aO0VGtF
+          609 NoteApp`$s7NoteApp12NotebookViewC9buildPage33_880E07B79426ACDC87561ECF1CACCC4BLL_5index2inyAA0aF0V_SiAA0f3RowD0CtF
+           501 NoteApp`$s7NoteApp12NotebookViewC08makePageD033_880E07B79426ACDC87561ECF1CACCC4BLL_2inAA0afD0CAA0aF0V_AA0f3RowD0CtF
+            475 NoteApp`$s7NoteApp0A8PageViewC4pageAcA0aC0V_tcfc
+             346 NoteApp`$s7NoteApp5StoreO11loadDrawingy9PencilKit9PKDrawingV10Foundation4UUIDVFZ
+              346 NoteApp`$s7NoteApp10BoardTilesO7loadAll6folder8remember9PencilKit9PKDrawingV10Foundation3URLV_SbtFZ
+               274 NoteApp`$s7NoteApp10BoardTilesO9signatureys6UInt64VSay9PencilKit8PKStrokeVGFZTf4nd_n
+                225 PencilKit`+[PKStroke _consumeRenderVertexes:ink:inkTransform:strokePath:]
+  219 UIKitCore`_UIUpdateSequenceRunNext
+  208 UIKitCore`_UIApplicationFlushCATransaction
+  207 CoreFoundation`__CFRunLoopDoObservers
+其他執行緒 949 輪裡 1499 次在忙
+1404 libsystem_pthread.dylib`_pthread_wqthread
+ 1149 libdispatch.dylib`_dispatch_lane_serial_drain
+  631 libsystem_kernel.dylib`__bsdthread_ctl
+  259 libsystem_kernel.dylib`__bsdthread_ctl
+  247 libdispatch.dylib`_dispatch_client_callout
+   163 libdispatch.dylib`_dispatch_call_block_and_release
+    100 NoteApp`$sIegh_IeyBh_TR
+     100 NoteApp`$s7NoteApp5StoreO14backupSettingsyyFZyyYbcfU1_
+      75 NoteApp`$s7NoteApp5StoreO9ensureDiryy10Foundation3URLVFZTf4nd_n
+       75 libsystem_kernel.dylib`mkdirat
+    37 PencilKit`-[PKStrokeProvider encodedStrokeIdentifier:]
+   82 libdispatch.dylib`_dispatch_block_async_invoke2
+    50 PencilKit`__74-[PKStrokeSpatialCache _generateStrokesOnCanvasForVisibleFrame:inDrawing:]_block_invoke
+ 89 libobjc.A.dylib`_ZL27object_cxxDestructFromClassP11objc_objectP10objc_class
+  49 libsystem_malloc.dylib`_free
+  37 CoreHandwriting+b4acc
+ 148 libswift_Concurrency.dylib`_ZN5swift34runJobInEstablishedExecutorContextEPNS_3JobENS_17SerialExecutorRefENS_15TaskExecutorRefE
+  58 NoteApp`$s7NoteApp12MathRendererC4load_5level4doneySS_SiySo7UIImageCSgctFyyYacfU0_AIyYaYbXEfU_TY0_
+   58 NoteApp`$s7NoteApp12ImageDisplayO6decode_8maxPixelSo7UIImageCSg10Foundation3URLV_SitFZTf4nnd_n
+    54 ImageIO`_ZN14IIOImageSource22createThumbnailAtIndexEmP13IIODictionaryPiPj
+     40 CoreGraphics`ripc_DrawImage
+  55 NoteApp`$s7NoteApp10CoverStoreO8saveView_2idySo7UIImageC_10Foundation4UUIDVtFZyyYacfU_TY0_
+   55 Foundation`$s10Foundation14writeToFileAux33_754E7D07A402D62B79DA56118A23511DLL4path6buffer7options10attributes14reportProgressyx_s7RawSpanVSo20NSDataWritingOptionsVSDySSAA4DataVGSbtKAA0D19SystemRepresentableRzRi_zlFySPys4Int8VGSgKXEfU_AA3URLV_TG5TA
+[取樣] 首頁停著：主執行緒 4896 次裡 4737 次在忙
+4686 NoteApp`main
+ 3691 NoteApp`$sIegh_IeyBh_TR
+  3503 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFyyYbScMYccfU_
+   1737 CoreFoundation`_CFXNotificationPost
+    1057 NoteApp`$s7NoteApp12NotebookViewC15clipSyncChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFToTm
+     797 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+      206 libswiftDispatch.dylib`$sSo17OS_dispatch_queueC8DispatchE11asyncUnsafe5group3qos5flags7executeySo0a1_b1_G0CSg_AC0D3QoSVAC0D13WorkItemFlagsVyyXBtFTm
+    276 CoreFoundation`CFXNotificationRegistrarFind
+   1193 Combine`$s7Combine9PublishedV18_enclosingInstance7wrapped7storagexqd___s24ReferenceWritableKeyPathCyqd__xGAHyqd__ACyxGGtcRld__CluigZ
+    480 libswiftCore.dylib`_ZL7tryCastPN5swift11OpaqueValueEPKNS_14TargetMetadataINS_9InProcessEEES1_S6_RS6_S7_bbb
+     384 libswiftCore.dylib`swift_conformsToProtocolWithExecutionContext
+      335 libswiftCore.dylib`_ZL52swift_conformsToProtocolMaybeInstantiateSuperclassesPKN5swift14TargetMetadataINS_9InProcessEEEPKNS_24TargetProtocolDescriptorIS1_EEb
+ 354 libsystem_blocks.dylib`_Block_release
+其他執行緒 979 輪裡 1577 次在忙
+1452 libdispatch.dylib`_dispatch_root_queue_drain_deferred_wlh
+ 976 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+  511 PencilKit`-[PKStrokeProviderSlice enumeratePointsWithDistanceStep:usingBlock:]
+   265 PencilKit`-[PKStrokeProviderSlice _strokeLength]
+    136 PencilKit`-[PKStrokeProviderSlice _lengthOfSplineSegment:transform:]
+     47 PencilKit`-[PKStrokeProviderSlice _splineControlPoint:transform:]
+     45 libobjcMsgSend.dylib`objc_msgSend
+    128 PencilKit`objc_msgSend$_splineControlPoint:transform:
+   179 PencilKit`-[PKStrokeProviderSlice _lengthOfSplineSegment:transform:]
+    158 PencilKit`-[PKStrokeProviderSlice _splineControlPoint:transform:]
+     79 libsystem_pthread.dylib`pthread_setspecific
+  431 CoreHandwriting`CHDescriptionForCorrectionResultType
+   260 CoreHandwriting`CHDescriptionForCorrectionResultType
+    175 libsystem_malloc.dylib`_xzm_xzone_malloc_from_freelist_chunk
+ 473 libdispatch.dylib`_dispatch_lane_serial_drain
+  417 NoteApp`$sIegh_IeyBh_TR
+   417 NoteApp`$s7NoteApp5StoreO14backupSettingsyyFZyyYbcfU1_
+    350 libsystem_kernel.dylib`__ulock_wake
+    44 NoteApp`$s7NoteApp5StoreO9ensureDiryy10Foundation3URLVFZTf4nd_n
+     43 libsystem_kernel.dylib`mkdirat
+  56 libdispatch.dylib`_dispatch_continuation_pop
+   47 NoteApp`$sIegh_IeyBh_TR
+    47 NoteApp`$s7NoteApp5StoreO20writePendingNotebook33_D0DFBF4F22155E44FCCE1092CA082D93LLyy10Foundation4UUIDVFZ
+125 libdispatch.dylib`_dispatch_root_queue_drain
+ 90 NoteApp`$s7NoteApp10CoverStoreO8saveView_2idySo7UIImageC_10Foundation4UUIDVtFZyyYacfU_TY0_
+  46 Foundation`$s10Foundation14writeToFileAux33_754E7D07A402D62B79DA56118A23511DLL4path6buffer7options10attributes14reportProgressyx_s7RawSpanVSo20NSDataWritingOptionsVSDySSAA4DataVGSbtKAA0D19SystemRepresentableRzRi_zlFySPys4Int8VGSgKXEfU_AA3URLV_TG5TA
+  44 libsystem_kernel.dylib`mkdirat
+====== 結果
+小幽靈：動作圖 482 KB，加進來了
+做白板 1.1 秒
+第 1 輪　白板停著：8.1 秒，處理器 5606 ms（主執行緒 94、其他 5513）＝68.8%，叫醒每秒 124 次，顯示卡 0 ms，0.00 焦耳
+第 1 輪　寫 24 筆：9.6 秒，處理器 18959 ms（主執行緒 9102、其他 9857）＝196.9%，叫醒每秒 5 次，顯示卡 0 ms，0.00 焦耳
+第 1 輪　捲一下停一下 5 次：7.8 秒，處理器 12149 ms（主執行緒 7330、其他 4818）＝156.1%，叫醒每秒 3 次，顯示卡 0 ms，0.00 焦耳
+第 1 輪　縮放 4 次：8.5 秒，處理器 12582 ms（主執行緒 7360、其他 5221）＝148.7%，叫醒每秒 21 次，顯示卡 0 ms，0.00 焦耳
+第 1 輪　關掉再打開 2 次：10.1 秒，處理器 18207 ms（主執行緒 9870、其他 8337）＝180.0%，叫醒每秒 7 次，顯示卡 0 ms，0.00 焦耳
+第 1 輪　首頁停著：9.0 秒，處理器 9304 ms（主執行緒 8882、其他 421）＝102.8%，叫醒每秒 2 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　白板停著：8.5 秒，處理器 9456 ms（主執行緒 8487、其他 969）＝111.4%，叫醒每秒 1 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　寫 24 筆：9.5 秒，處理器 17440 ms（主執行緒 9030、其他 8411）＝182.9%，叫醒每秒 7 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　捲一下停一下 5 次：7.8 秒，處理器 12648 ms（主執行緒 7682、其他 4966）＝162.1%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　縮放 4 次：8.5 秒，處理器 11793 ms（主執行緒 7391、其他 4402）＝138.2%，叫醒每秒 21 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　關掉再打開 2 次：10.2 秒，處理器 14580 ms（主執行緒 10008、其他 4572）＝142.6%，叫醒每秒 5 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　首頁停著：9.4 秒，處理器 9980 ms（主執行緒 9360、其他 620）＝106.0%，叫醒每秒 2 次，顯示卡 0 ms，0.00 焦耳
+打開到第一次畫好：[1777, 902, 829, 967, 983, 832] ms
+[場景結果]
+com.yuan.noteapp: 32561

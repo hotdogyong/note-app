@@ -1,0 +1,46 @@
+{ 79.98 197.78 188.97 }
+%CPU RSS  %CPU    RSS COMM
+100.0 496128 NoteApp
+31.8 48624 iconservicesagent
+23.8 35120 apsd
+18.6 26896 secinitd
+18.3 14288  18.3  14288 launchd_sim
+13.5 38672 SimRenderServer
+13.3 18176 dasd
+3.5 42752 trustd
+2.9 25072 securityd
+2.6 21472 logd
+1.5 15056 cfprefsd
+1.2 1648 bash
+1.2 10944 com.apple.CoreSimulator.CoreSimulatorService
+1.0 28048 provjobd3442091705
+0.9 7152 mDNSResponder
+0.9 1616 bash
+0.9 7376 containermanagerd
+0.6 8256 symptomsd
+0.6 1456   0.6   1456 sleep
+0.5 41376 diskimagesiod
+0.4 18928 logd
+0.4 9968 configd_sim
+0.4 17024 UnilogTelemetryWorker
+0.3 25712 cloudd
+0.3 4352 notifyd
+0.3 9424 rtcreportingd
+0.2 13024 mds
+0.2 336208 SpringBoard
+0.1 5280 cfprefsd
+0.1 2880 axassetsd
+0.1 1680 bash
+0.1 4464 contextstored
+0.1 5808 fseventsd
+0.0 16256 PnROnDeviceWorker
+0.0 15072 AccountSubscriber
+0.0 22496 spotlightknowledged
+0.0 10352 CoreThreadCommissionerServiced
+0.0 15120 UnilogAnalytics
+0.0 14416 PasscodeSettingsSubscriber
+0.0 15760 swtransparencyd
+0.0 14432 LegacyProfilesSubscriber
+0.0 14016 BitacoraWorker
+0.0 8896 AuthenticationServicesAgent
+0.0 15536 ScreenSharingSubscriber

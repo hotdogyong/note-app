@@ -1,0 +1,57 @@
+Processes: 654 total, 93 running, 31 stuck, 530 sleeping, 2263 threads 
+2026/12/30 03:25:15
+Load Avg: 268.67, 300.55, 215.12 
+CPU usage: 49.23% user, 50.76% sys, 0.0% idle 
+SharedLibs: 104M resident, 18M data, 16M linkedit.
+MemRegions: 60956 total, 241M resident, 51M private, 404M shared.
+PhysMem: 6716M used (3413M wired, 1879M compressor), 441M unused.
+VM: 295T vsize, 57G framework vsize, 819(0) swapins, 25680(0) swapouts.
+Networks: packets: 397222/532M in, 42240/9231K out.
+Disks: 696523/20G read, 217040/6933M written.
+
+PID    COMMAND          %CPU MEM  
+14758  SimRenderServer  0.0  4394M
+14851  SimMetalHost     0.0  178M 
+14861  SpringBoard      0.0  89M  
+1097   Runner.Worker    0.0  86M  
+1079   Runner.Listener  0.0  77M  
+166    WindowServer     0.0  58M  
+5779   ValidUpdater     0.0  50M  
+1430   diskimagesiod    0.0  48M  
+6171   Siri AI          0.0  47M  
+14852  SimMetalHost     0.0  36M  
+234    syspolicyd       0.0  31M  
+15132  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+353    Finder           0.0  26M  
+351    ControlCenter    0.0  26M  
+14946  PosterBoard      0.0  24M  
+14987  Spotlight        0.0  24M  
+276    softwareupdated  0.0  24M  
+14980  WidgetRenderer_D 0.0  23M  
+1      launchd          0.0  22M  
+1425   diskimagesiod    0.0  22M  
+14985  MercuryPosterExt 0.0  22M  
+15031  CalendarWidgetEx 0.0  22M  
+1451   diskimagesiod    0.0  22M  
+1439   diskimagesiod    0.0  22M  
+349    Dock             0.0  20M  
+14866  backboardd       0.0  20M  
+163    loginwindow      0.0  18M  
+14939  chronod          0.0  18M  
+375    com.apple.dock.e 0.0  18M  
+94     logd             0.0  18M  
+178    mobileassetd     0.0  17M  
+1068   provjobd34420917 0.0  17M  
+15371  SafariWidgetExte 0.0  16M  
+461    chronod          0.0  16M  
+15801  PassbookLockedWi 0.0  15M  
+1551   DeviceFS         0.0  15M  
+14977  DockFolderViewSe 0.0  15M  
+347    MenuBarAgent     0.0  15M  
+14940  InputUI          0.0  15M  
+14941  callservicesd    0.0  15M  
+14863  runningboardd    0.0  15M  
+435    TextInputMenuAge 0.0  14M  
+565    siriactionsd     0.0  14M  
+1537   CoreDeviceServic 0.0  14M  

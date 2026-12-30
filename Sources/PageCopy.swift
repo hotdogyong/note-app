@@ -214,22 +214,23 @@ struct PastePageItems: View {
            model.notebook.rows.indices.contains(row), model.notebook.rows[row].pages.indices.contains(page) {
             let target = model.notebook.rows[row].pages[page].id
             Section("貼上拷貝的" + (copied.book == model.meta.id ? "" : "「\(copied.title)」") + copied.place) {
-                ControlGroup {                                 // 橫排一列：直排的話選單太長，「刪除這一頁」要滑才看得到
+                // 橫排一列：直排的話選單太長，「刪除這一頁」要滑才看得到。橫排時系統不顯示上面那行小標，按鈕自己要寫清楚是「貼」
+                ControlGroup {
                     Button {
                         model.documentView?.pasteCopiedPage(at: row)
                     } label: {
-                        Label("上面", systemImage: "arrow.up.square")
+                        Label("貼在上面", systemImage: "arrow.up.square")
                     }
                     Button {
                         model.documentView?.pasteCopiedPage(at: row + 1)
                     } label: {
-                        Label("下面", systemImage: "arrow.down.square")
+                        Label("貼在下面", systemImage: "arrow.down.square")
                     }
                     if copied.sides == 0 {
                         Button {
                             model.documentView?.pasteCopiedPage(beside: target)
                         } label: {
-                            Label("右邊旁頁", systemImage: "arrow.right.square")
+                            Label("貼成旁頁", systemImage: "arrow.right.square")
                         }
                     }
                 }

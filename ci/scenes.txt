@@ -2,3 +2,4 @@ board
 groupmini
 groupminiview
 imagesnap
+copypage

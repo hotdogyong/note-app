@@ -1,0 +1,33 @@
+09:35:02 先開一次，登記 149 個不要開的服務
+09:40:24 登記好了，關機
+09:40:29 boot
+09:41:07 bootstatus
+09:42:17 開好了：負載 { 241.89 273.03 153.11 }
+09:42:18 正在跑的服務 47 個，其中該關沒關掉的 0 個
+09:44:46 負載 257
+09:44:46 install
+09:45:08 scene board
+09:45:36 截圖 board
+09:45:41 scene browserlist
+09:46:14 截圖 browserlist
+09:46:18 scene browsergallery
+09:46:51 截圖 browsergallery
+09:46:56 scene browserpick
+09:47:26 截圖 browserpick
+09:47:29 scene browsermove
+09:47:59 截圖 browsermove
+09:48:02 scene movielook
+09:48:34 截圖 movielook
+09:48:38 scene petpage
+09:49:10 截圖 petpage
+09:49:14 scene petstudy
+09:49:46 截圖 petstudy
+09:49:49 scene petlog
+09:50:21 截圖 petlog
+09:50:24 scene draftfull
+09:50:54 截圖 draftfull
+09:50:58 scene pdfoutline
+09:51:21 截圖 pdfoutline
+09:51:25 scene outline
+09:51:48 截圖 outline
+09:51:51 scene importdoc

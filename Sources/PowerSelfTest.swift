@@ -89,6 +89,8 @@ enum PowerSelfTest {
                 await p.run()
                 await wait(1)
             }
+            out.append("記一筆：" + (await PowerLog.testNote(5)))
+            out += BackupManager.shared.testRetry()
             report(out)
         }
     }

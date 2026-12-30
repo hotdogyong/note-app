@@ -150,6 +150,7 @@ struct ContentView: View {
             StudyCenter.shared.boot(library)           // 番茄鐘、讀書時間（v12.17.73）
             PetCenter.shared.boot(library)             // 寵物（v12.17.71）
             PerfLog.start()                            // 卡頓紀錄（v12.17.48；Claude 用 GET /perf 讀）
+            PowerLog.start()                           // 每分鐘記一次溫度、用了多少電（v12.17.85）
             VoiceModels.wakeIfBusy()                   // 語音模型在背景下載的話，接回來（v12.17.70）
             HTMLSweep.soon(25)                         // 刪掉的 HTML 卡片：沒人用的原始碼清掉（v12.17.81）
             RestoreLaunch.tell()                       // 剛剛換上備份的話說一聲（v12.17.75）

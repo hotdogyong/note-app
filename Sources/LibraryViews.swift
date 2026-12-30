@@ -1070,6 +1070,7 @@ struct SettingsSheet: View {
                 } footer: {
                     Text("養哪一隻、番茄鐘、每天的目標、考試倒數、每天複習一頁。")
                 }
+                ScreenSection()                                  // 螢幕不要自己變暗、iPad 的溫度（v12.17.85）
                 StorageCheckSection()                            // 儲存空間（檢查用，v12.9.6）
                 RemoteAccessSection()                            // 讓 Mac 上的 Claude 連進來（v12.17.0）
                 BackupSection(close: { dismiss() })               // 備份到 Google 雲端硬碟（選的資料夾）（v12.17.10）
@@ -1133,6 +1134,28 @@ struct SettingsSheet: View {
             }
         }
         .onDisappear { Store.backupSettings() }            // 設定改完就存一份到資料夾（v12.9）
+    }
+}
+
+/// 螢幕（v12.17.85，使用者：開這個 App 的時候螢幕容易像過熱那樣變暗）
+private struct ScreenSection: View {
+    @AppStorage(ScreenAwake.readingKey) private var reading = true
+    @State private var heat = PowerLog.heat
+
+    var body: some View {
+        Section {
+            Toggle("看筆記時螢幕不要自己變暗", isOn: $reading)
+            HStack {
+                Text("iPad 現在的溫度")
+                Spacer()
+                Text(PowerLog.heatName(heat)).foregroundStyle(heat >= 2 ? Color.orange : Color.secondary)
+            }
+        } header: {
+            Text("螢幕")
+        } footer: {
+            Text("開著筆記本、白板的時候，10 分鐘內有碰過就不會自己變暗、鎖起來（低耗電模式是 4 分鐘）。關掉就照 iPad「設定 → 螢幕顯示與亮度 → 自動鎖定」的時間。溫度到「很熱」時系統會自己把螢幕調暗，這個 App 擋不了，涼下來就會亮回來。")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).receive(on: DispatchQueue.main)) { _ in heat = PowerLog.heat }
     }
 }
 

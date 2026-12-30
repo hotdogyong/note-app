@@ -117,7 +117,7 @@ final class VoiceInput {
                 return
             }
             audio = AVAudioEngine()
-            UIApplication.shared.isIdleTimerDisabled = true  // 邊想邊講、一直沒碰螢幕時不要自己鎖起來（鎖了就會停）
+            ScreenAwake.hold("聽寫", true)                       // 邊想邊講、一直沒碰螢幕時不要自己鎖起來（鎖了就會停）
         }
         if let path = path, let mode = mode {
             if await startModel(path, mode, me) { return }
@@ -204,7 +204,7 @@ final class VoiceInput {
         observers = []
         testAudio = nil
         testSwitch = nil
-        UIApplication.shared.isIdleTimerDisabled = false
+        ScreenAwake.hold("聽寫", false)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
@@ -855,6 +855,7 @@ final class VoiceBar: UIView {
         pulse.duration = 0.7
         pulse.autoreverses = true
         pulse.repeatCount = .infinity
+        pulse.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)
         dot.layer.add(pulse, forKey: "pulse")
     }
 

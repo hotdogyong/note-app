@@ -408,7 +408,7 @@ enum Store {
         guard let job = job else { return }
         var ok = true
         do {
-            let data = try json(job.data)
+            let data = try PowerLog.job("存筆記本") { try json(job.data) }
             ensureDir(job.url.deletingLastPathComponent())
             if keepAside(job.url) { try data.write(to: job.url, options: .atomic) } else { ok = false }
         } catch {
@@ -644,7 +644,7 @@ enum Store {
         saveLock.unlock()
         guard let job = job else { return }
         let started = CFAbsoluteTimeGetCurrent()
-        guard writeDrawing(job.drawing, pageID: pageID, to: job.url) else {
+        guard PowerLog.job("存筆跡", { writeDrawing(job.drawing, pageID: pageID, to: job.url) }) else {
             // v12.15.8：沒存進去就留著記憶體裡這一份（loadDrawing 先拿它，重新載入頁面不會變回舊的），過一下再試
             retryLater("page-" + pageID.uuidString) { writePending(pageID) }
             return

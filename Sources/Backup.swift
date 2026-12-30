@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 // 不在 App 裡登入 Google：使用者在「檔案」App 的 Google 雲端硬碟（或任何位置）選一個資料夾，
 // App 把整個資料夾（我的 iPad／筆記軟體）壓成一個 zip 放進去，Google 雲端硬碟 App 會自己上傳。
 // ・每天自動一次（打開 App 20 秒後，離上次超過 24 小時才做）；也可以按「立即備份」。
+// ・自動備份沒成功，隔 6 小時才再試（v12.17.85）：以前每次回到 App 都重新壓一整份，一直失敗的時候就一直在壓、iPad 很燙。
 // ・那個資料夾留最近 7 次的整份（只動自己做的「筆記軟體備份-…zip」，別的檔案不碰）。
 // ・自動備份只在 Wi-Fi 上做：使用者常用手機熱點，整份傳上去會用掉很多流量（v12.17.71）。
 // ・壓縮要先在 iPad 上暫存一份 zip：剩餘空間不夠就不做、跳說明（使用者的 iPad 空間很緊）。
@@ -23,6 +24,7 @@ final class BackupManager: ObservableObject {
     private let lastInfoKey = "backupLastInfo"
     private let bytesKey = "backupLastBytes"
     private let toldKey = "backupFailTold"
+    private let nextKey = "backupNextTry"
     nonisolated static let keep = 7
     nonisolated static let prefix = "筆記軟體備份-"
 
@@ -47,6 +49,24 @@ final class BackupManager: ObservableObject {
     }
 
     var lastDate: Date? { UserDefaults.standard.object(forKey: lastKey) as? Date }
+
+    /// 自動備份最早什麼時候再試（v12.17.85）。開始做就先記 1 小時後（做到一半被關掉的話），沒成功改成 6 小時後
+    private(set) var nextTry: Date? {
+        get { UserDefaults.standard.object(forKey: nextKey) as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: nextKey) }
+    }
+
+    /// 現在要不要自動備份：離上次成功超過 24 小時、而且不是剛剛才失敗
+    func due(_ now: Date = Date()) -> Bool {
+        if let last = lastDate, now.timeIntervalSince(last) < 24 * 3600 { return false }
+        if let next = nextTry, now < next, next.timeIntervalSince(now) < 7 * 3600 { return false }   // 時間被往回調過的不管
+        return true
+    }
+
+    /// /perf 看的：上次什麼時候、多大、下次最早什麼時候試
+    var tryText: String {
+        "上次 \(lastInfo.isEmpty ? "沒有" : lastInfo)；狀況「\(status)」" + (nextTry.map { "；最早 \($0.formatted(date: .numeric, time: .shortened)) 再試" } ?? "")
+    }
 
     // MARK: 資料夾
 
@@ -89,10 +109,13 @@ final class BackupManager: ObservableObject {
     /// App 打開後：開著自動備份、選過資料夾、離上次超過 24 小時 → 20 秒後做一次
     func scheduleAutoBackup() {
         guard auto, folderName != nil || GoogleDrive.shared.connected else { return }
-        if let last = lastDate, Date().timeIntervalSince(last) < 24 * 3600 { return }
+        guard due() else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
-            guard let self = self, UIApplication.shared.applicationState == .active else { return }
-            if let last = self.lastDate, Date().timeIntervalSince(last) < 24 * 3600 { return }
+            guard let self = self, UIApplication.shared.applicationState == .active, self.due(), !self.running else { return }
+            if PowerLog.hot {
+                self.status = "iPad 現在很熱，等涼一點再自動備份。想現在就做可以按「立即備份」"
+                return
+            }
             Task { @MainActor in
                 if GoogleDrive.shared.connected, await Self.onMobileData() {
                     self.status = "現在是手機的網路（熱點），等連到 Wi-Fi 再自動備份。想現在就傳可以按「立即備份」"
@@ -107,6 +130,7 @@ final class BackupManager: ObservableObject {
                         return
                     }
                 }
+                self.nextTry = Date().addingTimeInterval(3600)
                 self.backupNow(automatic: true)
             }
         }
@@ -210,9 +234,10 @@ final class BackupManager: ObservableObject {
         }
     }
 
-    /// 備份沒有成功。雲端空間不夠一定跳提示；自動備份的同一種問題一天只跳一次（每次打開 App 都會再試，v12.17.72）
+    /// 備份沒有成功。雲端空間不夠一定跳提示；自動備份的同一種問題一天只跳一次；隔 6 小時才再自動試一次（v12.17.85）
     func driveFailed(_ message: String, automatic: Bool, noSpace: Bool) {
         status = message
+        if automatic { nextTry = Date().addingTimeInterval(6 * 3600) }
         guard shouldTell(automatic: automatic, noSpace: noSpace) else { return }
         PetCenter.shared.trouble(noSpace ? "雲端空間不夠，這次沒有備份" : "備份沒有成功")
         guard automatic || noSpace else { return }
@@ -246,6 +271,24 @@ final class BackupManager: ObservableObject {
     /// 自動測試：當作今天還沒說過
     func testForgetTold() { UserDefaults.standard.removeObject(forKey: toldKey) }
 
+    /// 自動測試：沒成功之後什麼時候才會再試（原本的設定做完放回去）
+    func testRetry() -> [String] {
+        let keys = [lastKey, nextKey, toldKey], old = keys.map { UserDefaults.standard.object(forKey: $0) }
+        defer { for (k, v) in zip(keys, old) { UserDefaults.standard.set(v, forKey: k) } }
+        let now = Date()
+        func at(_ hours: Double) -> String { due(now.addingTimeInterval(hours * 3600)) ? "會" : "不會" }
+        keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        var out = ["從來沒備份過：\(at(0))（應該會）"]
+        _ = shouldTell(automatic: true, noSpace: false)        // 今天說過了，不要真的跳視窗
+        driveFailed("測試：連不上", automatic: true, noSpace: false)
+        out.append("剛失敗：\(at(0.01))、5 小時後 \(at(5))、6.1 小時後 \(at(6.1))（應該不會、不會、會）")
+        nextTry = now.addingTimeInterval(3600)
+        out.append("做到一半被關掉：半小時後 \(at(0.5))、1.1 小時後 \(at(1.1))（應該不會、會）")
+        UserDefaults.standard.set(now, forKey: lastKey)
+        out.append("成功之後：23 小時後 \(at(23))、25 小時後 \(at(25))（應該不會、會）")
+        return out
+    }
+
     enum Outcome: Sendable {
         case success(String)
         case failure(String)
@@ -273,7 +316,9 @@ final class BackupManager: ObservableObject {
     }
 
     /// 壓成 zip（系統的檔案協調器，「準備上傳」就會給一個 zip），回傳暫存的 zip 位置
-    nonisolated static func makeZip(source: URL) -> Result<URL, BackupError> {
+    nonisolated static func makeZip(source: URL) -> Result<URL, BackupError> { PowerLog.job("備份壓縮") { zipAll(source: source) } }
+
+    nonisolated private static func zipAll(source: URL) -> Result<URL, BackupError> {
         Store.finishPendingSaves()                             // 排隊中的存檔先寫進去（v12.17.46）
         // 先看空間：zip 最多跟原本差不多大，再多留 300 MB
         let size = folderSize(source)

@@ -1124,11 +1124,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if !force, let current = pv.canvasWindow, current.contains(visible),
            current.width < visible.width * 2.5, current.height < visible.height * 2.5 { return }
         // 四周各多留 45%（v12.8.1：以前 35%，捲快一點畫布就要換位置，換的時候字會閃一下）
-        pv.canvasWindow = visible.insetBy(dx: -visible.width * 0.45, dy: -visible.height * 0.45)
+        pv.canvasWindow = visible.insetBy(dx: -visible.width * Self.boardMargin, dy: -visible.height * Self.boardMargin)
         PerfLog.measure("畫布換位置") { pv.layoutCanvasWindow(scale: s) }
         // v12.17.46：捲到別的地方，新進畫面的圖換成夠清楚的、遠離的圖降下來（以前只有縮放放手才換，捲過去的圖會糊）
         if NotePageView.adaptiveImages, !boardPinching, !isPinching { PerfLog.measure("圖片換清楚度") { pv.refreshImageResolution() } }
     }
+
+    /// 白板的畫布比畫面大多少（四周各幾倍的畫面）
+    static var boardMargin: CGFloat = 0.45
 
     private static let fingerOnly = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
 
@@ -10298,7 +10301,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         dismissShapeEditor()
         zoom = clampZoom(z)
         if let pv = boardPV, scale > 0 {                      // 畫布一次就擺到要去的地方（v12.17.76）
-            let w = bounds.width / scale * 1.9, h = bounds.height / scale * 1.9
+            let more = 1 + Self.boardMargin * 2
+            let w = bounds.width / scale * more, h = bounds.height / scale * more
             pv.canvasWindow = CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)
         }
         layoutDocument()
@@ -13582,6 +13586,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 背景畫筆跡圖（PKDrawing 本身可以在背景產生圖片）
     nonisolated static func renderInkOffMain(_ drawing: PKDrawing, region: CGRect, pxPerPt: CGFloat) -> UIImage {
+        PowerLog.job("畫筆跡圖") { inkImage(drawing, region: region, pxPerPt: pxPerPt) }
+    }
+
+    nonisolated private static func inkImage(_ drawing: PKDrawing, region: CGRect, pxPerPt: CGFloat) -> UIImage {
         let size = CGSize(width: max(1, (region.width * pxPerPt).rounded()), height: max(1, (region.height * pxPerPt).rounded()))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -13946,7 +13954,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         updatePageZoomHUD()
         // v12.17.76：先算好放手後看得到哪裡。以前先照舊的位置擺一次畫布、排一次方塊，捲到對的地方之後又一次
         if let pv = boardPV, let v = boardVisible(after: p) {
-            pv.canvasWindow = v.insetBy(dx: -v.width * 0.45, dy: -v.height * 0.45)
+            pv.canvasWindow = v.insetBy(dx: -v.width * Self.boardMargin, dy: -v.height * Self.boardMargin)
         }
         PerfLog.measure("整本重排") { layoutDocument() }
         for (id, index, fraction) in zoomAnchors {

@@ -3,7 +3,9 @@ import UIKit
 /// 卡頓紀錄（v12.17.48，使用者：縮放、移動、回首頁都很卡，模擬器沒有顯示卡量不出來）：
 /// 畫面每一格檢查一次，主執行緒停超過 50 毫秒就記下來：什麼時候、停多久、那時在做什麼（activity）、
 /// 那段時間裡量過的工作（measure／note）。Mac 上的 Claude 用 GET /perf 讀（noteapp.py perf）。
-/// 只記在記憶體裡（最近 300 筆），不存檔
+/// 只記在記憶體裡（最近 300 筆），不存檔。
+/// v12.17.85：碰螢幕、捲動、縮放之後 3 秒內才每一格都看，平常停著（以前一直開著，光是停在畫面上每秒也把處理器叫醒 60 次）；
+/// 停著的時候主執行緒忙超過 50 毫秒，由每一輪的觀察記下來
 @MainActor
 enum PerfLog {
     struct Work {
@@ -28,7 +30,7 @@ enum PerfLog {
     private static var frames = 0
     private static var since = Date()
     /// 現在在做什麼（白板縮放、白板捲動、首頁…）：卡的時候一起記
-    static var activity = ""
+    static var activity = "" { didSet { wake() } }
     /// 在方塊裡滑之前在做什麼（滑完換回來）
     static var before = ""
     // 每一種動作有幾格、超過 20／33 毫秒的幾格（v12.17.76：沒到 50 毫秒、但看得出不順的也要知道）
@@ -50,9 +52,43 @@ enum PerfLog {
             let now = CACurrentMediaTime()
             if commitAt > 0, now - commitAt > 0.004 { record("送出畫面", ms: (now - commitAt) * 1000, detail: nil) }
             commitAt = 0
-            if busySince > 0 { busy += now - busySince }
+            if busySince > 0 {
+                let one = now - busySince
+                busy += one
+                if one > 0.05, link?.isPaused == true { sleepy(one, now) }
+            }
             busySince = 0
         }
+    }
+
+    // MARK: 有在動才看（v12.17.85）
+
+    /// 自動測試照舊一直看（很多場景在程式裡捲動、縮放，沒有真的碰螢幕）；量花多少力氣的場景要跟平常一樣
+    private static let always = SelfTest.scene != nil && SelfTest.scene != "petpower"
+    private static var until: CFTimeInterval = 0
+    /// 每一種動作跑了幾格（PowerLog 每分鐘拿走一次）
+    private static var tally: [String: Int] = [:]
+
+    /// 碰了螢幕、換了一件事做：接下來 3 秒每一格都看（捲動時每一格都會叫到，不要在這裡做別的事）
+    static func wake() {
+        until = CACurrentMediaTime() + 3
+        guard let link = link, link.isPaused else { return }
+        last = 0
+        busy = 0
+        link.isPaused = false
+    }
+
+    /// 停著的時候卡了一下
+    private static func sleepy(_ seconds: Double, _ now: CFTimeInterval) {
+        guard UIApplication.shared.applicationState == .active else { return }
+        let inside = works.filter { $0.at >= now - seconds - 0.002 }
+        hitches.append(Hitch(at: Date(), ms: seconds * 1000, activity: activity + "（沒在動）", busyMs: seconds * 1000, works: inside))
+        if hitches.count > 300 { hitches.removeFirst(hitches.count - 300) }
+    }
+
+    static func takeTally() -> [String: Int] {
+        defer { tally = [:] }
+        return tally
     }
 
     static func start() {
@@ -77,13 +113,16 @@ enum PerfLog {
     }
 
     private static func frame(_ now: CFTimeInterval) {
-        defer { last = now }
+        let last = Self.last
+        Self.last = now
         let clock = CACurrentMediaTime()
+        if !always, clock > until { link?.isPaused = true }     // 3 秒沒動了：這一格看完就休息
         let worked = (busy + (busySince > 0 ? clock - busySince : 0)) * 1000
         busy = 0
         if busySince > 0 { busySince = clock }
         guard last > 0 else { return }
         frames += 1
+        tally[activity, default: 0] += 1
         let gap = (now - last) * 1000
         if gap < 1000 {
             var p = paces[activity] ?? (0, 0, 0, 0)
@@ -156,7 +195,7 @@ enum PerfLog {
         }
         if !drops.isEmpty { out["drops"] = drops }
         if !VoiceLog.items.isEmpty { out["voice"] = VoiceLog.items }       // 最近聽寫的（v12.17.70）
-        out["note"] = "hitches：主執行緒停超過 50 ms 的那幾格；works：那一格裡量到的工作。沒有 works 的卡頓＝沒量到的地方（PencilKit、系統排版、圖片上傳顯示卡…）；busyMs：那一格主執行緒真的在忙多久，比 ms 小很多＝不是 App 的程式在忙。paces：每一種動作的格數、超過 20／33 ms 的格數"
+        out["note"] = "hitches：主執行緒停超過 50 ms 的那幾格；works：那一格裡量到的工作。沒有 works 的卡頓＝沒量到的地方（PencilKit、系統排版、圖片上傳顯示卡…）；busyMs：那一格主執行緒真的在忙多久，比 ms 小很多＝不是 App 的程式在忙。v12.17.85 起碰螢幕後 3 秒內才每一格都看，frames 是有在動的格數；activity 後面寫（沒在動）的是停著的時候主執行緒忙了那麼久。paces：每一種動作的格數、超過 20／33 ms 的格數"
         if clear {
             works = []
             hitches = []

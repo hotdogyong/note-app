@@ -19,6 +19,7 @@ final class PetSprite: UIView {
     private var playing = false
     private var sleeping = false
     private var token = 0
+    private var turn = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -81,23 +82,24 @@ final class PetSprite: UIView {
         hat.position = hatPoint(action, 0)
     }
 
-    /// 開始播；帽子照同樣的時間換位置。回傳一輪幾秒
+    /// 開始播；帽子照同樣的時間換位置。回傳一輪幾秒。keep：做完停在最後一格，等接下來的動作（play）
     @discardableResult
-    private func start(_ action: PetAction, pause: Double, times: Float) -> Double {
-        guard let a = cycle(action, pause: pause) else { return 0 }
+    private func start(_ action: PetAction, times: Float, keep: Bool = false) -> Double {
+        guard let a = cycle(action) else { return 0 }
         a.repeatCount = times
+        a.isRemovedOnCompletion = times == 1 && !keep          // 做一輪就好的：做完自己拿掉，回到站著的那一格
         let now = figure.convertTime(CACurrentMediaTime(), from: nil)
         a.beginTime = now
         figure.add(a, forKey: "act")
         guard item != nil else { return a.duration }
         let move = CAKeyframeAnimation(keyPath: "position")
-        move.values = (action.times.indices.map { $0 } + (pause > 0 ? [0] : [])).map { NSValue(cgPoint: hatPoint(action, $0)) }
+        move.values = action.times.indices.map { NSValue(cgPoint: hatPoint(action, $0)) }
         move.keyTimes = a.keyTimes
         move.calculationMode = .discrete
         move.duration = a.duration
         move.repeatCount = times
         move.beginTime = now
-        move.isRemovedOnCompletion = false
+        move.isRemovedOnCompletion = a.isRemovedOnCompletion
         move.preferredFrameRateRange = a.preferredFrameRateRange
         hat.add(move, forKey: "act")
         return a.duration
@@ -113,10 +115,10 @@ final class PetSprite: UIView {
 
     // MARK: 動作
 
-    private func cycle(_ action: PetAction, pause: Double) -> CAKeyframeAnimation? {
+    private func cycle(_ action: PetAction) -> CAKeyframeAnimation? {
         guard let sheet = sheet else { return nil }
         let times = action.times
-        let total = times.reduce(0, +) + pause
+        let total = times.reduce(0, +)
         var rects: [NSValue] = []
         var keys: [NSNumber] = [0]
         var t = 0.0
@@ -125,12 +127,7 @@ final class PetSprite: UIView {
             t += d
             keys.append(NSNumber(value: t / total))
         }
-        if pause > 0 {                                         // 一輪做完站一下再動
-            rects.append(NSValue(cgRect: sheet.rect(action, 0)))
-            keys.append(1)
-        } else {
-            keys[keys.count - 1] = 1
-        }
+        keys[keys.count - 1] = 1
         let a = CAKeyframeAnimation(keyPath: "contentsRect")
         a.values = rects
         a.keyTimes = keys
@@ -143,9 +140,26 @@ final class PetSprite: UIView {
 
     private func loop() {
         let action = walking ?? staying
+        turn += 1
         pose(action)
-        guard walking != nil || !UIAccessibility.isReduceMotionEnabled else { return }
-        start(action, pause: walking == nil ? action.pause : 0, times: .infinity)
+        if walking != nil {
+            start(action, times: .infinity)
+        } else {
+            again(action, turn)
+        }
+    }
+
+    /// 做一輪、站一下、再做一輪。站著的時候動畫整個拿掉（v12.17.85）：以前動畫一直掛著，
+    /// 就算這幾秒什麼都沒動，系統每秒還是要更新畫面 15 次，看書的時候螢幕和顯示卡都休息不到
+    private func again(_ action: PetAction, _ mine: Int) {
+        guard turn == mine, !UIAccessibility.isReduceMotionEnabled else { return }
+        var wait = action.pause
+        if PowerLog.hot || window == nil || superview?.isHidden == true {
+            wait = window == nil ? 1 : 5                       // 太熱、藏起來了：先站著，過一下再看
+        } else {
+            wait += start(action, times: 1)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.again(action, mine) }
     }
 
     /// 一直做這個動作（同一個就不用重來）
@@ -171,10 +185,11 @@ final class PetSprite: UIView {
         guard walking == nil, sheet != nil else { return }
         wake()
         token += 1
+        turn += 1
         let mine = token
         playing = true
         pose(action)
-        let once = start(action, pause: 0, times: Float(times))
+        let once = start(action, times: Float(times), keep: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + once * Double(times)) { [weak self] in
             guard let self = self, self.token == mine else { return }
             self.playing = false
@@ -186,19 +201,60 @@ final class PetSprite: UIView {
     func sleep() {
         guard !sleeping, walking == nil, !playing, sheet != nil else { return }
         sleeping = true
+        turn += 1
         pose(.idle)
-        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        showSnore()
+        breathe(turn, times: 6, first: true)
+    }
+
+    /// 呼吸幾次、冒幾輪 Z，然後靜靜睡一陣子（頭上留著 z z z），過一會兒再呼吸兩次（v12.17.85）。
+    /// 以前從睡著開始一直動：看書看半小時沒碰螢幕，畫面就半小時每秒更新 20 次
+    private func breathe(_ mine: Int, times: Int, first: Bool = false) {
+        guard sleeping, turn == mine else { return }
+        guard !UIAccessibility.isReduceMotionEnabled, !PowerLog.hot, window != nil, superview?.isHidden != true else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.breathe(mine, times: 2) }
+            return
+        }
         let breath = CABasicAnimation(keyPath: "transform.scale.y")
         breath.fromValue = 1
         breath.toValue = 0.965
         breath.duration = 1.9
         breath.autoreverses = true
-        breath.repeatCount = .infinity
-        breath.isRemovedOnCompletion = false
+        breath.repeatCount = Float(times)
         breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        breath.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 20)
+        breath.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 15)
         figure.add(breath, forKey: "breath")
-        showSnore()
+        for (i, z) in (snore.sublayers ?? []).enumerated() { floatUp(z, i, times: times, first: first) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.8 * Double(times) + 36) { [weak self] in self?.breathe(mine, times: 2) }
+    }
+
+    /// 一個 z 往上飄 times 輪；飄完回到頭上的位置慢慢出現
+    private func floatUp(_ z: CALayer, _ i: Int, times: Int, first: Bool) {
+        let b = sheet?.body ?? .zero
+        let start = CGPoint(x: bounds.width * min(b.maxX, 0.82), y: bounds.height * max(b.minY, 0.04) + 12)
+        let rise = CAKeyframeAnimation(keyPath: "position")
+        rise.values = [NSValue(cgPoint: start), NSValue(cgPoint: CGPoint(x: start.x + 9, y: start.y - 14)), NSValue(cgPoint: CGPoint(x: start.x + 14, y: start.y - 32))]
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 1, 0]
+        let round = CAAnimationGroup()
+        round.animations = [rise, fade]
+        round.duration = 3.6
+        round.repeatCount = Float(times)
+        round.beginTime = 0.4 + Double(i) * 1.2
+        let hide = CAKeyframeAnimation(keyPath: "opacity")     // 停在頭上的先淡掉；還沒輪到、剛飄完的看不見
+        hide.duration = 3.6 * Double(times) + 2.8
+        hide.values = [first ? 0 : z.opacity, 0, 0]
+        hide.keyTimes = [0, NSNumber(value: 0.4 / hide.duration), 1]
+        let back = CABasicAnimation(keyPath: "opacity")
+        back.fromValue = 0
+        back.toValue = z.opacity
+        back.beginTime = hide.duration
+        back.duration = 0.8
+        let all = CAAnimationGroup()
+        all.animations = [hide, round, back]
+        all.duration = hide.duration + 0.8
+        all.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 15)
+        z.add(all, forKey: "z")
     }
 
     private func wake() {
@@ -222,21 +278,10 @@ final class PetSprite: UIView {
             z.contentsScale = 3
             z.foregroundColor = UIColor(red: 0.52, green: 0.56, blue: 0.93, alpha: 1).cgColor
             z.bounds = CGRect(x: 0, y: 0, width: size, height: size * 1.3)
-            let start = CGPoint(x: bounds.width * min(b.maxX, 0.82), y: bounds.height * max(b.minY, 0.04) + 12)
-            z.position = start
-            z.opacity = 0
-            let rise = CAKeyframeAnimation(keyPath: "position")
-            rise.values = [NSValue(cgPoint: start), NSValue(cgPoint: CGPoint(x: start.x + 9, y: start.y - 14)), NSValue(cgPoint: CGPoint(x: start.x + 14, y: start.y - 32))]
-            let fade = CAKeyframeAnimation(keyPath: "opacity")
-            fade.values = [0, 1, 0]
-            let group = CAAnimationGroup()
-            group.animations = [rise, fade]
-            group.duration = 3.6
-            group.beginTime = CACurrentMediaTime() + Double(i) * 1.2
-            group.repeatCount = .infinity
-            group.isRemovedOnCompletion = false
-            group.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 20)
-            z.add(group, forKey: "z")
+            // 靜靜睡的時候停在這裡：三個 z 由小到大往右上排
+            let step = CGFloat(i)
+            z.position = CGPoint(x: bounds.width * min(b.maxX, 0.82) + 1 + step * 6, y: bounds.height * max(b.minY, 0.04) + 8 - step * 13)
+            z.opacity = 0.9 - 0.12 * Float(i)
             snore.addSublayer(z)
         }
     }

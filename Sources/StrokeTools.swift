@@ -887,6 +887,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         ants.duration = 0.6
         ants.repeatCount = .infinity
         ants.isRemovedOnCompletion = false
+        ants.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)   // 帶光暈的虛線每一格都要重算：一秒 20 格就很順（v12.17.85）
         contentLayer.add(ants, forKey: "ants")
         contentLayer.shadowColor = UIColor.white.cgColor           // 白色光暈：深色背景上也看得清楚
         contentLayer.shadowOpacity = 1

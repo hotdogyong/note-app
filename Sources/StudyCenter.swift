@@ -250,7 +250,10 @@ final class StudyCenter: NSObject, ObservableObject {
     private var free = StudyStill()
     private var lastOpen: String?
 
-    func moved() { movedAt = Self.now() }
+    func moved() {
+        movedAt = Self.now()
+        PerfLog.wake()                                         // 有在動：卡頓紀錄開始看（v12.17.85）
+    }
 
     /// 寵物、行事曆要顯示倒數之前：先看是不是又動了
     func look() {
@@ -386,6 +389,7 @@ final class StudyCenter: NSObject, ObservableObject {
         guard booted, saved.leftAt == 0 else { return }        // 離開的時候不數，回來再決定（back）
         watch()
         let now = Self.now()
+        ScreenAwake.read(open: library?.openNotebook != nil, still: now.timeIntervalSince(movedAt))   // 看筆記時螢幕不要自己變暗（v12.17.85）
         let gap = now.timeIntervalSince(lastTick)
         lastTick = now
         let open = library?.openNotebook?.id.uuidString

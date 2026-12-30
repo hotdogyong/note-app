@@ -394,7 +394,14 @@ enum RemoteAPI {
             case ("GET", 1) where parts[0] == "current":
                 return .json(current())
             case ("GET", 1) where parts[0] == "perf":            // 卡頓紀錄（v12.17.48）；?clear=1 讀完清掉
-                return .json(PerfLog.report(clear: r.query["clear"] == "1"))
+                // v12.17.85：power＝每分鐘的溫度、耗電（?power=all 全部）；?metric=1 系統每天算的帳；
+                // ?margin=0.2 這次打開 App 期間，白板畫布在畫面四周多留多少（比較顯示卡花多少用的，平常 0.45）
+                if let m = Double(r.query["margin"] ?? "") { NotebookView.boardMargin = min(max(m, 0.05), 0.6) }
+                var out = PerfLog.report(clear: r.query["clear"] == "1")
+                out["power"] = PowerLog.report(all: r.query["power"] == "all")
+                out["boardMargin"] = NotebookView.boardMargin
+                if r.query["metric"] == "1" { out["metric"] = PowerLog.metricFiles() }
+                return .json(out)
             case ("GET", 2) where parts[0] == "notebooks":
                 return .json(try detail(parts[1], query: r.query))
             case ("GET", 3) where parts[0] == "notebooks" && parts[2] == "image":

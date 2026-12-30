@@ -1713,6 +1713,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         host?.pencilActivity(down: false)
+        PowerLog.strokes += 1
         let usedMarker = (canvasView.tool as? PKInkingTool).map { isHighlighterInk($0.inkType, $0.color) } ?? false
         toolActive = false
         if changedDuringTool {                         // 這一次下筆的所有變化合成一步
@@ -2449,7 +2450,7 @@ final class PDFBackgroundRenderer: @unchecked Sendable {
         waiting[ticket] = true
         queue.async { [self] in
             guard waiting.take(ticket) != nil else { return }
-            let result: UIImage? = autoreleasepool {
+            let result: UIImage? = PowerLog.job("畫 PDF") { autoreleasepool {
                 if let have = cache.object(forKey: k) { return have }
                 let doc = docs[url] ?? PDFDocument(url: url)
                 if let d = doc { docs[url] = d }
@@ -2458,7 +2459,7 @@ final class PDFBackgroundRenderer: @unchecked Sendable {
                 let image = page.thumbnail(of: size, for: .mediaBox)
                 cache.setObject(image, forKey: k, cost: Int(size.width * size.height * 4))
                 return image
-            }
+            } }
             Task { @MainActor in done(result) }
         }
     }
@@ -3183,7 +3184,9 @@ enum ImageDisplay {
     }
 
     /// 用 ImageIO 直接讀成縮小、已解碼的圖（不會先把整張大圖讀進記憶體）
-    nonisolated static func decode(_ url: URL, maxPixel: Int) -> UIImage? {
+    nonisolated static func decode(_ url: URL, maxPixel: Int) -> UIImage? { PowerLog.job("讀圖片") { read(url, maxPixel: maxPixel) } }
+
+    nonisolated private static func read(_ url: URL, maxPixel: Int) -> UIImage? {
         if let fresh = Store.waitingImage(url.lastPathComponent) { return shrink(fresh, maxPixel: maxPixel) }   // 還沒寫進檔案（v12.17.69）
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
         let options: [CFString: Any] = [

@@ -31,7 +31,7 @@ final class RestoreManager: ObservableObject {
     @Published var kept: [Kept] = []
     @Published var opened: BackupReader?
     @Published var busy: Busy? {
-        didSet { if (busy == nil) != (oldValue == nil) { UIApplication.shared.isIdleTimerDisabled = busy != nil } }   // 做到一半不要自己鎖螢幕
+        didSet { if (busy == nil) != (oldValue == nil) { ScreenAwake.hold("還原", busy != nil) } }   // 做到一半不要自己鎖螢幕
     }
     @Published var made: [UUID: NotebookMeta] = [:]          // 這一次放回來的（備份裡的編號 → 新的那一本）
     private var job: Task<Void, Never>?

@@ -33,7 +33,7 @@ final class MovieImporter: ObservableObject {
         var progress: Double?
     }
     @Published private(set) var busy: Busy? {
-        didSet { if (busy == nil) != (oldValue == nil) { UIApplication.shared.isIdleTimerDisabled = busy != nil } }
+        didSet { if (busy == nil) != (oldValue == nil) { ScreenAwake.hold("影片", busy != nil) } }
     }
     private var waiting: [@MainActor () async -> Void] = []
     private var task: Task<Void, Never>?

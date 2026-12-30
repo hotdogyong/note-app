@@ -37,6 +37,14 @@ final class PageClipboard: ObservableObject {
         }
     }
 
+    /// 原本那一本已經永久刪掉：圖、課本頁的檔案跟著不見了，貼出來會缺東西。這種的不貼，也不再放在選單裡
+    func dropIfGone() -> Bool {
+        guard let copied, !Store.libraryCache.notebooks.contains(where: { $0.id == copied.book }),
+              copied.row.pages.contains(where: { $0.pdf != nil || !($0.images ?? []).isEmpty }) else { return false }
+        self.copied = nil
+        return true
+    }
+
     /// 照拷貝的內容做一列新的，檔案放進 book 那一本。存不進去回傳 nil（做到一半的已經收掉）
     func make(for book: UUID) -> PageRow? {
         guard let copied, var row = Store.cloneRows([copied.row], to: book, ink: copied.ink)?.first else { return nil }
@@ -146,6 +154,10 @@ extension NotebookView {
 
     private func madeFromCopy() -> PageRow? {
         guard !readOnly, !isBoard, PageClipboard.shared.copied != nil else { return nil }
+        if PageClipboard.shared.dropIfGone() {
+            showMessage("exclamationmark.triangle", "拷貝的那一本已經刪掉了，圖和課本頁找不到，沒有貼上")
+            return nil
+        }
         endTextSelection()
         dismissShapeEditor()
         flushAll()

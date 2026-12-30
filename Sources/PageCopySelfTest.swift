@@ -31,7 +31,7 @@ enum PageCopySelfTest {
                 print("不對：筆記本沒有打開\n[場景結果]")
                 return
             }
-            await steps(v, other)
+            await steps(v, other, library)
             library.openNotebook = library.notebook(book.id)
             openPanel?()
             await wait(1.5)
@@ -141,7 +141,7 @@ enum PageCopySelfTest {
 
     // MARK: 步驟
 
-    private static func steps(_ v: NotebookView, _ other: NotebookMeta) async {
+    private static func steps(_ v: NotebookView, _ other: NotebookMeta, _ library: LibraryModel) async {
         let m = v.model
         func rows() -> [PageRow] { m.notebook.rows }
         let first = rows()[0].pages[0], book = rows()[1].pages[0], blank = rows()[2].pages[0]
@@ -247,6 +247,26 @@ enum PageCopySelfTest {
         say(failed == nil && files() == before, "存不進去的時候：沒有貼、也沒有留下做到一半的檔案（\(before) → \(files())）")
         await wait(1)
         v.window?.rootViewController?.presentedViewController?.dismiss(animated: false)      // 「存不進去」的警告
+
+        // 拷貝之後把那一本永久刪掉：有圖的不貼（會缺圖），只有字和筆跡的照樣貼得出來
+        let lost = library.addNotebook(in: nil, title: "要刪掉的", data: NotebookData(rows: [PageRow()]))
+        var withPicture = first, plain = first
+        withPicture.id = UUID()
+        plain.id = UUID()
+        plain.images = nil
+        library.deleteNotebook(lost.id)
+        let had = rows().count
+        PageClipboard.shared.keep(.init(row: PageRow(pages: [withPicture], mainIndex: 0), ink: [withPicture.id: ink(4, seed: 3)], book: lost.id, title: "要刪掉的", place: "第 1 頁"), shown: first.id)
+        v.pasteCopiedPage(at: 0)
+        await wait(0.4)
+        let refused = rows().count == had && PageClipboard.shared.copied == nil
+        PageClipboard.shared.keep(.init(row: PageRow(pages: [plain], mainIndex: 0), ink: [plain.id: ink(4, seed: 3)], book: lost.id, title: "要刪掉的", place: "第 1 頁"), shown: first.id)
+        v.pasteCopiedPage(at: 0)
+        await wait(0.6)
+        let pastedPlain = rows().count == had + 1 && strokes(rows()[0].pages[0].id) == 4
+        say(refused && pastedPlain, "原本那一本永久刪掉之後：有圖的不貼（\(refused ? "對" : "不對")）、只有字和筆跡的照樣貼（\(pastedPlain ? "對" : "不對")）")
+        v.performUndo()
+        await wait(0.6)
 
         // 10. 那一頁的圖放進剪貼簿
         v.copyPage(first.id)

@@ -1,0 +1,46 @@
+{ 555.60 454.04 269.41 }
+%CPU RSS  %CPU    RSS COMM
+54.9 500672 NoteApp
+50.4 9328 SeymourEngagementExtension
+20.8 105552 backboardd
+18.4 15008 diagnosticd
+13.5 20048 SimMetalHost
+13.0 3216 diagnosticd
+9.5 28352 provjobd1102944590
+9.4 33120 apsd
+4.8 214880 amsengagementd
+3.3 9792 mobileassetd
+2.5 33344 SimRenderServer
+1.2 7296 biomed
+1.2 30384 trustd
+1.1 372624 SpringBoard
+1.1 1600 bash
+0.8 6352 fseventsd
+0.8 10320 cfprefsd
+0.6 1600 bash
+0.6 17296 logd
+0.6 50160 runningboardd
+0.5 40880 diskimagesiod
+0.5 24480 securityd
+0.3 912 audioanalyticsd
+0.2 6464 mDNSResponder
+0.2 28144 mediaremoted
+0.2 4368 RemoteManagementAgent
+0.2 11616 WindowServer
+0.2 3712 appstoreagent
+0.1 16368 launchd
+0.1 5152 configd_sim
+0.1 3200 amsondevicestoraged
+0.1 3232 amsaccountsd
+0.1 79952 itunescloudd
+0.1 1456   0.1   1456 sleep
+0.1 12208 identityservicesd
+0.1 10560 com.apple.CoreSimulator.CoreSimulatorService
+0.1 17312   0.1  17312 launchd_sim
+0.1 4368 pasted
+0.1 22288 managedassetsd
+0.1 5792 avatarsd
+0.1 10896 logd
+0.1 4416 notifyd
+0.1 7328 ind
+0.1 26656 suggestd

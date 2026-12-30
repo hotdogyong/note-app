@@ -1,0 +1,57 @@
+Processes: 765 total, 209 running, 21 stuck, 535 sleeping, 2940 threads 
+2026/12/30 13:03:24
+Load Avg: 487.32, 295.04, 154.33 
+CPU usage: 69.83% user, 30.16% sys, 0.0% idle 
+SharedLibs: 206M resident, 69M data, 59M linkedit.
+MemRegions: 69388 total, 960M resident, 327M private, 658M shared.
+PhysMem: 6938M used (1783M wired, 1145M compressor), 218M unused.
+VM: 343T vsize, 57G framework vsize, 0(0) swapins, 12(0) swapouts.
+Networks: packets: 381140/525M in, 30976/6072K out.
+Disks: 629957/17G read, 162788/6111M written.
+
+PID   COMMAND          %CPU MEM 
+7259  SimRenderServer  0.0  153M
+7610  SimMetalHost     0.0  126M
+1074  Runner.Worker    0.0  95M 
+1063  Runner.Listener  0.0  79M 
+4450  ValidUpdater     0.0  78M 
+7621  SpringBoard      0.0  77M 
+166   WindowServer     0.0  65M 
+5118  Siri AI          0.0  51M 
+1399  diskimagesiod    0.0  48M 
+123   mds              0.0  32M 
+241   syspolicyd       0.0  31M 
+373   ControlCenter    0.0  28M 
+377   Finder           0.0  27M 
+1407  diskimagesiod    0.0  24M 
+7772  Spotlight        0.0  24M 
+272   softwareupdated  0.0  23M 
+7770  WidgetRenderer_D 0.0  23M 
+1394  diskimagesiod    0.0  22M 
+7730  homed            0.0  22M 
+7771  MercuryPosterExt 0.0  22M 
+1419  diskimagesiod    0.0  22M 
+1     launchd          0.0  21M 
+8636  CalendarWidgetEx 0.0  21M 
+372   Dock             0.0  21M 
+7613  launchd_sim      0.0  20M 
+165   loginwindow      0.0  20M 
+7861  RemindersWidgetE 0.0  20M 
+7710  PosterBoard      0.0  20M 
+405   com.apple.dock.e 0.0  20M 
+7690  chronod          0.0  20M 
+8118  HealthBalanceWid 0.0  19M 
+8668  GeneralMapsWidge 0.0  18M 
+8574  ShortcutsWidgetE 0.0  18M 
+7642  backboardd       0.0  17M 
+7948  PhotosReliveWidg 0.0  17M 
+8646  SleepWidgetExten 0.0  17M 
+8621  PeopleWidget_iOS 0.0  17M 
+1056  provjobd11029445 0.0  17M 
+8665  AdaptiveMusicWid 0.0  16M 
+8661  SafariWidgetExte 0.0  16M 
+7611  SimMetalHost     0.0  16M 
+441   TextInputMenuAge 0.0  16M 
+7623  assistantd       0.0  16M 
+94    logd             0.0  16M 
+8689  HealthMedication 0.0  16M 

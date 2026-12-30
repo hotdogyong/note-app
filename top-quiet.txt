@@ -1,0 +1,57 @@
+Processes: 766 total, 144 running, 74 stuck, 548 sleeping, 3025 threads 
+2026/12/30 13:05:59
+Load Avg: 568.63, 390.89, 215.35 
+CPU usage: 47.90% user, 51.42% sys, 0.67% idle 
+SharedLibs: 65M resident, 16M data, 11M linkedit.
+MemRegions: 72562 total, 279M resident, 42M private, 333M shared.
+PhysMem: 6961M used (2316M wired, 1053M compressor), 196M unused.
+VM: 343T vsize, 57G framework vsize, 2409(0) swapins, 44696(0) swapouts.
+Networks: packets: 438101/602M in, 36396/7234K out.
+Disks: 763147/23G read, 226959/7505M written.
+
+PID    COMMAND          %CPU MEM  
+7259   SimRenderServer  0.0  3545M
+7610   SimMetalHost     0.0  466M 
+1074   Runner.Worker    0.0  86M  
+4450   ValidUpdater     0.0  82M  
+7621   SpringBoard      0.0  78M  
+1063   Runner.Listener  0.0  77M  
+7642   backboardd       0.0  65M  
+7611   SimMetalHost     0.0  59M  
+166    WindowServer     0.0  57M  
+13396  MercuryPosterExt 0.0  52M  
+13370  MercuryPosterExt 0.0  52M  
+13397  MercuryPosterExt 0.0  52M  
+5118   Siri AI          0.0  50M  
+1399   diskimagesiod    0.0  48M  
+241    syspolicyd       0.0  31M  
+123    mds              0.0  28M  
+377    Finder           0.0  27M  
+373    ControlCenter    0.0  26M  
+11814  NewsToday2       0.0  26M  
+1407   diskimagesiod    0.0  24M  
+7772   Spotlight        0.0  24M  
+7710   PosterBoard      0.0  24M  
+7613   launchd_sim      0.0  23M  
+272    softwareupdated  0.0  23M  
+7770   WidgetRenderer_D 0.0  23M  
+7730   homed            0.0  23M  
+1394   diskimagesiod    0.0  22M  
+7771   MercuryPosterExt 0.0  22M  
+1419   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+8636   CalendarWidgetEx 0.0  21M  
+7757   amsengagementd   0.0  21M  
+372    Dock             0.0  20M  
+7690   chronod          0.0  20M  
+7861   RemindersWidgetE 0.0  20M  
+405    com.apple.dock.e 0.0  20M  
+7624   runningboardd    0.0  19M  
+7631   healthd          0.0  18M  
+165    loginwindow      0.0  18M  
+7623   assistantd       0.0  18M  
+7948   PhotosReliveWidg 0.0  17M  
+8646   SleepWidgetExten 0.0  17M  
+8621   PeopleWidget_iOS 0.0  17M  
+94     logd             0.0  17M  
+1056   provjobd11029445 0.0  17M  

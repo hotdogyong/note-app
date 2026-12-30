@@ -1,0 +1,7 @@
+14:46:11 先開一次，登記 149 個不要開的服務
+14:48:50 太久了，不等它：bash -c xargs -0 xcrun simctl spawn "$0" launchctl unload -w < /tmp/quiet-paths
+14:49:37 一次全部關：還剩 149 個
+14:56:57 太久了，不等它：bash -c xargs -P 8 -I{} xcrun simctl spawn "$0" launchctl disable "system/{}" < shots/quiet-left.txt
+14:57:13 登記好了，關機
+14:59:21 太久了，不等它：xcrun simctl shutdown
+15:01:57 boot

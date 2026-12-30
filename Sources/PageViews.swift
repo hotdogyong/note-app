@@ -776,6 +776,18 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         }
     }
 
+    /// 這一塊（頁面座標）裡先藏起來的圖和方塊通通拿出來；有拿出來的回 true
+    func showFar(in area: CGRect) -> Bool {
+        let before = parkedImages.count
+        unparkImages(in: area)
+        var some = parkedImages.count != before
+        for v in textViews.values where v.alpha == 0 && area.intersects(v.approxPageRect) {
+            v.conceal(false)
+            some = true
+        }
+        return some
+    }
+
     private func placeImage(_ view: UIImageView, _ box: ImageBox) {
         let s = bounds.width / max(page.spec.width, 1)
         guard s > 0 else { return }

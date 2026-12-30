@@ -90,6 +90,8 @@
 - 影片（v12.17.80，影片都是程式畫的）：`movie`（放進來、同一部一份、直的、播不了的、拖進來、播放、時間戳記、壓小、取消、備份 zip 不含影片、從備份拿回來、壞的不收）、`movielook`、`movieask`、`moviepage`、`moviebusy`（畫面）。
 - 選檔畫面（v12.17.84，`BrowserSelfTest.swift`）：`browser`（圖示）、`browserlist`、`browsercolumns`、`browsergallery`、`browsermove`、`browserjump`、`browserfiles`、`browserpick`（沒有大綱的選章）；`backupbusy`（一直存檔、刪檔的時候真的備份）；`winover`、`winovertabs`（浮動視窗拖到最上面）；`undojump`（上一步每一格都拍，看沒動到的筆跡有沒有變，舊新做法各跑一輪）。
 - `samename`（v12.17.76：筆記本、白板、資料夾同名）。
+- 效能、耗電（v12.17.85）：`petpower`（同一張很滿的白板：停著、寫、捲、縮放、關掉再打開、首頁停著，每段用掉幾毫秒處理器、畫面系統花多少、背景做了什麼，最後 App 自己取樣印出停在哪些函式）、`petlayers`（822 個方塊，遠的藏起來前後）、`petsleep`（寵物站著、睡著的時候真的有停）、`textsame`（同一串動作，舊新做法排出來的位置、像素要完全一樣）、`screenset`（設定裡的「螢幕」）。比快慢一律用 `-f config=Release -f device="iPad (A16)"`，兩版各跑兩台以上。
+- `groupmini`、`groupminiview`（v12.17.85：整組照片縮成一張小圖）。
 - v12.17.76：`imageboard` 最後多量「捏下去」「放手」主執行緒停多久（舊、新做法輪流，兩個開關 `cullImages`、`spreadTexts`）；`tallbox` 測點一下才滑。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
@@ -133,6 +135,10 @@
 | `SelfTest.swift` | 模擬器自動測試的場景（`RemoteSelfTest`：App 自己連自己的區網服務） |
 | `RemoteAccess.swift` | 讓 Mac 上的 Claude 透過區網讀寫筆記：服務、配對、API、設定裡的開關（Mac 端 `tools/noteapp.py`） |
 | `RemoteTools.swift` | 進階工具：批次 batch、實際大小 measure、放圖 images、搜尋 search、打開跳頁 open、手寫辨識 ocr |
+| `PowerLog.swift` | 每分鐘一筆溫度、耗電、處理器、亮度的紀錄；系統每天給的帳；看筆記時螢幕先不要自己變暗 `ScreenAwake`（v12.17.85） |
+| `MainSampler.swift` | 每毫秒看一次主執行緒停在哪個函式，整理成一棵樹：找「停著卻一直在忙」（v12.17.85） |
+| `TextScan.swift`、`TextSizes.swift` | 找數學式一次掃完（只用 Foundation）；量過的字多大記起來（v12.17.85） |
+| `ScreenServer.swift`、`PowerSelfTest.swift`、`TextSelfTest.swift` | 自動測試：畫面系統花多少力氣（只有模擬器量得到）、耗電的量法、排版前後逐步比對 |
 | `HTMLCard.swift` | HTML 卡片（貼上 Claude 回覆的 HTML／SVG）：認 HTML、外殼 CSS、排版拍照、浮動視窗 |
 | `HTMLStrip.swift`、`HTMLSweep.swift` | HTML 卡片下面的名片（v12.17.81）；刪掉卡片之後清掉沒人用的原始碼 |
 | `NoteBrowser.swift` | 選筆記本、白板的共用畫面（v12.17.84）：圖示／列表／分欄／圖庫、側欄、封面 `ShelfCover`、資料夾圖 `FolderArt` |

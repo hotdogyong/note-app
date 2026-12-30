@@ -11076,8 +11076,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let s = pv.bounds.width / max(pv.page.spec.width, 1)
             let m = members(of: f)
             let area = CGRect(x: f.rect.minX * s, y: f.rect.minY * s - 36, width: f.rect.width * s, height: f.rect.height * s + 36)
-            pv.unparkImages(in: f.rect)                        // 很大的區塊：遠的圖也要在截圖裡
-            let shot = pv.resizableSnapshotView(from: area, afterScreenUpdates: false, withCapInsets: UIEdgeInsets.zero)
+            let woke = pv.showFar(in: f.rect)                  // 很大的區塊：遠的圖、方塊也要在截圖裡（剛拿出來的要先畫一次）
+            let shot = pv.resizableSnapshotView(from: area, afterScreenUpdates: woke, withCapInsets: UIEdgeInsets.zero)
             shot?.frame = area
             shot?.isUserInteractionEnabled = false
             shot?.alpha = 0.92

@@ -75,9 +75,12 @@ enum PowerSelfTest {
                         view?.selfTestZoom(percent: 0.6)
                         await wait(5)
                     }
-                    let a = PowerMark.now()
+                    _ = PowerLog.takeJobs()
+                    let a = PowerMark.now(), server = ScreenServer.ms, from = CACurrentMediaTime()
                     await p.run()
-                    out.append("第 \(round) 輪　\(p.name)：" + PowerMark.now().since(a).text)
+                    let used = PowerMark.now().since(a).text, screen = ScreenServer.text(ScreenServer.rate(from: server, at: from))
+                    let jobs = PowerLog.takeJobs().sorted { $0.value.cpu > $1.value.cpu }.map { "\($0.key) \($0.value.count) 次 \(Int($0.value.cpu * 1000)) ms" }
+                    out.append("第 \(round) 輪　\(p.name)：\(used)；畫面系統每秒 \(screen) ms；背景：" + (jobs.isEmpty ? "沒有" : jobs.joined(separator: "、")))
                     print(out.last ?? "")
                 }
             }

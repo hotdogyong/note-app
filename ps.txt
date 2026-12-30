@@ -1,0 +1,46 @@
+{ 31.38 83.29 129.54 }
+%CPU RSS  %CPU    RSS COMM
+89.5 472704 NoteApp
+25.7 27232 provjobd495481944
+22.2 20848  22.2  20848 launchd_sim
+10.6 31952 apsd
+6.9 23456 logd
+2.7 112656 GeneralMapsWidget
+2.5 23856 fileproviderd
+2.2 78544 callservicesd
+1.8 17696 jetpackassetd
+1.7 1712 bash
+1.6 80480 com.apple.MapKit.SnapshotService
+1.5 38016 trustd
+1.2 1456   1.2   1456 sleep
+0.9 47536 locationd
+0.8 28272 securityd
+0.8 399136 NewsTag
+0.8 5744 fseventsd
+0.8 8864 mds
+0.7 312960 NewsTodayIntents
+0.6 14288 cfprefsd
+0.6 65744 DockFolderViewService
+0.4 1568 bash
+0.4 5216 notifyd
+0.3 13280 com.apple.CoreSimulator.CoreSimulatorService
+0.3 4544 coreservicesd
+0.3 326704 SpringBoard
+0.3 8848 symptomsd
+0.3 6784 UserEventAgent
+0.3 1600 bash
+0.2 6896 mDNSResponder
+0.1 11328 configd_sim
+0.0 13824 ASConfigurationSubscriber
+0.0 8832 ManagementTestSubscriber
+0.0 9504 NetworkExtensionSubscriber
+0.0 13680 inputanalyticsd
+0.0 14064 stickersd
+0.0 9536 ManagedAppsSubscriber
+0.0 10560 DeviceConfigurationSubscriber
+0.0 13184 parsec-fbf
+0.0 9488 AppleIntelligenceReportingProcessingService
+0.0 12192 AccountSubscriber
+0.0 43056 com.apple.Safari.SafeBrowsing.Service
+0.0 13360 mapssyncd
+0.0 10944 PasscodeSettingsSubscriber

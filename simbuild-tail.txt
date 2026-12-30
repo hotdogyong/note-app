@@ -1,0 +1,37 @@
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Release -sdk iphonesimulator -destination id=AF1AB73E-9A53-4501-B2F1-8FAF1E704E40 -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+    SDKROOT = iphonesimulator27.1
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  TranscribeCpp: /Users/runner/work/note-app/note-app/Vendor/TranscribeCpp
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'NoteApp' in project 'NoteApp'
+        ➜ Explicit dependency on target 'TranscribeCpp-product' in project 'TranscribeCpp'
+    Target 'TranscribeCpp-product' in project 'TranscribeCpp'
+        ➜ Explicit dependency on target 'TranscribeCpp' in project 'TranscribeCpp'
+    Target 'TranscribeCpp' in project 'TranscribeCpp' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version

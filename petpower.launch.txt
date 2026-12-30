@@ -1,0 +1,172 @@
+[取樣] 剛打開：主執行緒 2967 次裡 46 次在忙
+
+其他執行緒 593 輪裡 80 次在忙
+77 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+ 46 Foundation`-[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:]
+  27 Foundation`-[NSXPCEncoder _encodeObject:]
+ 24 PencilKit`-[PKStrokeProviderSlice enumeratePointsWithTimestep:usingBlock:]
+[畫面好了]
+第 1 輪　白板停著：8.1 秒，處理器 5606 ms（主執行緒 94、其他 5513）＝68.8%，叫醒每秒 124 次，顯示卡 0 ms，0.00 焦耳
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+第 1 輪　寫 24 筆：9.6 秒，處理器 18959 ms（主執行緒 9102、其他 9857）＝196.9%，叫醒每秒 5 次，顯示卡 0 ms，0.00 焦耳
+第 1 輪　捲一下停一下 5 次：7.8 秒，處理器 12149 ms（主執行緒 7330、其他 4818）＝156.1%，叫醒每秒 3 次，顯示卡 0 ms，0.00 焦耳
+第 1 輪　縮放 4 次：8.5 秒，處理器 12582 ms（主執行緒 7360、其他 5221）＝148.7%，叫醒每秒 21 次，顯示卡 0 ms，0.00 焦耳
+第 1 輪　關掉再打開 2 次：10.1 秒，處理器 18207 ms（主執行緒 9870、其他 8337）＝180.0%，叫醒每秒 7 次，顯示卡 0 ms，0.00 焦耳
+第 1 輪　首頁停著：9.0 秒，處理器 9304 ms（主執行緒 8882、其他 421）＝102.8%，叫醒每秒 2 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　白板停著：8.5 秒，處理器 9456 ms（主執行緒 8487、其他 969）＝111.4%，叫醒每秒 1 次，顯示卡 0 ms，0.00 焦耳
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+第 2 輪　寫 24 筆：9.5 秒，處理器 17440 ms（主執行緒 9030、其他 8411）＝182.9%，叫醒每秒 7 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　捲一下停一下 5 次：7.8 秒，處理器 12648 ms（主執行緒 7682、其他 4966）＝162.1%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　縮放 4 次：8.5 秒，處理器 11793 ms（主執行緒 7391、其他 4402）＝138.2%，叫醒每秒 21 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　關掉再打開 2 次：10.2 秒，處理器 14580 ms（主執行緒 10008、其他 4572）＝142.6%，叫醒每秒 5 次，顯示卡 0 ms，0.00 焦耳
+第 2 輪　首頁停著：9.4 秒，處理器 9980 ms（主執行緒 9360、其他 620）＝106.0%，叫醒每秒 2 次，顯示卡 0 ms，0.00 焦耳
+[取樣] 白板停著：主執行緒 5006 次裡 4871 次在忙
+4871 NoteApp`main
+ 3991 NoteApp`$sIegh_IeyBh_TR
+  3817 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFyyYbScMYccfU_
+   1916 CoreFoundation`_CFXNotificationPost
+    1143 NoteApp`$s7NoteApp12NotebookViewC15clipSyncChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFToTm
+     879 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+      217 libswiftDispatch.dylib`$sSo17OS_dispatch_queueC8DispatchE11asyncUnsafe5group3qos5flags7executeySo0a1_b1_G0CSg_AC0D3QoSVAC0D13WorkItemFlagsVyyXBtFTm
+    329 CoreFoundation`CFXNotificationRegistrarFind
+   1294 Combine`$s7Combine9PublishedV18_enclosingInstance7wrapped7storagexqd___s24ReferenceWritableKeyPathCyqd__xGAHyqd__ACyxGGtcRld__CluigZ
+    522 libswiftCore.dylib`_ZL7tryCastPN5swift11OpaqueValueEPKNS_14TargetMetadataINS_9InProcessEEES1_S6_RS6_S7_bbb
+     434 libswiftCore.dylib`swift_conformsToProtocolWithExecutionContext
+      371 libswiftCore.dylib`_ZL52swift_conformsToProtocolMaybeInstantiateSuperclassesPKN5swift14TargetMetadataINS_9InProcessEEEPKNS_24TargetProtocolDescriptorIS1_EEb
+    254 libswiftCore.dylib`swift_getAtKeyPath
+ 383 libsystem_blocks.dylib`_Block_release
+其他執行緒 1001 輪裡 127 次在忙
+127 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+ 76 Foundation`-[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:]
+  47 Foundation`-[NSXPCEncoder _encodeObject:]
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+[取樣] 寫 24 筆：主執行緒 4462 次裡 4125 次在忙
+4100 NoteApp`main
+ 3462 libdispatch.dylib`_dispatch_client_callout
+  2916 NoteApp`$sIegh_IeyBh_TR
+   2782 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFyyYbScMYccfU_
+    1398 CoreFoundation`_CFXNotificationPost
+     798 NoteApp`$s7NoteApp12NotebookViewC15clipSyncChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyFToTm
+      602 NoteApp`$s7NoteApp12NotebookViewC14historyChanged33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+     252 CoreFoundation`CFXNotificationRegistrarFind
+    931 Combine`$s7Combine9PublishedV18_enclosingInstance7wrapped7storagexqd___s24ReferenceWritableKeyPathCyqd__xGAHyqd__ACyxGGtcRld__CluigZ
+     398 libswiftCore.dylib`_ZL7tryCastPN5swift11OpaqueValueEPKNS_14TargetMetadataINS_9InProcessEEES1_S6_RS6_S7_bbb
+      314 libswiftCore.dylib`swift_conformsToProtocolWithExecutionContext
+       269 libswiftCore.dylib`_ZL52swift_conformsToProtocolMaybeInstantiateSuperclassesPKN5swift14TargetMetadataINS_9InProcessEEEPKNS_24TargetProtocolDescriptorIS1_EEb
+  350 libsystem_blocks.dylib`_Block_release
+ 312 libswift_Concurrency.dylib`_ZN5swift34runJobInEstablishedExecutorContextEPNS_3JobENS_17SerialExecutorRefENS_15TaskExecutorRefE
+  244 NoteApp`$s7NoteApp13PowerSelfTestO3runyyAA12LibraryModelCFZyyYacfU_yyYaYbScMYccfU0_TY4_
+其他執行緒 892 輪裡 2344 次在忙
+2331 libdispatch.dylib`_dispatch_root_queue_drain_deferred_wlh
+ 1381 libdispatch.dylib`_dispatch_client_callout
+  968 libdispatch.dylib`_dispatch_call_block_and_release
+   764 PencilKit`-[PKStrokeProvider encodedStrokeIdentifier:]
+    600 Foundation`+[NSKeyedArchiver archivedDataWithRootObject:requiringSecureCoding:error:]
+     280 CoreFoundation`__CFBinaryPlistWriteOrPresize
+      130 CoreFoundation`_flattenPlist
+       104 CoreFoundation`_flattenPlist
+        81 CoreFoundation`_flattenPlist
+      64 CoreFoundation`_appendObject
+     189 Foundation`_encodeObject
+      120 PencilKit`-[PKStrokeProviderSliceIdentifierConcrete encodeWithCoder:]
+       78 PencilKit`-[PKStrokeProviderSliceIdentifier encodeWithCoder:]
+        58 Foundation`_encodeObject
+     50 Foundation`-[NSKeyedArchiver dealloc]
+     38 Foundation`-[NSKeyedArchiver initRequiringSecureCoding:]
+    78 PencilKit`-[PKStrokeProvider sliceForIdentifier:]
+     46 CoreFoundation`-[__NSOrderedSetM indexOfObject:]
+    54 CoreFoundation`-[__NSDictionaryM objectForKey:]
+   63 PencilKit`__28-[PKTileController runTasks]_block_invoke
+    40 PencilKit`-[PKMetalRenderer updateTile:strokes:clear:waitUntilCompleted:offscreen:stopBlock:]
+  355 libdispatch.dylib`_dispatch_block_async_invoke2
+   254 PencilKit`__74-[PKStrokeSpatialCache _generateStrokesOnCanvasForVisibleFrame:inDrawing:]_block_invoke
+    128 libobjcMsgSend.dylib`objc_msgSend
+    63 PencilKit`-[PKDrawing(IntersectionAdditions) _eraserStrokeBounds]
+   101 libobjcMsgSend.dylib`objc_msgSend
+  56 QuartzCore`_ZL22CABackingStoreCollect_db
+ 41 MTLSimDriver`_Z27handleMainConnectionRepliesPU24objcproto13OS_xpc_object8NSObjectP12MTLSimDevice
+ 892 CoreHandwriting`CHGetSynthesisModelVersionForLocale
+  790 CoreFoundation`-[NSSet initWithArray:range:copyItems:]
+   680 CoreFoundation`__NSSetI_new
+    411 CoreFoundation`____NSSetI_new_block_invoke
+     153 CoreHandwriting+33428
+      107 libsystem_platform.dylib`_platform_memcmp
+     45 libobjc.A.dylib`objc_retain
+     45 CoreHandwriting`CHGetSynthesisModelVersionForLocale
+     38 libobjc.A.dylib`objc_retain_x19
+    118 libobjc.A.dylib`objc_retain
+    77 libobjcMsgSend.dylib`objc_msgSend
+    50 libsystem_kernel.dylib`madvise
+   47 libsystem_kernel.dylib`madvise
+   40 CoreFoundation`-[__NSPlaceholderSet initWithObjects:count:]
+  52 libobjc.A.dylib`objc_release
+  35 CoreFoundation`-[__NSSetI dealloc]

@@ -1,0 +1,46 @@
+{ 34.63 91.08 101.57 }
+%CPU RSS  %CPU    RSS COMM
+112.1 971360 NoteApp
+61.7 126928 handwritingd
+15.3 29664 SimRenderServer
+11.0 29744 apsd
+8.0 11552   8.0  11552 launchd_sim
+6.4 36992 diskimagesiod
+2.7 284288 backboardd
+1.8 16976 logd
+1.3 14960 hosted-compute-agent
+1.3 12160 trustd
+1.1 154624 SimMetalHost
+1.0 1648 bash
+1.0 39136 trustd
+0.8 6560 mDNSResponder
+0.7 25712 securityd
+0.7 85808 callservicesd
+0.7 27312 provjobd3675509300
+0.6 64112 DockFolderViewService
+0.5 96608 jetpackassetd
+0.5 8720 cfprefsd
+0.5 1440   0.5   1440 sleep
+0.4 4784 symptomsd
+0.2 340288 SpringBoard
+0.2 9616 com.apple.CoreSimulator.CoreSimulatorService
+0.2 65680 featureaccessd
+0.1 24960 mds
+0.1 3792 notifyd
+0.1 3152 configd_sim
+0.1 51088 com.apple.MapKit.SnapshotService
+0.1 5824 fseventsd
+0.1 4368 com.apple.geod
+0.1 14544 simctl
+0.1 41344 runningboardd
+0.0 69056 MusicRecognitionControls
+0.0 1648 maild
+0.0 1520 assessmentagent
+0.0 7584 budd
+0.0 3232 findmybeaconingd
+0.0 2656 AirPlayXPCHelper
+0.0 153328 ScreenTimeWidgetExtension
+0.0 1184 WirelessRadioManagerd
+0.0 3632 MTLCompilerService
+0.0 22528 MTLCompilerService
+0.0 14448 UserFontManager

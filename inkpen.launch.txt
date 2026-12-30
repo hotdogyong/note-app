@@ -1,0 +1,32 @@
+觸控裡面的變數：_movementMagnitudeSquared d、_phase q、_tapCount Q、_edgeType q、_edgeAim Q、_precision Q、_touchIdentifier I、_window @"UIWindow"、_responder @"UIResponde、_cachedResponderView @"UIView"、_warpedIntoView @"UIView"、_gestureRecognizers @"NSMutableA、_forwardingRecord @"NSMutableA、_locationInWindow {CGPoint="x"、_previousLocationInWindow {CGPoint="x"、_preciseLocationInWindow {CGPoint="x"、_precisePreviousLocationInWindow {CGPoint="x"、_previousPressure d、_pathIndex q、_pathIdentity C、_pathMajorRadius d、_majorRadiusTolerance d、_pressure d、_maxObservedPressure d、_zGradient f、_touchFlags {?="_firstTo、_touchPredictor @"_UITouchPr、_rollAngle d、_previousRollAngle d、_eaten B、_needsForceUpdate B、_hasForceUpdate B、_forceStage C、_needsRollUpdate B、_hasRollUpdate B、__expectedToBecomeDrag B、_timestamp d、_updateCorrelationToken q、_maximumPossiblePressure d、_senderID Q、_hidEvent ^{__IOHIDEve、_provenance @"<BKSHIDEve、_altitudeAngle d、_pointerSenderID Q、_pointerSource Q、_touchAuthenticationRecord @"_UISTouchA、_type q、__phaseChangeDelegate @"<_UITouchP、__windowServerHitTestWindow @"UIWindow"、_azimuthAngleInCADisplay d、_azimuthAngleInWindow d、__authenticationMessage @"BKSHIDEven、__hitTestSecurityAnalysis @"BKSWindowS、_initialTouchTimestamp d、_displacement {CGSize="wid
+[畫面好了]
+照系統的：寫 24 筆，送出 24，多了 0 筆 不對；主執行緒 514 ms、其他 4960 ms（8.9 秒）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+　　上一步 5 次剩 0 不對，重做一次 0 不對，上一步按鈕 false
+　　橡皮擦劃過一排，少了 0 筆 不對
+結束圖片選取：筆跡復原紀錄 沒有
+不讓畫布啟動辨識：寫 24 筆，送出 24，多了 0 筆 不對；主執行緒 571 ms、其他 4561 ms（8.9 秒）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+　　上一步 5 次剩 0 不對，重做一次 0 不對，上一步按鈕 false
+　　橡皮擦劃過一排，少了 0 筆 不對
+結束圖片選取：筆跡復原紀錄 沒有
+不把筆跡交給辨識：寫 24 筆，送出 24，多了 0 筆 不對；主執行緒 440 ms、其他 4726 ms（8.7 秒）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+　　上一步 5 次剩 0 不對，重做一次 0 不對，上一步按鈕 false
+　　橡皮擦劃過一排，少了 0 筆 不對
+結束圖片選取：筆跡復原紀錄 沒有

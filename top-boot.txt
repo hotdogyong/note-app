@@ -1,0 +1,57 @@
+Processes: 752 total, 199 running, 553 sleeping, 2817 threads 
+2026/12/30 13:03:09
+Load Avg: 396.02, 261.53, 137.85 
+CPU usage: 73.56% user, 26.43% sys, 0.0% idle 
+SharedLibs: 212M resident, 57M data, 58M linkedit.
+MemRegions: 67404 total, 1076M resident, 427M private, 707M shared.
+PhysMem: 7072M used (1732M wired, 862M compressor), 85M unused.
+VM: 338T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 426703/594M in, 28046/5626K out.
+Disks: 573774/33G read, 161959/6541M written.
+
+PID   COMMAND          %CPU MEM 
+8512  SimRenderServer  0.0  140M
+8739  SimMetalHost     0.0  118M
+1072  Runner.Worker    0.0  90M 
+1052  Runner.Listener  0.0  79M 
+8763  SpringBoard      0.0  75M 
+177   WindowServer     0.0  65M 
+6180  Siri AI          0.0  50M 
+123   mds              0.0  32M 
+225   syspolicyd       0.0  31M 
+384   ControlCenter    0.0  28M 
+390   Finder           0.0  27M 
+1422  diskimagesiod    0.0  26M 
+256   softwareupdated  0.0  23M 
+8883  WidgetRenderer_D 0.0  23M 
+8885  MercuryPosterExt 0.0  23M 
+8860  homed            0.0  23M 
+1417  diskimagesiod    0.0  22M 
+1430  diskimagesiod    0.0  22M 
+1442  diskimagesiod    0.0  22M 
+1     launchd          0.0  22M 
+382   Dock             0.0  21M 
+8759  launchd_sim      0.0  21M 
+8840  PosterBoard      0.0  21M 
+165   loginwindow      0.0  20M 
+9367  NewsToday2       0.0  20M 
+8887  Spotlight        0.0  20M 
+9334  CalendarWidgetEx 0.0  18M 
+1046  provjobd22375088 0.0  18M 
+417   com.apple.dock.e 0.0  18M 
+8828  chronod          0.0  18M 
+8784  backboardd       0.0  17M 
+94    logd             0.0  17M 
+9031  PhotosReliveWidg 0.0  16M 
+8743  SimMetalHost     0.0  16M 
+465   TextInputMenuAge 0.0  16M 
+8882  DockFolderViewSe 0.0  16M 
+1495  DeviceFS         0.0  15M 
+386   MenuBarAgent     0.0  15M 
+8765  assistantd       0.0  15M 
+9129  AdaptiveMusicWid 0.0  15M 
+9643  SleepWidgetExten 0.0  15M 
+8834  callservicesd    0.0  15M 
+8937  PhotosPosterProv 0.0  15M 
+8771  routined         0.0  14M 
+8991  financed         0.0  14M 

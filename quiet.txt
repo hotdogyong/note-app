@@ -1,0 +1,8 @@
+com.apple.CoreSimulator.SimRuntime.iOS-27-0：337 個服務，關 149 個
+14:23:05 太久了，不等它：bash -c xargs -0 xcrun simctl spawn "$0" launchctl unload -w < /tmp/quiet-paths
+/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/LaunchDaemons/com.apple.diagnosticd.plist: Could not find specified service
+/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/LaunchAgents/com.apple.cloudd.sync.plist: Could not find specified service
+/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/LaunchAgents/com.apple.ModelCatalogAgent.plist: Could not find specified service
+/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/LaunchAgents/com.apple.accountsd.sync.plist: Could not find specified service
+/Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/LaunchAgents/com.apple.syncdefaultsd.sync.plist: Could not find specified service
+Unload failed: 133: Multiple errors were returned; see stderr

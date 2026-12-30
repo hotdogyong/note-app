@@ -122,6 +122,10 @@ extension PenBoxModel {
         guard inkTray != on else { return }
         inkTray = on
         save()
+        // 正開著的文字工具列跟著讓開
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
+            for v in NotebookView.openViews.allObjects where v.window != nil { v.positionTextBar() }
+        }
     }
 
     func useInk(_ ink: PenInk) {

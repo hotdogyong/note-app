@@ -149,16 +149,10 @@ jobs:
                   fi
                   sleep 2
                 done; sleep 5 ;;
-              petpower)                                                               # 花多少力氣（v12.17.85）：App 印「[取樣]」就錄 5 秒，看時間花在哪個函式；最多 9 分鐘
-                P=$(pgrep -nf "NoteApp.app/NoteApp"); t0=$SECONDS; n=0
+              petpower)                                                               # 花多少力氣（v12.17.85）：App 自己量、自己錄主執行緒停在哪個函式；最多 9 分鐘
+                t0=$SECONDS
                 while [ $((SECONDS - t0)) -lt 540 ]; do
                   grep -q "場景結果" "shots/$scene.launch.txt" && break
-                  m=$(grep -c "\[取樣\]" "shots/$scene.launch.txt")
-                  if [ "$m" -gt "$n" ]; then
-                    n=$m; stamp "取樣 $n"
-                    sudo sample "$P" 5 1 -mayDie -file "shots/sample-$n.txt" >/dev/null 2>&1
-                    sudo chmod a+r "shots/sample-$n.txt"
-                  fi
                   ps -Ao pid,time,comm | awk -v t="$(date -u +%T)" '/NoteApp.app\/NoteApp|backboardd$/ { k = split($0, a, "/"); printf "%s %s %s  ", t, $2, a[k] } END { print "" }' >> shots/power-ps.txt
                   sleep 0.7
                 done; sleep 3 ;;

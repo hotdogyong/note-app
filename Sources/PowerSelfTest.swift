@@ -85,9 +85,12 @@ enum PowerSelfTest {
                     view?.selfTestZoom(percent: 0.6)
                     await wait(5)
                 }
-                print("[取樣] \(p.name)")
-                await wait(0.4)
+                // App 自己錄（雲端的 sample 一次要整理一百秒，錄不到後面幾段）
+                async let tree = MainSampler.record(7)
                 await p.run()
+                let t = await tree
+                print("[主執行緒] \(p.name)：\(t.samples) 次裡有 \(t.busy) 次在忙")
+                print(t.lines.joined(separator: "\n"))
                 await wait(1)
             }
             out.append("記一筆：" + (await PowerLog.testNote(5)))

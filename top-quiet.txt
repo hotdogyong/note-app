@@ -1,0 +1,57 @@
+Processes: 692 total, 127 running, 32 stuck, 533 sleeping, 2418 threads 
+2026/12/30 04:00:57
+Load Avg: 273.77, 254.82, 160.24 
+CPU usage: 53.80% user, 46.19% sys, 0.0% idle 
+SharedLibs: 36M resident, 10M data, 10M linkedit.
+MemRegions: 67802 total, 185M resident, 22M private, 633M shared.
+PhysMem: 7067M used (5552M wired, 921M compressor), 90M unused.
+VM: 312T vsize, 57G framework vsize, 924(0) swapins, 38440(0) swapouts.
+Networks: packets: 381117/523M in, 28689/6142K out.
+Disks: 666602/19G read, 205970/7282M written.
+
+PID    COMMAND          %CPU MEM  
+11708  SimRenderServer  0.0  4067M
+11716  SimMetalHost     0.0  277M 
+11718  SimMetalHost     0.0  129M 
+11823  SpringBoard      0.0  95M  
+1093   Runner.Worker    0.0  91M  
+1083   Runner.Listener  0.0  73M  
+12649  MercuryPosterExt 0.0  71M  
+12659  MercuryPosterExt 0.0  71M  
+171    WindowServer     0.0  58M  
+5976   Siri AI          0.0  48M  
+1428   diskimagesiod    0.0  48M  
+234    syspolicyd       0.0  31M  
+11888  PosterBoard      0.0  30M  
+123    mds              0.0  28M  
+365    ControlCenter    0.0  28M  
+367    Finder           0.0  27M  
+12798  CollectionsPoste 0.0  26M  
+12658  MercuryPosterExt 0.0  25M  
+12706  PridePosterExten 0.0  25M  
+264    softwareupdated  0.0  23M  
+11928  WidgetRenderer_D 0.0  23M  
+1      launchd          0.0  22M  
+11829  backboardd       0.0  22M  
+1423   diskimagesiod    0.0  22M  
+11932  MercuryPosterExt 0.0  22M  
+1452   diskimagesiod    0.0  22M  
+1436   diskimagesiod    0.0  22M  
+11933  Spotlight        0.0  22M  
+12675  EmojiPosterExten 0.0  21M  
+12651  EmojiPosterExten 0.0  21M  
+12760  PridePosterExten 0.0  20M  
+12850  EmojiPosterExten 0.0  20M  
+364    Dock             0.0  20M  
+12666  KaleidoscopePost 0.0  20M  
+12716  KaleidoscopePost 0.0  20M  
+12711  KaleidoscopePost 0.0  20M  
+395    com.apple.dock.e 0.0  19M  
+11881  chronod          0.0  19M  
+164    loginwindow      0.0  18M  
+1075   provjobd16637888 0.0  18M  
+94     logd             0.0  17M  
+467    chronod          0.0  16M  
+11927  DockFolderViewSe 0.0  16M  
+1636   DeviceFS         0.0  15M  
+11884  callservicesd    0.0  15M  

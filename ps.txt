@@ -1,0 +1,46 @@
+{ 12.43 111.23 127.63 }
+%CPU RSS  %CPU    RSS COMM
+97.0 16480 NoteApp
+29.7 27840 apsd
+29.0 12848  29.0  12848 launchd_sim
+17.2 27984 provjobd1663788857
+5.3 23632 AuthenticationServicesAgent
+5.0 420752 SpringBoard
+4.9 92224 backboardd
+4.4 16304 logd
+4.1 37936 trustd
+3.1 21056 mobileassetd
+2.6 25600 securityd
+2.3 38272 SimMetalHost
+1.9 8560 cfprefsd
+1.8 1680 bash
+1.4 40112 diskimagesiod
+1.3 25040 Finder
+1.2 13088 com.apple.CoreSimulator.CoreSimulatorService
+1.0 40304 SimRenderServer
+0.9 7696 mDNSResponder
+0.8 6400 fseventsd
+0.7 5264 taskgated
+0.7 1600 bash
+0.6 8656 akd
+0.5 14752 secd
+0.5 161392 Spotlight
+0.5 67168 AOSHeartbeat
+0.4 3568 notifyd
+0.4 38752 Runner.Worker
+0.4 3248 configd_sim
+0.3 12912 trustd
+0.3 127632 WidgetRenderer_Default
+0.3 21104 fileproviderd
+0.3 42608 runningboardd
+0.3 13056 mds
+0.2 64928 DockFolderViewService
+0.2 22368 logd
+0.1 144272 coreidvd
+0.1 39424 jetpackassetd
+0.1 62624 lsd
+0.1 25328 nsurlsessiond
+0.1 136928 BatteriesAvocadoWidgetExtension
+0.1 4656 coreservicesd
+0.1 10816 fontservicesd
+0.1 10208 usernotificationsd

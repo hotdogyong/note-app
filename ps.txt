@@ -1,0 +1,46 @@
+{ 295.22 313.82 325.11 }
+%CPU RSS  %CPU    RSS COMM
+10.5 26544 provjobd739194613
+10.0 3968 diskarbitrationd
+8.0 39616 diskimagesiod
+7.9 17424 launchd
+7.0 13056   7.0  13056 (simctl)
+6.8 12880 simctl
+6.6 81136 Runner.Worker
+6.0 19856 simctl
+5.8 12960   5.8  12960 (simctl)
+5.6 12768 simctl
+5.5 19024   5.5  19024 (simctl)
+5.4 19040   5.4  19040 (simctl)
+5.2 12896 simctl
+5.2 9616 simdiskimaged
+5.1 10784 com.apple.CoreSimulator.CoreSimulatorService
+4.9 21200 node
+4.3 17408 diskimagesiod
+4.3 14608   4.3  14608 (simctl)
+4.1 18528 CoreDeviceService
+3.7 20640 diskimagesiod
+2.8 5744 authd
+2.4 9168 trustd
+1.4 1552 bash
+1.3 14528 logd
+1.2 5040 cfprefsd
+1.1 8672 storagekitd
+1.1 7200 SimStreamProcessorService
+1.0 17168 diskimagesiod
+0.9 3104 notifyd
+0.7 1600 bash
+0.5 6464 SimAudioProcessorService
+0.4 5520 coreaudiod
+0.4 5008 fseventsd
+0.3 5360 duetexpertd
+0.3 9312 DeviceFS
+0.3 4592 cfprefsd
+0.3 4144 geoanalyticsd
+0.3 14640 dasd
+0.3 7968 opendirectoryd
+0.2 7632 DeviceFS
+0.2 4576 syspolicyd
+0.2 1376 bash
+0.2 4928 heard
+0.2 1776 distnoted

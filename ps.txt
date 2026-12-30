@@ -1,0 +1,46 @@
+{ 35.48 134.11 157.76 }
+%CPU RSS  %CPU    RSS COMM
+107.5 716000 NoteApp
+62.2 15632  62.2  15632 launchd_sim
+39.5 74992 com.apple.MapKit.SnapshotService
+13.1 250496 backboardd
+9.8 27584 apsd
+7.0 57008 SimMetalHost
+4.6 15568 logd
+4.2 96992 GeneralMapsWidget
+3.7 323232   3.7 323232 sample
+3.7 29472 SimRenderServer
+3.3 27920 provjobd996598323
+3.3 313968 SpringBoard
+3.0 15680 ControlCenter
+2.2 16224 launchd
+1.3 39008 trustd
+1.1 1568 bash
+0.7 4160 diskarbitrationd
+0.7 39728 diskimagesiod
+0.7 25808 securityd
+0.7 8368 cfprefsd
+0.6 2080   0.6   2080 ps
+0.4 4592 cfprefsd
+0.4 13312 logd
+0.4 2976 notifyd
+0.3 1472   0.3   1472 head
+0.2 10944 com.apple.CoreSimulator.CoreSimulatorService
+0.2 9360 opendirectoryd
+0.2 3120 notifyd
+0.1 5504 UserEventAgent
+0.1 3968 gamepolicyd
+0.1 16784 SimMetalHost
+0.1 3840 transparencyd
+0.1 5168 symptomsd
+0.1 6128 mDNSResponder
+0.1 120528 handwritingd
+0.1 3520 configd_sim
+0.0 7424 ImagePlaygroundPosterExtension
+0.0 4064 UserFontManager
+0.0 8096 CollectionsPoster
+0.0 7568 EmojiPosterExtension
+0.0 7808 UnityPoster
+0.0 7744 AegirPoster
+0.0 7632 WeatherPoster
+0.0 7744 MercuryPosterExtension

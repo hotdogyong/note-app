@@ -60,6 +60,7 @@ enum PageCopySelfTest {
         t.x = x
         t.y = y
         t.fontSize = size
+        t.width = ceil((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size)]).width) + 4     // 真的打字會記住寬度，縮略圖照它換行
         return t
     }
 

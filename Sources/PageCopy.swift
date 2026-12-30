@@ -195,14 +195,14 @@ struct CopyPageItems: View {
                 Button {
                     model.documentView?.copyPage(line.pages[page].id, sides: true)
                 } label: {
-                    Label("拷貝這頁和 \(line.pages.count - 1) 張旁頁", systemImage: "square.on.square")
+                    Label("拷貝這頁和 \(line.pages.count - 1) 張旁頁", systemImage: "doc.on.doc.fill")
                 }
             }
         }
     }
 }
 
-/// 有拷貝過的頁才會出現：貼在這一頁的上面、下面、右邊
+/// 有拷貝過的頁才會出現：貼在這一頁的上面、下面、右邊（變成旁頁）
 struct PastePageItems: View {
     let model: NotebookModel
     let row: Int
@@ -214,21 +214,23 @@ struct PastePageItems: View {
            model.notebook.rows.indices.contains(row), model.notebook.rows[row].pages.indices.contains(page) {
             let target = model.notebook.rows[row].pages[page].id
             Section("貼上拷貝的" + (copied.book == model.meta.id ? "" : "「\(copied.title)」") + copied.place) {
-                Button {
-                    model.documentView?.pasteCopiedPage(at: row)
-                } label: {
-                    Label("貼在這一頁上面", systemImage: "arrow.up.doc.on.clipboard")
-                }
-                Button {
-                    model.documentView?.pasteCopiedPage(at: row + 1)
-                } label: {
-                    Label("貼在這一頁下面", systemImage: "doc.on.clipboard")
-                }
-                if copied.sides == 0 {
+                ControlGroup {                                 // 橫排一列：直排的話選單太長，「刪除這一頁」要滑才看得到
                     Button {
-                        model.documentView?.pasteCopiedPage(beside: target)
+                        model.documentView?.pasteCopiedPage(at: row)
                     } label: {
-                        Label("貼成右邊的旁頁", systemImage: "arrow.right.square")
+                        Label("上面", systemImage: "arrow.up.square")
+                    }
+                    Button {
+                        model.documentView?.pasteCopiedPage(at: row + 1)
+                    } label: {
+                        Label("下面", systemImage: "arrow.down.square")
+                    }
+                    if copied.sides == 0 {
+                        Button {
+                            model.documentView?.pasteCopiedPage(beside: target)
+                        } label: {
+                            Label("右邊旁頁", systemImage: "arrow.right.square")
+                        }
                     }
                 }
             }

@@ -1,0 +1,57 @@
+Processes: 697 total, 4 running, 693 sleeping, 2075 threads 
+2026/12/30 05:05:40
+Load Avg: 103.88, 185.21, 131.80 
+CPU usage: 22.38% user, 65.67% sys, 11.94% idle 
+SharedLibs: 304M resident, 70M data, 174M linkedit.
+MemRegions: 64395 total, 776M resident, 319M private, 510M shared.
+PhysMem: 6462M used (1711M wired, 356M compressor), 695M unused.
+VM: 315T vsize, 57G framework vsize, 4167(0) swapins, 41596(0) swapouts.
+Networks: packets: 542506/733M in, 59287/11M out.
+Disks: 933660/27G read, 266357/8889M written.
+
+PID    COMMAND          %CPU MEM 
+22632  SimRenderServer  0.0  182M
+22820  SimMetalHost     0.0  144M
+1059   Runner.Worker    0.0  92M 
+1054   Runner.Listener  0.0  79M 
+22837  SpringBoard      0.0  77M 
+166    WindowServer     0.0  58M 
+243    syspolicyd       0.0  54M 
+14107  Siri AI          0.0  50M 
+1379   diskimagesiod    0.0  48M 
+22822  SimMetalHost     0.0  47M 
+123    mds              0.0  32M 
+383    Finder           0.0  27M 
+380    ControlCenter    0.0  26M 
+275    softwareupdated  0.0  24M 
+22950  Spotlight        0.0  24M 
+22948  WidgetRenderer_D 0.0  23M 
+1      launchd          0.0  23M 
+22906  PosterBoard      0.0  22M 
+1374   diskimagesiod    0.0  22M 
+24029  NewsToday2       0.0  22M 
+23038  MercuryPosterExt 0.0  22M 
+1399   diskimagesiod    0.0  22M 
+1388   diskimagesiod    0.0  22M 
+22842  backboardd       0.0  21M 
+379    Dock             0.0  20M 
+94     logd             0.0  20M 
+22897  chronod          0.0  18M 
+403    iconservicesagen 0.0  18M 
+24089  CalendarWidgetEx 0.0  17M 
+165    loginwindow      0.0  17M 
+404    com.apple.dock.e 0.0  17M 
+1047   provjobd22074134 0.0  17M 
+24088  HealthBalanceWid 0.0  17M 
+24035  SleepWidgetExten 0.0  16M 
+14106  siriinferenced   0.0  15M 
+22941  DockFolderViewSe 0.0  15M 
+1435   DeviceFS         0.0  15M 
+24032  ShortcutsWidgetE 0.0  15M 
+24031  AdaptiveMusicWid 0.0  15M 
+24079  HealthMedication 0.0  15M 
+478    chronod          0.0  15M 
+373    MenuBarAgent     0.0  15M 
+457    TextInputMenuAge 0.0  15M 
+24097  SafariWidgetExte 0.0  15M 
+412    AccessibilityUIS 0.0  15M 

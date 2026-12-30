@@ -1,0 +1,46 @@
+{ 54.57 158.99 200.69 }
+%CPU RSS  %CPU    RSS COMM
+189.4 904208 NoteApp
+7.9 28032 provjobd2246079526
+6.7 37904 apsd
+6.2 19760   6.2  19760 launchd_sim
+6.0 314400   6.0 314400 sample
+1.3 24032 logd
+1.2 126800 chronod
+1.2 1600 bash
+1.1 42800 trustd
+1.1 1600 bash
+0.9 53120 runningboardd
+0.9 4336   0.9   4336 (seputil)
+0.5 329312 SpringBoard
+0.5 33344 securityd
+0.3 13920 cfprefsd
+0.3 10656 com.apple.CoreSimulator.CoreSimulatorService
+0.2 33488 mediaremoted
+0.2 6256 fseventsd
+0.2 5296 symptomsd
+0.2 259712 backboardd
+0.1 6320 mDNSResponder
+0.1 52976 locationd
+0.1 4672 notifyd
+0.1 38096 Runner.Worker
+0.1 12240 configd_sim
+0.1 6672 WiFiAgent
+0.0 104944 passwordbreachd
+0.0 84432 eligibilityd
+0.0 90400 ManagedSettingsAgent
+0.0 69824 deviceconfigurationd
+0.0 23328 com.apple.CallKit.CallDirectoryMaintenance
+0.0 26912 AdaptiveMusicWidget
+0.0 22992 AdaptiveMusicControl
+0.0 23392 AccessibilityControlsExtension
+0.0 31024 BatteriesWidgetExtension
+0.0 27472 ScreenTimeWidgetExtension
+0.0 29632 FitnessWidget
+0.0 67744 featureaccessd
+0.0 11856 budd
+0.0 10112 logd_helper
+0.0 31456 RemindersIntentsExtension
+0.0 12960 MTLCompilerService
+0.0 14208 UserFontManager
+0.0 6272 MTLCompilerService

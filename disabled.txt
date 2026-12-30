@@ -1,0 +1,1 @@
+14:29:08 太久了，不等它：xcrun simctl spawn

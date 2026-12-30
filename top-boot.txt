@@ -1,0 +1,57 @@
+Processes: 666 total, 88 running, 8 stuck, 570 sleeping, 2326 threads 
+2026/12/30 14:32:08
+Load Avg: 132.15, 83.29, 39.79 
+CPU usage: 87.88% user, 12.11% sys, 0.0% idle 
+SharedLibs: 256M resident, 91M data, 65M linkedit.
+MemRegions: 58681 total, 856M resident, 273M private, 621M shared.
+PhysMem: 7079M used (1610M wired, 808M compressor), 78M unused.
+VM: 301T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 57098/69M in, 18444/3639K out.
+Disks: 504878/12G read, 125108/4073M written.
+
+PID    COMMAND          %CPU MEM 
+11151  SimRenderServer  0.0  152M
+11153  SimMetalHost     0.0  126M
+1056   Runner.Worker    0.0  95M 
+1049   Runner.Listener  0.0  76M 
+11162  SpringBoard      0.0  76M 
+166    WindowServer     0.0  66M 
+4217   Siri AI          0.0  55M 
+1346   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+250    syspolicyd       0.0  31M 
+345    ControlCenter    0.0  28M 
+350    Finder           0.0  27M 
+274    softwareupdated  0.0  24M 
+11272  WidgetRenderer_D 0.0  24M 
+1340   diskimagesiod    0.0  22M 
+11278  MercuryPosterExt 0.0  22M 
+1411   diskimagesiod    0.0  22M 
+1355   diskimagesiod    0.0  22M 
+11279  Spotlight        0.0  22M 
+1      launchd          0.0  21M 
+343    Dock             0.0  21M 
+11215  PosterBoard      0.0  21M 
+164    loginwindow      0.0  18M 
+11207  chronod          0.0  18M 
+381    com.apple.dock.e 0.0  17M 
+1044   provjobd29352763 0.0  17M 
+11155  SimMetalHost     0.0  16M 
+94     logd             0.0  16M 
+428    TextInputMenuAge 0.0  16M 
+11167  backboardd       0.0  16M 
+11269  DockFolderViewSe 0.0  16M 
+1450   DeviceFS         0.0  15M 
+181    mobileassetd     0.0  15M 
+346    MenuBarAgent     0.0  15M 
+11210  callservicesd    0.0  15M 
+337    WindowManager    0.0  14M 
+466    chronod          0.0  14M 
+569    siriactionsd     0.0  14M 
+11209  InputUI          0.0  14M 
+1439   CoreDeviceServic 0.0  14M 
+477    AccessibilityUIS 0.0  14M 
+364    callservicesd    0.0  13M 
+4219   corespotlightd   0.0  13M 
+11329  EmojiPosterExten 0.0  13M 
+378    WallpaperAgent   0.0  13M 

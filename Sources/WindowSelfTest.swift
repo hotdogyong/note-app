@@ -162,8 +162,17 @@ enum WindowSelfTest {
             }
             y += (shots.first?.size.height ?? 0) + 10
         }
+        Task { await close(library) }                       // 這裡還抓著白板的畫面，放開了才看得準
+    }
+
+    /// 開過視窗的白板關掉：白板、視窗裡那幾本的畫面都要放掉（不然一直佔著記憶體）
+    private static func close(_ library: LibraryModel) async {
+        await wait(0.3)
+        library.openNotebook = nil
+        await wait(4)
+        let left = NotebookView.openViews.allObjects.map { $0.model.meta.title }
+        say(left.isEmpty, "關掉白板之後畫面都放掉了" + (left.isEmpty ? "" : "（還留著：\(left.joined(separator: "、"))）"))
         SelfTest.show(lines.joined(separator: "\n"))
-        print("[場景結果]")
     }
 }
 

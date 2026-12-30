@@ -3536,6 +3536,8 @@ struct DocumentRepresentable: UIViewRepresentable {
 
     static func dismantleUIView(_ uiView: NotebookView, coordinator: ()) {
         uiView.flushAll()
+        uiView.onToggleWindows = nil                           // 這兩個抓著外面那一層，關掉就放開（v12.17.85）
+        uiView.onRightEdgePan = nil
         uiView.toolPicker.setVisible(false, forFirstResponder: uiView)
         uiView.resignFirstResponder()
     }

@@ -1,0 +1,46 @@
+{ 139.63 63.35 30.11 }
+%CPU RSS  %CPU    RSS COMM
+98.7 21520 donotdisturbd
+61.2 45728 diskimagesiod
+8.2 5520 dmd
+5.1 97216 diagnosticd
+4.4 11264 diagnosticd
+3.9 23808 PosterBoard
+3.9 21936 usernotificationsd
+3.9 12528 assistantd
+3.9 22512 AccessibilityUIServer
+3.7 13488 webbookmarksd
+3.7 117216 geod
+3.6 21504 siriactionsd
+3.6 25056   3.6  25056 launchd_sim
+3.4 8864 com.apple.FaceTime.FTConversationService
+3.3 4448   3.3   4448 (MirroredWidgetEx)
+3.3 6384 itunesstored
+3.3 5792 searchd
+3.3 9216 adprivacyd
+3.2 5280   3.2   5280 (HealthMedication)
+2.9 49968 trustd
+2.5 7520 businessservicesd
+2.4 48128 homed
+2.4 11904 peopled
+2.3 106816 linkd
+2.2 13408   2.2  13408 (diskutil)
+2.1 10304 gamed
+2.1 15200 nanotimekitcompaniond
+2.0 8992 itunescloudd
+2.0 13344 passd
+2.0 9152 fitcored
+1.6 15088 mobileassetd
+1.5 22400 sharingd
+1.5 113936 accountsd
+1.4 3344 com.apple.CallKit.CallDirectoryMaintenance
+1.3 12304 dataaccessd
+1.3 6128 InputUI
+1.2 13936 generativeexperiencesd
+1.0 80592 runningboardd
+0.9 9104 tvremoted
+0.9 8352 eligibilityd
+0.8 4048 fontservicesd
+0.8 9408 remindd
+0.8 9440 taskgated
+0.7 10672 trustd

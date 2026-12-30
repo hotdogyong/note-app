@@ -1,0 +1,57 @@
+Processes: 648 total, 53 running, 9 stuck, 586 sleeping, 2197 threads 
+2026/12/30 03:44:48
+Load Avg: 163.75, 323.16, 208.34 
+CPU usage: 64.42% user, 35.57% sys, 0.0% idle 
+SharedLibs: 208M resident, 62M data, 56M linkedit.
+MemRegions: 59663 total, 778M resident, 338M private, 600M shared.
+PhysMem: 7071M used (1663M wired, 268M compressor), 86M unused.
+VM: 293T vsize, 57G framework vsize, 40091(0) swapins, 117600(0) swapouts.
+Networks: packets: 460314/626M in, 42165/8758K out.
+Disks: 946784/28G read, 263068/10G written.
+
+PID    COMMAND          %CPU MEM 
+26592  SimRenderServer  0.0  157M
+26798  SimMetalHost     0.0  152M
+1093   Runner.Worker    0.0  88M 
+1081   Runner.Listener  0.0  82M 
+26828  SpringBoard      0.0  65M 
+166    WindowServer     0.0  59M 
+222    syspolicyd       0.0  53M 
+1450   diskimagesiod    0.0  48M 
+16281  Siri AI          0.0  47M 
+123    mds              0.0  32M 
+379    Finder           0.0  27M 
+376    ControlCenter    0.0  26M 
+277    softwareupdated  0.0  25M 
+1445   diskimagesiod    0.0  25M 
+1470   diskimagesiod    0.0  23M 
+1      launchd          0.0  23M 
+1458   diskimagesiod    0.0  22M 
+26939  Spotlight        0.0  21M 
+26928  WidgetRenderer_D 0.0  20M 
+375    Dock             0.0  20M 
+94     logd             0.0  20M 
+26935  MercuryPosterExt 0.0  19M 
+164    loginwindow      0.0  18M 
+1070   provjobd99659832 0.0  18M 
+399    iconservicesagen 0.0  17M 
+406    com.apple.dock.e 0.0  17M 
+26979  RemindersWidgetE 0.0  17M 
+26833  backboardd       0.0  17M 
+26800  SimMetalHost     0.0  17M 
+26973  CalendarWidgetEx 0.0  16M 
+486    chronod          0.0  16M 
+26881  PosterBoard      0.0  16M 
+1603   DeviceFS         0.0  15M 
+26873  chronod          0.0  15M 
+481    AccessibilityUIS 0.0  15M 
+368    MenuBarAgent     0.0  15M 
+446    TextInputMenuAge 0.0  15M 
+504    siriactionsd     0.0  14M 
+1591   CoreDeviceServic 0.0  14M 
+746    NewsTag          0.0  14M 
+26925  DockFolderViewSe 0.0  14M 
+26877  callservicesd    0.0  14M 
+395    callservicesd    0.0  14M 
+19807  spindump         0.0  14M 
+748    NewsToday2       0.0  14M 

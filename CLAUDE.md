@@ -90,7 +90,8 @@
 - 影片（v12.17.80，影片都是程式畫的）：`movie`（放進來、同一部一份、直的、播不了的、拖進來、播放、時間戳記、壓小、取消、備份 zip 不含影片、從備份拿回來、壞的不收）、`movielook`、`movieask`、`moviepage`、`moviebusy`（畫面）。
 - 選檔畫面（v12.17.84，`BrowserSelfTest.swift`）：`browser`（圖示）、`browserlist`、`browsercolumns`、`browsergallery`、`browsermove`、`browserjump`、`browserfiles`、`browserpick`（沒有大綱的選章）；`backupbusy`（一直存檔、刪檔的時候真的備份）；`winover`、`winovertabs`（浮動視窗拖到最上面）；`undojump`（上一步每一格都拍，看沒動到的筆跡有沒有變，舊新做法各跑一輪）。
 - `samename`（v12.17.76：筆記本、白板、資料夾同名）。
-- 效能、耗電（v12.17.85）：`petpower`（同一張很滿的白板：停著、寫、捲、縮放、關掉再打開、首頁停著，每段用掉幾毫秒處理器、畫面系統花多少、背景做了什麼，最後 App 自己取樣印出停在哪些函式）、`petlayers`（822 個方塊，遠的藏起來前後）、`petsleep`（寵物站著、睡著的時候真的有停）、`textsame`（同一串動作，舊新做法排出來的位置、像素要完全一樣）、`screenset`（設定裡的「螢幕」）。比快慢一律用 `-f config=Release -f device="iPad (A16)"`，兩版各跑兩台以上。
+- 效能、耗電（v12.17.85）：`petpower`（同一張很滿的白板：停著、寫、捲、縮放、關掉再打開、首頁停著，每段用掉幾毫秒處理器、畫面系統花多少、背景做了什麼，最後 App 自己取樣印出停在哪些函式）、`petlayers`（822 個方塊，遠的藏起來前後）、`petsleep`（寵物站著、睡著的時候真的有停）、`textsame`（同一串動作，舊新做法排出來的位置、像素要完全一樣；不一樣時會列出是哪幾個方塊、哪一種做法造成的）、`screenset`（設定裡的「螢幕」「省電」）、`undospin`（寫過一筆之後放著要真的閒下來；上一步、重做的按鈕；關掉筆記本之後畫面要放掉）、`inkrec`（系統背景的手寫辨識關掉省多少，前面列出系統的方法名單）、`inkpen`（假的 Pencil 真的寫 24 筆：筆數、上一步、橡皮擦、存檔）。比快慢一律用 `-f config=Release -f device="iPad (A16)"`，兩版各跑兩台以上。要在 iOS 27.2 的模擬器上跑：`-f device="iPad mini (A20 Pro)"`（只有 27.2 有這一台）。
+- 左下角「收起視窗」（v12.17.85）：`windock`（那一排多一顆、少一顆的動畫）、`wintuck`（視窗縮進按鈕、從按鈕長出來），都是放慢拍連續幾格；最後看關掉白板之後畫面有沒有放掉。
 - `groupmini`、`groupminiview`（v12.17.85：整組照片縮成一張小圖）。
 - v12.17.76：`imageboard` 最後多量「捏下去」「放手」主執行緒停多久（舊、新做法輪流，兩個開關 `cullImages`、`spreadTexts`）；`tallbox` 測點一下才滑。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
@@ -118,7 +119,7 @@
 | `TextLinks.swift` | 文字方塊外框樣式、方塊之間的連線、一鍵整理的面板 |
 | `Movies.swift`、`MovieImporter.swift`、`MoviePanel.swift`、`MovieCloud.swift` | 自己的影片（v12.17.80）：檔案放哪裡、壓小、卡片的圖；從相簿、檔案、拖進來（一部一部排隊、進度膠囊）；浮動播放視窗；雲端一部一份、拿回來、設定 → 影片。測試在 `MovieSelfTest.swift` |
 | `BoxReel.swift` | 很長的文字方塊固定高度、點一下在裡面滑（v12.17.74、.76） |
-| `BoardCards.swift` | 白板上的筆記本卡片 `CardCover`、浮動視窗 `BoardWindowView`／`BoardWindowsLayer` |
+| `BoardCards.swift` | 白板上的筆記本卡片 `CardCover`、浮動視窗 `BoardWindowView`／`BoardWindowsLayer`；收起視窗的動畫 `WindowTuck`／`TuckFlight`（v12.17.85） |
 | `BoardMarks.swift`、`BoardSettings.swift` | 白板的圖釘、區塊；白板設定面板 |
 | `BoardTileStore.swift`、`BoardTileCheck.swift` | 白板分區儲存 |
 | `PenBox.swift` | 筆盒（停靠、收起、切換筆盒） |
@@ -137,8 +138,10 @@
 | `RemoteTools.swift` | 進階工具：批次 batch、實際大小 measure、放圖 images、搜尋 search、打開跳頁 open、手寫辨識 ocr |
 | `PowerLog.swift` | 每分鐘一筆溫度、耗電、處理器、亮度的紀錄；系統每天給的帳；看筆記時螢幕先不要自己變暗 `ScreenAwake`（v12.17.85） |
 | `MainSampler.swift` | 每毫秒看一次主執行緒停在哪個函式，整理成一棵樹：找「停著卻一直在忙」（v12.17.85） |
+| `InkRecognition.swift` | 不讓系統在背景把整頁手寫認成文字（用不到、很耗電；v12.17.85）：App 一打開就把畫布「準備辨識」的方法換成不做事，找不到就不動。設定 → 省電 可以關掉 |
 | `TextScan.swift`、`TextSizes.swift` | 找數學式一次掃完（只用 Foundation）；量過的字多大記起來（v12.17.85） |
 | `ScreenServer.swift`、`PowerSelfTest.swift`、`TextSelfTest.swift` | 自動測試：畫面系統花多少力氣（只有模擬器量得到）、耗電的量法、排版前後逐步比對 |
+| `FakePencil.swift`、`InkProbe.swift`、`WindowSelfTest.swift` | 自動測試：假的 Pencil（只有模擬器能用）、辨識開關前後、浮動視窗收起來的動畫 |
 | `HTMLCard.swift` | HTML 卡片（貼上 Claude 回覆的 HTML／SVG）：認 HTML、外殼 CSS、排版拍照、浮動視窗 |
 | `HTMLStrip.swift`、`HTMLSweep.swift` | HTML 卡片下面的名片（v12.17.81）；刪掉卡片之後清掉沒人用的原始碼 |
 | `NoteBrowser.swift` | 選筆記本、白板的共用畫面（v12.17.84）：圖示／列表／分欄／圖庫、側欄、封面 `ShelfCover`、資料夾圖 `FolderArt` |

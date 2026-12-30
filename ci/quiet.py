@@ -2,7 +2,7 @@
 """模擬器用不到的系統服務（一行印一個名稱），sim.yml 用 launchctl disable 登記後重開（會記住）。
 GitHub 的 Mac 只有 7 GB 記憶體，剛開機的 iPad 模擬器會同時跑四百多個程式，
 記憶體塞滿、整台停住好幾分鐘（2026-12-24 查到）。
-用法：python3 ci/quiet.py <模擬器編號> [設定檔路徑寫到哪裡]（路徑用 \\0 隔開，給 xargs -0 用）
+用法：python3 ci/quiet.py <模擬器編號>
 """
 import json
 import os
@@ -39,7 +39,7 @@ def main():
     runtime = next(k for k, v in devices.items() if any(d["udid"] == udid for d in v))
     info = next(r for r in call("runtimes")["runtimes"] if r["identifier"] == runtime)
     root = info.get("runtimeRoot") or os.path.join(info["bundlePath"], "Contents/Resources/RuntimeRoot")
-    labels = {}
+    labels = set()
     for folder in ("System/Library/LaunchDaemons", "System/Library/LaunchAgents"):
         path = os.path.join(root, folder)
         for name in os.listdir(path) if os.path.isdir(path) else []:
@@ -47,15 +47,12 @@ def main():
                 continue
             try:
                 with open(os.path.join(path, name), "rb") as f:
-                    labels[plistlib.load(f).get("Label") or name[:-6]] = os.path.join(path, name)
+                    labels.add(plistlib.load(f).get("Label") or name[:-6])
             except Exception as e:                       # 讀不懂的那一個跳過就好
                 print(f"{name}: {e}", file=sys.stderr)
     chosen = sorted(l for l in labels if QUIET.search(l) and not KEEP.search(l))
     print(f"{runtime}：{len(labels)} 個服務，關 {len(chosen)} 個", file=sys.stderr)
     print("\n".join(chosen))
-    if len(sys.argv) > 2:
-        with open(sys.argv[2], "w") as f:
-            f.write("".join(labels[l] + "\0" for l in chosen))
 
 
 main()

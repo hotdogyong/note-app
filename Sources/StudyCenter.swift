@@ -145,7 +145,10 @@ final class StudyCenter: NSObject, ObservableObject {
         }
         if !testing { UNUserNotificationCenter.current().delegate = self }
         let t = Timer(timeInterval: 1, repeats: true) { _ in
-            MainActor.assumeIsolated { StudyCenter.shared.tick() }
+            MainActor.assumeIsolated {
+                StudyCenter.shared.tick()
+                PetCenter.shared.tick()                        // 兩個一起看，處理器每秒少醒一次（v12.17.85）
+            }
         }
         t.tolerance = 0.15
         RunLoop.main.add(t, forMode: .common)

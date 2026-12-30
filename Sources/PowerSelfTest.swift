@@ -28,6 +28,7 @@ enum PowerSelfTest {
             guard let v = view else { return report(out + ["白板沒有打開：不對"]) }
             v.selfTestZoom(percent: 0.6)
             await wait(6)
+            if let c = v.pageViews.values.first?.canvas { out.append("60%：" + layers(c)) }
             let phases = [
                 Phase(name: "白板停著") { await wait(8) },
                 Phase(name: "寫 24 筆") {
@@ -93,6 +94,27 @@ enum PowerSelfTest {
             out += BackupManager.shared.testRetry()
             report(out)
         }
+    }
+
+    /// PencilKit 畫布裡面的圖層：有內容的有幾張、多大（畫布開大一點，它是不是也跟著變大）
+    static func layers(_ canvas: PKCanvasView) -> String {
+        var rows: [String: Int] = [:]
+        var pixels = 0.0
+        func walk(_ l: CALayer, _ depth: Int) {
+            let metal = l as? CAMetalLayer
+            let k = l.contentsScale
+            if metal != nil || l.contents != nil {
+                let size = metal?.drawableSize ?? CGSize(width: l.bounds.width * k, height: l.bounds.height * k)
+                rows["\(type(of: l.delegate ?? l)) \(Int(size.width))×\(Int(size.height))", default: 0] += 1
+                pixels += Double(size.width * size.height)
+            }
+            for s in l.sublayers ?? [] where depth < 14 { walk(s, depth + 1) }
+        }
+        walk(canvas.layer, 0)
+        let screen = canvas.window?.bounds.size ?? CGSize(width: 1, height: 1)
+        let one = Double(screen.width * screen.height) * Double(canvas.traitCollection.displayScale * canvas.traitCollection.displayScale)
+        return String(format: "畫布 %.0f×%.0f 點（畫面 %.0f×%.0f）；有內容的圖層一共是畫面的 %.2f 倍：", canvas.bounds.width, canvas.bounds.height, screen.width, screen.height, pixels / one)
+            + rows.sorted { $0.key < $1.key }.map { "\($0.key) × \($0.value)" }.joined(separator: "、")
     }
 
     private static func report(_ lines: [String]) {

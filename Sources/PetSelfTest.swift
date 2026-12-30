@@ -31,6 +31,7 @@ enum PetSelfTest {
         case "petdrag": drag(library)
         case "pettuck": tuck(library)
         case "petpower": PowerSelfTest.run(library)
+        case "petsleep": sleep(library)
         default: break
         }
     }
@@ -77,6 +78,74 @@ enum PetSelfTest {
             c.fillEllipse(in: CGRect(x: 134, y: 158, width: 11, height: 14))
             c.fillEllipse(in: CGRect(x: 224, y: 158, width: 11, height: 14))
         }.pngData() ?? Data()
+    }
+
+    /// v12.17.85：站著、靜靜睡的時候身上沒有動畫；睡著的樣子放大三張給人看
+    private static func sleep(_ library: LibraryModel) {
+        for title in ["量子力學 上", "電磁學"] { _ = library.addNotebook(in: nil, title: title) }
+        Task { @MainActor in
+            var out = [await oneGhost()]
+            await wait(1.5)
+            guard let host = PetCenter.shared.host, let window = host.window else { return report(out + ["寵物沒有出現在畫面上：不對"]) }
+            let pet = host.pet
+            /// 接下來幾秒，有幾成的時間身上有動畫
+            @MainActor func moving(_ seconds: Double) async -> Int {
+                var yes = 0
+                let n = Int(seconds / 0.05)
+                for _ in 0 ..< n {
+                    if pet.testMoving { yes += 1 }
+                    await wait(0.05)
+                }
+                return yes * 100 / max(n, 1)
+            }
+            var shots: [(String, UIImage)] = []
+            @MainActor func shoot(_ name: String) {
+                let area = host.convert(pet.frame, to: window).insetBy(dx: -34, dy: -34)
+                let f = UIGraphicsImageRendererFormat()
+                f.scale = 3
+                let all = UIGraphicsImageRenderer(size: window.bounds.size, format: f).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+                let r = CGRect(x: area.minX * 3, y: area.minY * 3, width: area.width * 3, height: area.height * 3)
+                if let cut = all.cgImage?.cropping(to: r) { shots.append((name, UIImage(cgImage: cut, scale: 2, orientation: .up))) }
+            }
+            let idle = await moving(10.5)
+            out.append("站著 10 秒：\(idle)% 的時間在動（以前 100%；應該 25～45%）\(idle >= 20 && idle <= 50 ? "：對" : "：不對")")
+            pet.sleep()
+            await wait(4.5)
+            shoot("剛睡著，Z 往上飄")
+            let first = await moving(14)
+            await wait(9)                                      // 25 秒多：第一段結束
+            let still = await moving(6)
+            shoot("靜靜睡")
+            out.append("剛睡著：\(first)%（應該 100%）\(first > 95 ? "：對" : "：不對")；之後靜靜睡 \(still)%（應該 0%）\(still == 0 ? "：對" : "：不對")")
+            await wait(26)
+            shoot("過一會兒又呼吸")
+            out.append("過一會兒又動：\(pet.testMoving ? "對" : "不對")")
+            pet.stay(.waiting)
+            await wait(0.3)
+            let awake = await moving(6)
+            out.append("醒來：Z 不見了、會動 \(awake)%\(awake > 20 && awake < 80 ? "：對" : "：不對")")
+            PowerLog.testHeat = 2
+            await wait(4)
+            let hot = await moving(5)
+            PowerLog.testHeat = nil
+            await wait(6)
+            let cool = await moving(6)
+            out.append("太熱時站著不動 \(hot)%\(hot == 0 ? "：對" : "：不對")；涼了又會動 \(cool)%\(cool > 20 ? "：對" : "：不對")")
+            var x: CGFloat = 40
+            for (name, image) in shots {
+                let v = UIImageView(image: image)
+                v.frame = CGRect(origin: CGPoint(x: x, y: window.bounds.height - image.size.height - 120), size: image.size)
+                v.layer.borderWidth = 1
+                v.layer.borderColor = UIColor.gray.cgColor
+                let l = UILabel(frame: CGRect(x: x, y: v.frame.minY - 24, width: image.size.width, height: 20))
+                l.text = name
+                l.font = .systemFont(ofSize: 14)
+                window.addSubview(v)
+                window.addSubview(l)
+                x += image.size.width + 14
+            }
+            report(out)
+        }
     }
 
     /// 別的場景要一隻站在旁邊（petpower）

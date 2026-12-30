@@ -156,7 +156,6 @@ final class PetCenter: ObservableObject {
     private(set) weak var library: LibraryModel?
     private(set) var host: PetHostView?
     private var booted = false
-    private var timer: Timer?
     private var starting = false
 
     // 筆記本那邊只記時間，不做別的事（捲動時每一格都會叫到）
@@ -198,13 +197,7 @@ final class PetCenter: ObservableObject {
         center.addObserver(forName: Store.writeFailed, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { PetCenter.shared.trouble("有東西還沒存進去，先不要關 App") }
         }
-        let t = Timer(timeInterval: 1, repeats: true) { _ in
-            MainActor.assumeIsolated { PetCenter.shared.tick() }
-        }
-        t.tolerance = 0.4
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
-        refresh()
+        refresh()                                              // 每秒看一次在做什麼：由 StudyCenter 的計時器一起叫（v12.17.85）
         cameBack()
     }
 
@@ -455,7 +448,7 @@ final class PetCenter: ObservableObject {
 
     // MARK: 每一秒看一次在做什麼
 
-    private func tick() {
+    func tick() {
         guard let host = host, !host.isHidden, UIApplication.shared.applicationState == .active, SelfTest.scene == nil else { return }
         let now = Self.now()
         countWork(now)

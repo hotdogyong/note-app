@@ -329,6 +329,8 @@ final class PetSprite: UIView {
     /// 現在有幾顆愛心（自動測試用）
     /// 給自動測試看：現在在做什麼動作、戴著的東西在哪裡
     var testAction: PetAction { walking ?? staying }
+    /// 這一刻身上有沒有動畫掛著（v12.17.85：站著、靜靜睡的時候要沒有）
+    var testMoving: Bool { ([figure, hat] + (snore.sublayers ?? [])).contains { $0.animationKeys()?.isEmpty == false } }
     var testHat: CGRect? { hatFrame }
 
     /// 戴著的東西在畫面上的位置；沒戴是 nil

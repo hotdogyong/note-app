@@ -1,0 +1,57 @@
+Processes: 693 total, 109 running, 7 stuck, 577 sleeping, 2508 threads 
+2026/12/30 13:45:59
+Load Avg: 221.62, 179.45, 99.04 
+CPU usage: 75.19% user, 24.80% sys, 0.0% idle 
+SharedLibs: 230M resident, 61M data, 56M linkedit.
+MemRegions: 61917 total, 760M resident, 228M private, 566M shared.
+PhysMem: 7072M used (1653M wired, 938M compressor), 86M unused.
+VM: 313T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 343941/478M in, 23096/4449K out.
+Disks: 582686/15G read, 151299/5809M written.
+
+PID    COMMAND          %CPU MEM 
+12904  SimRenderServer  0.0  156M
+13127  SimMetalHost     0.0  152M
+1085   Runner.Worker    0.0  99M 
+1074   Runner.Listener  0.0  78M 
+13173  SpringBoard      0.0  76M 
+161    WindowServer     0.0  65M 
+6014   Siri AI          0.0  51M 
+1439   diskimagesiod    0.0  48M 
+228    syspolicyd       0.0  32M 
+123    mds              0.0  31M 
+13372  NewsToday2       0.0  31M 
+365    ControlCenter    0.0  28M 
+368    Finder           0.0  27M 
+13276  WidgetRenderer_D 0.0  24M 
+267    softwareupdated  0.0  23M 
+13284  Spotlight        0.0  23M 
+13379  MercuryPosterExt 0.0  22M 
+13453  GeneralMapsWidge 0.0  22M 
+1      launchd          0.0  22M 
+1433   diskimagesiod    0.0  22M 
+1461   diskimagesiod    0.0  22M 
+1447   diskimagesiod    0.0  22M 
+363    Dock             0.0  21M 
+166    loginwindow      0.0  20M 
+13244  PosterBoard      0.0  20M 
+13382  RemindersWidgetE 0.0  19M 
+13237  chronod          0.0  19M 
+13178  backboardd       0.0  18M 
+385    com.apple.dock.e 0.0  18M 
+1066   provjobd24284196 0.0  17M 
+94     logd             0.0  17M 
+6573   homed            0.0  17M 
+13128  SimMetalHost     0.0  17M 
+467    chronod          0.0  16M 
+434    TextInputMenuAge 0.0  16M 
+1599   DeviceFS         0.0  15M 
+13273  DockFolderViewSe 0.0  15M 
+352    MenuBarAgent     0.0  15M 
+6549   assistantd       0.0  15M 
+13239  callservicesd    0.0  15M 
+13485  PhotosReliveWidg 0.0  14M 
+13337  EmojiPosterExten 0.0  14M 
+337    WindowManager    0.0  14M 
+593    siriactionsd     0.0  14M 
+589    hybridsearchd    0.0  14M 

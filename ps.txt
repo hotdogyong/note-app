@@ -1,0 +1,46 @@
+{ 74.57 152.33 108.81 }
+%CPU RSS  %CPU    RSS COMM
+56.3 451424 NoteApp
+55.9 43088 diskimagesiod
+30.4 16704  30.4  16704 launchd_sim
+21.6 6720 managedappdistributiond
+9.4 26896 apsd
+4.5 68512 backboardd
+4.0 30944 MTLCompilerService
+3.9 39360 trustd
+3.8 28176 provjobd2428419684
+3.2 34592 SimMetalHost
+2.3 13264 logd
+1.2 386608 SpringBoard
+0.9 1440   0.9   1440 sleep
+0.7 12512 SimMetalHost
+0.7 20144 securityd
+0.7 31344 SimRenderServer
+0.6 6944 MTLCompilerService
+0.5 80 seputil
+0.4 6768 mDNSResponder
+0.4 1584 bash
+0.4 7184 fseventsd
+0.4 8288 cfprefsd
+0.4 3776 notifyd
+0.4 16624 facetimemessagestored
+0.3 13984 containermanagerd_system
+0.3 10640 com.apple.CoreSimulator.CoreSimulatorService
+0.3 9184 symptomsd
+0.2 3104 configd_sim
+0.2 18128 mds
+0.1 42928 runningboardd
+0.1 4928 syspolicyd
+0.1 1536 bash
+0.1 35648 Runner.Worker
+0.1 21648 CallHistorySyncHelper
+0.1 1520 bash
+0.1 7360 nsurlsessiond
+0.1 12912 WindowServer
+0.0 54544 installd
+0.0 39184 com.apple.MobileInstallationHelperService
+0.0 74528 installcoordinationd
+0.0 100848 passwordbreachd
+0.0 15392 dbtelemetryd
+0.0 19088 AssetCacheLocatorService
+0.0 14144 parsec-fbf

@@ -338,7 +338,7 @@ enum SelfTest {
                     }
                 }
                 library.openNotebook = meta
-            case "winsplit", "winfull", "clip", "tidytree", "pills", "wintuck", "winover", "winovertabs":
+            case "winsplit", "winfull", "clip", "tidytree", "pills", "wintuck", "windock", "winover", "winovertabs":
                 // v12.15.0：分屏、全屏的浮動視窗；視窗裡剪一塊貼到白板；四層的一鍵整理
                 if scene == "winsplit" || scene == "pills" || scene == "wintuck" { windowMode = .split }
                 if scene == "winfull" { windowMode = .full }
@@ -1557,7 +1557,7 @@ enum SelfTest {
             }
             return
         }
-        if scene == "winsplit" || scene == "winfull" || scene == "clip" || scene == "pills" || scene == "wintuck" || (scene == "winover" || scene == "winovertabs"), view.model.isBoard,
+        if scene == "winsplit" || scene == "winfull" || scene == "clip" || scene == "pills" || scene == "wintuck" || scene == "windock" || (scene == "winover" || scene == "winovertabs"), view.model.isBoard,
            !view.model.embedded, !sceneDone,
            let library = library {
             sceneDone = true
@@ -1570,6 +1570,10 @@ enum SelfTest {
                 }
                 guard let open = meta else { return }
                 view.placeCard(for: open, at: CGPoint(x: view.bounds.width * 0.75, y: view.bounds.height * 0.3))
+                if scene == "wintuck" || scene == "windock" {
+                    Task { await WindowSelfTest.run(view, library, open, split: scene == "wintuck") }
+                    return
+                }
                 view.model.openCard(open.id)
                 if (scene == "winover" || scene == "winovertabs") {
                     // 視窗左上那顆「關閉」在螢幕上的位置，真的點得到視窗、點不到底下的工具列
@@ -1579,16 +1583,6 @@ enum SelfTest {
                         let r = inner.map { $0.convert($0.bounds, to: nil) } ?? .zero
                         let ok = inner != nil && r.minY < 160 && r.minX < 60
                         print("[場景結果] \(ok ? "對" : "不對")：視窗裡的筆記本在螢幕上 \(Int(r.minX)), \(Int(r.minY))，螢幕 \(Int(window.bounds.width))×\(Int(window.bounds.height))；白板工具列高 \(Int(view.topBarHeight))")
-                    }
-                }
-                if scene == "wintuck" {
-                    // v12.16.0：分屏之後按「收起視窗」：左下角的百分比那一排要回到最左邊
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in
-                        view?.onToggleWindows?()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak view] in
-                            guard let view = view else { return }
-                            show("收起視窗後，左下角那一排往右讓了 \(Int(view.boardLeftInset)) 點（應該是 0）")
-                        }
                     }
                 }
             }

@@ -9268,12 +9268,48 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private let windowsButton = UIButton(type: .system)
     /// 白板上開著幾個浮動視窗、是不是都收起來了（NotebookEditorView 告訴它）
     var boardWindowCount = 0 {
-        didSet { if boardWindowCount != oldValue { layoutBoardHUD() } }
+        didSet {
+            guard boardWindowCount != oldValue else { return }
+            // 第一個視窗打開、最後一個關掉：那一排慢慢變長、變短（v12.17.85；以前百分比、鎖頭突然往旁邊跳）
+            moveBoardHUD(animated: oldValue == 0 || boardWindowCount == 0) { [self] in layoutBoardHUD() }
+        }
     }
     var boardWindowsTucked = false {
         didSet { if boardWindowsTucked != oldValue { refreshWindowsButton() } }
     }
     var onToggleWindows: (() -> Void)?
+    private var windowsTuckTurn = 0
+
+    /// 視窗收起來時要縮進去的地方：左下角那一排第一顆的中心（螢幕座標）。收著的時候那一排一定在最左邊，分屏也一樣
+    var windowsTuckPoint: CGPoint {
+        convert(CGPoint(x: hud.frame.minX - boardLeftInset + 31, y: hud.frame.midY), to: nil)
+    }
+
+    /// 左下角那一排換位置、變長變短：跟視窗一起動（v12.17.85）
+    func moveBoardHUD(animated: Bool, _ change: @escaping () -> Void) {
+        guard animated, window != nil else { return change() }
+        UIView.animate(withDuration: 0.42 * WindowTuck.slow, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
+                       options: [.beginFromCurrentState, .allowUserInteraction], animations: change)
+    }
+
+    /// 視窗收好、拿出來：換那顆的圖。收進來的那一下（視窗到了）按鈕彈一下
+    func setWindowsTucked(_ on: Bool, animated: Bool) {
+        windowsTuckTurn += 1
+        guard animated, on != boardWindowsTucked else { boardWindowsTucked = on; return }
+        let mine = windowsTuckTurn
+        DispatchQueue.main.asyncAfter(deadline: .now() + (on ? 0.22 : 0) * WindowTuck.slow) { [weak self] in
+            guard let self, self.windowsTuckTurn == mine else { return }     // 這中間又按了一次
+            UIView.transition(with: self.windowsButton, duration: 0.16 * WindowTuck.slow, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+                self.boardWindowsTucked = on
+            }
+            let pop = CAKeyframeAnimation(keyPath: "transform.scale")
+            pop.values = [1, on ? 1.22 : 0.86, 1]
+            pop.keyTimes = [0, 0.4, 1]
+            pop.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+            pop.duration = 0.3 * WindowTuck.slow
+            self.windowsButton.layer.add(pop, forKey: "pop")
+        }
+    }
 
     private func refreshWindowsButton() {
         let config = UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)
@@ -9567,7 +9603,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         didSet {
             guard boardLeftInset != oldValue else { return }
             // v12.16.0：跟著視窗收起／分屏一起滑過去，不要一下子跳
-            UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState]) { self.layoutBoardHUD() }
+            UIView.animate(withDuration: 0.3 * WindowTuck.slow, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) { self.layoutBoardHUD() }
         }
     }
 
@@ -9585,10 +9621,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let y = bounds.height - 48 - (penBelow ? 112 : 28)
         // 左下角：［收起視窗］百分比　鎖頭（收起視窗只有開著浮動視窗時才有）
         let lead: CGFloat = boardWindowCount > 0 ? 50 : 0
-        windowsButton.isHidden = boardWindowCount == 0
+        windowsButton.alpha = boardWindowCount == 0 ? 0 : 1            // 0 就點不到；不用 isHidden，才能淡出來（v12.17.85）
         let bubble: CGFloat = box.minimized && box.corner == .bottomLeading ? 66 : 0      // 筆盒縮在左下角：讓開（v12.17.74）
         hud.frame = CGRect(x: 16 + boardLeftInset + bubble, y: y, width: 146 + lead, height: 48)
-        windowsButton.frame = CGRect(x: 6, y: 0, width: 50, height: 48)
+        windowsButton.transform = boardWindowCount == 0 ? CGAffineTransform(scaleX: 0.4, y: 0.4) : .identity
+        windowsButton.bounds.size = CGSize(width: 50, height: 48)
+        windowsButton.center = CGPoint(x: 31, y: 24)
         percentButton.frame = CGRect(x: 6 + lead, y: 0, width: 84, height: 48)
         lockButton.frame = CGRect(x: 90 + lead, y: 0, width: 50, height: 48)
         // 右下角：位置預覽（筆盒停在右邊時往左讓開）

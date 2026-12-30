@@ -238,10 +238,97 @@ enum BoardWindowSnap {
     case left, right, top, bottom, mini
 }
 
+/// 左下角那顆「收起視窗」（v12.17.85，使用者：收起、出現的動畫順一點）：視窗縮進那顆按鈕，再從那顆按鈕長出來。
+/// 以前是在原地淡掉，跟按鈕看不出關係；而且每按一次，整個編輯畫面和視窗裡的筆記本都重算一次，第一格會頓。
+/// 所以收起來的狀態自己放一個物件，只有 TuckFlight 在看，按下去只有「縮放、位移、透明度」在變
+@MainActor
+final class WindowTuck: ObservableObject {
+    struct Look: Equatable {
+        var ids: Set<UUID> = []                     // 收著的是哪幾個（收著的時候又開一個新的：新的照常彈出來）
+        var small = false                           // 縮在按鈕那裡
+        var faded = false                           // 看不到
+        var moves = false                           // 這次的改變要不要動畫
+    }
+    @Published private(set) var look = Look()
+    private(set) var tucked = false
+    private(set) var point = CGPoint.zero           // 那顆按鈕的中心（螢幕座標）
+    private var turn = 0
+
+    static var slow: Double = 1                     // 自動測試：放慢幾倍，才拍得到中間幾格
+    static var into: Animation { .spring(response: 0.36 * slow, dampingFraction: 1) }
+    static var outOf: Animation { .spring(response: 0.4 * slow, dampingFraction: 0.86) }
+    static var fadeOut: Animation { .easeIn(duration: 0.12 * slow).delay(0.18 * slow) }
+    static var fadeIn: Animation { .easeOut(duration: 0.1 * slow) }
+
+    func set(_ on: Bool, windows: [UUID], at point: CGPoint, animated: Bool) {
+        guard on != tucked else { return }
+        tucked = on
+        self.point = point
+        turn += 1
+        guard animated else {
+            look = on ? Look(ids: Set(windows), faded: true) : Look()
+            return
+        }
+        if UIAccessibility.isReduceMotionEnabled {  // 系統設定「減少動態效果」：只淡出、淡入
+            look = Look(ids: on ? Set(windows) : look.ids, faded: on, moves: true)
+        } else if on {
+            look = Look(ids: Set(windows), small: true, faded: true, moves: true)
+            // 縮好、看不到之後把大小放回來：收著的筆記本照樣用實際大小算圖片要多清楚、看得到哪裡
+            after(0.6) { [self] in look = Look(ids: look.ids, faded: true) }
+        } else if look.small {
+            grow()                                  // 還在往裡面縮就按了：從現在的樣子回頭
+        } else {
+            look = Look(ids: look.ids, small: true, faded: true)      // 還看不到，先擺到按鈕那裡，下一格再長出來
+            after(0.02, stretch: false) { [self] in grow() }
+        }
+    }
+
+    private func grow() {
+        look = Look(ids: look.ids, moves: true)
+        after(0.9) { [self] in look = Look() }
+    }
+
+    /// 過一下再做；這中間又按了就不做
+    private func after(_ seconds: Double, stretch: Bool = true, _ work: @escaping @MainActor () -> Void) {
+        let mine = turn
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds * (stretch ? Self.slow : 1)) { [weak self] in
+            guard let self, self.turn == mine else { return }
+            work()
+        }
+    }
+}
+
+/// 一個浮動視窗縮進左下角那顆按鈕、從那裡長出來
+struct TuckFlight: ViewModifier {
+    @ObservedObject var tuck: WindowTuck
+    let id: UUID
+    let center: CGPoint                             // 視窗的中心（這一層的座標）
+    let width: CGFloat
+    let origin: CGPoint                             // 這一層在螢幕上的左上角
+
+    func body(content: Content) -> some View {
+        let look = tuck.look
+        let mine = look.ids.contains(id)
+        let small = mine && look.small
+        let hidden = mine && look.faded
+        let k: CGFloat = small ? 40 / max(width, 40) : 1
+        let x = small ? tuck.point.x - origin.x - center.x * k : 0
+        let y = small ? tuck.point.y - origin.y - center.y * k : 0
+        return content
+            .animation(look.moves ? (look.faded ? WindowTuck.into : WindowTuck.outOf) : nil) { v in
+                v.scaleEffect(k, anchor: .topLeading).offset(x: x, y: y)
+            }
+            .animation(look.moves ? (look.faded ? WindowTuck.fadeOut : WindowTuck.fadeIn) : nil) { v in
+                v.opacity(hidden ? 0 : 1)
+            }
+            .allowsHitTesting(!hidden)
+    }
+}
+
 /// 白板上所有開著的浮動視窗（蓋在白板上面、筆盒下面）
 struct BoardWindowsLayer: View {
     @Binding var windows: [BoardWindow]
-    @Binding var tucked: Bool                      // 全部先收到旁邊（還開著，只是看不到）
+    let tuck: WindowTuck                           // 全部先收起來（還開著，只是看不到）；只有 TuckFlight 在看它
     let topExtend: CGFloat                         // 分屏時往上多蓋多少（白板工具列那一條的高度）
     let floatTop: CGFloat                          // 浮著的視窗最高可以到哪（v12.17.84：螢幕最上面，蓋過分頁和工具列）
     let snapTop: CGFloat                           // 選單「靠左半邊」這些：讓開工具列
@@ -260,7 +347,7 @@ struct BoardWindowsLayer: View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 ForEach($windows) { $window in
-                    BoardWindowView(window: $window, container: geo.size,
+                    BoardWindowView(window: $window, tuck: tuck, container: geo.size,
                                     origin: geo.frame(in: .global).origin,
                                     index: windows.firstIndex(where: { $0.id == window.id }) ?? 0,
                                     inBoard: isInBoard(window),
@@ -278,9 +365,6 @@ struct BoardWindowsLayer: View {
                                     renameCard: { renameCard(window) },
                                     moveHome: { moveHome(window) })
                 }
-                .opacity(tucked ? 0 : 1)
-                .scaleEffect(tucked ? 0.97 : 1)
-                .allowsHitTesting(!tucked)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             // 「收起視窗」在白板左下角那一排的第一顆（v12.15.0，照 GUGA；NotebookView.windowsButton）
@@ -301,6 +385,7 @@ struct BoardWindowsLayer: View {
 /// 右下角一小段弧線拉大小
 struct BoardWindowView: View {
     @Binding var window: BoardWindow
+    let tuck: WindowTuck
     let container: CGSize
     let origin: CGPoint                            // 這一層在螢幕上的左上角（貼到白板時換算視窗的位置）
     let index: Int
@@ -457,6 +542,7 @@ struct BoardWindowView: View {
         .scaleEffect(shown ? 1 : 0.9)
         .opacity(shown ? 1 : 0)
         .offset(x: base.minX + moveBy.width, y: base.minY + moveBy.height)
+        .modifier(TuckFlight(tuck: tuck, id: window.id, center: CGPoint(x: base.midX, y: base.midY), width: base.width, origin: origin))
         .onAppear {
             withAnimation(Self.spring) { shown = true }
         }

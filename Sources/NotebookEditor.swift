@@ -1480,7 +1480,7 @@ struct NotebookEditorView: View {
     private let embedded: Bool
     // 白板上開著的浮動視窗（v12.12.0）
     @State private var windows: [BoardWindow] = []
-    @State private var windowsTucked = false
+    @State private var tuck = WindowTuck()                 // 視窗先收到左下角（v12.17.85：不放 @State 的開關，按的時候整個編輯畫面才不用重算）
     @StateObject private var drawer = DraftDrawerState()   // 右邊的隨手記（v12.16.0；Drafts.swift）
     @State private var showCardPicker = false
     @State private var cardPickerBoards = false        // 選取畫面列的是白板（子白板的「匯入現有的」）
@@ -1973,7 +1973,7 @@ struct NotebookEditorView: View {
             .overlay {
                 // 白板上的浮動視窗（v12.12.0）：在白板、上面兩排的上面、筆盒下面
                 if model.isBoard && !embedded {
-                    BoardWindowsLayer(windows: $windows, tucked: $windowsTucked,
+                    BoardWindowsLayer(windows: $windows, tuck: tuck,
                                       topExtend: windowTopExtend + Self.topGap,
                                       floatTop: 6 - barsHeight,          // 可以一路拖到螢幕最上面（v12.17.84）
                                       snapTop: (showsCloseCapsule && !leftToolsHidden) ? 8 : 6 - windowTopExtend,
@@ -2217,22 +2217,15 @@ struct NotebookEditorView: View {
                 if full { fullTabsShown = false }
             }
             .onChange(of: windows) { _, list in
-                if !embedded, model.isBoard { SessionRestore.saveWindows(board: model.meta.id, list, tucked: windowsTucked) }
+                if list.isEmpty { tuckWindows(false, animated: false) }
+                if !embedded, model.isBoard { SessionRestore.saveWindows(board: model.meta.id, list, tucked: tuck.tucked) }
                 // 分屏（v12.15.0）：白板左下角的按鈕讓到右半邊
                 guard let doc = model.documentView else { return }
-                updateBoardLeftInset(list, tucked: windowsTucked)
+                updateBoardLeftInset(list, tucked: tuck.tucked)
                 // 左下角第一顆「收起視窗」：有視窗才出現
                 doc.boardWindowCount = list.count
-                let tucked = $windowsTucked
-                doc.onToggleWindows = {
-                    withAnimation(BoardWindowView.spring) { tucked.wrappedValue.toggle() }
-                }
-                if list.isEmpty { windowsTucked = false }
-            }
-            .onChange(of: windowsTucked) { _, tucked in
-                model.documentView?.boardWindowsTucked = tucked
-                updateBoardLeftInset(windows, tucked: tucked)     // v12.16.0：視窗收起來時，百分比那一排回到左下角
-                if !embedded, model.isBoard { SessionRestore.saveWindows(board: model.meta.id, windows, tucked: tucked) }
+                doc.boardWindowsTucked = tuck.tucked
+                doc.onToggleWindows = { tuckWindows(!tuck.tucked) }
             }
             .onChange(of: windowActions?.frame) { _, frame in
                 if let frame = frame { model.windowFrame = frame }
@@ -2328,7 +2321,19 @@ struct NotebookEditorView: View {
         }
         guard !list.isEmpty else { return }
         windows = list
-        if saved.tucked { windowsTucked = true }
+        if saved.tucked { tuckWindows(true, animated: false, list: list) }
+    }
+
+    /// 左下角那顆：視窗全部先收起來、再拿出來（v12.17.85：縮進那顆按鈕、從那顆按鈕長出來）
+    private func tuckWindows(_ on: Bool, animated: Bool = true, list: [BoardWindow]? = nil) {
+        guard on != tuck.tucked else { return }
+        let list = list ?? windows
+        let doc = model.documentView
+        let moves = animated && doc != nil
+        tuck.set(on, windows: list.map(\.id), at: doc?.windowsTuckPoint ?? .zero, animated: moves)
+        if !embedded, model.isBoard { SessionRestore.saveWindows(board: model.meta.id, list, tucked: on) }
+        updateBoardLeftInset(list, tucked: on)            // v12.16.0：視窗收起來時，百分比那一排回到左下角
+        doc?.setWindowsTucked(on, animated: moves)
     }
 
     /// 分屏時白板左下角那一排（收起視窗、百分比、鎖頭）往右讓開；視窗收起來（暫時全部不顯示）時回到左下角
@@ -2390,7 +2395,7 @@ struct NotebookEditorView: View {
             model.documentView?.showMessage("questionmark.folder", "找不到這本筆記本（可能被刪掉了）")
             return
         }
-        windowsTucked = false
+        tuckWindows(false)
         // 同一本的整本、各章分冊是不同的視窗；同一本開兩個視窗，兩邊同時寫同一頁會互相蓋掉 → 先關掉另一個（v12.17.36）
         if let i = windows.firstIndex(where: { $0.meta.id == id && $0.card == card && $0.chapter == chapter }) {
             var existing = windows.remove(at: i)

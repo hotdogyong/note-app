@@ -1,0 +1,194 @@
+import PencilKit
+import SwiftUI
+import UIKit
+
+// WindowSelfTest.swift（v12.17.85）：左下角「收起視窗」那顆的動畫。平常使用時什麼都不會做。
+// windock：兩個浮著的視窗縮進那顆按鈕、再長出來；wintuck：分屏的那一個。
+// 放慢拍幾格看樣子；照真的速度按、連按，看最後的位置、點不點得到、圖對不對。
+
+@MainActor
+enum WindowSelfTest {
+    private static var lines: [String] = []
+    private static func say(_ ok: Bool, _ text: String) { lines.append((ok ? "對：" : "不對：") + text) }
+    private static func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+
+    /// 視窗裡的那幾本
+    private static var inner: [NotebookView] {
+        NotebookView.openViews.allObjects.filter { $0.model.embedded && $0.window != nil }.sorted { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
+    }
+
+    /// 一路往外乘：真的看得到多少
+    private static func opacity(_ v: UIView) -> Float {
+        var o: Float = 1
+        var l: CALayer? = v.layer
+        while let a = l { o *= a.isHidden ? 0 : a.opacity; l = a.superlayer }
+        return o
+    }
+
+    private static func rects() -> [CGRect] { inner.map { $0.convert($0.bounds, to: nil) } }
+
+    private static func near(_ a: [CGRect], _ b: [CGRect]) -> Bool {
+        a.count == b.count && zip(a, b).allSatisfy { abs($0.minX - $1.minX) < 1 && abs($0.minY - $1.minY) < 1 && abs($0.width - $1.width) < 1 && abs($0.height - $1.height) < 1 }
+    }
+
+    /// 點在那個視窗中間，會點到誰
+    private static func touches(_ v: NotebookView, at r: CGRect) -> Bool {
+        guard let hit = v.window?.hitTest(CGPoint(x: r.midX, y: r.midY), with: nil) else { return false }
+        return hit === v || hit.isDescendant(of: v)
+    }
+
+    static func book(_ library: LibraryModel, _ board: NotebookMeta) -> NotebookMeta {
+        var data = NotebookData(rows: [PageRow(), PageRow()])
+        var head = TextBox()
+        head.text = "電磁學 第三章"
+        head.fontSize = 40
+        head.x = 60
+        head.y = 70
+        head.fixedWidth = 460
+        data.rows[0].pages[0].texts = [head]
+        let made = library.addNotebook(in: board.folderID, title: "電磁學 第三章", data: data)
+        _ = Store.loadNotebook(made.id)
+        Store.saveDrawing(PKDrawing(strokes: BoardTileCheck.makeStrokes(count: 260, markers: 0, origin: CGPoint(x: 60, y: 200), spread: CGSize(width: 440, height: 520), seed: 5)),
+                          pageID: data.rows[0].pages[0].id)
+        library.setBoardHome(made.id, board: board.id)
+        return library.notebook(made.id) ?? made
+    }
+
+    static func run(_ view: NotebookView, _ library: LibraryModel, _ first: NotebookMeta, split: Bool) async {
+        guard let window = view.window else { return }
+        lines = []
+        var strips: [(String, [UIImage])] = []
+        let w = window.bounds.width
+        func shoot(_ times: [Double], crop: CGRect? = nil, width: CGFloat) async -> [UIImage] {
+            let start = CACurrentMediaTime()
+            var out: [UIImage] = []
+            for t in times {
+                let left = start + t * WindowTuck.slow - CACurrentMediaTime()
+                if left > 0 { await wait(left) }
+                let area = crop ?? window.bounds
+                let k = width / area.width
+                out.append(UIGraphicsImageRenderer(size: CGSize(width: width, height: area.height * k)).image { _ in
+                    window.drawHierarchy(in: CGRect(x: -area.minX * k, y: -area.minY * k, width: window.bounds.width * k, height: window.bounds.height * k), afterScreenUpdates: false)
+                })
+            }
+            return out
+        }
+        let corner = CGRect(x: 0, y: window.bounds.height - 110, width: 300, height: 110)
+
+        // 第一個視窗打開：左下角那一排多一顆，要慢慢變長
+        WindowTuck.slow = 10
+        SelfTest.windowFrame = split ? nil : CGRect(x: 40, y: 90, width: 450, height: 470)
+        view.model.openCard(first.id)
+        strips.append(("第一個視窗打開：左下角那一排多一顆", await shoot([0.02, 0.08, 0.16, 0.3, 0.5], crop: corner, width: 150)))
+        WindowTuck.slow = 1
+        if !split {
+            SelfTest.windowFrame = CGRect(x: w - 490, y: 420, width: 460, height: 560)
+            view.model.openCard(book(library, view.model.meta).id)
+        }
+        await wait(4)
+        let base = rects()
+        say(base.count == (split ? 1 : 2) && view.boardWindowCount == base.count, "開著 \(base.count) 個視窗")
+        let clear = inner.first?.pageViews.values.first?.screenPixelFactor() ?? 0
+
+        /// 照真的速度按一下，看有沒有頓、停下來之後對不對
+        func press(_ name: String, shown: Bool) async {
+            let meter = FrameMeter()
+            let a = PowerMark.now()
+            view.onToggleWindows?()
+            await wait(0.65)
+            let used = PowerMark.now().since(a)
+            let gaps = meter.stop()
+            await wait(0.6)
+            let now = rects()
+            let see = inner.map { opacity($0) }
+            let hits = zip(inner, base).filter { touches($0, at: $1) }.count
+            say(near(now, base), "\(name)之後，視窗的位置、大小跟本來一樣")
+            say(shown ? see.allSatisfy { $0 > 0.99 } : see.allSatisfy { $0 < 0.01 }, "\(name)之後\(shown ? "看得到" : "看不到")")
+            say(hits == (shown ? base.count : 0), "\(name)之後\(shown ? "點得到視窗" : "點到的是白板")（\(hits)）")
+            say(view.boardWindowsTucked != shown, "\(name)之後按鈕的圖")
+            say(abs((inner.first?.pageViews.values.first?.screenPixelFactor() ?? 0) - clear) < 0.01, "\(name)之後圖片照一樣的清楚度算")
+            lines.append("　　\(name)：\(gaps.count) 格，最久 \(gaps.max() ?? 0) ms；主執行緒 \(Int(used.main * 1000)) ms")
+        }
+        await press("收起", shown: false)
+        await press("拿出來", shown: true)
+        await press("再收起", shown: false)
+        await press("再拿出來", shown: true)
+
+        // 還在縮就又按：要回得來；連按三下：最後是收著的
+        view.onToggleWindows?()
+        await wait(0.1)
+        view.onToggleWindows?()
+        await wait(1.4)
+        say(near(rects(), base) && inner.allSatisfy { opacity($0) > 0.99 } && !view.boardWindowsTucked, "縮到一半又按：回到原本的樣子")
+        for _ in 0 ..< 3 { view.onToggleWindows?(); await wait(0.07) }
+        await wait(1.4)
+        say(inner.allSatisfy { opacity($0) < 0.01 } && view.boardWindowsTucked && near(rects(), base), "很快連按三下：收著")
+        view.onToggleWindows?()
+        await wait(1.4)
+        say(inner.allSatisfy { opacity($0) > 0.99 } && !view.boardWindowsTucked && near(rects(), base), "再按：都回來")
+
+        // 放慢拍
+        WindowTuck.slow = 10
+        view.onToggleWindows?()
+        strips.append(("收起（放慢 10 倍；0.04、0.1、0.16、0.22、0.28、0.4 秒）", await shoot([0.04, 0.1, 0.16, 0.22, 0.28, 0.4], width: 128)))
+        await wait(3)
+        view.onToggleWindows?()
+        strips.append(("拿出來（0.04、0.08、0.13、0.2、0.3、0.5 秒）", await shoot([0.04, 0.08, 0.13, 0.2, 0.3, 0.5], width: 128)))
+        await wait(5)
+        // 最後一個關掉：那一排變短
+        let count = view.boardWindowCount
+        view.boardWindowCount = 0
+        strips.append(("最後一個關掉：那一排變短", await shoot([0.02, 0.08, 0.16, 0.3, 0.5], crop: corner, width: 150)))
+        view.boardWindowCount = count
+        WindowTuck.slow = 1
+
+        var y: CGFloat = 250
+        for (title, shots) in strips {
+            let label = UILabel(frame: CGRect(x: 16, y: y, width: w - 32, height: 20))
+            label.text = title
+            label.font = .systemFont(ofSize: 13, weight: .semibold)
+            label.textColor = .black
+            label.backgroundColor = .systemYellow
+            window.addSubview(label)
+            y += 22
+            var x: CGFloat = 16
+            for image in shots {
+                let v = UIImageView(image: image)
+                v.frame = CGRect(x: x, y: y, width: image.size.width, height: image.size.height)
+                v.layer.borderWidth = 1
+                v.layer.borderColor = UIColor.systemOrange.cgColor
+                window.addSubview(v)
+                x += image.size.width + 6
+            }
+            y += (shots.first?.size.height ?? 0) + 10
+        }
+        SelfTest.show(lines.joined(separator: "\n"))
+        print("[場景結果]")
+    }
+}
+
+/// 每一格隔多久（毫秒）
+@MainActor
+private final class FrameMeter: NSObject {
+    private var link: CADisplayLink?
+    private var last: CFTimeInterval = 0
+    private var gaps: [Int] = []
+
+    override init() {
+        super.init()
+        let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    @objc private func tick(_ l: CADisplayLink) {
+        if last > 0 { gaps.append(Int(((l.timestamp - last) * 1000).rounded())) }
+        last = l.timestamp
+    }
+
+    func stop() -> [Int] {
+        link?.invalidate()
+        link = nil
+        return gaps
+    }
+}

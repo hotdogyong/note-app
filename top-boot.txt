@@ -1,0 +1,57 @@
+Processes: 686 total, 81 running, 37 stuck, 568 sleeping, 2307 threads 
+2026/12/30 14:37:21
+Load Avg: 189.49, 191.11, 114.54 
+CPU usage: 54.10% user, 45.89% sys, 0.0% idle 
+SharedLibs: 263M resident, 84M data, 68M linkedit.
+MemRegions: 59801 total, 924M resident, 278M private, 577M shared.
+PhysMem: 7071M used (1641M wired, 845M compressor), 86M unused.
+VM: 310T vsize, 57G framework vsize, 4(0) swapins, 172(0) swapouts.
+Networks: packets: 137244/159M in, 39507/8891K out.
+Disks: 599812/14G read, 141338/4927M written.
+
+PID    COMMAND          %CPU MEM 
+14114  SimMetalHost     0.0  148M
+14108  SimRenderServer  0.0  139M
+1060   Runner.Worker    0.0  95M 
+1048   Runner.Listener  0.0  78M 
+14122  SpringBoard      0.0  76M 
+168    WindowServer     0.0  64M 
+6318   Siri AI          0.0  51M 
+1409   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+218    syspolicyd       0.0  31M 
+6447   sirittsd         0.0  30M 
+14414  NewsToday2       0.0  28M 
+431    ControlCenter    0.0  28M 
+433    Finder           0.0  27M 
+1418   diskimagesiod    0.0  24M 
+14254  Spotlight        0.0  24M 
+14245  WidgetRenderer_D 0.0  24M 
+285    softwareupdated  0.0  23M 
+14247  MercuryPosterExt 0.0  22M 
+1404   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+1429   diskimagesiod    0.0  22M 
+430    Dock             0.0  21M 
+14195  PosterBoard      0.0  20M 
+169    loginwindow      0.0  19M 
+14276  CalendarWidgetEx 0.0  19M 
+14189  chronod          0.0  19M 
+14127  backboardd       0.0  18M 
+14285  RemindersWidgetE 0.0  18M 
+6446   homed            0.0  18M 
+449    com.apple.dock.e 0.0  18M 
+1040   provjobd30128246 0.0  17M 
+94     logd             0.0  17M 
+14116  SimMetalHost     0.0  16M 
+14244  DockFolderViewSe 0.0  16M 
+477    TextInputMenuAge 0.0  16M 
+1563   DeviceFS         0.0  15M 
+6445   assistantd       0.0  15M 
+360    MenuBarAgent     0.0  15M 
+382    chronod          0.0  15M 
+14191  callservicesd    0.0  14M 
+349    WindowManager    0.0  14M 
+429    siriactionsd     0.0  14M 
+14284  PhotosReliveWidg 0.0  14M 
+1547   CoreDeviceServic 0.0  14M 

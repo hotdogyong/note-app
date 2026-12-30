@@ -1,0 +1,46 @@
+{ 75.18 159.83 122.48 }
+%CPU RSS  %CPU    RSS COMM
+76.7 16144  76.7  16144 launchd_sim
+32.2 29536 apsd
+26.5 18608 logd
+19.9 23552 STExtractionService
+19.4 57072 iconservicesagent
+18.4 21984 AuthenticationServicesAgent
+14.4 21408 GeneralMapsWidget
+11.9 10400 com.apple.MapKit.SnapshotService
+3.7 40608 trustd
+2.1 27520 provjobd3012824624
+2.0 21968 securityd
+2.0 1552 bash
+1.6 7392 symptomsd
+1.6 29984 ScreenTimeSettingsAgent
+1.3 10064 cfprefsd
+1.3 4464 appstoreagent
+1.1 10336 com.apple.CoreSimulator.CoreSimulatorService
+1.0 7104 fseventsd
+0.9 1584 bash
+0.9 6736 mDNSResponder
+0.7 4176 notifyd
+0.7 403008 NoteApp
+0.6 23520 fileproviderd
+0.6 84720 callservicesd
+0.4 4208 iconservicesd
+0.4 5584 configd_sim
+0.4 13184 mds
+0.4 31184 cloudd
+0.3 41424 jetpackassetd
+0.2 6368 WiFiAgent
+0.2 150784 coreidvd
+0.2 66016 DockFolderViewService
+0.2 20160 launchd
+0.2 19088 logd
+0.2 36752 Runner.Worker
+0.2 394656 SpringBoard
+0.2 17888 nsurlsessiond
+0.2 4432 amsengagementd
+0.1 5920 amsaccountsd
+0.1 10032 usernotificationsd
+0.1 4000 coreservicesd
+0.1 57328 nsurlsessiond
+0.1 20160 MTLCompilerService
+0.1 7696 managedappdistributionagent

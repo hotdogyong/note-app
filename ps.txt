@@ -1,0 +1,46 @@
+{ 47.38 147.61 205.19 }
+%CPU RSS  %CPU    RSS COMM
+55.4 20416  55.4  20416 launchd_sim
+52.9 9728 managedappdistributiond
+21.0 21232 logd
+20.6 14720 simctl
+13.9 79216 com.apple.MapKit.SnapshotService
+12.9 242976 GeneralMapsWidget
+12.5 31168 apsd
+6.4 28784 provjobd4113115497
+4.3 41760 spindump
+2.5 42720 diskimagesiod
+1.9 357872 SpringBoard
+1.9 16976 launchd
+1.6 1600 bash
+1.5 40496 trustd
+1.3 5776 taskgated
+1.1 3248 dataaccessd
+0.9 36304 Runner.Worker
+0.8 58608 runningboardd
+0.8 28672 securityd
+0.8 8624 eligibilityd
+0.7 991424 NoteApp
+0.7 1904 coresymbolicationd
+0.6 4848 notifyd
+0.5 11040 cfprefsd
+0.5 11504 trustd
+0.4 15088 mds
+0.4 125632 chronod
+0.4 10672 com.apple.CoreSimulator.CoreSimulatorService
+0.3 6416 fseventsd
+0.3 9728 mDNSResponder
+0.2 16704 logd
+0.2 1584 bash
+0.1 3696 coreservicesd
+0.1 2608 softwareupdated
+0.1 4400 cfprefsd
+0.1 61392 InputUI
+0.1 7504 configd_sim
+0.1 4832 cfprefsd
+0.1 1584 bash
+0.1 92384 callservicesd
+0.1 3296 notifyd
+0.1 30880 mediaremoted
+0.1 27680 fileproviderd
+0.0 16416 MirroredWidgetExtension

@@ -1,0 +1,46 @@
+{ 56.11 146.98 197.57 }
+%CPU RSS  %CPU    RSS COMM
+77.6 11648  77.6  11648 launchd_sim
+49.7 96272 spindump
+32.2 13488 com.apple.MapKit.SnapshotService
+28.1 13664 logd
+14.6 27408 apsd
+1.8 1600 bash
+1.5 6480 WiFiAgent
+1.5 37440 trustd
+1.2 3232 fseventsd
+1.1 1968 coresymbolicationd
+1.1 31856 Runner.Worker
+0.7 23216 securityd
+0.7 25120 provjobd1451435214
+0.7 3024 notifyd
+0.6 5344 symptomsd
+0.6 9136 secd
+0.6 14016 mds
+0.6 3376 coreservicesd
+0.5 4272 findmydevice-user-agent
+0.5 7312 cfprefsd
+0.4 8624 mDNSResponder
+0.4 7824 com.apple.CoreSimulator.CoreSimulatorService
+0.3 294096 SpringBoard
+0.2 12560 WindowServer
+0.2 16960 fileproviderd
+0.2 58368 DockFolderViewService
+0.1 12384 hosted-compute-agent
+0.1 10512 trustd
+0.1 5312 UserEventAgent
+0.1 81472 callservicesd
+0.1 2688 configd_sim
+0.0 3936 AccessibilityControlsExtension
+0.0 88224 AdaptiveMusicWidget
+0.0 4272 MirroredWidgetExtension
+0.0 154848 SleepWidgetExtension
+0.0 3792 AdaptiveMusicControl
+0.0 162336 HealthMentalHealthWidgetExtension
+0.0 181568 HealthMedicationsWidgetExtension
+0.0 3680 SelectPerson_iOS
+0.0 165776 PassbookWidgetsExtension-iPad
+0.0 147456 HealthBalanceWidgetExtension
+0.0 3680 BridgeWidgetExtension
+0.0 80224 PeopleWidget_iOSExtension
+0.0 3856 BatteriesWidgetExtension

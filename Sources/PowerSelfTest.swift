@@ -29,6 +29,9 @@ enum PowerSelfTest {
             v.selfTestZoom(percent: 0.6)
             await wait(6)
             if let c = v.pageViews.values.first?.canvas { out.append("60%：" + layers(c)) }
+            // 剛打開停著的時候背景在忙什麼：這一段只有第一次看得到
+            let first = await MainSampler.record(4)
+            print("[取樣] 剛打開：" + first.text)
             let phases = [
                 Phase(name: "白板停著") { await wait(8) },
                 Phase(name: "寫 24 筆") {
@@ -89,8 +92,7 @@ enum PowerSelfTest {
                 async let tree = MainSampler.record(7)
                 await p.run()
                 let t = await tree
-                print("[主執行緒] \(p.name)：\(t.samples) 次裡有 \(t.busy) 次在忙")
-                print(t.lines.joined(separator: "\n"))
+                print("[取樣] \(p.name)：" + t.text)
                 await wait(1)
             }
             out.append("記一筆：" + (await PowerLog.testNote(5)))

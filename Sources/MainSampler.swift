@@ -1,8 +1,8 @@
-import Darwin
+@preconcurrency import Darwin
 import Foundation
 import QuartzCore
 
-// MainSampler.swift（v12.17.85）：每毫秒看一次主執行緒停在哪個函式，錄幾秒之後整理成一棵樹。
+// MainSampler.swift（v12.17.85）：每毫秒看一次主執行緒停在哪個函式（其他執行緒每 5 毫秒看一次），錄幾秒之後整理成一棵樹。
 // 用來找「明明停著卻一直在忙」的地方：模擬器自動測試（petpower）用；實機上連續很忙時 PowerLog 也會錄一小段，讀 /perf 看得到。
 // 只看、不改任何東西；沒有在錄的時候完全不花力氣。
 
@@ -10,33 +10,68 @@ enum MainSampler {
     private static let depth = 56
 
     /// 主執行緒的號碼（要在主執行緒上叫）
-    @MainActor static let port: thread_t = mach_thread_self()
+    @MainActor private static let port: thread_t = mach_thread_self()
+    @MainActor private static let task: mach_port_t = mach_task_self_
 
     struct Tree: Sendable {
         var samples = 0
         /// 停在「等事情來」以外的有幾次
         var busy = 0
         var lines: [String] = []
+        /// 其他執行緒加在一起：看了幾輪、忙的有幾次（兩條同時忙就算兩次）
+        var otherRounds = 0
+        var otherBusy = 0
+        var otherLines: [String] = []
+
+        var text: String {
+            "主執行緒 \(samples) 次裡 \(busy) 次在忙\n" + lines.joined(separator: "\n")
+                + "\n其他執行緒 \(otherRounds) 輪裡 \(otherBusy) 次在忙\n" + otherLines.joined(separator: "\n")
+        }
     }
 
     /// 錄 seconds 秒；least：佔不到這個比例的分支不列
     @MainActor static func record(_ seconds: Double, least: Double = 0.04) async -> Tree {
         #if arch(arm64)
-        let main = port
+        let main = port, task = task
         return await withCheckedContinuation { (done: CheckedContinuation<Tree, Never>) in
             let t = Thread {
                 let most = max(Int(seconds * 1000), 1)
                 let room = UnsafeMutablePointer<UInt>.allocate(capacity: most * depth)
                 room.initialize(repeating: 0, count: most * depth)
-                var n = 0
+                let many = max(most * 2, 64)                       // 其他執行緒：平均一輪 10 條
+                let side = UnsafeMutablePointer<UInt>.allocate(capacity: many * depth)
+                side.initialize(repeating: 0, count: many * depth)
+                let me = mach_thread_self()
+                var n = 0, k = 0, rounds = 0
                 let end = CACurrentMediaTime() + seconds
                 while n < most, CACurrentMediaTime() < end {
-                    grab(main, room + n * depth)
+                    grab(main, task, room + n * depth)
                     n += 1
+                    if n % 5 == 0 {
+                        rounds += 1
+                        var list: thread_act_array_t?
+                        var count: mach_msg_type_number_t = 0
+                        if task_threads(task, &list, &count) == KERN_SUCCESS, let list = list {
+                            for i in 0 ..< Int(count) {
+                                if list[i] != main, list[i] != me, k < many {
+                                    grab(list[i], task, side + k * depth)
+                                    k += 1
+                                }
+                                mach_port_deallocate(task, list[i])
+                            }
+                            vm_deallocate(task, vm_address_t(UInt(bitPattern: list)), vm_size_t(Int(count) * MemoryLayout<thread_t>.stride))
+                        }
+                    }
                     usleep(1000)
                 }
-                let tree = build(room, n, least)
+                var tree = Tree()
+                (tree.busy, tree.lines) = build(room, n, max(Int(Double(n) * least), 2))
+                (tree.otherBusy, tree.otherLines) = build(side, k, max(Int(Double(rounds) * least), 2))
+                tree.samples = n
+                tree.otherRounds = rounds
                 room.deallocate()
+                side.deallocate()
+                mach_port_deallocate(task, me)
                 done.resume(returning: tree)
             }
             t.qualityOfService = .userInteractive
@@ -49,8 +84,8 @@ enum MainSampler {
     }
 
     #if arch(arm64)
-    /// 停住主執行緒、把呼叫的順序抄下來、再放開。這中間不可以要記憶體（主執行緒可能正拿著那把鎖）
-    private static func grab(_ thread: thread_t, _ out: UnsafeMutablePointer<UInt>) {
+    /// 停住那條執行緒、把呼叫的順序抄下來、再放開。這中間不可以要記憶體（它可能正拿著那把鎖）
+    private static func grab(_ thread: thread_t, _ task: mach_port_t, _ out: UnsafeMutablePointer<UInt>) {
         guard thread_suspend(thread) == KERN_SUCCESS else { return }
         var state = arm_thread_state64_t()
         var count = mach_msg_type_number_t(MemoryLayout<arm_thread_state64_t>.size / MemoryLayout<natural_t>.size)
@@ -66,7 +101,7 @@ enum MainSampler {
             while i < depth, frame > 0x1000, frame & 7 == 0 {
                 var got: vm_size_t = 0
                 let ok = withUnsafeMutablePointer(to: &pair) {
-                    vm_read_overwrite(mach_task_self_, vm_address_t(frame), 16, vm_address_t(UInt(bitPattern: $0)), &got)
+                    vm_read_overwrite(task, vm_address_t(frame), 16, vm_address_t(UInt(bitPattern: $0)), &got)
                 }
                 guard ok == KERN_SUCCESS, got == 16, pair.1 & mask > 0x1000 else { break }
                 out[i] = (pair.1 & mask) - 4                      // 回來的位置前一個指令＝呼叫的那一行
@@ -84,7 +119,10 @@ enum MainSampler {
         var kids: [String: Node] = [:]
     }
 
-    private static func build(_ room: UnsafeMutablePointer<UInt>, _ n: Int, _ least: Double) -> Tree {
+    /// 停在這些函式＝在等，不算忙
+    private static let waits = ["mach_msg", "semwait", "semaphore_", "kernreturn", "psynch", "ulock_wait", "kevent", "__select", "poll", "sigsuspend"]
+
+    private static func build(_ room: UnsafeMutablePointer<UInt>, _ n: Int, _ few: Int) -> (Int, [String]) {
         var names: [UInt: String] = [:]
         func name(_ a: UInt) -> String {
             if let s = names[a] { return s }
@@ -103,12 +141,14 @@ enum MainSampler {
             return s
         }
         let root = Node()
-        var tree = Tree(samples: n)
+        var busy = 0
+        var lines: [String] = []
         for k in 0 ..< n {
             let row = room + k * depth
             guard row[0] != 0 else { continue }
             let top = name(row[0])
-            if !top.contains("mach_msg") && !top.contains("semwait") { tree.busy += 1 } else { continue }
+            if waits.contains(where: { top.contains($0) }) { continue }
+            busy += 1
             var node = root
             var i = depth - 1
             while i >= 0 {
@@ -123,18 +163,17 @@ enum MainSampler {
             }
         }
         // 一路只有一條的時候，只列 App 自己的和最後一個
-        let few = max(Int(Double(n) * least), 2)
-        func walk(_ node: Node, _ level: Int, _ parent: Int) {
+        func walk(_ node: Node, _ level: Int) {
             for (s, kid) in node.kids.sorted(by: { $0.value.count > $1.value.count }) where kid.count >= few {
                 let next = kid.kids.values.map(\.count).max() ?? 0
                 let mine = s.hasPrefix("NoteApp`") || s.hasPrefix("NoteApp+")
                 let show = mine || Double(next) < Double(kid.count) * 0.9
-                if show, tree.lines.count < 220 { tree.lines.append(String(repeating: " ", count: min(level, 40)) + "\(kid.count) \(s)") }
-                walk(kid, show ? level + 1 : level, kid.count)
+                if show, lines.count < 220 { lines.append(String(repeating: " ", count: min(level, 40)) + "\(kid.count) \(s)") }
+                walk(kid, show ? level + 1 : level)
             }
         }
-        walk(root, 0, n)
-        return tree
+        walk(root, 0)
+        return (busy, lines)
     }
     #endif
 }

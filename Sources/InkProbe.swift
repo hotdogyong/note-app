@@ -55,6 +55,7 @@ enum InkProbe {
             print("觸控裡面的變數：" + FakePencil.ivars())
             var out = ["換掉的方法：\(InkRecognition.blocked ?? "沒有找到") \(ok(InkRecognition.blocked != nil))"]
             let board = PowerSelfTest.testBoard(library)
+            var tried = false
             for skip in [false, true] {
                 InkRecognition.skip = skip
                 library.openNotebook = nil
@@ -66,6 +67,12 @@ enum InkProbe {
                 await wait(5)
                 let mid = CGPoint(x: window.bounds.midX - 200, y: window.bounds.midY - 150)
                 @MainActor func count() -> Int { pv.canvas.drawing.strokes.count }
+                if !tried {
+                    tried = true
+                    print(await FakePencil.choose(on: pv.canvas, at: CGPoint(x: mid.x + 20, y: mid.y - 120)))
+                    out.append("假的 Pencil：\(FakePencil.way.rawValue)")
+                    await wait(1)
+                }
                 let before = count()
                 let a = PowerMark.now()
                 var sent = 0

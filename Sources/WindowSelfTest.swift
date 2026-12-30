@@ -172,7 +172,10 @@ enum WindowSelfTest {
         await wait(4)
         let left = NotebookView.openViews.allObjects.map { $0.model.meta.title }
         say(left.isEmpty, "關掉白板之後畫面都放掉了" + (left.isEmpty ? "" : "（還留著：\(left.joined(separator: "、"))）"))
-        SelfTest.show(lines.joined(separator: "\n"))
+        // 畫面上只寫不對的：整段印出來就好，不然會把下面放慢的那幾排蓋住
+        print(lines.joined(separator: "\n"))
+        let bad = lines.filter { $0.hasPrefix("不對") }
+        SelfTest.show(bad.isEmpty ? "\(lines.filter { $0.hasPrefix("對") }.count) 項全部都對" : bad.joined(separator: "\n"))
     }
 }
 

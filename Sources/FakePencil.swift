@@ -1,6 +1,7 @@
 import ObjectiveC
 import PencilKit
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 // FakePencil.swift（v12.17.85，自動測試用）：假裝 Pencil 在畫面上寫。平常使用時什麼都不會做，實機上整個不能用。
 // 做一個假的觸控交給 App，走的是系統手寫畫布（PencilKit）真正的那條路：下筆、移動、抬筆、收成一筆、通知筆記本。
@@ -10,6 +11,14 @@ import UIKit
 enum FakePencil {
     /// 找不到的方法（系統改版了）
     static private(set) var missing: Set<String> = []
+
+    /// 假的觸控怎麼交給畫布。系統改版常常會擋掉其中一種，choose() 會一種一種試，寫得進去的就用它
+    enum Way: String, CaseIterable {
+        case event = "照系統的順序送進 App"
+        case direct = "直接交給畫布寫字的手勢"
+        case finger = "當成手指送進 App"
+    }
+    static var way: Way = .event
 
     #if targetEnvironment(simulator)
     private typealias Hand = @convention(c) (UnsafeRawPointer?, UInt64, UInt32, UInt32, UInt32, UInt32, UInt32, Double, Double, Double, Double, Double, Bool, Bool, UInt32) -> UnsafeMutableRawPointer?
@@ -44,12 +53,16 @@ enum FakePencil {
         if let (f, s) = imp(o, name, (@convention(c) (AnyObject, Selector, UnsafeMutableRawPointer?) -> Void).self) { f(o, s, v) }
     }
     private static func move(_ t: UITouch, to p: CGPoint, fresh: Bool) {
+        let last = t.location(in: nil)
         if let (f, s) = imp(t, "_setLocationInWindow:resetPrevious:", (@convention(c) (AnyObject, Selector, CGPoint, ObjCBool) -> Void).self) { f(t, s, p, ObjCBool(fresh)) }
+        // Pencil 看的是比較準的那一組位置，上面那個方法不會改到它
+        poke(t, "_preciseLocationInWindow", "{CGPoint", p)
+        poke(t, "_precisePreviousLocationInWindow", "{CGPoint", fresh ? p : last)
     }
 
     /// 變數直接寫進去（型別要對）
     private static func poke<T>(_ o: NSObject, _ name: String, _ type: String, _ v: T) {
-        guard let i = class_getInstanceVariable(Swift.type(of: o), name), ivar_getTypeEncoding(i).map({ String(cString: $0) }) == type else { missing.insert(name); return }
+        guard let i = class_getInstanceVariable(Swift.type(of: o), name), ivar_getTypeEncoding(i).map({ String(cString: $0) })?.hasPrefix(type) == true else { missing.insert(name); return }
         Unmanaged.passUnretained(o).toOpaque().advanced(by: ivar_getOffset(i)).storeBytes(of: v, as: T.self)
     }
 
@@ -86,7 +99,7 @@ enum FakePencil {
         }
     }
 
-    private static func send(_ t: UITouch, _ phase: UITouch.Phase, _ p: CGPoint) -> Bool {
+    private static func send(_ t: UITouch, _ phase: UITouch.Phase, _ p: CGPoint, to g: UIGestureRecognizer?) -> Bool {
         set(t, "setTimestamp:", time: ProcessInfo.processInfo.systemUptime)
         if phase != .began { move(t, to: p, fresh: false) }
         set(t, "setPhase:", int: phase.rawValue)
@@ -97,15 +110,31 @@ enum FakePencil {
         if e.responds(to: clear) { e.perform(clear) } else { missing.insert("_clearTouches") }
         set(e, "_setHIDEvent:", raw: h)
         if let (f, s) = imp(e, add, (@convention(c) (AnyObject, Selector, AnyObject, ObjCBool) -> Void).self) { f(e, s, t, ObjCBool(false)) }
-        UIApplication.shared.sendEvent(e)
+        if let g {
+            switch phase {
+            case .began: g.touchesBegan([t], with: e)
+            case .moved: g.touchesMoved([t], with: e)
+            default: g.touchesEnded([t], with: e)
+            }
+        } else {
+            UIApplication.shared.sendEvent(e)
+        }
         if let h { Unmanaged<AnyObject>.fromOpaque(h).release() }
         return true
     }
 
     /// 寫一筆（點是視窗座標）
-    static func write(_ points: [CGPoint], on canvas: PKCanvasView) async -> Bool {
+    static func write(_ points: [CGPoint], on canvas: PKCanvasView, look: ((String, UITouch) -> Void)? = nil) async -> Bool {
         guard let window = canvas.window, let first = points.first else { return false }
         fixCoalesced()
+        let g = way == .direct ? canvas.drawingGestureRecognizer : nil
+        let policy = canvas.drawingPolicy
+        if way == .finger { canvas.drawingPolicy = .anyInput }
+        defer {
+            if way == .finger { canvas.drawingPolicy = policy }
+            // 自己交給手勢的，系統不會幫它歸位
+            if let g, g.state != .possible { g.isEnabled = false; g.isEnabled = true }
+        }
         let t = UITouch()
         set(t, "setWindow:", object: window)
         set(t, "setTapCount:", int: 1)
@@ -113,19 +142,95 @@ enum FakePencil {
         let target = canvas.hitTest(canvas.convert(first, from: nil), with: nil) ?? canvas
         set(t, "setView:", object: target)
         set(t, "_setIsFirstTouchForView:", flag: true)
-        set(t, "setIsTap:", flag: false)
-        set(t, "setGestureView:", object: target)
-        poke(t, "_type", "q", Int(UITouch.TouchType.pencil.rawValue))
+        poke(t, "_type", "q", Int((way == .finger ? UITouch.TouchType.direct : .pencil).rawValue))
         poke(t, "_pressure", "d", Double(0.5))
+        poke(t, "_maxObservedPressure", "d", Double(0.5))
         poke(t, "_maximumPossiblePressure", "d", Double(1))
         poke(t, "_altitudeAngle", "d", Double(1))
-        guard send(t, .began, first) else { return false }
-        for p in points.dropFirst() {
+        guard send(t, .began, first, to: g) else { return false }
+        look?("下筆", t)
+        for (k, p) in points.dropFirst().enumerated() {
             try? await Task.sleep(for: .milliseconds(8))
-            _ = send(t, .moved, p)
+            _ = send(t, .moved, p, to: g)
+            if k == 0 || k == 6 { look?("移動 \(k + 1)", t) }
         }
         try? await Task.sleep(for: .milliseconds(8))
-        return send(t, .ended, points.last ?? first)
+        let done = send(t, .ended, points.last ?? first, to: g)
+        look?("抬筆", t)
+        return done
+    }
+
+    // MARK: 寫不進去的時候：看卡在哪一步
+
+    /// 掛在視窗上、只看不搶：觸控有沒有真的走到手勢
+    private final class Sniffer: UIGestureRecognizer, UIGestureRecognizerDelegate {
+        var log: [String] = []
+        private func note(_ s: String, _ t: Set<UITouch>) { if log.count < 6 { log.append("\(s)（型 \(t.first?.type.rawValue ?? -1)）") } }
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { note("下", touches) }
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { note("移", touches) }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { note("抬", touches); state = .failed }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { note("取消", touches); state = .failed }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+
+    private static func family(_ c: AnyClass) -> String {
+        var out: [String] = [], k: AnyClass? = c
+        while let x = k, x != NSObject.self { out.append(NSStringFromClass(x)); k = class_getSuperclass(x) }
+        return out.joined(separator: " → ")
+    }
+
+    private static func methods(_ c: AnyClass, _ keep: (String) -> Bool) -> String {
+        var n: UInt32 = 0
+        guard let list = class_copyMethodList(c, &n) else { return "" }
+        defer { free(list) }
+        return (0 ..< Int(n)).map { NSStringFromSelector(method_getName(list[$0])) }.filter(keep).sorted().joined(separator: "、")
+    }
+
+    /// 觸控底下一層一層的畫面，各掛了哪些手勢
+    private static func tree(_ from: UIView) -> [String] {
+        var out: [String] = [], v: UIView? = from
+        while let x = v {
+            let list = (x.gestureRecognizers ?? []).map { "\(type(of: $0))\($0.isEnabled ? "" : "（關）")[\($0.allowedTouchTypes.map(\.stringValue).joined(separator: ","))]" }
+            out.append("   \(type(of: x))：" + (list.isEmpty ? "—" : list.joined(separator: "、")))
+            v = x.superview
+        }
+        return out
+    }
+
+    /// 一種一種試，寫得進去的就用它；試的過程都印出來
+    static func choose(on canvas: PKCanvasView, at p: CGPoint) async -> String {
+        guard let window = canvas.window else { return "畫布不在畫面上" }
+        let g = canvas.drawingGestureRecognizer
+        var out = ["寫字的手勢 \(family(type(of: g)))，開 \(g.isEnabled)，狀態 \(g.state.rawValue)，掛在 \(g.view.map { NSStringFromClass(type(of: $0)) } ?? "沒有")"]
+        let words = ["ouch", "rawing", "encil", "arget"]
+        out.append("它的方法：" + methods(type(of: g)) { s in words.contains { s.contains($0) } })
+        out.append("觸控的方法：" + methods(UITouch.self) { $0.hasPrefix("_set") || $0.hasPrefix("set") })
+        out.append("App 的方法：" + methods(UIApplication.self) { $0.contains("ouchesEvent") || $0.contains("EventEnvironment") })
+        out.append("碰到的是")
+        out += tree(canvas.hitTest(canvas.convert(p, from: nil), with: nil) ?? canvas)
+        for w in Way.allCases {
+            way = w
+            let sniff = Sniffer(target: nil, action: nil)
+            sniff.cancelsTouchesInView = false
+            sniff.delaysTouchesEnded = false
+            sniff.delegate = sniff
+            window.addGestureRecognizer(sniff)
+            let before = canvas.drawing.strokes.count
+            var steps: [String] = []
+            let sent = await write(scribble(at: p, size: 60, turn: 1), on: canvas) { name, t in
+                let who = (t.gestureRecognizers ?? []).map { "\(type(of: $0))" }
+                steps.append("\(name)：狀態 \(g.state.rawValue)、\(g.numberOfTouches) 點、型 \(t.type.rawValue)、位置 \(t.preciseLocation(in: canvas))、掛著 \(who.count) 個手勢\(name == "下筆" ? "（\(who.joined(separator: "、"))）" : "")")
+            }
+            try? await Task.sleep(for: .seconds(1.2))
+            window.removeGestureRecognizer(sniff)
+            let more = canvas.drawing.strokes.count - before
+            out.append("【\(w.rawValue)】送出 \(sent)，多了 \(more) 筆；視窗的手勢看到：\(sniff.log.isEmpty ? "什麼都沒有" : sniff.log.joined(separator: "、"))")
+            out += steps.map { "   " + $0 }
+            if more == 1 { out.append("用這一種"); return out.joined(separator: "\n") }
+        }
+        way = .event
+        out.append("三種都寫不進去")
+        return out.joined(separator: "\n")
     }
 
     /// 觸控物件裡面有哪些變數（第一次跑看名字用）
@@ -138,7 +243,8 @@ enum FakePencil {
         }.joined(separator: "、")
     }
     #else
-    static func write(_ points: [CGPoint], on canvas: PKCanvasView) async -> Bool { false }
+    static func write(_ points: [CGPoint], on canvas: PKCanvasView, look: ((String, UITouch) -> Void)? = nil) async -> Bool { false }
+    static func choose(on canvas: PKCanvasView, at p: CGPoint) async -> String { "只有模擬器能用" }
     static func ivars() -> String { "" }
     #endif
 

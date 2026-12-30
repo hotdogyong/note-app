@@ -1889,7 +1889,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         let missing = old.filter { !nowKeys.contains(StrokeKey($0)) }
         guard !missing.isEmpty else { return false }
         let oldKeys = Set(old.map { StrokeKey($0) })
-        let fixed = base.withStrokes(old + now.filter { !oldKeys.contains(StrokeKey($0)) })
+        let fixed = canvasView.drawing.withStrokes(old + now.filter { !oldKeys.contains(StrokeKey($0)) })
         silent = true
         canvasView.drawing = fixed
         silent = false
@@ -1964,6 +1964,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     /// v12.17.84（使用者：按上一步筆跡都在跳一下跳一下）：以前 0.25 秒後就把舊的那張拿掉，新的還沒畫好 → 整片筆跡不見一下。
     /// 量過：直接在原本那張上換內容，不會閃、那一筆馬上不見。所以上一步就直接換內容；
     /// 清殘影的新畫布等停手之後才在底下準備，準備好、這段時間什麼都沒動過，才換過去（refreshCanvasWhenIdle）
+    /// ⚠️ 傳進來的要是「現在這一份改成那些筆」（canvas.drawing.withStrokes），不可以是以前留著的那一份，看 putBack
     func swapCanvas(showing drawing: PKDrawing) {
         if Self.oldSwap { swapCanvasOld(showing: drawing); return }
         replaceSilently(drawing, updateBaseline: true)
@@ -2090,6 +2091,13 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             committedDrawing = drawing
             changedDuringTool = false
         }
+    }
+
+    /// 放回之前的樣子（拖到一半取消）。v12.17.85：不可以把以前留著的那一份直接放回畫布——
+    /// PencilKit 手上還有比較新的那一份，再寫一筆就把兩份合在一起，已經拿掉的筆跡會跑回來
+    /// （v12.17.84 的上一步就是這樣：收回幾筆、再寫一筆，收回的全部回來）。一律把「現在這一份」改成那些筆
+    func putBack(_ old: PKDrawing, updateBaseline: Bool) {
+        replaceSilently(canvas.drawing.withStrokes(old.strokes), updateBaseline: updateBaseline)
     }
 
     // 停筆 0.6 秒後自動存檔；上次存很久的頁（幾萬筆的白板）等久一點，最多 4 秒（v12.17.69）

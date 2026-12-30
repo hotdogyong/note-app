@@ -103,6 +103,41 @@ struct PlaceMarkButton: View {
     }
 }
 
+/// ⋯ 裡的旗子（v12.17.85）：浮動視窗太窄、工具列放不下 🚩 的時候
+struct PlaceMarkMenu: View {
+    @ObservedObject var model: NotebookModel
+
+    var body: some View {
+        let marks = Array(model.placeMarks.reversed())
+        let rows = model.notebook.rows
+        return Menu {
+            Button { model.documentView?.addPlaceMarkHere() } label: { Label("在這裡插旗子", systemImage: "plus") }
+            if !marks.isEmpty {
+                Button { model.documentView?.placeMarkTapped() } label: {
+                    Label("跳回最新的旗子", systemImage: "arrow.uturn.backward")
+                }
+                Section("旗子") {
+                    ForEach(marks) { mark in
+                        Button { model.documentView?.goToPlaceMark(mark.id) } label: {
+                            Label((model.isBoard ? "白板上的位置" : NotebookView.pageLabel(mark.page, in: rows))
+                                    + "　" + mark.date.formatted(date: .omitted, time: .shortened),
+                                  systemImage: mark.auto ? "flag" : "flag.fill")
+                        }
+                    }
+                }
+                Button(role: .destructive) {
+                    model.placeMarks = []
+                    model.documentView?.refreshPlaceFlags()
+                } label: {
+                    Label("拿掉全部", systemImage: "trash")
+                }
+            }
+        } label: {
+            Label(marks.isEmpty ? "旗子" : "旗子（\(marks.count)）", systemImage: marks.isEmpty ? "flag" : "flag.fill")
+        }
+    }
+}
+
 /// 按 🚩 跳出的旗子清單：跳回、點一個跳過去、× 拿掉那一個、在這裡插旗子、拿掉全部、顯示在畫面上
 struct PlaceMarkList: View {
     @ObservedObject var model: NotebookModel
@@ -614,6 +649,7 @@ struct ClipboardInfoView: View {
 
 struct NotebookMoreMenu: View {
     @ObservedObject var model: NotebookModel
+    var flags = false                                        // 工具列放不下旗子：放在這裡（v12.17.85）
     @Binding var showDeleteConfirm: Bool
     @Binding var showTemplate: Bool
     @Binding var moveRequest: MoveRequest?
@@ -672,6 +708,7 @@ struct NotebookMoreMenu: View {
 
     var body: some View {
         Menu {
+            if flags { PlaceMarkMenu(model: model) }
             if let ref = model.chapter {
                 // 章節分冊（v12.17.36）：範圍前後加減一頁
                 Section("分冊範圍：\(ref.title)") {
@@ -1627,25 +1664,46 @@ struct NotebookEditorView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// 浮動視窗比較窄：旗子、匯出放得下才放（v12.17.85，使用者：話說 flag 不見了——以前視窗放到全螢幕也沒有）
+    private enum RowExtras { case all, flag, none }
+
+    @ViewBuilder
     private var normalToolRow: some View {
         // v12.12.1：這一排放不下的時候（直式、分頁收起來、名稱又長），以前整排被擠壓，
         // 左邊的「四宮格＋頁數」變成上下疊、頁數不見，兩邊還超出畫面。
         // 現在準備四種寬度，由寬到窄，用第一個放得下的：按鈕間隔 30 → 20 → 13 → 9，名稱 16 字 → 10 → 6 → 不顯示
-        ViewThatFits(in: .horizontal) {
-            toolRowContent(gap: embedded ? 15 : (model.isBoard ? 22 : 30), titleMax: 16)
-            toolRowContent(gap: embedded ? 11 : 20, titleMax: 10)
-            toolRowContent(gap: embedded ? 8 : 13, titleMax: 6)
-            toolRowContent(gap: embedded ? 6 : 9, titleMax: 0)
-            // 再窄都放不下（例如很窄的浮動視窗）：整排可以左右滑（v12.15.1，使用者：放不下就要可以滑）
-            ScrollView(.horizontal, showsIndicators: false) {
-                toolRowContent(gap: embedded ? 6 : 9, titleMax: 0)
-                    .fixedSize(horizontal: true, vertical: false)
+        if embedded {
+            // 浮動視窗、全屏、分屏：先擠一點，再放不下先收匯出、再收旗子（都在 ⋯ 裡）
+            ViewThatFits(in: .horizontal) {
+                toolRowContent(gap: 15, titleMax: 0)
+                toolRowContent(gap: 11, titleMax: 0)
+                toolRowContent(gap: 11, titleMax: 0, extras: .flag)
+                toolRowContent(gap: 7, titleMax: 0, extras: .flag)
+                toolRowContent(gap: 11, titleMax: 0, extras: .none)
+                toolRowContent(gap: 8, titleMax: 0, extras: .none)
+                toolRowContent(gap: 6, titleMax: 0, extras: .none)
+                // 再窄都放不下：整排可以左右滑（v12.15.1，使用者：放不下就要可以滑）
+                ScrollView(.horizontal, showsIndicators: false) {
+                    toolRowContent(gap: 6, titleMax: 0, extras: .flag)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                toolRowContent(gap: model.isBoard ? 22 : 30, titleMax: 16)
+                toolRowContent(gap: 20, titleMax: 10)
+                toolRowContent(gap: 13, titleMax: 6)
+                toolRowContent(gap: 9, titleMax: 0)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    toolRowContent(gap: 9, titleMax: 0)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
         }
     }
 
     /// 這一排的內容。gap：膠囊裡按鈕的間隔；titleMax：左上角名稱最多幾個字（0：不顯示名稱）
-    private func toolRowContent(gap: CGFloat, titleMax: Int) -> some View {
+    private func toolRowContent(gap: CGFloat, titleMax: Int, extras: RowExtras = .all) -> some View {
         HStack(spacing: embedded ? 8 : (gap < 15 ? 8 : 12)) {
             if showsCloseCapsule {
                 if boardCollapsible && leftToolsHidden {
@@ -1679,14 +1737,14 @@ struct NotebookEditorView: View {
                 }
             }
             if !model.isBoard {
-                toolCapsule(gap) { leadingTools }
+                toolCapsule(gap) { leadingTools(extras) }
             }
             Spacer(minLength: 0)
             if boardCollapsible && rightToolsHidden {
                 revealPill("chevron.left") { rightToolsHidden = false }
             } else {
                 toolCapsule(gap) {
-                    trailingTools
+                    trailingTools(extras)
                     if boardCollapsible {
                         Button {
                             withAnimation(.easeInOut(duration: 0.2)) { rightToolsHidden = true }
@@ -1821,7 +1879,7 @@ struct NotebookEditorView: View {
 
     /// 左邊：面板（顯示頁數）、概覽、剪刀（白板沒有）
     @ViewBuilder
-    private var leadingTools: some View {
+    private func leadingTools(_ extras: RowExtras) -> some View {
         Button {
             model.documentView?.flushAll()
             withAnimation(.easeOut(duration: 0.2)) { showPanel.toggle() }
@@ -1838,8 +1896,8 @@ struct NotebookEditorView: View {
         } label: {
             Image(systemName: "rectangle.split.3x3")
         }
-        if !model.isBoard && !embedded {
-            PlaceMarkButton(model: model)                      // 跳回記號（v12.16.0）
+        if !model.isBoard && extras != .none {
+            PlaceMarkButton(model: model)                      // 跳回記號（v12.16.0；浮動視窗裡放得下也有，v12.17.85）
         }
         CropButton(model: model)
         if !model.isBoard { TextSelectButton(model: model) }
@@ -1847,7 +1905,7 @@ struct NotebookEditorView: View {
 
     /// 右邊：復原、重做；白板：圖釘、區塊、＋；筆記本：書籤、新增頁面；最後是 ⋯
     @ViewBuilder
-    private var trailingTools: some View {
+    private func trailingTools(_ extras: RowExtras) -> some View {
         Button {
             model.documentView?.performUndo()
         } label: {
@@ -1861,7 +1919,7 @@ struct NotebookEditorView: View {
         }
         .disabled(!model.canRedo)
         if model.isBoard {
-            if !embedded { PlaceMarkButton(model: model) }     // 白板也有跳回記號（v12.16.1，使用者要求）
+            if extras != .none { PlaceMarkButton(model: model) }     // 白板也有跳回記號（v12.16.1，使用者要求）
             BoardToolbarButtons(model: model, showPins: $showPins, showFrames: $showFrames)
             expandTabsButton
         } else {
@@ -1892,11 +1950,11 @@ struct NotebookEditorView: View {
             NewPageMenu(model: model)
             expandTabsButton
         }
-        if !embedded { ExportToolButton(model: model) }       // 匯出放到外面（v12.17.79，使用者要求）；浮動視窗裡位置小，在 ⋯ 裡
+        if extras == .all { ExportToolButton(model: model) }       // 匯出放到外面（v12.17.79，使用者要求）；放不下的時候在 ⋯ 裡
         if model.isBoard {
             BoardSettingsButton(model: model)                 // 白板：齒輪 → 白板樣式的面板（v12.9.1，照 GUGA）
         } else {
-            NotebookMoreMenu(model: model,
+            NotebookMoreMenu(model: model, flags: extras == .none,
                              showDeleteConfirm: $showDeleteConfirm, showTemplate: $showTemplate,
                              moveRequest: $moveRequest)
         }

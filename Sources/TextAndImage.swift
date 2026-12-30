@@ -1819,7 +1819,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
     private let foldIcon = UIImageView()         // 收起來的便利貼（v12.15.11）：只剩一個小圖示
     private(set) var isActive = false            // 選取中（以前用 isUserInteractionEnabled 判斷；便利貼沒選取也要收 Pencil）
     // 便利貼的手寫（v12.15.12，使用者：便利貼要能手寫也能打字）：便利貼自己一張小畫布，座標是便利貼左上角起算的頁面座標
-    private var inkCanvas: PKCanvasView?
+    private(set) var inkCanvas: PKCanvasView?
     private var inkSilent = false
     private var inkBottom: CGFloat = 0           // 手寫最下面到哪（頁面座標）：便利貼至少這麼高
     var onInk: ((Data) -> Void)?
@@ -2411,7 +2411,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     private func loadInkIfNeeded() {
         guard box.sticky == true else { return }
-        if inkCanvas == nil {
+        let fresh = inkCanvas == nil
+        if fresh {
             let c = PKCanvasView()
             c.backgroundColor = .clear
             c.isOpaque = false
@@ -2432,7 +2433,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
         let drawing = box.ink.flatMap { try? PKDrawing(data: $0) } ?? PKDrawing()
         if c.drawing.dataRepresentation() != box.ink ?? Data() {
             inkSilent = true
-            c.drawing = drawing
+            // 上一步（v12.17.85）：把現在這一份改成那些筆，不然再寫一筆，收回的會跑回來（看 NotePageView.putBack）
+            c.drawing = fresh ? drawing : c.drawing.withStrokes(drawing.strokes)
             inkSilent = false
         }
         inkBottom = drawing.strokes.isEmpty ? 0 : drawing.bounds.maxY

@@ -794,6 +794,10 @@ enum SelfTest {
                 library.openNotebook = library.addBoard(in: nil, title: "Claude 白板測試", width: 100 * 842, height: 100 * 595)
             case "inkpen":                                          // 假裝 Pencil 真的在寫（v12.17.85，FakePencil.swift）
                 InkProbe.pen(library)
+            case "inkback":
+                InkProbe.back(library)                        // 上一步、刪掉、搬走、取消之後馬上再寫一筆（v12.17.85）
+            case "winflag":
+                WindowSelfTest.flags(library)                 // 浮動視窗的工具列放得下就有旗子、匯出（v12.17.85）
             case "inkrec":
                 InkProbe.run(library)                         // PencilKit 自己的手寫辨識：誰在叫、關掉省多少（v12.17.85）
             case "undospin":

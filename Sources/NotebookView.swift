@@ -864,7 +864,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let here = place(at: p) ?? currentPlace() else { return }
         addPlaceMark(here, auto: false)
         refreshPlaceFlags()
-        showMessage("flag.fill", "插了旗子（共 \(model.placeMarks.count) 個）。按右上角 🚩 看全部、跳回來")
+        showMessage("flag.fill", "插了旗子（共 \(model.placeMarks.count) 個）。按上面的 🚩 跳回來")
     }
 
     func addPlaceMarkHere() {
@@ -1373,25 +1373,29 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func restoreDrawing(pageID: UUID, to drawing: PKDrawing, reselect: Bool = false) {
         dismissShapeEditor()
         let current: PKDrawing
-        if let pv = pageViews[pageID], pv.superview is PageRowView {
+        let now = drawing.strokes                                 // 兩邊的筆跡各拿一次（每讀一次都是整頁重新轉一遍）
+        if let pv = pageViews[pageID] {
             current = pv.canvas.drawing
-            pv.swapCanvas(showing: drawing)                       // 換一張全新的畫布，不留殘影（v12.17.45：只換畫布，不重建整頁）
-        } else if let pv = pageViews[pageID] {
-            current = pv.canvas.drawing
-            pv.replaceSilently(drawing, updateBaseline: true)
+            // v12.17.85：把現在這一份改成那些筆，不可以把舊的那一份直接放回去（看 NotePageView.putBack）
+            let back = current.withStrokes(now)
+            if pv.superview is PageRowView {
+                pv.swapCanvas(showing: back)                      // 直接換內容，停手之後才換一張新畫布清殘影（v12.17.84）
+            } else {
+                pv.replaceSilently(back, updateBaseline: true)
+            }
         } else {
             current = Store.loadDrawing(pageID)
             Store.saveDrawingLater(drawing, pageID: pageID)
         }
+        let was = current.strokes
         history.registerUndo(withTarget: self) { notebook in       // 重做
             notebook.restoreDrawing(pageID: pageID, to: current, reselect: reselect)
         }
-        reveal(pageID: pageID, pageRect: Self.changedRect(current, drawing))   // 跳回改動的地方
+        reveal(pageID: pageID, pageRect: Self.changedRect(was, now))   // 跳回改動的地方
         if reselect {
             // 回來的那幾筆重新選起來。v12.17.69：以前迴圈裡每一筆都把整頁的筆跡重新轉一次（筆數的平方），
             // 幾千筆的白板搬完東西按上一步要等好幾秒
-            let old = Set(current.strokes.map { StrokeRectKey($0) })
-            let now = drawing.strokes
+            let old = Set(was.map { StrokeRectKey($0) })
             let back = now.indices.filter { !old.contains(StrokeRectKey(now[$0])) }
             guard let last = back.last else { return }
             let single = back.count == 1 && isHighlighter(now[back[0]])
@@ -1408,10 +1412,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 兩個狀態之間有變動的筆跡範圍（頁面座標）
-    private static func changedRect(_ a: PKDrawing, _ b: PKDrawing) -> CGRect {
+    private static func changedRect(_ a: [PKStroke], _ b: [PKStroke]) -> CGRect {
         // v12.17.45：以前兩邊逐一比（幾千筆就是幾百萬次比較），改成查表；v12.17.69：兩邊的筆跡各拿一次
-        let ra = a.strokes.map { $0.renderBounds }
-        let rb = b.strokes.map { $0.renderBounds }
+        let ra = a.map { $0.renderBounds }
+        let rb = b.map { $0.renderBounds }
         let ka = Set(ra.map { StrokeRectKey($0) })
         let kb = Set(rb.map { StrokeRectKey($0) })
         var u = CGRect.null
@@ -8529,7 +8533,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 沒放成（搬到別頁、拖回原位）：筆跡放回原本的地方
     func inkOnImageCancel() {
         if let base = inkBase, let ink = inkOnImage, let pv = pageViews[ink.pageID] {
-            pv.replaceSilently(base, updateBaseline: false)
+            pv.putBack(base, updateBaseline: false)
         }
         inkPreview?.removeFromSuperview()
         inkPreview = nil
@@ -11146,7 +11150,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let s = pv.bounds.width / max(pv.page.spec.width, 1)
             let delta = CGPoint(x: (p.x - d.start.x) / max(s, 0.0001), y: (p.y - d.start.y) / max(s, 0.0001))
             if g.state != .ended || hypot(delta.x * s, delta.y * s) < 2 {
-                if !d.members.strokes.isEmpty { pv.replaceSilently(d.original, updateBaseline: false) }
+                if !d.members.strokes.isEmpty { pv.putBack(d.original, updateBaseline: false) }
                 positionFrameBar()
                 return
             }

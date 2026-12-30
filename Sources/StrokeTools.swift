@@ -1450,6 +1450,22 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         return (times.first ?? 0, times.dropFirst().max() ?? 0, (CACurrentMediaTime() - t0) * 1000)
     }
 
+    /// 場景 inkback（v12.17.85）：按住選取框拖到 delta，還沒放手（之後把選取框收起來＝取消，筆跡要放回去）
+    func selfTestHold(by delta: CGPoint) {
+        drag = .move
+        startCenter = boxCenter
+        startSize = boxSize
+        startAngle = angle
+        startA = lineA
+        startB = lineB
+        moved = true
+        startDrawing = pageView?.canvas.drawing ?? PKDrawing()
+        applyMove(delta)
+        beginMovePreview()
+        movePreview()
+        previewImages()
+    }
+
     func selfTestDuplicate() { duplicate() }
     func selfTestDelete() { deleteSelection() }
 
@@ -1742,7 +1758,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             }
         }
         preview = nil
-        if restore, let base = dragBase { pageView?.replaceSilently(base, updateBaseline: false) }
+        if restore, let base = dragBase { pageView?.putBack(base, updateBaseline: false) }
         if restore { resetImages() }
         dragBase = nil
     }

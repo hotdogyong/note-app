@@ -37,8 +37,53 @@ enum WindowSelfTest {
         return hit === v || hit.isDescendant(of: v)
     }
 
-    static func book(_ library: LibraryModel, _ board: NotebookMeta) -> NotebookMeta {
-        var data = NotebookData(rows: [PageRow(), PageRow()])
+    /// 場景 winflag（使用者：話說 flag 不見了）：全螢幕、分屏、幾種寬度的視窗各開一次，拍上面那一排；全螢幕時真的插旗子、跳回來
+    static func flags(_ library: LibraryModel) {
+        Task { @MainActor in
+            let board = library.addBoard(in: nil, title: "視窗的旗子", width: 100 * 842, height: 100 * 595)
+            let meta = book(library, board, pages: 44)
+            var shots: [(String, UIImage)] = []
+            var text = ""
+            for (name, width) in [("全螢幕", 0), ("分屏", 1), ("寬 640", 640), ("寬 540", 540), ("寬 460", 460), ("寬 380", 380)] as [(String, CGFloat)] {
+                library.openNotebook = nil
+                await wait(0.8)
+                SelfTest.windowMode = width == 0 ? .full : (width == 1 ? .split : .float)
+                SelfTest.windowFrame = width > 1 ? CGRect(x: 40, y: 160, width: width, height: 460) : nil
+                library.openNotebook = library.notebook(board.id) ?? board
+                await wait(2.5)
+                NotebookView.openViews.allObjects.first { !$0.model.embedded && $0.window != nil }?.model.openCard(meta.id)
+                await wait(3)
+                guard let v = inner.first, let window = v.window else { text += "不對：\(name)沒有打開\n"; continue }
+                if width == 0 {
+                    text += await withCheckedContinuation { go in v.selfTestPlaceMarks { go.resume(returning: $0) } } + "\n"
+                    await wait(0.5)
+                }
+                let r = v.convert(v.bounds, to: nil)
+                let area = CGRect(x: r.minX, y: max(0, r.minY - 66), width: r.width, height: 130)
+                shots.append(("\(name)（\(Int(r.width)) 點）", UIGraphicsImageRenderer(size: area.size).image { _ in
+                    window.drawHierarchy(in: CGRect(x: -area.minX, y: -area.minY, width: window.bounds.width, height: window.bounds.height), afterScreenUpdates: false)
+                }))
+            }
+            guard let window = inner.first?.window else { return print("[場景結果]") }
+            var y: CGFloat = 200
+            for (name, image) in shots {
+                let label = UILabel(frame: CGRect(x: 0, y: y, width: window.bounds.width, height: 20))
+                label.text = name
+                label.font = .systemFont(ofSize: 13, weight: .semibold)
+                label.textColor = .black
+                label.backgroundColor = .systemYellow
+                let v = UIImageView(image: image)
+                v.frame = CGRect(x: 0, y: y + 20, width: image.size.width, height: image.size.height)
+                window.addSubview(label)
+                window.addSubview(v)
+                y += 20 + image.size.height + 6
+            }
+            SelfTest.show(text.trimmingCharacters(in: .newlines))
+        }
+    }
+
+    static func book(_ library: LibraryModel, _ board: NotebookMeta, pages: Int = 2) -> NotebookMeta {
+        var data = NotebookData(rows: (0 ..< pages).map { _ in PageRow() })
         var head = TextBox()
         head.text = "電磁學 第三章"
         head.fontSize = 40

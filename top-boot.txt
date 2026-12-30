@@ -1,0 +1,57 @@
+Processes: 727 total, 110 running, 617 sleeping, 2454 threads 
+2026/12/30 08:48:45
+Load Avg: 222.63, 190.03, 110.11 
+CPU usage: 63.80% user, 36.19% sys, 0.0% idle 
+SharedLibs: 81M resident, 20M data, 31M linkedit.
+MemRegions: 69055 total, 404M resident, 106M private, 551M shared.
+PhysMem: 7056M used (4404M wired, 1354M compressor), 102M unused.
+VM: 329T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 451677/622M in, 32941/6784K out.
+Disks: 738123/17G read, 199474/7382M written.
+
+PID    COMMAND          %CPU MEM  
+24860  SimRenderServer  0.0  2039M
+24900  SimMetalHost     0.0  152M 
+1089   Runner.Worker    0.0  96M  
+24934  SpringBoard      0.0  80M  
+1079   Runner.Listener  0.0  79M  
+174    WindowServer     0.0  66M  
+222    syspolicyd       0.0  53M  
+17079  Siri AI          0.0  51M  
+24902  SimMetalHost     0.0  50M  
+1422   diskimagesiod    0.0  48M  
+123    mds              0.0  34M  
+25374  MercuryPosterExt 0.0  30M  
+25363  MercuryPosterExt 0.0  30M  
+371    ControlCenter    0.0  28M  
+376    Finder           0.0  27M  
+25194  EmojiPosterExten 0.0  26M  
+25195  EmojiPosterExten 0.0  26M  
+25196  GradientPosterEx 0.0  25M  
+260    softwareupdated  0.0  25M  
+25199  GradientPosterEx 0.0  25M  
+25036  Spotlight        0.0  24M  
+25375  AegirPoster      0.0  24M  
+24997  PosterBoard      0.0  24M  
+25035  WidgetRenderer_D 0.0  23M  
+25134  MercuryPosterExt 0.0  23M  
+1      launchd          0.0  23M  
+1415   diskimagesiod    0.0  22M  
+1433   diskimagesiod    0.0  22M  
+1445   diskimagesiod    0.0  22M  
+369    Dock             0.0  21M  
+165    loginwindow      0.0  20M  
+94     logd             0.0  20M  
+24939  backboardd       0.0  19M  
+25227  GeneralMapsWidge 0.0  19M  
+398    com.apple.dock.e 0.0  19M  
+24989  chronod          0.0  18M  
+397    iconservicesagen 0.0  18M  
+1068   provjobd41615940 0.0  17M  
+448    TextInputMenuAge 0.0  16M  
+25034  DockFolderViewSe 0.0  15M  
+1554   DeviceFS         0.0  15M  
+372    MenuBarAgent     0.0  15M  
+495    AccessibilityUIS 0.0  15M  
+24926  launchd_sim      0.0  15M  
+24991  callservicesd    0.0  15M  

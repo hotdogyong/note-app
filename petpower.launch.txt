@@ -1,0 +1,175 @@
+[取樣] 剛打開：主執行緒 2992 次裡 0 次在忙（系統說正在跑 0 次）；用掉：程式 2 ms、系統核心 0 ms
+
+其他執行緒 598 輪裡 4 次在忙
+
+[畫面好了]
+第 1 輪　白板停著：8.1 秒，處理器 11 ms（主執行緒 7，其中系統核心 1；其他 4）＝0.1%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 6.2 ms；背景：沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+第 1 輪　寫 24 筆：9.4 秒，處理器 3424 ms（主執行緒 1163，其中系統核心 213；其他 2261）＝36.5%，叫醒每秒 13 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 289.8 ms；背景：存筆跡 1 次 97 ms
+第 1 輪　捲一下停一下 5 次：7.8 秒，處理器 1741 ms（主執行緒 668，其中系統核心 139；其他 1074）＝22.2%，叫醒每秒 89 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 188.6 ms；背景：畫筆跡圖 1 次 333 ms、讀圖片 3 次 17 ms
+第 1 輪　縮放 4 次：8.3 秒，處理器 4733 ms（主執行緒 2338，其中系統核心 244；其他 2394）＝56.9%，叫醒每秒 106 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 256.2 ms；背景：讀圖片 241 次 1539 ms
+第 1 輪　關掉再打開 2 次：9.7 秒，處理器 4757 ms（主執行緒 3117，其中系統核心 181；其他 1641）＝48.9%，叫醒每秒 27 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 125.1 ms；背景：讀圖片 18 次 510 ms、存筆記本 2 次 10 ms
+第 1 輪　首頁停著：9.5 秒，處理器 394 ms（主執行緒 361，其中系統核心 25；其他 33）＝4.1%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 25.8 ms；背景：存筆記本 1 次 9 ms
+第 2 輪　白板停著：8.5 秒，處理器 8 ms（主執行緒 6，其中系統核心 1；其他 2）＝0.1%，叫醒每秒 3 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 7.3 ms；背景：沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+第 2 輪　寫 24 筆：9.3 秒，處理器 3489 ms（主執行緒 1165，其中系統核心 221；其他 2324）＝37.3%，叫醒每秒 12 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 299.6 ms；背景：存筆跡 1 次 100 ms
+第 2 輪　捲一下停一下 5 次：7.9 秒，處理器 665 ms（主執行緒 301，其中系統核心 39；其他 365）＝8.5%，叫醒每秒 106 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 124.9 ms；背景：畫筆跡圖 1 次 293 ms
+第 2 輪　縮放 4 次：8.2 秒，處理器 3667 ms（主執行緒 2164，其中系統核心 188；其他 1503）＝44.7%，叫醒每秒 101 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 229.2 ms；背景：讀圖片 146 次 788 ms
+第 2 輪　關掉再打開 2 次：9.6 秒，處理器 3442 ms（主執行緒 2687，其中系統核心 177；其他 755）＝35.9%，叫醒每秒 19 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 105.6 ms；背景：存筆記本 2 次 9 ms
+第 2 輪　首頁停著：9.5 秒，處理器 440 ms（主執行緒 336，其中系統核心 32；其他 104）＝4.7%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 35.8 ms；背景：存筆記本 1 次 6 ms
+[取樣] 白板停著：主執行緒 5357 次裡 1 次在忙（系統說正在跑 2 次）；用掉：程式 2 ms、系統核心 0 ms
+
+其他執行緒 1071 輪裡 1 次在忙
+
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+[取樣] 寫 24 筆：主執行緒 5232 次裡 460 次在忙（系統說正在跑 568 次）；用掉：程式 601 ms、系統核心 121 ms
+426 NoteApp`main
+ 426 CoreFoundation`__CFRunLoopRun
+  369 libdispatch.dylib`_dispatch_main_queue_drain
+   248 libswift_Concurrency.dylib`_ZN5swift34runJobInEstablishedExecutorContextEPNS_3JobENS_17SerialExecutorRefENS_15TaskExecutorRefE
+其他執行緒 1046 輪裡 163 次在忙
+140 libdispatch.dylib`_dispatch_client_callout
+ 124 libdispatch.dylib`_dispatch_call_block_and_release
+  101 PencilKit`__28-[PKTileController runTasks]_block_invoke
+   66 PencilKit`-[PKMetalRenderer updateTile:strokes:clear:waitUntilCompleted:offscreen:stopBlock:]
+    56 PencilKit`-[PKMetalRenderer _renderStrokes:clippedToStrokeSpaceRect:strokeTransform:stopBlock:]
+[取樣] 捲一下停一下 5 次：主執行緒 5207 次裡 271 次在忙（系統說正在跑 375 次）；用掉：程式 329 ms、系統核心 89 ms
+264 NoteApp`main
+ 262 CoreFoundation`__CFRunLoopRun
+其他執行緒 1041 輪裡 82 次在忙
+81 libsystem_pthread.dylib`_pthread_wqthread
+ 52 libdispatch.dylib`_dispatch_lane_serial_drain
+[取樣] 縮放 4 次：主執行緒 5088 次裡 1245 次在忙（系統說正在跑 1317 次）；用掉：程式 1581 ms、系統核心 148 ms
+1202 NoteApp`main
+ 1202 CoreFoundation`__CFRunLoopRun
+  775 libdispatch.dylib`_dispatch_main_queue_drain
+   448 NoteApp`$sIegh_IeyBh_TR
+    447 NoteApp`$s7NoteApp0A8PageViewC10refineSoon33_C955DE46AD4973BDE7967E7E651B0BF7LLyyFyyYbScMYccfU0_
+     442 NoteApp`$s7NoteApp0A8PageViewC11refineTexts33_C955DE46AD4973BDE7967E7E651B0BF7LL6budgetySd_tF
+      436 NoteApp`$s7NoteApp11TextBoxViewC8relayout33_380F3D13362F6822F364CAEE67B740ADLLyyF
+   277 NoteApp`$s7NoteApp12NotebookViewC13selfTestPinch_5stepsy12CoreGraphics7CGFloatV_SitYaFTY3_
+其他執行緒 1017 輪裡 172 次在忙
+171 libsystem_pthread.dylib`_pthread_wqthread
+ 98 libswift_Concurrency.dylib`_ZN5swift34runJobInEstablishedExecutorContextEPNS_3JobENS_17SerialExecutorRefENS_15TaskExecutorRefE
+ 65 libdispatch.dylib`_dispatch_client_callout
+  47 libdispatch.dylib`_dispatch_call_block_and_release
+[取樣] 關掉再打開 2 次：主執行緒 4795 次裡 1858 次在忙（系統說正在跑 1880 次）；用掉：程式 2528 ms、系統核心 172 ms
+1342 NoteApp`main
+ 1342 CoreFoundation`__CFRunLoopRun
+  583 libdispatch.dylib`_dispatch_main_queue_drain
+   405 NoteApp`$s7NoteApp12NotebookViewC14layoutSubviewsyyFyyYaYbScMYccfU_TY0_
+    405 NoteApp`$s7NoteApp12NotebookViewC19restoreLastPosition33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+     405 NoteApp`$s7NoteApp12NotebookViewC012restoreBoardD033_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+      379 NoteApp`$s7NoteApp12NotebookViewC15placeFlagTapped33_880E07B79426ACDC87561ECF1CACCC4BLLyySo22UITapGestureRecognizerCFToTm
+       379 NoteApp`$s7NoteApp12NotebookViewC06scrollD9DidScrollyySo08UIScrollD0CF
+        362 NoteApp`$s7NoteApp12NotebookViewC17updateLoadedPages33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+         362 NoteApp`$s7NoteApp12NotebookViewC17buildVisiblePages33_880E07B79426ACDC87561ECF1CACCC4BLL2in5pagesyAA07PageRowD0C_SayAA0aO0VGtF
+          362 NoteApp`$s7NoteApp12NotebookViewC9buildPage33_880E07B79426ACDC87561ECF1CACCC4BLL_5index2inyAA0aF0V_SiAA0f3RowD0CtF
+           332 NoteApp`$s7NoteApp12NotebookViewC08makePageD033_880E07B79426ACDC87561ECF1CACCC4BLL_2inAA0afD0CAA0aF0V_AA0f3RowD0CtF
+            306 NoteApp`$s7NoteApp0A8PageViewC4pageAcA0aC0V_tcfc
+  282 SwiftUICore`$sSo9NSRunLoopC7SwiftUIE14flushObserversyyFZTf4d_n
+  229 UIKitCore`_UIUpdateSequenceRunNext
+  211 UIKitCore`_UIApplicationFlushCATransaction
+其他執行緒 959 輪裡 148 次在忙
+144 libsystem_pthread.dylib`_pthread_wqthread
+ 116 libdispatch.dylib`_dispatch_client_callout
+  83 PencilKit`+[PKStroke _consumeRenderVertexes:ink:inkTransform:strokePath:]
+   68 PencilKit`_ZN15PKBSplineFilter21calcSplinePathInRangeEdd
+    46 PencilKit`_ZNK15PKBSplineFilter24calculateStepsForSegmentEmRK14_PKStrokePointS2_
+[取樣] 首頁停著：主執行緒 5049 次裡 36 次在忙（系統說正在跑 37 次）；用掉：程式 52 ms、系統核心 3 ms
+
+其他執行緒 1009 輪裡 47 次在忙
+
+====== 結果
+小幽靈：動作圖 482 KB，加進來了
+做白板 1.5 秒
+60%：畫布 1559×2242 點（畫面 820×1180）；有內容的圖層一共是畫面的 4.93 倍：CALayer 797×797 × 30
+第 1 輪　白板停著：8.1 秒，處理器 11 ms（主執行緒 7，其中系統核心 1；其他 4）＝0.1%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 6.2 ms；背景：沒有
+第 1 輪　寫 24 筆：9.4 秒，處理器 3424 ms（主執行緒 1163，其中系統核心 213；其他 2261）＝36.5%，叫醒每秒 13 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 289.8 ms；背景：存筆跡 1 次 97 ms
+第 1 輪　捲一下停一下 5 次：7.8 秒，處理器 1741 ms（主執行緒 668，其中系統核心 139；其他 1074）＝22.2%，叫醒每秒 89 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 188.6 ms；背景：畫筆跡圖 1 次 333 ms、讀圖片 3 次 17 ms
+第 1 輪　縮放 4 次：8.3 秒，處理器 4733 ms（主執行緒 2338，其中系統核心 244；其他 2394）＝56.9%，叫醒每秒 106 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 256.2 ms；背景：讀圖片 241 次 1539 ms
+第 1 輪　關掉再打開 2 次：9.7 秒，處理器 4757 ms（主執行緒 3117，其中系統核心 181；其他 1641）＝48.9%，叫醒每秒 27 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 125.1 ms；背景：讀圖片 18 次 510 ms、存筆記本 2 次 10 ms
+第 1 輪　首頁停著：9.5 秒，處理器 394 ms（主執行緒 361，其中系統核心 25；其他 33）＝4.1%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 25.8 ms；背景：存筆記本 1 次 9 ms
+第 2 輪　白板停著：8.5 秒，處理器 8 ms（主執行緒 6，其中系統核心 1；其他 2）＝0.1%，叫醒每秒 3 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 7.3 ms；背景：沒有
+第 2 輪　寫 24 筆：9.3 秒，處理器 3489 ms（主執行緒 1165，其中系統核心 221；其他 2324）＝37.3%，叫醒每秒 12 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 299.6 ms；背景：存筆跡 1 次 100 ms
+第 2 輪　捲一下停一下 5 次：7.9 秒，處理器 665 ms（主執行緒 301，其中系統核心 39；其他 365）＝8.5%，叫醒每秒 106 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 124.9 ms；背景：畫筆跡圖 1 次 293 ms
+第 2 輪　縮放 4 次：8.2 秒，處理器 3667 ms（主執行緒 2164，其中系統核心 188；其他 1503）＝44.7%，叫醒每秒 101 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 229.2 ms；背景：讀圖片 146 次 788 ms
+第 2 輪　關掉再打開 2 次：9.6 秒，處理器 3442 ms（主執行緒 2687，其中系統核心 177；其他 755）＝35.9%，叫醒每秒 19 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 105.6 ms；背景：存筆記本 2 次 9 ms
+第 2 輪　首頁停著：9.5 秒，處理器 440 ms（主執行緒 336，其中系統核心 32；其他 104）＝4.7%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 35.8 ms；背景：存筆記本 1 次 6 ms
+打開到第一次畫好：[1891, 698, 780, 604, 684, 632] ms
+記一筆：12-30 08:57:56｜5 秒｜處理器 0.1%（主 0.0，系統核心 0.0）｜顯示卡 0.0%｜0.00 W｜叫醒 2/秒｜正常｜亮度 0.50｜電 -100%｜176 MB｜首頁、寫 72 筆｜背景：讀圖片 64 次 387 ms、畫筆跡圖 1 次 169 ms、存筆跡 1 次 30 ms、存筆記本 3 次 17 ms
+從來沒備份過：會（應該會）
+剛失敗：不會、5 小時後 不會、6.1 小時後 會（應該不會、不會、會）
+做到一半被關掉：半小時後 不會、1.1 小時後 會（應該不會、會）
+成功之後：23 小時後 不會、25 小時後 會（應該不會、會）
+[場景結果]
+com.yuan.noteapp: 31387

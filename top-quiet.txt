@@ -1,0 +1,57 @@
+Processes: 641 total, 7 running, 634 sleeping, 1994 threads 
+2026/12/30 08:53:44
+Load Avg: 160.02, 214.26, 148.75 
+CPU usage: 36.23% user, 63.76% sys, 0.0% idle 
+SharedLibs: 325M resident, 85M data, 85M linkedit.
+MemRegions: 61702 total, 773M resident, 257M private, 467M shared.
+PhysMem: 5330M used (1661M wired, 228M compressor), 1828M unused.
+VM: 289T vsize, 57G framework vsize, 30615(0) swapins, 80248(0) swapouts.
+Networks: packets: 470101/631M in, 49968/10M out.
+Disks: 1067312/34G read, 253538/9211M written.
+
+PID    COMMAND          %CPU MEM 
+24860  SimRenderServer  0.0  154M
+24900  SimMetalHost     0.0  148M
+1089   Runner.Worker    0.0  91M 
+24934  SpringBoard      0.0  77M 
+1079   Runner.Listener  0.0  76M 
+174    WindowServer     0.0  58M 
+222    syspolicyd       0.0  53M 
+17079  Siri AI          0.0  48M 
+1422   diskimagesiod    0.0  48M 
+123    mds              0.0  37M 
+371    ControlCenter    0.0  27M 
+376    Finder           0.0  27M 
+260    softwareupdated  0.0  25M 
+25036  Spotlight        0.0  24M 
+25035  WidgetRenderer_D 0.0  23M 
+24997  PosterBoard      0.0  23M 
+1      launchd          0.0  23M 
+1415   diskimagesiod    0.0  22M 
+25134  MercuryPosterExt 0.0  22M 
+1433   diskimagesiod    0.0  22M 
+1445   diskimagesiod    0.0  22M 
+369    Dock             0.0  21M 
+24939  backboardd       0.0  20M 
+94     logd             0.0  20M 
+25227  GeneralMapsWidge 0.0  19M 
+398    com.apple.dock.e 0.0  18M 
+24989  chronod          0.0  18M 
+165    loginwindow      0.0  18M 
+397    iconservicesagen 0.0  18M 
+26524  HealthBalanceWid 0.0  17M 
+24902  SimMetalHost     0.0  17M 
+1068   provjobd41615940 0.0  17M 
+27552  RemindersWidgetE 0.0  16M 
+26105  SafariWidgetExte 0.0  16M 
+26076  AdaptiveMusicWid 0.0  16M 
+17078  siriinferenced   0.0  16M 
+1554   DeviceFS         0.0  15M 
+26085  HealthMedication 0.0  15M 
+23664  spindump         0.0  15M 
+26144  PassbookLockedWi 0.0  15M 
+25034  DockFolderViewSe 0.0  15M 
+26525  PeopleWidget_iOS 0.0  15M 
+26150  HearingWidgetExt 0.0  15M 
+26078  PassbookWidgetsE 0.0  15M 
+372    MenuBarAgent     0.0  15M 

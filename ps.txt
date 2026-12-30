@@ -1,0 +1,46 @@
+{ 23.78 83.80 106.76 }
+%CPU RSS  %CPU    RSS COMM
+66.5 18448  66.5  18448 launchd_sim
+33.0 29552 apsd
+22.0 27776 provjobd4161594001
+21.6 17168 logd
+14.3 142032 GeneralMapsWidget
+8.6 74288 com.apple.MapKit.SnapshotService
+4.1 39664 trustd
+2.0 25360 securityd
+1.9 1680 bash
+1.2 8912 cfprefsd
+1.2 5680 symptomsd
+1.1 11104 com.apple.CoreSimulator.CoreSimulatorService
+1.0 373088 NoteApp
+1.0 6144 mDNSResponder
+0.7 21344 mds
+0.7 3504 notifyd
+0.6 85152 callservicesd
+0.5 3792 coreservicesd
+0.5 3120 configd_sim
+0.5 28512 fileproviderd
+0.5 5232 fseventsd
+0.3 93200 jetpackassetd
+0.3 1584 bash
+0.2 377536 SpringBoard
+0.1 2224 clocksyncd
+0.1 144128 coreidvd
+0.1 15296 logd
+0.1 5696 UserEventAgent
+0.0 85984 homeeventsd
+0.0 160480 SelectPerson_iOS
+0.0 198416 PeopleWidget_iOSExtension
+0.0 200064 HealthBalanceWidgetExtension
+0.0 152048 HearingWidgetExtension
+0.0 270656 PassbookLockedWidgetsExtension
+0.0 131808 BridgeWidgetExtension
+0.0 238016 SafariWidgetExtension
+0.0 115904 AdaptiveMusicControl
+0.0 290640 HealthMedicationsWidgetExtension
+0.0 273408 PassbookWidgetsExtension-iPad
+0.0 159920 AdaptiveMusicWidget
+0.0 106000 ControlCenterControlsExtension
+0.0 1136 maild
+0.0 6416 TVRemoteWidget
+0.0 218544 ScreenTimeWidgetExtension

@@ -1,0 +1,57 @@
+Processes: 773 total, 187 running, 586 sleeping, 2887 threads 
+2026/12/30 12:39:16
+Load Avg: 366.36, 300.37, 178.11 
+CPU usage: 70.54% user, 29.45% sys, 0.0% idle 
+SharedLibs: 213M resident, 65M data, 56M linkedit.
+MemRegions: 72386 total, 980M resident, 348M private, 674M shared.
+PhysMem: 7069M used (1835M wired, 578M compressor), 88M unused.
+VM: 347T vsize, 57G framework vsize, 7199(0) swapins, 41776(0) swapouts.
+Networks: packets: 455206/625M in, 35490/7372K out.
+Disks: 960370/29G read, 238099/8618M written.
+
+PID    COMMAND          %CPU MEM 
+18226  SimRenderServer  0.0  154M
+18438  SimMetalHost     0.0  125M
+1089   Runner.Worker    0.0  89M 
+1079   Runner.Listener  0.0  77M 
+18446  SpringBoard      0.0  77M 
+164    WindowServer     0.0  59M 
+235    syspolicyd       0.0  54M 
+1423   diskimagesiod    0.0  48M 
+15336  Siri AI          0.0  46M 
+123    mds              0.0  32M 
+381    Finder           0.0  27M 
+378    ControlCenter    0.0  26M 
+266    softwareupdated  0.0  25M 
+18708  Spotlight        0.0  24M 
+1      launchd          0.0  23M 
+18702  WidgetRenderer_D 0.0  22M 
+18707  MercuryPosterExt 0.0  22M 
+1417   diskimagesiod    0.0  22M 
+1431   diskimagesiod    0.0  22M 
+1443   diskimagesiod    0.0  22M 
+18709  homed            0.0  22M 
+18443  launchd_sim      0.0  21M 
+377    Dock             0.0  20M 
+18653  PosterBoard      0.0  20M 
+94     logd             0.0  20M 
+23970  NewsToday2       0.0  20M 
+18572  chronod          0.0  20M 
+22951  RemindersWidgetE 0.0  19M 
+22957  GeneralMapsWidge 0.0  19M 
+166    loginwindow      0.0  18M 
+619    StocksWidget     0.0  18M 
+403    iconservicesagen 0.0  18M 
+609    NewsToday2       0.0  18M 
+18467  backboardd       0.0  17M 
+400    com.apple.dock.e 0.0  17M 
+598    NewsTag          0.0  17M 
+1069   provjobd17898367 0.0  17M 
+492    chronod          0.0  17M 
+18439  SimMetalHost     0.0  16M 
+607    HomeEnergyWidget 0.0  16M 
+18713  geod             0.0  16M 
+18448  assistantd       0.0  15M 
+1483   DeviceFS         0.0  15M 
+18699  DockFolderViewSe 0.0  15M 
+369    MenuBarAgent     0.0  15M 

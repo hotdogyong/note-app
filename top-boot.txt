@@ -1,0 +1,57 @@
+Processes: 711 total, 138 running, 45 stuck, 528 sleeping, 2685 threads 
+2026/12/30 12:37:29
+Load Avg: 340.60, 279.15, 155.24 
+CPU usage: 66.4% user, 33.95% sys, 0.0% idle 
+SharedLibs: 169M resident, 41M data, 50M linkedit.
+MemRegions: 65080 total, 785M resident, 246M private, 618M shared.
+PhysMem: 6846M used (1976M wired, 640M compressor), 311M unused.
+VM: 320T vsize, 57G framework vsize, 6175(0) swapins, 41776(0) swapouts.
+Networks: packets: 443669/616M in, 28078/5734K out.
+Disks: 919506/28G read, 224738/8488M written.
+
+PID    COMMAND          %CPU MEM 
+0      kernel_task      0.0  788M
+18226  SimRenderServer  0.0  173M
+18438  SimMetalHost     0.0  120M
+1089   Runner.Worker    0.0  88M 
+1079   Runner.Listener  0.0  77M 
+18446  SpringBoard      0.0  77M 
+164    WindowServer     0.0  59M 
+235    syspolicyd       0.0  53M 
+1423   diskimagesiod    0.0  48M 
+15336  Siri AI          0.0  46M 
+123    mds              0.0  28M 
+381    Finder           0.0  27M 
+378    ControlCenter    0.0  26M 
+266    softwareupdated  0.0  25M 
+1      launchd          0.0  23M 
+18707  MercuryPosterExt 0.0  23M 
+1417   diskimagesiod    0.0  22M 
+18709  homed            0.0  22M 
+1443   diskimagesiod    0.0  22M 
+1431   diskimagesiod    0.0  22M 
+377    Dock             0.0  20M 
+94     logd             0.0  20M 
+18702  WidgetRenderer_D 0.0  19M 
+18443  launchd_sim      0.0  19M 
+600    hybridsearchd    0.0  19M 
+166    loginwindow      0.0  18M 
+619    StocksWidget     0.0  18M 
+403    iconservicesagen 0.0  18M 
+609    NewsToday2       0.0  18M 
+400    com.apple.dock.e 0.0  17M 
+598    NewsTag          0.0  17M 
+1069   provjobd17898367 0.0  17M 
+492    chronod          0.0  17M 
+18572  chronod          0.0  17M 
+18467  backboardd       0.0  17M 
+607    HomeEnergyWidget 0.0  16M 
+18448  assistantd       0.0  15M 
+1483   DeviceFS         0.0  15M 
+18699  DockFolderViewSe 0.0  15M 
+369    MenuBarAgent     0.0  15M 
+440    TextInputMenuAge 0.0  15M 
+18647  callservicesd    0.0  14M 
+18454  routined         0.0  14M 
+18789  financed         0.0  14M 
+586    siriactionsd     0.0  14M 

@@ -1,0 +1,4 @@
+USER     PID   TT   %CPU STAT PRI     STIME     UTIME COMMAND
+runner 28892   ??    0.7 S    47T   0:07.87   2:41.43 /Users/runner/Library/Developer/CoreSimulator/Devices/AF1AB73E-9A53-4501-B2F1-8FAF1E704E40/data/Containers/Bundle/Application/A02A2324-36D0-4E3F-81D9-E64EF0865193/NoteApp.app/NoteApp -selftest petpower
+       28892         0.0 S    20T   0:00.18   0:00.77 
+       28892         0.0 S    47T   0:00.00   0:00.00 

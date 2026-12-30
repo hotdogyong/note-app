@@ -1,0 +1,57 @@
+Processes: 705 total, 134 running, 1 stuck, 570 sleeping, 2515 threads 
+2026/12/30 07:49:18
+Load Avg: 220.25, 309.42, 267.99 
+CPU usage: 56.74% user, 43.8% sys, 0.16% idle 
+SharedLibs: 37M resident, 11M data, 6992K linkedit.
+MemRegions: 70743 total, 367M resident, 83M private, 498M shared.
+PhysMem: 6940M used (4673M wired, 1374M compressor), 216M unused.
+VM: 317T vsize, 57G framework vsize, 50874(0) swapins, 135516(0) swapouts.
+Networks: packets: 452300/620M in, 51012/8607K out.
+Disks: 1217355/45G read, 302190/10G written.
+
+PID    COMMAND          %CPU MEM  
+23774  SimRenderServer  0.0  3648M
+23955  SimMetalHost     0.0  143M 
+24050  SpringBoard      0.0  94M  
+1103   Runner.Worker    0.0  92M  
+1095   Runner.Listener  0.0  83M  
+26261  UnityPoster      0.0  65M  
+165    WindowServer     0.0  59M  
+232    syspolicyd       0.0  54M  
+26234  Unity2025Poster  0.0  48M  
+26262  Unity2025Poster  0.0  48M  
+15673  Siri AI          0.0  48M  
+1419   diskimagesiod    0.0  48M  
+23956  SimMetalHost     0.0  36M  
+123    mds              0.0  33M  
+24214  NewsToday2       0.0  30M  
+24117  PosterBoard      0.0  27M  
+390    Finder           0.0  27M  
+26172  PridePosterExten 0.0  26M  
+26170  EmojiPosterExten 0.0  26M  
+26238  MercuryPosterExt 0.0  26M  
+388    ControlCenter    0.0  26M  
+26229  MercuryPosterExt 0.0  26M  
+26281  RhizomePoster    0.0  25M  
+26268  RhizomePoster    0.0  25M  
+26212  MercuryPosterExt 0.0  25M  
+265    softwareupdated  0.0  25M  
+26283  RhizomePoster    0.0  24M  
+26253  Unity2025Poster  0.0  24M  
+1      launchd          0.0  23M  
+24154  WidgetRenderer_D 0.0  23M  
+26236  EmojiPosterExten 0.0  23M  
+26198  WeatherPoster    0.0  22M  
+26187  AegirPoster      0.0  22M  
+24158  Spotlight        0.0  22M  
+26175  GradientPosterEx 0.0  22M  
+26180  WeatherPoster    0.0  22M  
+1414   diskimagesiod    0.0  22M  
+26196  GradientPosterEx 0.0  22M  
+1442   diskimagesiod    0.0  22M  
+24157  MercuryPosterExt 0.0  22M  
+26248  EmojiPosterExten 0.0  22M  
+1428   diskimagesiod    0.0  22M  
+26304  AegirPoster      0.0  22M  
+24052  runningboardd    0.0  21M  
+24243  CalendarWidgetEx 0.0  21M  

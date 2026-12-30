@@ -185,7 +185,7 @@ jobs:
           stamp done
           lim 30 xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
           sleep 2
-          for f in shots/*.launch.txt; do tail -c 20000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
+          for f in shots/*.launch.txt; do tail -c 150000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; done
           find ~/Library/Logs/DiagnosticReports -name '*.ips' -mmin -60 2>/dev/null | while read -r f; do
             head -c 80000 "$f" > "shots/crash-$(basename "$f" .ips).txt"
           done

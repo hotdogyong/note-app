@@ -1,0 +1,29 @@
+08:34:20 先開一次，登記 149 個不要開的服務
+08:39:38 登記好了，關機
+08:39:43 boot
+08:40:31 bootstatus
+08:41:40 開好了：負載 { 238.80 259.44 146.54 }
+08:41:42 正在跑的服務 48 個，其中該關沒關掉的 0 個
+08:44:03 負載 498
+08:44:09 install
+08:44:32 scene board
+08:45:04 截圖 board
+08:45:08 scene movie
+08:46:15 截圖 movie
+08:46:18 scene exportrun
+08:46:52 截圖 exportrun
+08:46:56 scene voice
+08:47:32 截圖 voice
+08:47:36 scene restore
+08:48:06 截圖 restore
+08:48:09 scene tiledboard
+08:48:42 截圖 tiledboard
+08:48:46 scene tilestore
+08:49:20 截圖 tilestore
+08:49:24 scene flagcard
+08:49:56 截圖 flagcard
+08:49:58 scene winover
+08:50:30 截圖 winover
+08:50:34 scene winsplit
+08:51:00 截圖 winsplit
+08:51:03 scene winfull

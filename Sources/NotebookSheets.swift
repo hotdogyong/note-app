@@ -1227,6 +1227,7 @@ struct OverviewSheet: View {
                     RoundedRectangle(cornerRadius: 3)
                         .stroke(dropTargetPage == page.id ? Color.orange : Color.clear, lineWidth: 4)
                 )
+                .overlay { CopiedFlash(pageID: page.id) }
                 .overlay(alignment: .topTrailing) {
                     if selecting {
                         let on = isSelected(page, in: row)
@@ -1296,6 +1297,7 @@ struct OverviewSheet: View {
                         } label: {
                             Label("在後面新增頁面", systemImage: "arrow.down.doc")
                         }
+                        CopyPageItems(model: model, row: rowIndex, page: pageIndex)
                         Button {
                             model.documentView?.flushAll()
                             moveRequest = MoveRequest(pageIDs: [page.id], within: true)
@@ -1314,6 +1316,7 @@ struct OverviewSheet: View {
                         } label: {
                             Label("移到其他筆記本…", systemImage: "tray.and.arrow.up")
                         }
+                        PastePageItems(model: model, row: rowIndex, page: pageIndex)
                         Divider()
                         Button(role: .destructive) {
                             pendingDelete = .row(rowIndex)
@@ -1341,6 +1344,7 @@ struct OverviewSheet: View {
                                 Label("往右移", systemImage: "arrow.right")
                             }
                         }
+                        CopyPageItems(model: model, row: rowIndex, page: pageIndex)
                         Button {
                             model.documentView?.flushAll()
                             moveRequest = MoveRequest(pageIDs: [page.id], within: true)
@@ -1359,6 +1363,7 @@ struct OverviewSheet: View {
                         } label: {
                             Label("移到其他筆記本…", systemImage: "tray.and.arrow.up")
                         }
+                        PastePageItems(model: model, row: rowIndex, page: pageIndex)
                         Divider()
                         Button(role: .destructive) {
                             pendingDelete = .page(row: rowIndex, page: pageIndex)

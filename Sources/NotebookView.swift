@@ -14047,14 +14047,21 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                                                       fontSize: TextDefaults.size(model.meta.id), rgba: rgba)]
             }
         }
+        placeRow(row, at: at)
+    }
+
+    /// 把準備好的一列插在第 position 列前面，跳過去；按一次上一步就拿掉（新增頁面、貼上拷貝的頁共用；v12.17.85）
+    func placeRow(_ row: PageRow, at position: Int) {
+        let rows = model.notebook.rows
+        let at = min(max(position, 0), rows.count)
         let returnRow = focusRow
         let returnPage = rows.indices.contains(focusRow) ? (rowViews[rows[focusRow].id]?.currentIndex ?? 0) : 0
         model.notebook.rows.insert(row, at: at)
         model.save()
         rebuild()
         if let rv = rowViews[row.id] {
-            rv.currentIndex = 0
-            rv.contentOffset.x = rv.offsetFor(0, inPage: sharedInPageX)
+            rv.currentIndex = row.mainIndex
+            rv.contentOffset.x = rv.offsetFor(row.mainIndex, inPage: sharedInPageX)
         }
         scrollToRow(at)
         refocus()

@@ -249,6 +249,12 @@ enum InkProbe {
             let swaps = NotePageView.spareSwaps
             await wait(6)
             await check("收回 2 筆、停 6 秒（換過 \(NotePageView.spareSwaps - swaps) 次新畫布）", Array(base.dropLast(2)))
+            for _ in 0 ..< 3 { await write() }
+            let later = keys(), before = NotePageView.spareSwaps
+            await undo(2)
+            await wait(6)
+            for _ in 0 ..< 2 { v.performRedo(); await wait(0.3) }
+            await check("收回 2 筆、停 6 秒（換過 \(NotePageView.spareSwaps - before) 次新畫布）、重做 2 次", later)
             out.append("\(base.count) 筆的白板，按一次上一步主執行緒最久 \(Int(slow)) ms")
             // 便利貼裡的手寫
             var note = TextBox()
@@ -278,6 +284,15 @@ enum InkProbe {
                 let two = c.drawing.strokes.count
                 await undo()
                 out.append("\(four == 4 && one == 1 && two == 2 && c.drawing.strokes.count == 1 ? "對" : "不對")：便利貼寫 4 筆（\(four)）、收回 3 筆（\(one)）、再寫一筆（\(two)）、上一步（\(c.drawing.strokes.count)）")
+                v.performRedo()
+                await wait(0.3)
+                let again = c.drawing.strokes.count
+                await jot(2)
+                let three = c.drawing.strokes.count
+                await undo(3)
+                let none = c.drawing.strokes.count
+                for _ in 0 ..< 3 { v.performRedo(); await wait(0.3) }
+                out.append("\(again == 2 && three == 3 && none == 0 && c.drawing.strokes.count == 3 ? "對" : "不對")：便利貼重做（\(again)）、再寫一筆（\(three)）、收回 3 次（\(none)）、重做 3 次（\(c.drawing.strokes.count)）")
             } else {
                 out.append("不對：便利貼沒有手寫的畫布")
             }

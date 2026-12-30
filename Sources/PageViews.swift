@@ -214,10 +214,12 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
 
 // MARK: - 7. 一張頁面：方格底 + 手寫層，自動存檔
 
-final class NoteCanvas: PKCanvasView {
+/// 能寫字的畫布都要用這個：PencilKit 自己的復原紀錄一律忽略（筆跡被程式換掉時它會失效），改由筆記本統一記錄。
+/// v12.17.85：便利貼的小畫布以前是系統原本的 PKCanvasView，每寫一筆系統就往筆記本的紀錄多登記一個自己的，
+/// 按上一步會有一步什麼都沒變（v12.15.12 起就有；場景 inkback）
+class QuietCanvas: PKCanvasView {
     override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
 
-    /// PencilKit 自己的復原紀錄一律忽略（筆跡被程式換掉時它會失效），改由筆記本統一記錄
     private static let ignoredUndo: UndoManager = {
         let manager = UndoManager()
         manager.disableUndoRegistration()
@@ -225,7 +227,9 @@ final class NoteCanvas: PKCanvasView {
     }()
 
     override var undoManager: UndoManager? { Self.ignoredUndo }
+}
 
+final class NoteCanvas: QuietCanvas {
     // PencilKit 自己的選單（插入空間、全選、貼上…）一律不要
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { false }
 

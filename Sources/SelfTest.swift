@@ -796,6 +796,8 @@ enum SelfTest {
                 InkProbe.pen(library)
             case "inkback":
                 InkProbe.back(library)                        // 上一步、刪掉、搬走、取消之後馬上再寫一筆（v12.17.85）
+            case "copypage":
+                PageCopySelfTest.run(library)                 // 縮略圖 ⋯ 的拷貝這頁、貼上（v12.17.85）
             case "winflag":
                 WindowSelfTest.flags(library)                 // 浮動視窗的工具列放得下就有旗子、匯出（v12.17.85）
             case "inkrec":

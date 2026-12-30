@@ -434,28 +434,33 @@ enum Exporter {
         return url
     }
 
+    /// 一頁畫成一張圖（存成圖片；v12.17.85 起「拷貝這頁」也用）。most：最多幾個像素。style.image 要是 true，課本頁才畫得出來
+    static func picture(_ item: ExportItem, style: ExportStyle, most: CGFloat = 36_000_000) async throws -> UIImage {
+        try Task.checkCancellation()
+        let page = dressed(item, style)
+        await RemoteAPI.renderMath(page)
+        let side = max(item.size.width, item.size.height, 1)
+        let px = min(3, 8000 / side, sqrt(most / max(item.size.width * item.size.height, 1)))
+        let parts = await prepare(item, page: page, style: style, px: px, preview: false)
+        try Task.checkCancellation()
+        let size = CGSize(width: (item.size.width * px).rounded(), height: (item.size.height * px).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        return autoreleasepool {
+            UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                draw(item, page: page, parts: parts, style: style, in: ctx.cgContext, rect: CGRect(origin: .zero, size: size))
+            }
+        }
+    }
+
     private static func pictures(_ items: [ExportItem], style: ExportStyle, name: String, folder: URL,
                                  progress: (Int) -> Void) async throws -> [URL] {
         var out: [URL] = []
         var used = Set<String>()
         for (i, item) in items.enumerated() {
-            try Task.checkCancellation()
-            let page = dressed(item, style)
-            await RemoteAPI.renderMath(page)
-            let side = max(item.size.width, item.size.height, 1)
-            let px = min(3, 8000 / side, sqrt(36_000_000 / max(item.size.width * item.size.height, 1)))
-            let parts = await prepare(item, page: page, style: style, px: px, preview: false)
-            try Task.checkCancellation()
-            let size = CGSize(width: (item.size.width * px).rounded(), height: (item.size.height * px).rounded())
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            format.opaque = true
-            format.preferredRange = .standard
-            let image = autoreleasepool {
-                UIGraphicsImageRenderer(size: size, format: format).image { ctx in
-                    draw(item, page: page, parts: parts, style: style, in: ctx.cgContext, rect: CGRect(origin: .zero, size: size))
-                }
-            }
+            let image = try await picture(item, style: style)
             var file = items.count == 1 ? name : ExportName.clean(name + "-" + (item.name.isEmpty ? "\(i + 1)" : item.name))
             if !used.insert(file).inserted { file += "（\(i + 1)）"; used.insert(file) }        // 同名的區塊
             let url = folder.appendingPathComponent(file + ".png")

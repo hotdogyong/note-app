@@ -2413,7 +2413,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         guard box.sticky == true else { return }
         let fresh = inkCanvas == nil
         if fresh {
-            let c = PKCanvasView()
+            let c = QuietCanvas()
             c.backgroundColor = .clear
             c.isOpaque = false
             c.drawingPolicy = .pencilOnly

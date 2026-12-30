@@ -76,6 +76,10 @@ enum HTMLSweep {
     /// 剪貼簿、還活著的畫面在用的（編號和檔名）
     private static func held() -> Set<String> {
         var out = ids(NotebookView.clipImages.map(\.box)).union(NotebookView.clipImages.map(\.box.file))
+        for page in PageClipboard.shared.copied?.row.pages ?? [] {          // 拷貝著、還沒貼上的頁（v12.17.85）
+            out.formUnion(ids(page.images ?? []))
+            out.formUnion((page.images ?? []).map(\.file))
+        }
         for view in NotebookView.openViews.allObjects {
             out.formUnion(view.model.droppedHTML)
             for page in view.model.notebook.rows.flatMap(\.pages) {

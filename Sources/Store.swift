@@ -1235,23 +1235,37 @@ enum Store {
     }
 
     /// 把幾列頁面複製到另一本筆記本的最後面（移出頁面用；原本那本自己再刪掉）。
-    /// 每一頁換新的編號；筆跡、圖片跟著複製；PDF 只取用到的那幾頁另存成一個小 PDF（不會把整本課本複製過去）。
     /// at：插在目的地第幾列前面（v12.15.10，使用者：400 多頁不要都放最後面）；nil＝最後面。
     /// v12.17.69：筆跡、圖片、PDF 有一樣沒複製成功（空間滿）就整個不做、回傳 false；
     /// 以前永遠回傳 true，呼叫的地方接著把原本的頁刪掉，那幾頁就不見了
     @discardableResult
     static func transferRows(_ rows: [PageRow], to target: UUID, at: Int? = nil) -> Bool {
+        var dest = loadNotebook(target)
+        guard let added = cloneRows(rows, to: target) else { return false }
+        if let at = at {
+            dest.rows.insert(contentsOf: added, at: min(max(at, 0), dest.rows.count))
+        } else {
+            dest.rows.append(contentsOf: added)
+        }
+        saveNotebook(dest, id: target)
+        return true
+    }
+
+    /// 把幾列頁面做成一份新的，檔案都放進 target 那一本；還沒插進去，插在哪裡由叫的人決定（搬到別本、貼上拷貝的頁）。
+    /// 每一頁換新的編號；筆跡、圖片跟著複製；PDF 只取用到的那幾頁另存成一個小 PDF（不會把整本課本複製過去），
+    /// 本來就在那一本裡的 PDF 直接用。ink：筆跡用這一份（拷貝那一刻的），沒給的照檔案。
+    /// 有一樣沒存成功（空間滿）就整個不做、做到一半的收掉，回傳 nil
+    static func cloneRows(_ rows: [PageRow], to target: UUID, ink: [UUID: PKDrawing] = [:]) -> [PageRow]? {
         finishPendingSaves()                                   // 還在排隊的先寫進檔案，才複製得到最新的
         let fm = FileManager.default
         var added: [PageRow] = []
-        var dest = loadNotebook(target)
         let targetDir = notebookDir(target)
         ensureDir(targetDir)
         var made: [URL] = []                                   // 這次做出來的檔案：中途失敗就收掉
-        func giveUp(_ error: Error) -> Bool {
+        func giveUp(_ error: Error) -> [PageRow]? {
             for url in made { try? fm.removeItem(at: url) }
             reportWriteFailure(error)
-            return false
+            return nil
         }
 
         // PDF：每個來源檔只取用到的頁
@@ -1263,6 +1277,7 @@ enum Store {
         }
         var pdfMap: [String: (file: String, index: [Int: Int])] = [:]
         for (file, indexSet) in needed {
+            if pdfOwner[file] == target, exists(targetDir.appendingPathComponent(file)) { continue }     // 本來就在這一本裡（v12.17.85）
             let indices = indexSet.sorted()
             let newName = "pdf-\(UUID().uuidString).pdf"
             let src = pdfURL(file)
@@ -1294,20 +1309,41 @@ enum Store {
             pdfMap[file] = (newName, same)
         }
 
+        var ids: [UUID: UUID] = [:]                            // 舊的頁 → 新的頁
+        for page in rows.flatMap(\.pages) { ids[page.id] = UUID() }
         for original in rows {
             var row = original
             row.id = UUID()
             for p in row.pages.indices {
                 let old = row.pages[p].id
-                let new = UUID()
+                let new = ids[old] ?? UUID()
                 row.pages[p].id = new
                 pageOwner[new] = target                          // 先登記，筆跡、圖片才會放進目的地的資料夾
+                // 跳到同一本的捷徑（v12.17.85）：一起過去的改指到新的那一頁，沒有一起過去的記下是哪一本，不然到了別本會找不到
+                let home = pageOwner[old]
+                for t in (row.pages[p].texts ?? []).indices {
+                    guard var jump = row.pages[p].texts?[t].jump, jump.notebook == nil || jump.notebook == home else { continue }
+                    if let moved = ids[jump.page] {
+                        jump = PageJump(notebook: nil, page: moved, pin: jump.pin, frame: jump.frame)
+                    } else if home != target {
+                        jump.notebook = home
+                    }
+                    row.pages[p].texts?[t].jump = jump
+                }
                 if let pdf = row.pages[p].pdf, let m = pdfMap[pdf.file], let ni = m.index[pdf.index] {
                     row.pages[p].pdf = PDFRef(file: m.file, index: ni)
                 }
                 made.append(drawingURL(new))
                 made.append(BoardTiles.dir(new))
-                guard copyDrawingFiles(from: old, to: new) else { return giveUp(CocoaError(.fileWriteUnknown)) }
+                if let drawing = ink[old] {
+                    if !drawing.strokes.isEmpty {
+                        let dst = drawingURL(new)
+                        ensureDir(dst.deletingLastPathComponent())
+                        do { try drawing.dataRepresentation().write(to: dst, options: .atomic) } catch { return giveUp(error) }
+                    }
+                } else if !copyDrawingFiles(from: old, to: new) {
+                    return giveUp(CocoaError(.fileWriteUnknown))
+                }
                 for image in row.pages[p].images ?? [] {
                     let src = imagesDir(old).appendingPathComponent(image.file)
                     let folder = imagesDir(new)
@@ -1320,13 +1356,7 @@ enum Store {
             }
             added.append(row)
         }
-        if let at = at {
-            dest.rows.insert(contentsOf: added, at: min(max(at, 0), dest.rows.count))
-        } else {
-            dest.rows.append(contentsOf: added)
-        }
-        saveNotebook(dest, id: target)
-        return true
+        return added
     }
 
     static func deleteNotebook(_ id: UUID) {

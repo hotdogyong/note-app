@@ -42,6 +42,7 @@ struct NewPageMenu: View {
             } label: {
                 Label("向下新增 Markdown 頁", systemImage: "doc.richtext")
             }
+            PastePageItems(model: model, row: model.focusRow, page: model.focusPage)       // 拷貝過頁才有（v12.17.85）
         } label: {
             Image(systemName: "doc.badge.plus")
         }
@@ -2170,6 +2171,7 @@ struct NotebookEditorView: View {
                 if SelfTest.scene == "outline" || SelfTest.scene == "pdfoutline" || SelfTest.scene == "outlinedrag" {   // 自動測試：打開左邊面板（NotePanel 會自己切到大綱）
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { showPanel = true }
                 }
+                if SelfTest.scene == "copypage", !embedded { PageCopySelfTest.openPanel = { showPanel = true } }
                 if !embedded && model.meta.draftOf == nil {
                     // 隨手記（v12.16.0）：換了一本、或隔很久才進來 → 上一次的主題結束；右邊緣往內滑拉出來
                     Drafts.library = library
@@ -2880,11 +2882,13 @@ struct NotePanel: View {
                     Label("看這一頁的旁頁", systemImage: "square.on.square")
                 }
             }
+            CopyPageItems(model: model, row: r, page: p)       // v12.17.85（使用者要求）
             Button {
                 onMove(page.id)
             } label: {
                 Label("移到其他筆記本…", systemImage: "tray.and.arrow.up")
             }
+            PastePageItems(model: model, row: r, page: p)
             Divider()
             Button {
                 model.documentView?.insertRow(at: r)
@@ -2925,6 +2929,7 @@ struct NotePanel: View {
                 if closeAfter { close() }
             } label: {
                 OverviewThumb(page: page, width: 140, store: thumbs, fixed: false)
+                    .overlay { CopiedFlash(pageID: page.id) }
                     .overlay(alignment: .bottomLeading) {
                         // 這一頁有幾張旁頁
                         if sideCount > 0 {

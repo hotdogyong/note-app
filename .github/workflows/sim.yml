@@ -96,6 +96,16 @@ jobs:
             return 124
           }
           stamp() { echo "$(date -u +%T) $*" | tee -a shots/progress.txt; }
+          # 照時鐘算的（2026-12-30）：機器塞滿時上面那個一圈要好幾秒，240 圈拖了半小時
+          clock() {
+            local end=$((SECONDS + $1)); shift
+            "$@" & local p=$!
+            while kill -0 $p 2>/dev/null; do
+              if ((SECONDS >= end)); then kill -9 $p 2>/dev/null; disown $p 2>/dev/null; stamp "太久了，不等它：$1 $2 $3"; return 124; fi
+              sleep 1
+            done
+            wait $p
+          }
           # 2026-12-22：機器整台停住時最後一步傳不出來 → 每 45 秒先把目前的紀錄傳到分支 ci-live
           ( while sleep 45; do
               rm -rf /tmp/live; mkdir -p /tmp/live; cp shots/*.txt shots/*.jpg /tmp/live/ 2>/dev/null
@@ -112,11 +122,14 @@ jobs:
           killall -9 "Siri AI" sirittsd siriinferenced assistantd homed WeatherWidget mediaanalysisd photoanalysisd corespotlightd suggestd >/dev/null 2>&1
           python3 ci/quiet.py "$U" > shots/quiet-list.txt 2> shots/quiet.txt
           stamp "先開一次，登記 $(wc -l < shots/quiet-list.txt | tr -d ' ') 個不要開的服務"
-          lim 240 xcrun simctl boot "$U"
-          # 清單要在裡面讀：lim 把指令放背景跑，外面接的輸入會變成空的
-          lim 200 bash -c 'xargs -P 8 -I{} xcrun simctl spawn "$0" launchctl disable "system/{}" < shots/quiet-list.txt' "$U" >> shots/quiet.txt 2>&1
+          sudo purge >/dev/null 2>&1
+          clock 200 xcrun simctl boot "$U"
+          # 清單要在裡面讀：clock 把指令放背景跑，外面接的輸入會變成空的
+          clock 200 bash -c 'xargs -P 8 -I{} xcrun simctl spawn "$0" launchctl disable "system/{}" < shots/quiet-list.txt' "$U" >> shots/quiet.txt 2>&1
           stamp "登記好了，關機"
-          lim 120 xcrun simctl shutdown "$U"
+          clock 90 xcrun simctl shutdown "$U"
+          # 第一次開機時幾百個服務一起跑，有的機器會整台塞死（負載 850、鎖住 5 GB 記憶體）：關不掉的整個收掉，裡面的服務會一起結束
+          pkill -9 launchd_sim; sleep 4
           stamp boot; lim 240 xcrun simctl boot "$U"
           stamp bootstatus; lim 300 xcrun simctl bootstatus "$U" -b
           stamp "開好了：負載 $(sysctl -n vm.loadavg)"

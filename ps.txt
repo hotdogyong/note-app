@@ -1,0 +1,46 @@
+{ 9.52 51.79 83.18 }
+%CPU RSS  %CPU    RSS COMM
+82.8 13600  82.8  13600 launchd_sim
+37.4 17568 logd
+25.7 232752 GeneralMapsWidget
+17.4 138336 com.apple.MapKit.SnapshotService
+15.4 28960 provjobd330298920
+14.4 27552 apsd
+5.9 358720 NoteApp
+2.1 1696 bash
+1.7 39008 trustd
+1.1 24304 securityd
+0.9 3552 notifyd
+0.7 8720 cfprefsd
+0.6 13520 com.apple.CoreSimulator.CoreSimulatorService
+0.4 5856 fseventsd
+0.4 8608 symptomsd
+0.4 7728 mDNSResponder
+0.4 23024 mds
+0.3 1584 bash
+0.3 37728 Runner.Worker
+0.3 359504 SpringBoard
+0.2 4128 coreservicesd
+0.2 4688 configd_sim
+0.1 24864 fileproviderd
+0.1 85872 callservicesd
+0.1 7216 UserEventAgent
+0.0 73456 DeviceConfigurationAgent
+0.0 149136 AuthenticationServicesAgent
+0.0 16560 IntelligencePlatformComputeService
+0.0 14752 symptomsd-diag
+0.0 5104 liquiddetectiond
+0.0 9472 ASPCarryLog
+0.0 16368 backgroundassets.user
+0.0 17936 StocksKitService
+0.0 1424 dirhelper
+0.0 101776 passwordbreachd
+0.0 121712 splashboardd
+0.0 54752 swcd
+0.0 143008 coreidvd
+0.0 50752 installd
+0.0 38848 com.apple.MobileInstallationHelperService
+0.0 135936 BatteriesAvocadoWidgetExtension
+0.0 72688 installcoordinationd
+0.0 8976 replayd
+0.0 4752 assessmentagent

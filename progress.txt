@@ -1,0 +1,17 @@
+07:31:24 先開一次，登記 149 個不要開的服務
+07:35:50 登記好了，關機
+07:35:56 boot
+07:36:26 bootstatus
+07:37:26 開好了：負載 { 175.44 199.28 107.46 }
+07:37:27 正在跑的服務 46 個，其中該關沒關掉的 0 個
+07:39:29 負載 238
+07:40:12 install
+07:41:26 scene board
+07:41:57 截圖 board
+07:42:01 scene petsleep
+07:44:56 截圖 petsleep
+07:44:59 scene petlayers
+07:47:29 截圖 petlayers
+07:47:33 scene textsame
+07:49:35 截圖 textsame
+07:49:40 scene screenset

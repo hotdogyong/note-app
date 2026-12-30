@@ -166,6 +166,23 @@ enum FakePencil {
         return done
     }
 
+    /// 這個位置的觸控該交給誰。iOS 18 起 SwiftUI 的手勢不掛在 UIView 上，要用系統新的問法才問得到（做法參考開源的測試工具 KIF）
+    private static func receiver(_ hit: UIView, _ p: CGPoint, in window: UIWindow) -> NSObject {
+        let make = NSSelectorFromString("contextWithPoint:radius:"), ask = "_hitTestWithContext:"
+        guard let c: AnyClass = NSClassFromString("_UIHitTestContext"), let m = class_getClassMethod(c, make) else { missing.insert("_UIHitTestContext"); return hit }
+        let create = unsafeBitCast(method_getImplementation(m), to: (@convention(c) (AnyClass, Selector, CGPoint, CGFloat) -> AnyObject?).self)
+        var v: UIView? = hit
+        while let now = v {
+            if let (f, s) = imp(now, ask, (@convention(c) (AnyObject, Selector, AnyObject) -> AnyObject?).self),
+               let context = create(c, make, window.convert(p, to: now), 0), let found = f(now, s, context) as? NSObject { return found }
+            v = now.superview
+        }
+        return hit
+    }
+
+    /// 上一次手指碰到的是誰（寫進測試結果用）
+    static private(set) var touched = ""
+
     /// 手指按下、滑、放開（點是視窗座標，後面的數字是走到那一點之前等幾秒），走系統真正的手勢判斷（v12.17.86）。
     /// holding：按下去之後停多久；then：停完才決定要滑到哪裡（例如等東西出現）；cancel：最後是被系統打斷，不是放開
     static func finger(_ path: [(CGPoint, Double)], in window: UIWindow, holding: Double = 0.05, cancel: Bool = false,
@@ -176,7 +193,10 @@ enum FakePencil {
         set(t, "setWindow:", object: window)
         set(t, "setTapCount:", int: 1)
         move(t, to: first, fresh: true)
-        set(t, "setView:", object: hit)
+        let target = receiver(hit, first, in: window)
+        touched = NSStringFromClass(type(of: hit)) + " → " + NSStringFromClass(type(of: target))
+        set(t, "setView:", object: target)
+        if t.responds(to: NSSelectorFromString("setGestureView:")) { set(t, "setGestureView:", object: target) }
         set(t, "_setIsFirstTouchForView:", flag: true)
         poke(t, "_type", "q", Int(UITouch.TouchType.direct.rawValue))
         guard send(t, .began, first, to: nil) else { return false }
@@ -278,6 +298,7 @@ enum FakePencil {
     }
     #else
     static func write(_ points: [CGPoint], on canvas: PKCanvasView, look: ((String, UITouch) -> Void)? = nil) async -> Bool { false }
+    static let touched = "只有模擬器能用"
     static func finger(_ path: [(CGPoint, Double)], in window: UIWindow, holding: Double = 0.05, cancel: Bool = false,
                        then: () -> [(CGPoint, Double)] = { [] }) async -> Bool { false }
     static func choose(on canvas: PKCanvasView, at p: CGPoint) async -> String { "只有模擬器能用" }

@@ -1805,6 +1805,8 @@ struct NotebookEditorView: View {
         return (width * fraction).rounded()
     }
 
+    private var splitWindowID: UUID? { hasSplitWindow ? windows.first(where: { $0.mode == .split })?.id : nil }
+
     /// 白板上有分屏的浮動視窗
     private var hasSplitWindow: Bool { model.isBoard && !embedded && windows.contains(where: { $0.mode == .split }) }
 
@@ -1976,7 +1978,7 @@ struct NotebookEditorView: View {
             if !hasFullWindow && !boardToolsFloating && !drawer.coversBars {
                 toolRow
                     .padding(.top, embeddedTopGap)
-                    .padding(.leading, splitPad)
+                    .modifier(SplitPad(tuck: tuck, window: splitWindowID, pad: splitPad))
                     .background(GeometryReader { g in
                         Color.clear
                             .onAppear { toolRowHeight = g.size.height }
@@ -2024,7 +2026,8 @@ struct NotebookEditorView: View {
                         Spacer()
                         revealPill("chevron.left") { rightToolsHidden = false }
                     }
-                    .padding(.leading, 16 + splitPad)
+                    .padding(.leading, 16)
+                    .modifier(SplitPad(tuck: tuck, window: splitWindowID, pad: splitPad))
                     .padding(.trailing, 16)
                     .padding(.top, 6 + boardTopGap)
                 }

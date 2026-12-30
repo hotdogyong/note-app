@@ -77,16 +77,15 @@ enum PenInkSelfTest {
         var now: PenInk? { box.currentPreset.map { PenInk($0) } }
         func isNow(_ ink: PenInk) -> Bool { now.map { $0.same(ink) } ?? false }
         func hand() -> UIColor? { (pv.canvas.tool as? PKInkingTool)?.color }
+        let darkPaper = pv.page.isDarkBackground
+        func want(_ ink: PenInk) -> [Double] { darkPaper ? ink.dark ?? ink.rgb : ink.rgb }     // 萬用照紙的深淺
 
         // 還沒有常用顏色：點一下是挑顏色的視窗
         await tap(button, window)
         await wait(0.6)
         let popped = window.rootViewController?.presentedViewController
         say(popped != nil, "還沒有常用顏色，點一下：打開挑顏色的視窗")
-        if popped == nil {
-            let hit = window.hitTest(button, with: nil)
-            print("　　按的地方 \(button)，碰到 \(hit.map { NSStringFromClass(type(of: $0)) } ?? "沒有")；找不到的：\(FakePencil.missing.sorted())")
-        }
+        print("　　按的地方 \(button)，碰到 \(FakePencil.touched)；找不到的：\(FakePencil.missing.sorted())")
         say(box.inkList(pen).count == 1, "現在的顏色自動放在第一個")
         await closePopover(window)
         say(window.rootViewController?.presentedViewController == nil, "點旁邊：視窗收起來")
@@ -95,12 +94,12 @@ enum PenInkSelfTest {
         box.setInks(pen, [mix, red, blue])
         box.useInk(mix)
         await wait(0.3)
-        say(near(hand(), PenPreset.white), "萬用：深色紙上拿的是白色（\(rgb(hand()))）")
+        say(near(hand(), darkPaper ? PenPreset.white : PenPreset.black), "萬用：\(darkPaper ? "深色紙上拿的是白色" : "淺色紙上拿的是黑色")（\(rgb(hand()))）")
         var seen: [String] = []
         for ink in [red, blue, mix, red] {
             await tap(button, window)
             seen.append(now?.name ?? "—")
-            say(isNow(ink) && near(hand(), ink.dark ?? ink.rgb), "點一下：換成\(ink.name)，畫布上拿的也是（\(rgb(hand()))）")
+            say(isNow(ink) && near(hand(), want(ink)), "點一下：換成\(ink.name)，畫布上拿的也是（\(rgb(hand()))）")
         }
         say(!box.inkTray, "三個以內點一下不會跑出整排（\(seen.joined(separator: "、"))）")
 
@@ -141,7 +140,12 @@ enum PenInkSelfTest {
         let p = button
         _ = await FakePencil.finger([(p, 0), (CGPoint(x: p.x - 8, y: p.y), 0.02), (CGPoint(x: p.x - 26, y: p.y + 2), 0.02)], in: window)
         await wait(0.5)
-        say(box.inkTray, "往畫面裡面一拉：整排出來")
+        say(box.inkTray && isNow(red), "往畫面裡面一拉：整排出來，顏色不變")
+        await tap(InkButton.center(4, of: 3, vertical: true), window)
+        // 拉得又快又遠，手指已經停在整排上面：也只是拿出來
+        _ = await FakePencil.finger([(p, 0), (CGPoint(x: p.x - 60, y: p.y), 0.06)], in: window)
+        await wait(0.5)
+        say(box.inkTray && isNow(red), "拉得又快又遠：整排出來，沒有誤選（\(now?.name ?? "—")）")
         await tap(button, window)
         say(!box.inkTray && isNow(red), "整排在外面，再點一下顏色鈕：收回去，顏色不變")
 

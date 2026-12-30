@@ -319,6 +319,25 @@ private struct TuckShape: GeometryEffect {
     }
 }
 
+/// 白板分屏時上面的工具列讓到右半邊；那個視窗先收到左下角的時候，工具列回到整個畫面寬（v12.17.86；以前還停在右半邊）。
+/// 只有這裡在看「收起來沒有」，按下去整個編輯畫面才不用重算
+struct SplitPad: ViewModifier {
+    @ObservedObject var tuck: WindowTuck
+    let window: UUID?                               // 分屏的是哪一個
+    let pad: CGFloat
+
+    static var width: CGFloat = 0                   // 自動測試用：工具列現在多寬
+
+    func body(content: Content) -> some View {
+        let look = tuck.look
+        let away = look.faded && (window.map { look.ids.contains($0) } ?? false)
+        return content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { Self.width = $0 }
+            .padding(.leading, away ? 0 : pad)
+            .animation(look.moves ? (away ? WindowTuck.into : WindowTuck.outOf) : nil, value: away)
+    }
+}
+
 /// 一個浮動視窗縮進左下角那顆按鈕、從那裡長出來
 struct TuckFlight: ViewModifier {
     @ObservedObject var tuck: WindowTuck

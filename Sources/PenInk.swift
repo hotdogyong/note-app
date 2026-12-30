@@ -170,6 +170,7 @@ struct InkButton: View {
     @State private var sliding = false                   // 整排拿出來了、手指還沒放開
     @State private var over: Int?                        // 手指滑到第幾個
     @State private var wasOut = false                    // 按下去之前就已經在外面
+    @State private var pulledAt: TimeInterval = 0        // 用拉的拿出來的時間（按住拿出來的是 0）
     @State private var picking = false                   // 挑常用顏色的視窗
     @State private var spot: CGRect = .zero              // 這顆鈕在哪裡（筆盒的座標）
 
@@ -233,7 +234,8 @@ struct InkButton: View {
     private func face(_ preset: PenPreset?, _ list: [PenInk], _ out: Bool) -> some View {
         VStack(spacing: 3) {
             if let p = preset {
-                InkDot(PenInk(p)).frame(width: 19, height: 19)
+                // 滑著選的時候手指會蓋住顏色：這裡先換給他看
+                InkDot(over.flatMap { list.indices.contains($0) ? list[$0] : nil } ?? PenInk(p)).frame(width: 19, height: 19)
             } else {
                 Circle().fill(Color.gray.opacity(0.4)).frame(width: 19, height: 19)
             }
@@ -281,12 +283,17 @@ struct InkButton: View {
             .updating($touching) { _, state, _ in state = true }
             .onChanged { value in
                 if !down { begin() }
-                if !sliding, pulls(value.translation) { pullOut() }       // 往畫面裡面拉：不用等，直接拿出來
+                if !sliding, pulls(value.translation) {                   // 往畫面裡面拉：不用等，直接拿出來
+                    pullOut()
+                    pulledAt = CACurrentMediaTime()
+                }
                 if sliding { over = index(at: value.location) }
             }
             .onEnded { value in
                 hold?.cancel()
-                let slid = sliding, picked = over
+                let slid = sliding
+                // 快快拉一下就放開：只是要拿出來，不是要選手指剛好停著的那個
+                let picked = pulledAt > 0 && CACurrentMediaTime() - pulledAt < 0.25 ? nil : over
                 letGo()
                 if slid {
                     let list = box.currentInks
@@ -323,6 +330,7 @@ struct InkButton: View {
         down = false
         sliding = false
         over = nil
+        pulledAt = 0
     }
 
     private func pulls(_ t: CGSize) -> Bool {
@@ -354,14 +362,22 @@ struct InkButton: View {
 
     private static func full(_ count: Int) -> CGFloat { pad * 2 + CGFloat(count) * cell + tail * 2 }
 
-    /// 手指在第幾個顏色上面（左右可以偏一點）
+    /// 手指在第幾個顏色上面。離筆盒遠的那一邊可以多滑出去一點；靠筆盒這一邊要真的滑進去才算
     private func index(at p: CGPoint) -> Int? {
         let count = box.currentInks.count
         let r = tray(count)
         let vertical = box.dock.isVertical
         let length = vertical ? r.height : r.width
+        let far: CGFloat = 24
+        var area = r
+        switch box.dock {
+        case .trailing: area.origin.x -= far; area.size.width += far
+        case .leading: area.size.width += far
+        case .top: area.size.height += far
+        case .bottom: area.origin.y -= far; area.size.height += far
+        }
         guard length >= Self.full(count) - 1,            // 要用滑的才放得下：不知道捲到哪裡，放開後再點
-              r.insetBy(dx: vertical ? -18 : 0, dy: vertical ? 0 : -18).contains(p) else { return nil }
+              area.contains(p) else { return nil }
         let k = Int(((vertical ? p.y - r.minY : p.x - r.minX) - Self.pad) / Self.cell)
         return (0 ..< count).contains(k) ? k : nil
     }

@@ -135,6 +135,8 @@ enum WindowSelfTest {
         let base = rects()
         say(base.count == (split ? 1 : 2) && view.boardWindowCount == base.count, "開著 \(base.count) 個視窗")
         let clear = inner.first?.pageViews.values.first?.screenPixelFactor() ?? 0
+        let bar = SplitPad.width                              // 白板自己的工具列多寬：分屏時只有右半邊，視窗收起來就整個寬（v12.17.86）
+        if split { say(bar > 100 && bar < w * 0.7, "分屏的時候工具列在右半邊（寬 \(Int(bar))）") }
 
         /// 照真的速度按一下，看有沒有頓、停下來之後對不對
         func press(_ name: String, shown: Bool) async {
@@ -152,6 +154,7 @@ enum WindowSelfTest {
             say(shown ? see.allSatisfy { $0 > 0.99 } : see.allSatisfy { $0 < 0.01 }, "\(name)之後\(shown ? "看得到" : "看不到")")
             say(hits == (shown ? base.count : 0), "\(name)之後\(shown ? "點得到視窗" : "點到的是白板")（\(hits)）")
             say(view.boardWindowsTucked != shown, "\(name)之後按鈕的圖")
+            if split { say(abs(SplitPad.width - (shown ? bar : w)) < 40, "\(name)之後工具列寬 \(Int(SplitPad.width))（應該 \(Int(shown ? bar : w))）") }
             say(abs((inner.first?.pageViews.values.first?.screenPixelFactor() ?? 0) - clear) < 0.01, "\(name)之後圖片照一樣的清楚度算")
             lines.append("　　\(name)：\(gaps.count) 格，最久 \(gaps.max() ?? 0) ms；主執行緒 \(Int(used.main * 1000)) ms")
         }
@@ -202,6 +205,15 @@ enum WindowSelfTest {
         strips.append(("拿出來（0.04、0.08、0.13、0.2、0.3、0.5 秒）", await shoot([0.04, 0.08, 0.13, 0.2, 0.3, 0.5], width: 128, each: track)))
         judge("拿出來")
         await wait(5)
+        if split {
+            let top = CGRect(x: 0, y: 0, width: w, height: 90)
+            view.onToggleWindows?()
+            strips.append(("分屏收起來：上面的工具列回到左邊（0.04、0.12、0.2、0.4 秒）", await shoot([0.04, 0.12, 0.2, 0.4], crop: top, width: 194)))
+            await wait(3)
+            view.onToggleWindows?()
+            strips.append(("拿出來：讓回右半邊（0.04、0.12、0.2、0.5 秒）", await shoot([0.04, 0.12, 0.2, 0.5], crop: top, width: 194)))
+            await wait(4)
+        }
         // 最後一個關掉：那一排變短
         let count = view.boardWindowCount
         view.boardWindowCount = 0

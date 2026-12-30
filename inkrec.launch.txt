@@ -1,0 +1,117 @@
+== 名稱裡有 recogni 的
+_TtC9PencilKitP33_105E2EABA7E4BEE5E7FE7328F7DC3BBA16InternalDelegate：recognitionController:foundDataDetectorItems: recognitionController:foundProofreadingItems:
+_TtC9PencilKitP33_C07EB3BA79DD666E822D6A98FF7ECB3B33AutoRefineTaskCoordinatorDelegate：〔recognitionController〕
+PKGroupQuery：initWithRecognitionSessionManager:
+PKTextInputElementsController：〔_nextElementRecognitionIdentifierIndex〕
+PKToolPicker：_recognitionLocaleIdentifierDidChange:
+PKTextInputDebugSharpenerLogViewController：_rerunRecognitionForEntryAtIndex:
+PKTextInputSettings：recognitionLocaleIdentifier _notifyRecognitionLocaleIdentifierDidChange availableRecognitionLocaleIdentifiers continuousRecognition continuousRecognitionWritingInterval debugRecognitionRequestArtificialDelay outOfProcessRecognition recognitionCoalescingDelay recognitionLocaleIdentifiers setContinuousRecognition: setContinuousRecognitionWritingInterval: setDebugRecognitionRequestArtificialDelay: setOutOfProcessRecognition: setRecognitionCoalescingDelay: 〔_continuousRecognition〕 〔_outOfProcessRecognition〕 〔_continuousRecognitionWritingInterval〕 〔_recognitionCoalescingDelay〕 〔_debugRecognitionRequestArtificialDelay〕
+PKTiledCanvasView：_isShapeRecognitionEnabled
+PKAttachmentView：_initializeRecognitionForDrawingIfNecessary: _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes: _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty: recognitionController recognitionController:foundDataDetectorItems: recognitionController:foundHashtagItems: recognitionController:foundMentionItems: recognitionController:foundProofreadingItems: recognitionManager setRecognitionController: 〔_recognitionController〕
+PKTextInputElement：〔_recognitionIdentifier〕
+PKRecognitionQueryController：〔_recognitionManager〕
+PKTextInputTouchDetectionGestureRecognizer：recognizeTouch recognizeTouch:afterThreshold:
+PKTextInputHandwritingShot：recognitionManager:recognitionDidFinishWithQueryItems:duration: _inputElementsByRecognitionID _inputElementsContentByRecognitionID _potentiallyTargetedElementRecognitionIDs _setInputElementsByRecognitionID: beginRecognitionWithRecognitionManager: recognitionDuration recognitionManager:fetchContentInfoForTextInputTarget:strokeIdentifiers:completion: recognitionManager:textInputTargetForItemStableIdentifier:strokeIdentifiers:simultaneousItemStableIdentifiers: recognitionManagerStrokeProvider: recognitionManagerTextInputTargets: setRecognitionDuration: set_potentiallyTargetedElementRecognitionIDs: submittedTargetContentInfoForRecognitionIdentifier: textInputElementContentForRecognitionIdentifier: textInputElementForRecognitionIdentifier: 〔_recognitionDuration〕 〔__inputElementsByRecognitionID〕 〔__inputElementsContentByRecognitionID〕 〔__potentiallyTargetedElementRecognitionIDs〕
+_PKDataDetectorInteraction：initWithRecognitionController: 〔_recognitionController〕
+PKTextInputDebugRadarEntryCell：_attributedResultTextWithReferenceString:referenceStringOffset:recognitionResult:affectedRange:resultType:contentLength:
+PKDrawing：recognitionSession setNeedsRecognitionUpdate _teardownRecognitionObjects _updateRecognitionSession cancelOngoingRecognitionRequests forcedRecognitionLocales recognitionEnabled recognitionManager setForcedRecognitionLocales: setRecognitionEnabled: setRecognitionManager: setRecognitionSession: 〔_recognitionEnabled〕 〔_forcedRecognitionLocales〕 〔_recognitionManager〕 〔_recognitionSession〕
+PKDataDetectorQuery：initWithRecognitionSessionManager:
+PKHashtagQuery：initWithRecognitionSessionManager:
+PKMentionQuery：initWithRecognitionSessionManager:
+PKProofreadingQuery：initWithRecognitionSessionManager:
+PKTextInputDebugLogEntryRerun：recognitionManager:recognitionDidFinishWithQueryItems:duration: recognitionManager:fetchContentInfoForTextInputTarget:strokeIdentifiers:completion: recognitionManager:textInputTargetForItemStableIdentifier:strokeIdentifiers:simultaneousItemStableIdentifiers: recognitionManagerStrokeProvider: recognitionManagerTextInputTargets: 〔_recognitionManager〕
+PKSelectionInteraction：modifySelectionRecognizer setModifySelectionRecognizer: 〔_modifySelectionRecognizer〕
+PKTranscriptionController：initWithRecognitionManager:strokeSelection:attachment: recognitionManager setRecognitionManager: 〔_recognitionManager〕
+PKVisualizationManager：initWithRecognitionSession: valueForRecognitionStatusKey: recognitionStatusReportingEnabled setRecognitionStatusReportingEnabled:
+PKAutoRefineTaskCoordinator：〔_recognitionController〕
+PKTextInputPaletteController：_recognitionLocaleIdentifierDidChange:
+PKTextInputTargetState：〔_elementRecognitionIdentifier〕
+PKPaletteController：_recognitionLocaleIdentifierDidChange:
+PKMathRecognitionViewController：mathRecognitionController:didEraseStrokesInExpressions: mathRecognitionController:didUpdateExpressions:newItems:removedItems:mathItems: mathRecognitionController:solveStateChangedForExpressions:mathItems: mathRecognitionControllerTimestampForLatestUserInteraction:
+PKMathRecognitionController：〔_currentMathRecognitionItems〕
+PKTextInputRecognitionManager：〔_preferOutOfProcessRecognition〕 〔_recognitionLocales〕 〔__recognitionSession〕 〔__beganRecognitionTimestamp〕 〔__lastRecognitionDuration〕
+PKTranscriptionQuery：initWithRecognitionSessionManager:
+PKRecognitionController：mathRecognitionController recognitionSessionManager:foundDataDetectorItems: recognitionSessionManager:foundHashtagItems: recognitionSessionManager:foundMentionItems: recognitionSessionManager:foundProofreadingItems: recognitionSessionManager:foundStrokeGroupItems: 〔_mathRecognitionController〕
+PKSmartSelectionController：recognitionController 〔_recognitionController〕
+PKAutoRefineQuery：initWithRecognitionSessionManager:
+PKRecognitionDataCollectionViewController：saveDataForDrawings:baseURL:shouldSaveRecognitionData:
+PKRecognitionSessionObserverWrapper：recognitionSessionDidUpdateRecognitionResult:
+PKRecognitionSessionManager：recognitionSessionDidUpdateRecognitionResult: saveRecognitionSessionIfNecessary 〔_recognitionSessionQueue〕
+PKShapeDrawingController：〔_minimumRecognitionDelay〕 〔_maximumRecognitionDelay〕 〔_maximumFastRecognitionDelay〕 〔_previousRecognitionTimestamp〕 〔_shapeRecognitionOn〕 〔_shapeRecognizer〕
+PKTextInputKeyboardSuppressionPolicyDelegate：_recognitionLocaleIdentifier
+PKQuery：initWithRecognitionSessionManager:
+PKTextInputDebugLogEntry：recognitionLocaleIdentifiers resultRecognitionDuration setRecognitionLocaleIdentifiers: setResultRecognitionDuration: 〔_recognitionLocaleIdentifiers〕 〔_resultRecognitionDuration〕
+PKTextInputDebugArchivedLogEntry：_loadRecognitionResultFromDictionary:
+PKTextInputHandwritingController：_continuousRecognitionInterval _handleActiveHandwritingShotRecognitionFinished _recognitionManager _updateRecognitionManager debugRecognitionManager handwritingShot:activePreviewRangeForElementRecognitionIdentifier:queryItemStableIdentifier: handwritingShot:hasCommittedResultsInSessionToElementRecognitionIdentifier: handwritingShot:inProgressGestureInitialSelectedRangeForElementRecognitionIdentifier: handwritingShot:lastCharacterLevelPositionForElementRecognitionIdentifier: handwritingShotStrokeIdentifiersToExcludeFromRecognition: set_recognitionManager: 〔__recognitionManager〕
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+[畫面好了]
+照系統的：打開停 6 秒 5885、寫 8 筆 3806、捲 3 次 2390、縮放 2 次 2562
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+recognitionEnabled 關掉：打開停 6 秒 3081、寫 8 筆 3631、捲 3 次 2446、縮放 2 次 1543
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不交給辨識：打開停 6 秒 2927、寫 8 筆 3478、捲 3 次 2353、縮放 2 次 886
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+照系統的：打開停 6 秒 2822、寫 8 筆 3233、捲 3 次 2568、縮放 2 次 1902
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+recognitionEnabled 關掉：打開停 6 秒 2327、寫 8 筆 2242、捲 3 次 2107、縮放 2 次 1888
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不交給辨識：打開停 6 秒 2859、寫 8 筆 2407、捲 3 次 1857、縮放 2 次 1805
+====== 結果
+PKDrawing setRecognitionEnabled:：有（v20@0:8B16）
+PKRecognitionSessionManager setDrawing:withVisibleOnscreenStrokes:：沒有
+PKRecognitionSessionManager setDrawing:：沒有
+PKRecognitionSessionManager setVisibleOnscreenStrokes:：沒有
+叫了幾次：
+照系統的，其他執行緒用掉幾毫秒：
+  打開停 6 秒 5885、寫 8 筆 3806、捲 3 次 2390、縮放 2 次 2562
+  打開停 6 秒 2822、寫 8 筆 3233、捲 3 次 2568、縮放 2 次 1902
+recognitionEnabled 關掉，其他執行緒用掉幾毫秒：
+  打開停 6 秒 3081、寫 8 筆 3631、捲 3 次 2446、縮放 2 次 1543
+  打開停 6 秒 2327、寫 8 筆 2242、捲 3 次 2107、縮放 2 次 1888
+不交給辨識，其他執行緒用掉幾毫秒：
+  打開停 6 秒 2927、寫 8 筆 3478、捲 3 次 2353、縮放 2 次 886
+  打開停 6 秒 2859、寫 8 筆 2407、捲 3 次 1857、縮放 2 次 1805
+[場景結果]
+com.yuan.noteapp: 20640

@@ -1,0 +1,57 @@
+Processes: 653 total, 127 running, 7 stuck, 519 sleeping, 2230 threads 
+2026/12/30 14:48:09
+Load Avg: 288.53, 230.77, 144.24 
+CPU usage: 51.55% user, 48.44% sys, 0.0% idle 
+SharedLibs: 160M resident, 36M data, 36M linkedit.
+MemRegions: 60550 total, 257M resident, 56M private, 304M shared.
+PhysMem: 5189M used (2252M wired, 813M compressor), 1967M unused.
+VM: 294T vsize, 57G framework vsize, 1271(0) swapins, 22736(0) swapouts.
+Networks: packets: 385252/511M in, 45730/9945K out.
+Disks: 735625/21G read, 218225/7159M written.
+
+PID    COMMAND          %CPU MEM  
+13834  SimRenderServer  0.0  4175M
+13860  SimMetalHost     0.0  143M 
+1082   Runner.Worker    0.0  88M  
+13879  SpringBoard      0.0  87M  
+5809   ValidUpdater     0.0  83M  
+1077   Runner.Listener  0.0  77M  
+166    WindowServer     0.0  58M  
+6106   Siri AI          0.0  49M  
+1379   diskimagesiod    0.0  48M  
+226    syspolicyd       0.0  31M  
+14090  NewsToday2       0.0  30M  
+13862  SimMetalHost     0.0  29M  
+123    mds              0.0  28M  
+382    Finder           0.0  27M  
+380    ControlCenter    0.0  26M  
+1399   diskimagesiod    0.0  24M  
+263    softwareupdated  0.0  24M  
+13981  PosterBoard      0.0  24M  
+14011  WidgetRenderer_D 0.0  23M  
+1374   diskimagesiod    0.0  22M  
+14019  MercuryPosterExt 0.0  22M  
+1388   diskimagesiod    0.0  22M  
+14116  CalendarWidgetEx 0.0  22M  
+1      launchd          0.0  22M  
+14021  Spotlight        0.0  21M  
+379    Dock             0.0  20M  
+13888  backboardd       0.0  20M  
+13975  chronod          0.0  19M  
+1070   provjobd13534555 0.0  18M  
+399    com.apple.dock.e 0.0  18M  
+14442  SleepWidgetExten 0.0  17M  
+164    loginwindow      0.0  17M  
+94     logd             0.0  17M  
+529    amsengagementd   0.0  17M  
+14455  HealthMedication 0.0  16M  
+14008  DockFolderViewSe 0.0  16M  
+14438  HealthCycleTrack 0.0  16M  
+1522   DeviceFS         0.0  15M  
+14417  PassbookLockedWi 0.0  15M  
+13977  callservicesd    0.0  15M  
+14466  PassbookWidgetsE 0.0  15M  
+366    MenuBarAgent     0.0  15M  
+13870  launchd_sim      0.0  15M  
+473    chronod          0.0  15M  
+13976  InputUI          0.0  15M  

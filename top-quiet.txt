@@ -1,0 +1,57 @@
+Processes: 858 total, 244 running, 3 stuck, 611 sleeping, 3230 threads 
+2026/12/30 13:08:34
+Load Avg: 562.34, 389.07, 233.46 
+CPU usage: 66.89% user, 33.9% sys, 0.0% idle 
+SharedLibs: 27M resident, 6976K data, 6400K linkedit.
+MemRegions: 82528 total, 317M resident, 96M private, 533M shared.
+PhysMem: 7065M used (5073M wired, 1194M compressor), 92M unused.
+VM: 385T vsize, 57G framework vsize, 288(0) swapins, 44296(0) swapouts.
+Networks: packets: 435002/584M in, 49859/10M out.
+Disks: 761580/21G read, 236727/7788M written.
+
+PID    COMMAND          %CPU MEM  
+9000   SimRenderServer  0.0  2227M
+9062   SimMetalHost     0.0  175M 
+1096   Runner.Worker    0.0  95M  
+9110   SpringBoard      0.0  83M  
+1090   Runner.Listener  0.0  79M  
+9162   diagnosticd      0.0  69M  
+165    WindowServer     0.0  65M  
+6243   Siri AI          0.0  50M  
+1416   diskimagesiod    0.0  48M  
+9064   SimMetalHost     0.0  39M  
+9271   amsengagementd   0.0  33M  
+227    syspolicyd       0.0  31M  
+6278   sirittsd         0.0  30M  
+9722   fitcored         0.0  28M  
+368    ControlCenter    0.0  28M  
+123    mds              0.0  28M  
+370    Finder           0.0  27M  
+15758  PridePosterExten 0.0  27M  
+15750  MercuryPosterExt 0.0  26M  
+15749  MercuryPosterExt 0.0  26M  
+15709  MercuryPosterExt 0.0  26M  
+9208   PosterBoard      0.0  26M  
+15688  Unity2025Poster  0.0  24M  
+9260   Spotlight        0.0  24M  
+9097   launchd_sim      0.0  23M  
+15715  EmojiPosterExten 0.0  23M  
+15687  GradientPosterEx 0.0  23M  
+264    softwareupdated  0.0  23M  
+9253   WidgetRenderer_D 0.0  23M  
+9229   homed            0.0  22M  
+15693  AegirPoster      0.0  22M  
+1      launchd          0.0  22M  
+15449  EmojiPosterExten 0.0  22M  
+1410   diskimagesiod    0.0  22M  
+9259   MercuryPosterExt 0.0  22M  
+1435   diskimagesiod    0.0  22M  
+1424   diskimagesiod    0.0  22M  
+15706  EmojiPosterExten 0.0  22M  
+15699  KaleidoscopePost 0.0  22M  
+9305   CalendarWidgetEx 0.0  21M  
+15744  GradientPosterEx 0.0  21M  
+15746  AegirPoster      0.0  21M  
+9113   runningboardd    0.0  21M  
+15754  KaleidoscopePost 0.0  21M  
+15340  healthappd       0.0  21M  

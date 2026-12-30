@@ -1,0 +1,35 @@
+09:34:01 先開一次，登記 149 個不要開的服務
+09:38:24 登記好了，關機
+09:38:35 boot
+09:39:02 bootstatus
+09:40:38 開好了：負載 { 213.57 196.97 111.33 }
+09:41:32 正在跑的服務 50 個，其中該關沒關掉的 0 個
+09:43:53 負載 267
+09:43:53 install
+09:44:08 scene board
+09:44:38 截圖 board
+09:44:43 scene samename
+09:45:13 截圖 samename
+09:45:17 scene cropside
+09:45:49 截圖 cropside
+09:46:00 scene imagesharp
+09:46:32 截圖 imagesharp
+09:46:36 scene boardimage
+09:47:06 截圖 boardimage
+09:47:09 scene manypens
+09:47:33 截圖 manypens
+09:47:36 scene frame
+09:48:00 截圖 frame
+09:48:03 scene exportboard
+09:48:35 截圖 exportboard
+09:48:39 scene exportpanel
+09:49:08 截圖 exportpanel
+09:49:12 scene tuckanim
+09:49:54 截圖 tuckanim
+09:49:57 scene tallpanel
+09:51:00 截圖 tallpanel
+09:51:04 scene framedefault
+09:51:30 截圖 framedefault
+09:51:33 scene templateedit
+09:51:57 截圖 templateedit
+09:52:01 done

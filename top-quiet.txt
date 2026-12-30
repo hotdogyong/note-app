@@ -1,0 +1,57 @@
+Processes: 715 total, 106 running, 609 sleeping, 2352 threads 
+2026/12/30 14:44:12
+Load Avg: 186.56, 197.55, 124.97 
+CPU usage: 80.47% user, 19.52% sys, 0.0% idle 
+SharedLibs: 252M resident, 82M data, 67M linkedit.
+MemRegions: 66640 total, 1091M resident, 349M private, 540M shared.
+PhysMem: 7024M used (2148M wired, 1174M compressor), 133M unused.
+VM: 323T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 381066/520M in, 32270/6802K out.
+Disks: 673037/17G read, 199277/6502M written.
+
+PID    COMMAND          %CPU MEM 
+9638   SimRenderServer  0.0  307M
+9724   SimMetalHost     0.0  128M
+1091   Runner.Worker    0.0  95M 
+6058   ValidUpdater     0.0  82M 
+1079   Runner.Listener  0.0  79M 
+9751   SpringBoard      0.0  77M 
+167    WindowServer     0.0  65M 
+6361   Siri AI          0.0  51M 
+1400   diskimagesiod    0.0  48M 
+214    syspolicyd       0.0  31M 
+9879   NewsToday2       0.0  30M 
+123    mds              0.0  28M 
+391    Finder           0.0  27M 
+388    ControlCenter    0.0  27M 
+9727   SimMetalHost     0.0  25M 
+10006  NewsTag          0.0  25M 
+13175  RhizomePoster    0.0  25M 
+1423   diskimagesiod    0.0  24M 
+13177  RhizomePoster    0.0  24M 
+9842   WidgetRenderer_D 0.0  24M 
+9812   PosterBoard      0.0  24M 
+9852   Spotlight        0.0  24M 
+258    softwareupdated  0.0  23M 
+13187  Unity2025Poster  0.0  23M 
+1395   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+9849   MercuryPosterExt 0.0  22M 
+1410   diskimagesiod    0.0  22M 
+11098  CalendarWidgetEx 0.0  21M 
+387    Dock             0.0  21M 
+13174  EmojiPosterExten 0.0  21M 
+13173  MercuryPosterExt 0.0  20M 
+13184  GradientPosterEx 0.0  20M 
+9758   backboardd       0.0  20M 
+11668  RemindersWidgetE 0.0  19M 
+13191  ExtragalacticPos 0.0  19M 
+13193  EmojiPosterExten 0.0  19M 
+9805   chronod          0.0  19M 
+646    StocksWidget     0.0  19M 
+165    loginwindow      0.0  19M 
+11304  HealthBalanceWid 0.0  18M 
+410    com.apple.dock.e 0.0  17M 
+10397  GeneralMapsWidge 0.0  17M 
+10527  SleepWidgetExten 0.0  17M 
+94     logd             0.0  17M 

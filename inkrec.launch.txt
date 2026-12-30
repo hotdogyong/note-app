@@ -1,0 +1,772 @@
+系統 Version 27.0 (Build 24A434)
+== PKRecognitionController：33 個
+   .cxx_destruct　v@:
+   canConvertTextToHandwriting:　B@:@
+   contextLookupResultsAtLocation:completion:　@@:{CGPoint=dd}@?
+   contextLookupResultsForPath:completion:　@@:^{CGPath=}@?
+   contextLookupResultsWithSelectedStrokes:completion:　@@:@@?
+   convertTextToHandwriting:bounds:inkColor:inputScale:suggestedHeight:suggestedDrawing:progress:completion:shouldCancel:　v@:@{CGRect={CGPoint=dd}{CGSize=dd}}@dd@@?@?@?
+   dataDetectorController　@@:
+   dealloc　v@:
+   drawing　@@:
+   initWithDrawing:visibleOnscreenStrokes:useSessionCache:sessionCacheIdentifier:preferredLocales:　@@:@@B@@
+   initWithDrawing:visibleOnscreenStrokes:useSessionCache:sessionCacheIdentifier:　@@:@@B@
+   initWithDrawing:visibleOnscreenStrokes:useSessionCache:　@@:@@B
+   initWithDrawing:visibleOnscreenStrokes:　@@:@@
+   initWithDrawing:　@@:@
+   isAnyStrokeInMathGroup:　B@:@
+   mathRecognitionController　@@:
+   recognitionSessionManager:foundDataDetectorItems:　v@:@@
+   recognitionSessionManager:foundHashtagItems:　v@:@@
+   recognitionSessionManager:foundMentionItems:　v@:@@
+   recognitionSessionManager:foundProofreadingItems:　v@:@@
+   recognitionSessionManager:foundStrokeGroupItems:　v@:@@
+   refineStrokes:drawing:inputScale:completion:　v@:@@d@?
+   reflowableLinesInitialStrokes:atLocation:completion:　@@:@{CGPoint=dd}@?
+   replaceStrokes:withString:inBounds:inputScale:completion:　v@:@@{CGRect={CGPoint=dd}{CGSize=dd}}d@?
+   setCalculateDocumentProvider:　v@:@
+   setCanvasAttachmentProvider:　v@:@
+   setDrawing:withVisibleOnscreenStrokes:　v@:@@
+   setDrawing:　v@:@
+   setVisibleOnscreenStrokes:　v@:@
+   shouldCancelForAutoRefineCompletion　B@:
+   straightenStrokes:drawing:completionBlockWithStrokeTransformInfo:　v@:@@@?
+   tagAsActive　v@:
+   tagAsIdle　v@:
+== PKRecognitionSessionManager：18 個
+   .cxx_destruct　v@:
+   autoRefineQuery:didUpdateWithQueryItem:validProviderVersion:　v@:@@@
+   calculateDocumentProviderSnapshot　@@:
+   canvasAttachmentProviderSnapshot　@@:
+   dataDetectorQuery:foundItems:　v@:@@
+   dealloc　v@:
+   groupQuery:foundItems:　v@:@@
+   hashtagQuery:foundItems:　v@:@@
+   init　@@:
+   listeners　@@:
+   mentionQuery:foundItems:　v@:@@
+   proofreadingQuery:foundItems:　v@:@@
+   recognitionSessionDidUpdateRecognitionResult:　v@:@
+   saveRecognitionSessionIfNecessary　v@:
+   setState:　v@:q
+   state　q@:
+   strokeProviderSnapshot　@@:
+   textInputDidChange:　v@:@
+== PKAttachmentView：165 個
+   .cxx_destruct　v@:
+   _accessibilityUserTestingChildren　@@:
+   _cancelOffscreenTiles　v@:
+   _checkStrokesForExtendedDynamicRange:　B@:@
+   _didEnterBackground:　v@:@
+   _firstStrokesInSelectedStrokes:　@@:@
+   _handleAutoRefineSettingsDidChange　v@:
+   _handleProofreadingSettingsDidChange　v@:
+   _handleSingleTapAtDrawingLocation:fromTapStroke:　B@:{CGPoint=dd}B
+   _handleSingleTapAtDrawingLocation:　B@:{CGPoint=dd}
+   _hideHUD　v@:
+   _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty:　v@:@@B
+   _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:　v@:@@
+   _initializeRecognitionForDrawingIfNecessary:　v@:@
+   _isDrawing　B@:
+   _lastStrokesInSelectedStrokes:　@@:@
+   _logHDRStrokesForDrawing:　v@:@
+   _progressChanged　v@:
+   _purgeAllTiles　v@:
+   _showHUDWithProgress:　v@:@
+   _toolPickerDidShowHide:　v@:@
+   _unregisterProgressObserver　v@:
+   _willEnterForeground:　v@:@
+   additionalStrokesForHandle:　@@:@
+   additionalStrokesHandles　@@:
+   alertControllerDidCancel:　v@:@
+   attachmentContainerView　@@:
+   attachmentView　@@:
+   autoRefineTaskCoordinatorAutoRefineController:　@@:@
+   autoRefineTaskCoordinatorCurrentStroke:　@@:@
+   autoRefineTaskCoordinatorTiledView:　@@:@
+   autoRefineTaskCoordinator　@@:
+   beganStroke:　v@:@
+   boundingBoxForHashtagOrMentionWithUUID:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@
+   cachedBounds　{CGRect={CGPoint=dd}{CGSize=dd}}@:
+   canConvertTextToHandwriting:　B@:@
+   cancelledStroke:　v@:@
+   clearTileDrawingTransform　v@:
+   containingScrollViewDidScroll　v@:
+   contentHidden　B@:
+   contentTypeForIntersectedStrokes:　q@:@
+   convertTextToHandwriting:bounds:inkColor:completion:　v@:@{CGRect={CGPoint=dd}{CGSize=dd}}@@?
+   convertTextToHandwriting:bounds:suggestedHeight:inkColor:completion:　v@:@{CGRect={CGPoint=dd}{CGSize=dd}}d@@?
+   convertTextToHandwriting:bounds:suggestedHeight:suggestedDrawing:inkColor:completion:　v@:@{CGRect={CGPoint=dd}{CGSize=dd}}d@@@?
+   currentProgress　@@:
+   dataDetectorHelper　@@:
+   dataDetectorInteractionHelper:registerUndoCommand:　v@:@@
+   dataDetectorInteractionHelperInputScale:　d@:@
+   dataDetectorInteractionHelperNeedsLayout:　v@:@
+   dataDetectorInteractionHelperSelectionInteraction:　@@:@
+   dealloc　v@:
+   didBeginDrawing　v@:
+   didBeginModifyDrawing　v@:
+   didEndDrawing　v@:
+   didEndModifyDrawing　v@:
+   didFinishCalculatingVisibleOnscreenStrokes:drawing:　v@:@@
+   didMoveToSuperview　v@:
+   didMoveToWindow　v@:
+   didReceiveTextConversion　B@:
+   disableTileAnimations　B@:
+   drawingDidChangeVisibleStrokes:　v@:B
+   drawingDidChange　v@:
+   drawingDidEraseStrokes:　v@:@
+   drawingTransform　{CGAffineTransform=dddddd}@:
+   drawing　@@:
+   endedStroke:　v@:@
+   eraserMovedToLocation:　v@:{CGPoint=dd}
+   fetchIntersectedStrokesAtPoint:selectionType:inputType:visibleOnscreenStrokes:completion:　v@:{CGPoint=dd}qq@@?
+   fetchIntersectedStrokesBetweenTopPoint:bottomPoint:liveScrollOffset:completion:　v@:{CGPoint=dd}{CGPoint=dd}{CGPoint=dd}@?
+   fetchStrokesAmbiguouslyBelowAndAboveInsertSpaceHandleWithStrokes:completion:　v@:@@?
+   fetchTranscriptionForStrokes:completion:　v@:@@?
+   fingerDrawingEnabledDidChange　v@:
+   fullyRendered　v@:
+   hasSeenAnyExtendedDynamicRangeStrokes　B@:
+   hashtagAndMentionsDelegate　@@:
+   heightFromDrawing:delta:　d@:@d
+   hitByTouchLocation:bounds:　B@:{CGPoint=dd}{CGRect={CGPoint=dd}{CGSize=dd}}
+   hitChrome:isStylus:event:　B@:{CGPoint=dd}B@
+   hitMiniMenu:　@@:{CGPoint=dd}
+   initWithCoder:　@@:@
+   initWithFrame:drawing:　@@:{CGRect={CGPoint=dd}{CGSize=dd}}@
+   initWithFrame:　@@:{CGRect={CGPoint=dd}{CGSize=dd}}
+   inlineViewAtPoint:　@@:{CGPoint=dd}
+   isAtEndOfDocument　B@:
+   isExternalAttachment　B@:
+   isRTL　B@:
+   isSharedViaICloud　B@:
+   layoutSubviews　v@:
+   mentionUUIDtoParticipant　@@:
+   mergedAdditionalStrokes　@@:
+   observeValueForKeyPath:ofObject:change:context:　v@:@@@^v
+   offscreenTiles　@@:
+   pixelAlignForContentScale:enclosingScrollView:　v@:d@
+   preResizeDrawingTransform　{CGAffineTransform=dddddd}@:
+   progressAlertController　@@:
+   proofreadingView:didReplaceWithString:　v@:@@
+   proofreadingView:willDismissStringsForProofreadingItem:　v@:@@
+   proofreadingView:willPresentStringsForProofreadingItem:　v@:@@
+   purgedTiles　@@:
+   recognitionController:foundDataDetectorItems:　v@:@@
+   recognitionController:foundHashtagItems:　v@:@@
+   recognitionController:foundMentionItems:　v@:@@
+   recognitionController:foundProofreadingItems:　v@:@@
+   recognitionController　@@:
+   recognitionManager　@@:
+   renderingEnabled　B@:
+   replaceStrokes:withString:inBounds:completion:　v@:@@{CGRect={CGPoint=dd}{CGSize=dd}}@?
+   selectionDidChange　v@:
+   setAdditionalStrokes:forHandle:　@@:@@
+   setAdditionalStrokesHandles:　v@:@
+   setAttachmentChromeVisible:animated:highlightBackground:　v@:BBB
+   setCachedBounds:　v@:{CGRect={CGPoint=dd}{CGSize=dd}}
+   setContentHidden:　v@:B
+   setCurrentProgress:　v@:@
+   setDataDetectorHelper:　v@:@
+   setDidReceiveTextConversion:　v@:B
+   setDrawing:　v@:@
+   setFrame:　v@:{CGRect={CGPoint=dd}{CGSize=dd}}
+   setHasSeenAnyExtendedDynamicRangeStrokes:　v@:B
+   setHashtagAndMentionsDelegate:　v@:@
+   setIsSharedViaICloud:　v@:B
+   setMentionUUIDtoParticipant:　v@:@
+   setPreResizeDrawingTransform:　v@:{CGAffineTransform=dddddd}
+   setProgressAlertController:　v@:@
+   setRecognitionController:　v@:@
+   setReflowingStrokeIds:　v@:@
+   setRenderingEnabled:　v@:B
+   setShouldCancelConvertToHandwritting:　v@:B
+   setSixChannelBlending:　v@:B
+   setTileContainerView:　v@:@
+   setTileDrawingTransform:　v@:{CGAffineTransform=dddddd}
+   setTileTransform:　v@:{CGAffineTransform=dddddd}
+   setTransform:　v@:{CGAffineTransform=dddddd}
+   setWantsDataDetection:　v@:B
+   setWantsHashtagDetection:　v@:B
+   setWantsMentionDetection:　v@:B
+   shouldCancelConvertToHandwritting　B@:
+   shouldDiscardEndedStroke:　B@:@?
+   sixChannelBlending　B@:
+   strokeSpatialCache　@@:
+   tileContainerView　@@:
+   tileDrawingTransform　{CGAffineTransform=dddddd}@:
+   tileMaskView　@@:
+   tiledView　@@:
+   tiles　@@:
+   toolPickerDidHide　v@:
+   toolPickerDidShow　v@:
+   updateAllPossibleParticipantNameTokens　v@:
+   updateDataDetectorResults:　v@:@
+   updateDrawingHeight:notifyDrawingDidChange:　v@:dB
+   updateDrawingHeight:　v@:d
+   updateFrameForTextContainer　v@:
+   updateHashtagResults:　v@:@
+   updateHeightAfterDrawing　B@:
+   updateMentionResults:　v@:@
+   updateProofreadingResults:　v@:@
+   updateTileContainerViewFrame　v@:
+   viewRep　@@:
+   visibleOnscreenBoundsDidChange:　v@:{CGRect={CGPoint=dd}{CGSize=dd}}
+   wantsAutoRefine　B@:
+   wantsDataDetection　B@:
+   wantsFullyRendered　B@:
+   wantsHashtagDetection　B@:
+   wantsMentionDetection　B@:
+   willMoveToWindow:　v@:@
+== CHRecognitionSession：109 個
+   .cxx_destruct　v@:
+   _setLastRecognitionResult:　v@:@
+   _setLatestCalculateDocumentProvider:　v@:@
+   _setLatestCanvasAttachmentProvider:　v@:@
+   _setLatestStrokeProvider:　v@:@
+   _setSessionVersion:　v@:@
+   _setStatus:　v@:q
+   activeTextInputQuery　@@:
+   autoCapitalizationMode　i@:
+   autoCorrectionMode　i@:
+   baseWritingDirection　i@:
+   cancelOngoingRequests　v@:
+   contextLookupResultsAtLocation:completion:shouldCancel:　@@:{CGPoint=dd}@?@?
+   contextLookupResultsWithSelectedStrokes:completion:shouldCancel:　@@:@@?@?
+   contextLookupResultsWithSelectionPath:completion:shouldCancel:　@@:^{CGPath=}@?@?
+   contextualTextResultsForContextStrokes:completion:shouldCancel:　@@:@@?@?
+   dataSource　@@:
+   dealloc　v@:
+   disableMathTextSwapping　B@:
+   documentLayoutAnalyzer　@@:
+   encodeWithCoder:　v@:@
+   evaluationResultForStrokeGroupIdentifier:　@@:q
+   forceLocaleNumberFormat　B@:
+   indexableContent　@@:
+   initWithCoder:　@@:@
+   initWithMode:recognitionSessionResult:dataSource:　@@:q@@
+   initWithMode:withVersion:　@@:q@
+   initWithMode:　@@:q
+   init　@@:
+   lastRecognitionResultWaitingForPendingTasks　@@:
+   lastRecognitionResult　@@:
+   latestCalculateDocumentProvider　@@:
+   latestCanvasAttachmentProvider　@@:
+   latestStrokeProvider　@@:
+   leverageAllProvidedVariables　B@:
+   lineWrapper　@@:
+   loadSessionData:error:　B@:@^@
+   locales　@@:
+   mathRecognizer　@@:
+   mathTranscriptionWithEvaluationResultForStrokeGroup:outStrokeIdentifiers:outStrokes:　@@:@^@^@
+   mode　q@:
+   preferredLocales　@@:
+   priority　q@:
+   q_needsForegroundRecognition　B@:
+   q_wantsAutoRefine　B@:
+   rebuildRecognitionResults　v@:
+   recognitionEnvironment　q@:
+   recognitionOptionForKey:　@@:@
+   recognizableDrawingForStrokeGroupQueryItem:　@@:@
+   recognizerForLocale:　@@:@
+   refinedTokensForContextStrokes:styleControlParameter:completion:shouldCancel:　@@:@@@?@?
+   refinedTokensForSingleLineContextStrokes:styleControlParameter:transcription:completion:shouldCancel:　@@:@@@@?@?
+   refinementOfContextStrokes:styleControlParameter:completion:shouldCancel:　@@:@@@?@?
+   reflowableTextLinesForContextStrokes:point:completion:shouldCancel:　@@:@{CGPoint=dd}@?@?
+   registerChangeObserver:　v@:@
+   registerInputDrawingClient:　v@:@
+   remoteTextSynthesizer　@@:
+   runOnSessionQueueForTesting:　v@:@?
+   sessionData　@@:
+   sessionVersion　@@:
+   setActiveTextInputQuery:　v@:@
+   setActive　v@:
+   setAutoCapitalizationMode:　v@:i
+   setAutoCorrectionMode:　v@:i
+   setBaseWritingDirection:　v@:i
+   setCachedFastGroupingRecognitionResultForTesting:　v@:@
+   setDataSource:　v@:@
+   setDisableMathTextSwapping:　v@:B
+   setForceLocaleNumberFormat:　v@:B
+   setIdle　v@:
+   setLeverageAllProvidedVariables:　v@:B
+   setLocales:　v@:@
+   setNeedsRecognitionUpdateImmediately:　v@:B
+   setNeedsRecognitionUpdate　v@:
+   setPreferredLocales:　v@:@
+   setPriority:　v@:q
+   setRecognitionEnvironment:　v@:q
+   setShouldForceFastGrouping:　v@:B
+   setSkipMathOperatorsInference:　v@:B
+   setSkipMathTransliterations:　v@:B
+   setSkipPopulatingStyleInventory:　v@:B
+   setSkipPrincipalLines:　v@:B
+   setStrokeGroupOrdering:　v@:Q
+   setStrokeGroupingOnly:　v@:B
+   shouldForceFastGrouping　B@:
+   skipMathOperatorsInference　B@:
+   skipMathTransliterations　B@:
+   skipPopulatingStyleInventory　B@:
+   skipPrincipalLines　B@:
+   status　q@:
+   strokeGroupOrdering　Q@:
+   strokeGroupingOnly　B@:
+   strokeIdentifiersForContextStrokesForTesting:point:tokenizationLevel:strokeProvider:outResultLevel:shouldCancel:　@@:@{CGPoint=dd}q@^q@?
+   strokePointTransformationsForContextStrokes:parameters:completionWithTelemetry:shouldCancel:　@@:@@@?@?
+   structuredContextualTextResultsWithTextResults:　@@:@
+   styleSampleOptionsForPoint:shouldCancel:　@@:{CGPoint=dd}@?
+   synthesizeTokensForString:point:synthesisOptions:completion:shouldCancel:　@@:@{CGPoint=dd}@@?@?
+   synthesizeTokensForString:replacingStrokes:completion:shouldCancel:　@@:@@@?@?
+   textCorrectionRecognizerForLocales:　@@:@
+   textSynthesizerWithLocaleFallbackIsSupported　B@:
+   textSynthesizerWithLocaleFallback　@@:
+   textSynthesizer　@@:
+   tokenStrokeIdentifiersForContextStrokes:point:tokenizationLevel:completion:shouldCancel:　@@:@{CGPoint=dd}q@?@?
+   tokenStrokeIdentifiersWithCoveringStroke:completion:shouldCancel:　@@:@@?@?
+   unregisterChangeObserver:　v@:@
+   unregisterInputDrawingClient:　v@:@
+   updateLatestStrokeProviderVisibleStrokesForTesting　v@:
+   updateRecognitionOptions:　v@:@
+   waitForPendingRecognitionTasks　v@:
+== PKCanvasView（挑過）：4 個
+   _drawingGestureRecognizer　@@:
+   _hoverGestureRecognizer　@@:
+   _pinchGestureRecognizer　@@:
+   drawingGestureRecognizer　@@:
+== PKTiledView（挑過）：71 個
+   _addAttachmentsUnderView:toArray:　v@:@@
+   _attachmentForUUID:　@@:@
+   _canvasView:eraserMoved:attachment:　v@:@{CGPoint=dd}@
+   _copyFromCanvas:intoAttachment:hideCanvas:strokes:forPreview:　v@:@@B@B
+   _didAddDrawingAttachmentView　v@:
+   _finishCombiningStrokesIfNecessaryForAttachment:　v@:@
+   _getAllHandwritingTranscription:　v@:@
+   _handleDrawingDidChangeForAttachment:didChangeVisibleStrokes:　v@:@B
+   _handleDrawingDidChangeForAttachment:　v@:@
+   _handleSingleTapAtLocation:forAttachment:　v@:{CGPoint=dd}@
+   _hitAttachment:includeStandinAttachment:expandBottomAttachment:　@@:{CGPoint=dd}BB
+   _hitAttachment:includeStandinAttachment:　@@:{CGPoint=dd}B
+   _hitAttachment:　@@:{CGPoint=dd}
+   _isValidDropPointForStrokes:didInsertNewAttachment:　B@:{CGPoint=dd}^B
+   _setExternalAttachments:　v@:@
+   _shouldExpandBottomAttachmentForDragAndDrop　B@:
+   _shouldUpdateHeightOfAttachments　B@:
+   _showEditMenuFromLocation:forAttachment:　v@:{CGPoint=dd}@
+   _tilesForAttachment:bounds:invert:　@@:@{CGRect={CGPoint=dd}{CGSize=dd}}B
+   _totalVisibleStrokes　q@:
+   _transientlyUpdateHeightOfAttachment:delta:　v@:@d
+   _updateAttachmentHeightIfNecessaryForDrawing:　v@:@
+   _updateAttachmentOnscreenBounds　v@:
+   _updateHeightOfAttachmentIfNecessary:　B@:@
+   _updateSymbolPreviewViewForTouch:attachment:alpha:　v@:{?=(?={CGPoint=dd}{CGPoint=dd})dddddddBqddBdqq}@d
+   _visibleAttachments　@@:
+   _visibleTilesForAttachment:　@@:@
+   attachmentBoundsForDrawing:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@
+   attachmentContainerView　@@:
+   attachmentForHoverPreviewAt:　@@:{?=(?={CGPoint=dd}{CGPoint=dd})dddddddBqddBdqq}
+   attachmentForUUID:　@@:@
+   attachmentViews　@@:
+   attachments　@@:
+   canvasView:attachmentViewForDrawing:　@@:@@
+   convertInputPoint:toAttachment:　{?=(?={CGPoint=dd}{CGPoint=dd})dddddddBqddBdqq}@:{?=(?={CGPoint=dd}{CGPoint=dd})dddddddBqddBdqq}@
+   cropDrawingAttachmentsWhenViewIsSmaller　B@:
+   drawingGestureRecognizer　@@:
+   generateTile:inAttachment:rendering:offscreen:overrideAdditionalStrokes:　@@:{CGPoint=dd}@BB@
+   generationToolGestureRecognizer　@@:
+   gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:　B@:@@
+   gestureRecognizerShouldBegin:　B@:@
+   getAttachment:strokeTransform:paperTransform:scrollViewContentOffset:　v@:@^{CGAffineTransform=dddddd}^{CGAffineTransform=dddddd}{CGPoint=dd}
+   getAttachment:strokeTransform:paperTransform:　v@:@^{CGAffineTransform=dddddd}^{CGAffineTransform=dddddd}
+   hitAttachment:includeStandinAttachment:expandBottomAttachment:　@@:{CGPoint=dd}BB
+   hitAttachment:includeStandinAttachment:　@@:{CGPoint=dd}B
+   hitAttachment:　@@:{CGPoint=dd}
+   hoverGestureRecognizer　@@:
+   insertAttachmentIfInBlankSpace:　B@:{CGPoint=dd}
+   liveAttachment　@@:
+   onScreenRotationForDrawing:　{CGAffineTransform=dddddd}@:@
+   p_shouldSkipStrokeCacheInvalidationForAttachment:　B@:@
+   pencilLongPressGestureRecognizer　@@:
+   renderAttachment:intoCanvas:showing:　v@:@@B
+   selectedStrokeIdsForAttachment:　@@:@
+   setAttachmentContainerView:　v@:@
+   setCropDrawingAttachmentsWhenViewIsSmaller:　v@:B
+   setSelectedStrokeIds:selectionType:forAttachment:　v@:@q@
+   simultaneousDrawingGestureRecognizer　@@:
+   standInAttachmentView　@@:
+   tileForOffset:inAttachment:offscreen:tileZoomScale:　@@:{CGPoint=dd}@Bd
+   tileIsVisibleForOffset:inAttachment:distanceToMiddle:　B@:{CGPoint=dd}@^d
+   topZAttachment　@@:
+   transformFromStrokeSpaceToViewInAttachment:　{CGAffineTransform=dddddd}@:@
+   transformFromViewToStrokeSpaceInAttachment:　{CGAffineTransform=dddddd}@:@
+   updateEndAttachment　v@:
+   viewForAttachmentAtBlankSpace　@@:
+   viewToMakeFirstResponderWhenHoveringOverAttachment:　@@:@
+   visibleAttachments　@@:
+   visibleOnScreenStrokesForDrawing:　@@:@
+   visibleOnscreenBoundsForDrawing:slack:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@{CGSize=dd}
+   visibleOnscreenBoundsForDrawing:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@
+== PKTiledCanvasView（挑過）：15 個
+   _gestureRecognizerFailed:　v@:@
+   _isShapeRecognitionEnabled　B@:
+   _strokeTransformForAttachment:　{CGAffineTransform=dddddd}@:@
+   drawingGestureRecognizer:shouldBeginDrawingWithTouches:event:　B@:@@@
+   drawingGestureRecognizer:shouldDelayDrawingBeganWithTouch:　B@:@@
+   drawingGestureRecognizer:touchesEndedWithDrawingTouch:　v@:@@
+   drawingGestureRecognizer　@@:
+   gestureRecognizer:shouldBeRequiredToFailByGestureRecognizer:　B@:@@
+   gestureRecognizer:shouldReceiveTouch:　B@:@@
+   gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:　B@:@@
+   hasVisibleStrokes　B@:
+   setDrawingGestureRecognizer:　v@:@
+   strokeTransformForAttachment:　{CGAffineTransform=dddddd}@:@
+   updateHasVisibleStrokes　v@:
+   visibleStrokesBounds　{CGRect={CGPoint=dd}{CGSize=dd}}@:
+== PKDrawing（挑過）：29 個
+   _cachedVisibleStrokes　@@:
+   _teardownRecognitionObjects　v@:
+   _updateRecognitionSession　v@:
+   _visibleStrokeForIdentifier:　@@:@
+   _visibleStrokes　@@:
+   cachedVisibleStrokes　@@:
+   cancelOngoingRecognitionRequests　v@:
+   fetchIntersectedStrokesBetweenPoint:otherPoint:visibleOnscreenStrokes:completion:　v@:{CGPoint=dd}{CGPoint=dd}@@?
+   firstIntersectedStrokeAtPoint:inputType:visibleOnscreenStrokes:　@@:{CGPoint=dd}q@
+   forcedRecognitionLocales　@@:
+   intersectedStrokesAtPoint:selectionType:inputType:visibleOnscreenStrokes:　@@:{CGPoint=dd}qq@
+   intersectedStrokesFromRect:visibleOnscreenStrokes:pathStepSize:　@@:{CGRect={CGPoint=dd}{CGSize=dd}}@d
+   intersectedStrokesFromRect:visibleOnscreenStrokes:　@@:{CGRect={CGPoint=dd}{CGSize=dd}}@
+   intersectedStrokesFromStroke:visibleOnscreenStrokes:　@@:@@
+   intersectedStrokesTest:inBounds:visibleOnscreenStrokes:　@@:@?{CGRect={CGPoint=dd}{CGSize=dd}}@
+   invalidateVisibleStrokes　v@:
+   recognitionEnabled　B@:
+   recognitionManager　@@:
+   recognitionSession　@@:
+   setForcedRecognitionLocales:　v@:@
+   setNeedsRecognitionUpdate　v@:
+   setRecognitionEnabled:　v@:B
+   setRecognitionManager:　v@:@
+   setRecognitionSession:　v@:@
+   set_cachedVisibleStrokes:　v@:@
+   strokesIntersectedByPoint:prevPoint:minThreshold:transform:onscreenVisibleStrokes:　@@:{CGPoint=dd}{CGPoint=dd}d{CGAffineTransform=dddddd}@
+   strokesIntersectedByPoint:prevPoint:onscreenVisibleStrokes:　@@:{CGPoint=dd}{CGPoint=dd}@
+   visibleStrokeForInsertingStroke:　@@:@
+   visibleStrokes　@@:
+== PKSelectionController（挑過）：1 個
+   attachmentBoundsForDrawing:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@
+== PKSmartSelectionController（挑過）：10 個
+   currentAttachment　@@:
+   didFinishCalculatingVisibleOnscreenStrokes:drawing:　v@:@@
+   fetchIntersectedStrokesAtPoint:selectionType:inputType:visibleOnscreenStrokes:completion:　v@:{CGPoint=dd}qq@@?
+   initWithDelegate:canvasView:drawing:gestureRecognizer:　@@:@@@@
+   initWithDelegate:canvasView:gestureRecognizer:recognitionController:　@@:@@@@
+   recognitionController　@@:
+   selectionInteraction:didSelectStrokes:selectionType:inAttachment:　v@:@@q@
+   selectionInteraction:handleTapOnCanvasAtLocation:inAttachment:　B@:@{CGPoint=dd}@
+   setExternalAttachment:　v@:@
+   strokeSpatialCacheForAttachment:　@@:@
+== PKStrokeProvider（挑過）：3 個
+   initWithDrawing:visibleOnscreenStrokes:shouldProcessVisibleStrokes:transcriptionCache:　@@:@@B@
+   strokeProviderVersion　@@:
+   visibleStrokeEncodedIdentifiers　@@:
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+[畫面好了]
+照系統的：打開停 6 秒 5908、寫 8 筆 3422、捲 3 次 2133、縮放 2 次 2581
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不讓畫布啟動辨識：打開停 6 秒 755、寫 8 筆 689、捲 3 次 486、縮放 2 次 1028
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不把筆跡交給辨識：打開停 6 秒 2777、寫 8 筆 2133、捲 3 次 4274、縮放 2 次 3916
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+筆跡變了不通知辨識：打開停 6 秒 3101、寫 8 筆 2832、捲 3 次 2347、縮放 2 次 1664
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+照系統的：打開停 6 秒 2428、寫 8 筆 1791、捲 3 次 1883、縮放 2 次 1794
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不讓畫布啟動辨識：打開停 6 秒 332、寫 8 筆 159、捲 3 次 227、縮放 2 次 261
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不把筆跡交給辨識：打開停 6 秒 2486、寫 8 筆 3617、捲 3 次 2774、縮放 2 次 732
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+筆跡變了不通知辨識：打開停 6 秒 2444、寫 8 筆 1647、捲 3 次 4380、縮放 2 次 3073
+== 誰叫 PKAttachmentView _initializeRecognitionForDrawingIfNecessary:
+2   NoteApp.debug.dylib                 0x0000000104548190 $syXlyXlSgIeggg_yXlAAIeyByy_TR + 80
+3   PencilKit                           0x00000001fc17d9f0 -[PKAttachmentView initWithFrame:drawing:] + 528
+4   PencilKit                           0x00000001fc350bfc -[PKCanvasView setupDrawingWidth:fixedPixelSizeScrollView:sixChannelBlend:drawBitmapEraserMask:] + 416
+5   PencilKit                           0x00000001fc3507d0 -[PKCanvasView initWithFrame:drawingWidth:fixedPixelSizeScrollView:] + 204
+6   NoteApp.debug.dylib                 0x0000000104f152a8 $s7NoteApp0A6CanvasC5frameACSo6CGRectV_tcfc + 152
+7   NoteApp.debug.dylib                 0x0000000104f15394 $s7NoteApp0A6CanvasC5frameACSo6CGRectV_tcfcTo + 180
+8   NoteApp.debug.dylib                 0x0000000104f7ec08 $sSo12PKCanvasViewCABycfcTO + 16
+9   NoteApp.debug.dylib                 0x0000000104f16f44 $sSo12PKCanvasViewCABycfC + 32
+10  NoteApp.debug.dylib                 0x0000000104f18ac0 $s7NoteApp0A8PageViewC4pageAcA0aC0V_tcfc + 344
+11  NoteApp.debug.dylib                 0x0000000104f18958 $s7NoteApp0A8PageViewC4pageAcA0aC0V_tcfC + 40
+12  NoteApp.debug.dylib                 0x0000000104d62f54 $s7NoteApp12NotebookViewC08makePageD033_880E07B79426ACDC87561ECF1CACCC4BLL_2inAA0afD0CAA0aF0V_AA0f3RowD0CtF + 304
+13  NoteApp.debug.dylib                 0x0000000104d66e9c $s7NoteApp12NotebookViewC9buildPage33_880E07B79426ACDC87561ECF1CACCC4BLL_5index2inyAA0aF0V_SiAA0f3RowD0CtF + 236
+14  NoteApp.debug.dylib                 0x0000000104d66920 $s7NoteApp12NotebookViewC17buildVisiblePages33_880E07B79426ACDC87561ECF1CACCC4BLL2in5pagesyAA07PageRowD0C_SayAA0aO0VGtF + 2704
+15  NoteApp.debug.dylib                 0x0000000104bdeab4 $s7NoteApp12NotebookViewC17updateLoadedPages33_880E07B79426ACDC87561ECF1CACCC4BLLyyF + 4528
+16  NoteApp.debug.dylib                 0x0000000104d6df2c $s7NoteApp12NotebookViewC06scrollD9DidScrollyySo08UIScrollD0CFyyXEfU0_ + 36
+17  NoteApp.debug.dylib                 0x000000010502c970 $s7NoteApp7PerfLogO7measure_6detail_xSS_SSSgxyXEtlFZ + 188
+== 誰叫 PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:
+2   NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+3   NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+4   NoteApp.debug.dylib                 0x0000000104548128 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgtcfU0_ + 436
+5   NoteApp.debug.dylib                 0x0000000104548190 $syXlyXlSgIeggg_yXlAAIeyByy_TR + 80
+6   PencilKit                           0x00000001fc17d9f0 -[PKAttachmentView initWithFrame:drawing:] + 528
+7   PencilKit                           0x00000001fc350bfc -[PKCanvasView setupDrawingWidth:fixedPixelSizeScrollView:sixChannelBlend:drawBitmapEraserMask:] + 416
+8   PencilKit                           0x00000001fc3507d0 -[PKCanvasView initWithFrame:drawingWidth:fixedPixelSizeScrollView:] + 204
+9   NoteApp.debug.dylib                 0x0000000104f152a8 $s7NoteApp0A6CanvasC5frameACSo6CGRectV_tcfc + 152
+10  NoteApp.debug.dylib                 0x0000000104f15394 $s7NoteApp0A6CanvasC5frameACSo6CGRectV_tcfcTo + 180
+11  NoteApp.debug.dylib                 0x0000000104f7ec08 $sSo12PKCanvasViewCABycfcTO + 16
+12  NoteApp.debug.dylib                 0x0000000104f16f44 $sSo12PKCanvasViewCABycfC + 32
+13  NoteApp.debug.dylib                 0x0000000104f18ac0 $s7NoteApp0A8PageViewC4pageAcA0aC0V_tcfc + 344
+14  NoteApp.debug.dylib                 0x0000000104f18958 $s7NoteApp0A8PageViewC4pageAcA0aC0V_tcfC + 40
+15  NoteApp.debug.dylib                 0x0000000104d62f54 $s7NoteApp12NotebookViewC08makePageD033_880E07B79426ACDC87561ECF1CACCC4BLL_2inAA0afD0CAA0aF0V_AA0f3RowD0CtF + 304
+16  NoteApp.debug.dylib                 0x0000000104d66e9c $s7NoteApp12NotebookViewC9buildPage33_880E07B79426ACDC87561ECF1CACCC4BLL_5index2inyAA0aF0V_SiAA0f3RowD0CtF + 236
+17  NoteApp.debug.dylib                 0x0000000104d66920 $s7NoteApp12NotebookViewC17buildVisiblePages33_880E07B79426ACDC87561ECF1CACCC4BLL2in5pagesyAA07PageRowD0C_SayAA0aO0VGtF + 2704
+== 誰叫 PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty:
+2   NoteApp.debug.dylib                 0x000000010454d358 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAH10ObjectiveC8ObjCBoolVtcfU2_TA + 56
+3   NoteApp.debug.dylib                 0x0000000104548690 $syXlyXlSgAA10ObjectiveC8ObjCBoolVIeggggy_yXlA2aDIeyByyyy_TR + 104
+4   NoteApp.debug.dylib                 0x0000000104548380 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_ + 456
+5   NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+6   NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+7   NoteApp.debug.dylib                 0x0000000104548128 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgtcfU0_ + 436
+8   NoteApp.debug.dylib                 0x0000000104548190 $syXlyXlSgIeggg_yXlAAIeyByy_TR + 80
+9   PencilKit                           0x00000001fc17d9f0 -[PKAttachmentView initWithFrame:drawing:] + 528
+10  PencilKit                           0x00000001fc350bfc -[PKCanvasView setupDrawingWidth:fixedPixelSizeScrollView:sixChannelBlend:drawBitmapEraserMask:] + 416
+11  PencilKit                           0x00000001fc3507d0 -[PKCanvasView initWithFrame:drawingWidth:fixedPixelSizeScrollView:] + 204
+12  NoteApp.debug.dylib                 0x0000000104f152a8 $s7NoteApp0A6CanvasC5frameACSo6CGRectV_tcfc + 152
+13  NoteApp.debug.dylib                 0x0000000104f15394 $s7NoteApp0A6CanvasC5frameACSo6CGRectV_tcfcTo + 180
+14  NoteApp.debug.dylib                 0x0000000104f7ec08 $sSo12PKCanvasViewCABycfcTO + 16
+15  NoteApp.debug.dylib                 0x0000000104f16f44 $sSo12PKCanvasViewCABycfC + 32
+16  NoteApp.debug.dylib                 0x0000000104f18ac0 $s7NoteApp0A8PageViewC4pageAcA0aC0V_tcfc + 344
+17  NoteApp.debug.dylib                 0x0000000104f18958 $s7NoteApp0A8PageViewC4pageAcA0aC0V_tcfC + 40
+== 誰叫 PKAttachmentView didFinishCalculatingVisibleOnscreenStrokes:drawing:
+2   NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+3   NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+4   PencilKit                           0x00000001fc2b880c __74-[PKStrokeSpatialCache _generateStrokesOnCanvasForVisibleFrame:inDrawing:]_block_invoke_3 + 172
+5   libdispatch.dylib                   0x00000001e641b6a0 _dispatch_call_block_and_release + 24
+6   libdispatch.dylib                   0x00000001e6435fb8 _dispatch_client_callout + 12
+7   libdispatch.dylib                   0x00000001e6452890 _dispatch_main_queue_drain.cold.8 + 24
+8   libdispatch.dylib                   0x00000001e642ae44 _dispatch_main_queue_drain + 1172
+9   libdispatch.dylib                   0x00000001e642a9a0 _dispatch_main_queue_callback_4CF + 40
+10  CoreFoundation                      0x00000001c01e42e4 __CFRUNLOOP_IS_SERVICING_THE_MAIN_DISPATCH_QUEUE__ + 12
+11  CoreFoundation                      0x00000001c01e34fc __CFRunLoopRun + 1896
+12  CoreFoundation                      0x00000001c01de040 _CFRunLoopRunSpecificWithOptions + 496
+13  GraphicsServices                    0x00000002219199ac GSEventRunModal + 116
+14  UIKitCore                           0x00000001c5535e30 UIApplicationMain + 124
+15  SwiftUI                             0x00000001c9d8b908 $s7SwiftUI17KitRendererCommon33_ACC2C5639A7D76F611E170E831FCA491LLys5NeverOyXlXpFAESpySpys4Int8VGSgGXEfU_ + 164
+16  SwiftUI                             0x00000001c9d8b784 $s7SwiftUI6runAppys5NeverOxAA0D0RzlF + 204
+17  SwiftUI                             0x00000001c9b09750 $s7SwiftUI3AppPAAE4mainyyFZ + 148
+== 誰叫 PKDrawing _teardownRecognitionObjects
+2   NoteApp.debug.dylib                 0x0000000104547f54 $syXlIegg_yXlIeyBy_TR + 64
+3   PencilKit                           0x00000001fc1e0108 -[PKDrawing dealloc] + 24
+4   PencilKit                           0x00000001fc16335c -[PKDrawingConcrete dealloc] + 96
+5   libswiftCore.dylib                  0x00000001c15c9398 _ZL21swift_cvw_destroyImplPN5swift11OpaqueValueEPKNS_14TargetMetadataINS_9InProcessEEE + 416
+6   NoteApp.debug.dylib                 0x000000010459976c $s7NoteApp12LibraryModelC8addBoard2in5title5width6heightAA12NotebookMetaV10Foundation4UUIDVSg_SS12CoreGraphics7CGFloatVAQtF + 3000
+7   NoteApp.debug.dylib                 0x0000000105202fcc $s7NoteApp13PowerSelfTestO9makeBoard33_280B836BF3F7296808205D6C272677BFLL_5textsAA12NotebookMetaVAA12LibraryModelC_SitFZ + 1300
+8   NoteApp.debug.dylib                 0x0000000105210ac4 $s7NoteApp13PowerSelfTestO9testBoardyAA12NotebookMetaVAA12LibraryModelCFZ + 48
+9   NoteApp.debug.dylib                 0x000000010454a81c $s7NoteApp8InkProbeO3runyyAA12LibraryModelCFZyyYacfU_TY0_ + 244
+10  NoteApp.debug.dylib                 0x000000010454d74d $s7NoteApp8InkProbeO3runyyAA12LibraryModelCFZyyYacfU_TATQ0_ + 1
+11  NoteApp.debug.dylib                 0x00000001041a68d5 $sxIeAgHr_xs5Error_pIegHrzo_s8SendableRzs5NeverORs_r0_lTRTQ0_ + 1
+12  NoteApp.debug.dylib                 0x00000001041a6a25 $sxIeAgHr_xs5Error_pIegHrzo_s8SendableRzs5NeverORs_r0_lTRTATQ0_ + 1
+13  libswift_Concurrency.dylib          0x00000001c15650e9 _ZL23completeTaskWithClosurePN5swift12AsyncContextEPNS_10SwiftErrorE + 1
+== 誰叫 PKDrawing setNeedsRecognitionUpdate
+2   NoteApp.debug.dylib                 0x0000000104547f54 $syXlIegg_yXlIeyBy_TR + 64
+3   PencilKit                           0x00000001fc1644bc -[PKDrawingConcrete addNewStroke:] + 328
+4   PencilKit                           0x00000001fc1e23b4 -[PKDrawing _copyAndAddStroke:transform:inkTransform:ink:newParent:forceNewUUID:existingStrokesUUIDs:] + 692
+5   PencilKit                           0x00000001fc1e0d00 -[PKDrawing _copyAndAddStrokes:transform:inkTransform:forceNewUUID:] + 492
+6   PencilKit                           0x00000001fc1e0b08 -[PKDrawing _copyAndAddStrokes:transform:forceNewUUID:] + 68
+7   PencilKit                           0x00000001fc1e00c0 -[PKDrawing initWithStrokes:] + 128
+8   PencilKit                           0x00000001fc3fcac0 $s9PencilKit9PKDrawingV7strokesACx_tcSTRzAA8PKStrokeV7ElementRtzlufC + 172
+9   NoteApp.debug.dylib                 0x0000000105204078 $s7NoteApp13PowerSelfTestO9makeBoard33_280B836BF3F7296808205D6C272677BFLL_5textsAA12NotebookMetaVAA12LibraryModelC_SitFZ + 5568
+10  NoteApp.debug.dylib                 0x0000000105210ac4 $s7NoteApp13PowerSelfTestO9testBoardyAA12NotebookMetaVAA12LibraryModelCFZ + 48
+11  NoteApp.debug.dylib                 0x000000010454a81c $s7NoteApp8InkProbeO3runyyAA12LibraryModelCFZyyYacfU_TY0_ + 244
+12  NoteApp.debug.dylib                 0x000000010454d74d $s7NoteApp8InkProbeO3runyyAA12LibraryModelCFZyyYacfU_TATQ0_ + 1
+13  NoteApp.debug.dylib                 0x00000001041a68d5 $sxIeAgHr_xs5Error_pIegHrzo_s8SendableRzs5NeverORs_r0_lTRTQ0_ + 1
+14  NoteApp.debug.dylib                 0x00000001041a6a25 $sxIeAgHr_xs5Error_pIegHrzo_s8SendableRzs5NeverORs_r0_lTRTATQ0_ + 1
+15  libswift_Concurrency.dylib          0x00000001c15650e9 _ZL23completeTaskWithClosurePN5swift12AsyncContextEPNS_10SwiftErrorE + 1
+== 誰叫 PKRecognitionController recognitionSessionManager:foundStrokeGroupItems:
+2   NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+3   NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+4   PencilKit                           0x00000001fc3479a4 -[PKRecognitionSessionManager groupQuery:foundItems:] + 60
+5   NoteApp.debug.dylib                 0x0000000104548380 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_ + 456
+6   NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+7   NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+8   PencilKit                           0x00000001fc11db94 __51-[PKGroupQuery _precalculateStrokeGroupProperties:]_block_invoke + 576
+9   libdispatch.dylib                   0x00000001e641b6a0 _dispatch_call_block_and_release + 24
+10  libdispatch.dylib                   0x00000001e6435fb8 _dispatch_client_callout + 12
+11  libdispatch.dylib                   0x00000001e6424600 _dispatch_lane_serial_drain + 984
+12  libdispatch.dylib                   0x00000001e64250c8 _dispatch_lane_invoke + 396
+13  libdispatch.dylib                   0x00000001e642ffd4 _dispatch_root_queue_drain_deferred_wlh + 288
+14  libdispatch.dylib                   0x00000001e642f71c _dispatch_workloop_worker_thread + 692
+15  libsystem_pthread.dylib             0x0000000100deec7c _pthread_wqthread + 288
+16  libsystem_pthread.dylib             0x0000000100deda7c start_wqthread + 8
+== 誰叫 PKRecognitionController setDrawing:
+2   NoteApp.debug.dylib                 0x0000000104548190 $syXlyXlSgIeggg_yXlAAIeyByy_TR + 80
+3   PencilKit                           0x00000001fc17f4fc -[PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty:] + 124
+4   NoteApp.debug.dylib                 0x0000000104548610 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAH10ObjectiveC8ObjCBoolVtcfU2_ + 488
+5   NoteApp.debug.dylib                 0x000000010454d358 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAH10ObjectiveC8ObjCBoolVtcfU2_TA + 56
+6   NoteApp.debug.dylib                 0x0000000104548690 $syXlyXlSgAA10ObjectiveC8ObjCBoolVIeggggy_yXlA2aDIeyByyyy_TR + 104
+7   NoteApp.debug.dylib                 0x0000000104548380 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_ + 456
+8   NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+9   NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+10  NoteApp.debug.dylib                 0x0000000104548128 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgtcfU0_ + 436
+11  NoteApp.debug.dylib                 0x0000000104548190 $syXlyXlSgIeggg_yXlAAIeyByy_TR + 80
+12  PencilKit                           0x00000001fc17ea2c -[PKAttachmentView setDrawing:] + 76
+13  PencilKit                           0x00000001fc351b80 -[PKCanvasView setDrawing:] + 184
+14  NoteApp.debug.dylib                 0x0000000104d927f8 $s7NoteApp12NotebookViewC13selfTestWrite4nearySi_tF + 2040
+15  NoteApp.debug.dylib                 0x0000000105211fec $s7NoteApp13PowerSelfTestO7inkCostySaySS_SitGAA12LibraryModelC_AA12NotebookMetaVtYaFZyyYaYbScMYccfU0_TY0_ + 436
+16  NoteApp.debug.dylib                 0x0000000105216315 $s7NoteApp13PowerSelfTestO7inkCostySaySS_SitGAA12LibraryModelC_AA12NotebookMetaVtYaFZyyYaYbScMYccfU0_TATQ0_ + 1
+17  NoteApp.debug.dylib                 0x000000010472d559 $sIeghH_ytIeghHr_TRTQ0_ + 1
+== 誰叫 PKRecognitionController setDrawing:withVisibleOnscreenStrokes:
+2   NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+3   NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+4   PencilKit                           0x00000001fc17f4f4 -[PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty:] + 116
+5   NoteApp.debug.dylib                 0x0000000104548610 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAH10ObjectiveC8ObjCBoolVtcfU2_ + 488
+6   NoteApp.debug.dylib                 0x000000010454d358 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAH10ObjectiveC8ObjCBoolVtcfU2_TA + 56
+7   NoteApp.debug.dylib                 0x0000000104548690 $syXlyXlSgAA10ObjectiveC8ObjCBoolVIeggggy_yXlA2aDIeyByyyy_TR + 104
+8   NoteApp.debug.dylib                 0x0000000104548380 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_ + 456
+9   NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+10  NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+11  PencilKit                           0x00000001fc17edd0 -[PKAttachmentView didFinishCalculatingVisibleOnscreenStrokes:drawing:] + 328
+12  NoteApp.debug.dylib                 0x0000000104548380 $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_ + 456
+13  NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+14  NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+15  PencilKit                           0x00000001fc2b880c __74-[PKStrokeSpatialCache _generateStrokesOnCanvasForVisibleFrame:inDrawing:]_block_invoke_3 + 172
+16  libdispatch.dylib                   0x00000001e641b6a0 _dispatch_call_block_and_release + 24
+17  libdispatch.dylib                   0x00000001e6435fb8 _dispatch_client_callout + 12
+== 誰叫 PKRecognitionSessionManager groupQuery:foundItems:
+2   NoteApp.debug.dylib                 0x000000010454d42c $s7NoteApp7InkHookO5watch_4onlySaySSGSS_SbSScSgtFZyyXl_yXlSgAHtcfU1_TA + 48
+3   NoteApp.debug.dylib                 0x00000001045483f8 $syXlyXlSgAAIegggg_yXlA2AIeyByyy_TR + 96
+4   PencilKit                           0x00000001fc11db94 __51-[PKGroupQuery _precalculateStrokeGroupProperties:]_block_invoke + 576
+5   libdispatch.dylib                   0x00000001e641b6a0 _dispatch_call_block_and_release + 24
+6   libdispatch.dylib                   0x00000001e6435fb8 _dispatch_client_callout + 12
+7   libdispatch.dylib                   0x00000001e6424600 _dispatch_lane_serial_drain + 984
+8   libdispatch.dylib                   0x00000001e64250c8 _dispatch_lane_invoke + 396
+9   libdispatch.dylib                   0x00000001e642ffd4 _dispatch_root_queue_drain_deferred_wlh + 288
+10  libdispatch.dylib                   0x00000001e642f71c _dispatch_workloop_worker_thread + 692
+11  libsystem_pthread.dylib             0x0000000100deec7c _pthread_wqthread + 288
+12  libsystem_pthread.dylib             0x0000000100deda7c start_wqthread + 8
+== 誰叫 PKRecognitionSessionManager recognitionSessionDidUpdateRecognitionResult:
+2   NoteApp.debug.dylib                 0x0000000104548190 $syXlyXlSgIeggg_yXlAAIeyByy_TR + 80
+3   PencilKit                           0x00000001fc340bb0 -[PKRecognitionSessionObserverWrapper recognitionSessionDidUpdateRecognitionResult:] + 148
+4   CoreHandwriting                     0x00000001f7b28fe8 CHDescriptionForCorrectionResultType + 273852
+5   libdispatch.dylib                   0x00000001e641b6a0 _dispatch_call_block_and_release + 24
+6   libdispatch.dylib                   0x00000001e6435fb8 _dispatch_client_callout + 12
+7   libdispatch.dylib                   0x00000001e6424600 _dispatch_lane_serial_drain + 984
+8   libdispatch.dylib                   0x00000001e64250c8 _dispatch_lane_invoke + 396
+9   libdispatch.dylib                   0x00000001e642ffd4 _dispatch_root_queue_drain_deferred_wlh + 288
+10  libdispatch.dylib                   0x00000001e642f71c _dispatch_workloop_worker_thread + 692
+11  libsystem_pthread.dylib             0x0000000100deec7c _pthread_wqthread + 288
+12  libsystem_pthread.dylib             0x0000000100deda7c start_wqthread + 8
+====== 結果
+做法 1 擋 PKAttachmentView _initializeRecognitionForDrawingIfNecessary:（v@:@）：換好了
+做法 1 擋 PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:（v@:@@）：換好了
+做法 1 擋 PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty:（v@:@@B）：換好了
+做法 2 擋 PKRecognitionController setDrawing:（v@:@）：換好了
+做法 2 擋 PKRecognitionController setDrawing:withVisibleOnscreenStrokes:（v@:@@）：換好了
+做法 2 擋 PKRecognitionController setVisibleOnscreenStrokes:（v@:@）：換好了
+做法 3 擋 PKDrawing setNeedsRecognitionUpdate（v@:）：換好了
+做法 3 擋 PKDrawing _updateRecognitionSession（v@:）：換好了
+叫了幾次（做法｜方法）：
+  0｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary: 20
+  0｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes: 49
+  0｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty: 49
+  0｜PKAttachmentView didFinishCalculatingVisibleOnscreenStrokes:drawing: 29
+  0｜PKDrawing _teardownRecognitionObjects 340
+  0｜PKDrawing setNeedsRecognitionUpdate 31542
+  0｜PKRecognitionController setDrawing: 17
+  0｜PKRecognitionController setDrawing:withVisibleOnscreenStrokes: 28
+  1｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary: 20
+  1｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes: 29
+  1｜PKAttachmentView didFinishCalculatingVisibleOnscreenStrokes:drawing: 29
+  1｜PKDrawing _teardownRecognitionObjects 220
+  1｜PKDrawing setNeedsRecognitionUpdate 12785
+  2｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary: 20
+  2｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes: 50
+  2｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty: 50
+  2｜PKAttachmentView didFinishCalculatingVisibleOnscreenStrokes:drawing: 30
+  2｜PKDrawing _teardownRecognitionObjects 216
+  2｜PKDrawing setNeedsRecognitionUpdate 12865
+  2｜PKRecognitionController recognitionSessionManager:foundStrokeGroupItems: 2
+  2｜PKRecognitionController setDrawing: 18
+  2｜PKRecognitionController setDrawing:withVisibleOnscreenStrokes: 28
+  2｜PKRecognitionSessionManager groupQuery:foundItems: 2
+  2｜PKRecognitionSessionManager recognitionSessionDidUpdateRecognitionResult: 2
+  3｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary: 20
+  3｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes: 49
+  3｜PKAttachmentView _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty: 49
+  3｜PKAttachmentView didFinishCalculatingVisibleOnscreenStrokes:drawing: 29
+  3｜PKDrawing _teardownRecognitionObjects 318
+  3｜PKDrawing setNeedsRecognitionUpdate 12198
+  3｜PKRecognitionController recognitionSessionManager:foundStrokeGroupItems: 2
+  3｜PKRecognitionController setDrawing: 18
+  3｜PKRecognitionController setDrawing:withVisibleOnscreenStrokes: 27
+  3｜PKRecognitionSessionManager groupQuery:foundItems: 2
+  3｜PKRecognitionSessionManager recognitionSessionDidUpdateRecognitionResult: 3
+照系統的，其他執行緒用掉幾毫秒：
+  打開停 6 秒 5908、寫 8 筆 3422、捲 3 次 2133、縮放 2 次 2581
+  打開停 6 秒 2428、寫 8 筆 1791、捲 3 次 1883、縮放 2 次 1794
+不讓畫布啟動辨識，其他執行緒用掉幾毫秒：
+  打開停 6 秒 755、寫 8 筆 689、捲 3 次 486、縮放 2 次 1028
+  打開停 6 秒 332、寫 8 筆 159、捲 3 次 227、縮放 2 次 261
+不把筆跡交給辨識，其他執行緒用掉幾毫秒：
+  打開停 6 秒 2777、寫 8 筆 2133、捲 3 次 4274、縮放 2 次 3916
+  打開停 6 秒 2486、寫 8 筆 3617、捲 3 次 2774、縮放 2 次 732
+筆跡變了不通知辨識，其他執行緒用掉幾毫秒：
+  打開停 6 秒 3101、寫 8 筆 2832、捲 3 次 2347、縮放 2 次 1664
+  打開停 6 秒 2444、寫 8 筆 1647、捲 3 次 4380、縮放 2 次 3073
+[場景結果]
+com.yuan.noteapp: 18311

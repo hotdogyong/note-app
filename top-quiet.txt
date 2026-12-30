@@ -1,0 +1,57 @@
+Processes: 641 total, 148 running, 11 stuck, 482 sleeping, 2260 threads 
+2026/12/30 03:22:27
+Load Avg: 243.85, 250.23, 160.62 
+CPU usage: 56.9% user, 43.90% sys, 0.0% idle 
+SharedLibs: 74M resident, 20M data, 14M linkedit.
+MemRegions: 59694 total, 242M resident, 57M private, 466M shared.
+PhysMem: 6216M used (3006M wired, 1930M compressor), 941M unused.
+VM: 289T vsize, 57G framework vsize, 3056(0) swapins, 48376(0) swapouts.
+Networks: packets: 337898/463M in, 27890/5784K out.
+Disks: 738491/22G read, 216740/7703M written.
+
+PID    COMMAND          %CPU MEM  
+12063  SimRenderServer  0.0  4814M
+12097  SimMetalHost     0.0  179M 
+1052   Runner.Worker    0.0  89M  
+12215  SpringBoard      0.0  86M  
+12100  SimMetalHost     0.0  79M  
+1046   Runner.Listener  0.0  77M  
+166    WindowServer     0.0  59M  
+1380   diskimagesiod    0.0  48M  
+5316   Siri AI          0.0  46M  
+249    syspolicyd       0.0  32M  
+12371  NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+373    Finder           0.0  26M  
+369    ControlCenter    0.0  26M  
+12429  NewsTag          0.0  25M  
+12299  WidgetRenderer_D 0.0  24M  
+279    softwareupdated  0.0  24M  
+12302  Spotlight        0.0  24M  
+12270  PosterBoard      0.0  23M  
+1375   diskimagesiod    0.0  22M  
+12300  MercuryPosterExt 0.0  22M  
+1389   diskimagesiod    0.0  22M  
+1400   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+12220  backboardd       0.0  21M  
+367    Dock             0.0  21M  
+602    StocksWidget     0.0  19M  
+12432  HealthBalanceWid 0.0  19M  
+12263  chronod          0.0  18M  
+12321  CalendarWidgetEx 0.0  18M  
+164    loginwindow      0.0  18M  
+399    com.apple.dock.e 0.0  18M  
+94     logd             0.0  18M  
+5483   homed            0.0  18M  
+1038   provjobd33090179 0.0  18M  
+601    NewsTag          0.0  17M  
+12547  SleepWidgetExten 0.0  17M  
+613    NewsToday2       0.0  17M  
+471    chronod          0.0  17M  
+12507  SafariWidgetExte 0.0  16M  
+12297  DockFolderViewSe 0.0  16M  
+605    HomeEnergyWidget 0.0  16M  
+12526  HealthMedication 0.0  16M  
+12492  HealthCycleTrack 0.0  16M  
+12439  PassbookLockedWi 0.0  15M  

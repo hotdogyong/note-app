@@ -1,0 +1,23 @@
+03:51:24 先開一次，登記 149 個不要開的服務
+03:57:38 登記好了，關機
+03:57:42 boot
+03:58:19 bootstatus
+03:59:38 開好了：負載 { 210.94 334.02 199.75 }
+03:59:46 正在跑的服務 52 個，其中該關沒關掉的 0 個
+04:02:03 負載 217
+04:02:03 install
+04:02:28 scene board
+04:02:54 截圖 board
+04:02:57 scene petclock
+04:03:27 截圖 petclock
+04:03:32 scene petplay
+04:04:17 截圖 petplay
+04:04:21 scene pethide
+04:05:29 截圖 pethide
+04:05:32 scene petlaser
+04:06:06 截圖 petlaser
+04:06:10 scene pettuck
+04:06:42 截圖 pettuck
+04:06:45 scene petstill
+04:07:17 截圖 petstill
+04:07:19 done

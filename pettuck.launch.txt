@@ -1,0 +1,7 @@
+停在 trailing：縮到 topTrailing：對
+停在 top：縮到 topLeading：對
+停在 bottom：縮到 bottomLeading：對
+停在 leading：縮到 topLeading：對
+[場景結果]
+[畫面好了]
+com.yuan.noteapp: 29079

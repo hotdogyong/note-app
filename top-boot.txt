@@ -1,0 +1,57 @@
+Processes: 764 total, 191 running, 90 stuck, 483 sleeping, 3054 threads 
+2026/12/30 12:40:22
+Load Avg: 521.66, 394.27, 235.92 
+CPU usage: 58.64% user, 41.35% sys, 0.0% idle 
+SharedLibs: 108M resident, 30M data, 44M linkedit.
+MemRegions: 70766 total, 482M resident, 146M private, 428M shared.
+PhysMem: 7061M used (1844M wired, 2291M compressor), 96M unused.
+VM: 343T vsize, 57G framework vsize, 24845(0) swapins, 119664(0) swapouts.
+Networks: packets: 447045/620M in, 34366/6424K out.
+Disks: 1010697/33G read, 244552/8700M written.
+
+PID    COMMAND          %CPU MEM  
+0      kernel_task      0.0  2815M
+16395  SimRenderServer  0.0  177M 
+16665  SimMetalHost     0.0  127M 
+1087   Runner.Worker    0.0  90M  
+16724  SpringBoard      0.0  77M  
+1077   Runner.Listener  0.0  77M  
+173    WindowServer     0.0  59M  
+249    syspolicyd       0.0  53M  
+1392   diskimagesiod    0.0  48M  
+14179  Siri AI          0.0  46M  
+123    mds              0.0  28M  
+353    Finder           0.0  27M  
+351    ControlCenter    0.0  26M  
+278    softwareupdated  0.0  25M  
+1414   diskimagesiod    0.0  24M  
+16854  Spotlight        0.0  24M  
+1      launchd          0.0  24M  
+16853  MercuryPosterExt 0.0  22M  
+1386   diskimagesiod    0.0  22M  
+16847  homed            0.0  22M  
+16725  logd             0.0  22M  
+1401   diskimagesiod    0.0  22M  
+16696  launchd_sim      0.0  21M  
+94     logd             0.0  21M  
+16810  PosterBoard      0.0  21M  
+350    Dock             0.0  20M  
+16803  chronod          0.0  19M  
+16852  WidgetRenderer_D 0.0  19M  
+17111  HealthBalanceWid 0.0  19M  
+556    hybridsearchd    0.0  19M  
+17095  PassbookWidgetsE 0.0  18M  
+165    loginwindow      0.0  18M  
+16751  backboardd       0.0  18M  
+16936  GeneralMapsWidge 0.0  18M  
+373    iconservicesagen 0.0  18M  
+1070   provjobd19836788 0.0  18M  
+379    com.apple.dock.e 0.0  17M  
+17107  PeopleWidget_iOS 0.0  17M  
+16667  SimMetalHost     0.0  17M  
+16851  DockFolderViewSe 0.0  16M  
+469    chronod          0.0  16M  
+17134  AdaptiveMusicWid 0.0  16M  
+1485   DeviceFS         0.0  16M  
+16805  callservicesd    0.0  15M  
+16726  assistantd       0.0  15M  

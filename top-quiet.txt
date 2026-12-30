@@ -1,0 +1,57 @@
+Processes: 786 total, 198 running, 5 stuck, 583 sleeping, 2987 threads 
+2026/12/30 12:42:49
+Load Avg: 367.38, 373.63, 251.62 
+CPU usage: 79.57% user, 20.42% sys, 0.0% idle 
+SharedLibs: 181M resident, 79M data, 65M linkedit.
+MemRegions: 73914 total, 936M resident, 266M private, 815M shared.
+PhysMem: 6815M used (2169M wired, 787M compressor), 343M unused.
+VM: 353T vsize, 57G framework vsize, 31236(0) swapins, 119664(0) swapouts.
+Networks: packets: 509065/699M in, 44401/8568K out.
+Disks: 1090582/35G read, 271476/9079M written.
+
+PID    COMMAND          %CPU MEM 
+16395  SimRenderServer  0.0  203M
+16665  SimMetalHost     0.0  164M
+16751  backboardd       0.0  93M 
+1087   Runner.Worker    0.0  90M 
+1077   Runner.Listener  0.0  80M 
+16724  SpringBoard      0.0  78M 
+173    WindowServer     0.0  59M 
+249    syspolicyd       0.0  53M 
+14179  Siri AI          0.0  49M 
+1392   diskimagesiod    0.0  48M 
+123    mds              0.0  31M 
+16773  diagnosticd      0.0  31M 
+14711  sirittsd         0.0  30M 
+353    Finder           0.0  27M 
+16810  PosterBoard      0.0  26M 
+351    ControlCenter    0.0  26M 
+278    softwareupdated  0.0  25M 
+1414   diskimagesiod    0.0  24M 
+16854  Spotlight        0.0  24M 
+16865  amsengagementd   0.0  23M 
+1      launchd          0.0  23M 
+16696  launchd_sim      0.0  23M 
+16847  homed            0.0  22M 
+16667  SimMetalHost     0.0  22M 
+1386   diskimagesiod    0.0  22M 
+16853  MercuryPosterExt 0.0  22M 
+1401   diskimagesiod    0.0  22M 
+350    Dock             0.0  20M 
+94     logd             0.0  20M 
+16803  chronod          0.0  20M 
+16852  WidgetRenderer_D 0.0  19M 
+18380  spindump         0.0  18M 
+165    loginwindow      0.0  18M 
+16726  assistantd       0.0  18M 
+1070   provjobd19836788 0.0  18M 
+373    iconservicesagen 0.0  18M 
+16936  GeneralMapsWidge 0.0  17M 
+379    com.apple.dock.e 0.0  17M 
+17107  PeopleWidget_iOS 0.0  17M 
+16887  assetsd          0.0  17M 
+17205  fitcored         0.0  17M 
+16734  healthd          0.0  17M 
+17134  AdaptiveMusicWid 0.0  16M 
+17004  NewsToday2       0.0  16M 
+16851  DockFolderViewSe 0.0  16M 

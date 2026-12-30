@@ -269,6 +269,8 @@ final class PenBoxModel: ObservableObject {
     @Published private(set) var notebookID: UUID?        // 現在打開的筆記本（v12.3）；nil：在首頁
     @Published private(set) var usingOwn = false         // 這本筆記本的筆跟預設不一樣（它有自己的一份）
     @Published private(set) var version = 0
+    @Published var inks: [String: [PenInk]] = PenBoxModel.loadInks()   // 每支筆的常用顏色，照筆的編號記，每一本都一樣（v12.17.86，PenInk.swift）
+    @Published var inkTray = false                // 常用顏色整排拿出來，留在筆盒旁邊
     @Published private(set) var settingsRequest = 0      // Pencil 點兩下要打開目前這支筆的設定
     private var previous: PenSelection?     // 筆的設定一有變化就 +1，筆記本畫面看到後套用到畫布
 
@@ -290,6 +292,7 @@ final class PenBoxModel: ObservableObject {
         var eraserWidths: [Double]?
         var lassoImages: Bool?
         var lassoTexts: Bool?
+        var inkTray: Bool?
     }
 
     private init() {
@@ -315,6 +318,7 @@ final class PenBoxModel: ObservableObject {
             lassoTexts = saved.lassoTexts ?? true
             baseLassoImages = saved.lassoImages ?? true      // init 裡還不能讀 self 的屬性，直接從存檔拿
             baseLassoTexts = saved.lassoTexts ?? true
+            inkTray = saved.inkTray ?? false
             // 舊版只有一個筆盒：把它當成「筆盒 1」
             let loadedBoxes = saved.boxes ?? [PenBoxSet(name: "筆盒 1", presets: saved.presets)]
             let active = saved.activeBox.flatMap { id in loadedBoxes.contains { $0.id == id } ? id : nil }
@@ -357,6 +361,8 @@ final class PenBoxModel: ObservableObject {
         lassoTexts = saved.lassoTexts ?? true
         baseLassoImages = lassoImages
         baseLassoTexts = lassoTexts
+        inkTray = saved.inkTray ?? false
+        inks = Self.loadInks()
         let loadedBoxes = saved.boxes ?? [PenBoxSet(name: "筆盒 1", presets: saved.presets)]
         let active = saved.activeBox.flatMap { id in loadedBoxes.contains { $0.id == id } ? id : nil }
             ?? loadedBoxes[0].id
@@ -516,7 +522,7 @@ final class PenBoxModel: ObservableObject {
                           lassoRectangle: lassoRectangle, lassoHandwriting: lassoHandwriting,
                           lassoHighlighter: lassoHighlighter, boxes: boxes, activeBox: activeBox,
                           reversed: reversed, eraserWidths: eraserWidths, lassoImages: baseLassoImages,
-                          lassoTexts: baseLassoTexts)
+                          lassoTexts: baseLassoTexts, inkTray: inkTray)
         if let data = try? JSONEncoder().encode(saved) {
             UserDefaults.standard.set(data, forKey: "penBox")
         }
@@ -624,6 +630,7 @@ final class PenBoxModel: ObservableObject {
         guard let i = presets.firstIndex(where: { $0.id == id }) else { return }
         var copy = presets[i]
         copy.id = UUID()
+        setInks(copy.id, inkList(id))                  // 常用顏色一起帶過去（v12.17.86）
         presets.insert(copy, at: i + 1)
         select(.preset(copy.id))
     }
@@ -730,6 +737,8 @@ struct PenBoxView: View {
     /// 收起、打開的動畫（自動測試時放慢來看）
     static var slow: Double = 1
     static var motion: Animation { .spring(response: 0.32 * slow, dampingFraction: 0.86) }
+    /// 整排顏色拿出來、收回去
+    static var trayMotion: Animation { .spring(response: 0.3 * slow, dampingFraction: 0.84) }
 
     /// 圓鈕的中心在整個畫面的哪裡（筆盒往這裡縮、從這裡長出來）
     private func bubbleCenter(_ corner: PenCorner) -> UnitPoint {
@@ -812,13 +821,15 @@ struct PenBoxView: View {
         return layout {
             handle
             if box.reversed {
-                // 反轉：橡皮擦、套索、紙膠帶 → 粗細 → 筆
+                // 反轉：橡皮擦、套索、紙膠帶 → 粗細 → 顏色 → 筆
                 toolScroller
                 groupDivider
                 widthButton
+                inkButton
                 penGroup
             } else {
                 penGroup
+                inkButton
                 widthButton
                 groupDivider
                 toolScroller
@@ -831,14 +842,20 @@ struct PenBoxView: View {
         .padding(edgePadding)
     }
 
+    /// 顏色鈕（v12.17.86，PenInk.swift）：點一下換下一個常用顏色，整排可以拿出來放在筆盒旁邊
+    private var inkButton: some View {
+        InkButton(box: box, containerSize: containerSize)
+            .zIndex(2)                                 // 整排從這顆鈕長出來的時候，畫在旁邊的筆上面
+    }
+
     private var groupDivider: some View {
         Rectangle()
             .fill(Color.secondary.opacity(0.4))
             .frame(width: box.dock.isVertical ? 30 : 1, height: box.dock.isVertical ? 1 : 30)
     }
 
-    /// 筆盒上最多直接排幾支筆；超過的用滑的（v12.11.0：以前筆越加筆盒越長）
-    static let visiblePens = 10
+    /// 筆盒上最多直接排幾支筆；超過的用滑的（v12.11.0：以前筆越加筆盒越長）。v12.17.86 多了顏色鈕，10 → 9，整條還是一樣長
+    static let visiblePens = 9
     /// 下面那一段工具（橡皮擦、套索、紙膠帶、割刀、區塊）直接排 3 個，其他用滑的
     /// （v12.17.30，使用者：工具列太長把左下角的 100% 遮住了）
     static let visibleTools = 3
@@ -880,7 +897,7 @@ struct PenBoxView: View {
         }
     }
 
-    /// 超過 10 支筆：筆的那一段固定 10 支的長度，沿著筆盒的方向滑；選到畫面外的筆會自己捲過去
+    /// 超過 9 支筆：筆的那一段固定 9 支的長度，沿著筆盒的方向滑；選到畫面外的筆會自己捲過去
     private var penScroller: some View {
         let vertical = box.dock.isVertical
         let length = CGFloat(Self.visiblePens) * 44 - 4               // 一格 = 筆 40 點 + 間距 4 點
@@ -894,7 +911,7 @@ struct PenBoxView: View {
             .scrollDisabled(movingPen != nil)                         // 長按拖曳換順序的時候不要跟著捲
             .frame(width: vertical ? 56 : length, height: vertical ? length : 56)
             .padding(cross, -8)
-            .onAppear {                                               // 剛超過 10 支（或剛打開）：先捲到正在用的那支
+            .onAppear {                                               // 剛超過 9 支（或剛打開）：先捲到正在用的那支
                 if case .preset(let id) = box.selection { proxy.scrollTo(id) }
             }
             .onChange(of: box.selection) { _, selection in
@@ -1308,6 +1325,7 @@ struct InkDot: View {
     let adaptive: Bool
     var light: Color = .black          // 萬用筆：左上半邊＝淺色頁面用的顏色
     var dark: Color = .white           // 右下半邊＝深色頁面用的顏色
+    var line: CGFloat = 1              // 外圈多粗
 
     var body: some View {
         Group {
@@ -1320,7 +1338,7 @@ struct InkDot: View {
                 Circle().fill(color)
             }
         }
-        .overlay(Circle().stroke(Color.gray.opacity(0.7), lineWidth: 1))
+        .overlay(Circle().stroke(Color.gray.opacity(0.7), lineWidth: line))
     }
 }
 
@@ -1492,6 +1510,7 @@ struct PenSettingsView: View {
                 }
                 .buttonStyle(.bordered)
             }
+            InkFavorites(box: PenBoxModel.shared, id: preset.id)       // 筆盒的顏色鈕照這個換（v12.17.86）
             Divider()
             HStack {
                 Button {

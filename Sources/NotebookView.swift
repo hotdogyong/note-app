@@ -2637,7 +2637,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 畫面下面被擋住多少（v12.9.8）：筆盒停在下面時約 110 點。選取框、文字方塊的工具列用它決定要不要改放上面
     var bottomObstruction: CGFloat {
         let box = PenBoxModel.shared
-        return (box.dock == .bottom && !box.minimized) ? 110 : 0
+        return (box.dock == .bottom && !box.minimized) ? 34 + box.sideCover : 0        // 110；整排顏色拿出來時再多一排
     }
 
     func positionTextBar() {
@@ -2666,8 +2666,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let pens = PenBoxModel.shared
         if !pens.minimized, let w = window {
             let edges = convert(bounds, to: w)
-            if pens.dock == .leading, edges.minX < 40 { left = 76 }
-            if pens.dock == .trailing, edges.maxX > w.bounds.width - 40 { right = 76 }
+            if pens.dock == .leading, edges.minX < 40 { left = pens.sideCover }
+            if pens.dock == .trailing, edges.maxX > w.bounds.width - 40 { right = pens.sideCover }
         }
         var x = min(max(r.midX - size.width / 2, left), max(left, bounds.width - size.width - right))
         if x + size.width > bounds.width - right { x = max(8, bounds.width - size.width - 8) }   // 畫面太窄：讓不開就算了
@@ -9482,7 +9482,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let box = PenBoxModel.shared
         var penBelow = box.dock == .bottom && !box.minimized
         if penBelow {
-            let count = CGFloat(box.presets.count + 7)
+            let count = CGFloat(min(box.presets.count, PenBoxView.visiblePens) + 8)      // 超過的用滑的，不會更長（v12.17.86）
             if (bounds.width - (count * 44 + 16)) / 2 > 16 + 140 + 12 { penBelow = false }
         }
         let y = bounds.height - 44 - (penBelow ? 112 : 28)
@@ -9618,7 +9618,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var penBelow = box.dock == .bottom && !box.minimized
         if penBelow {
             // 筆盒停在下面、在畫面中間：估計它的寬度（每個按鈕約 44 點），擋不到左下角就不用讓開
-            let count = CGFloat(box.presets.count + 7)
+            let count = CGFloat(min(box.presets.count, PenBoxView.visiblePens) + 8)      // 超過的用滑的，不會更長（v12.17.86）
             let penWidth = count * 44 + 16
             if (bounds.width - penWidth) / 2 > 16 + 196 + 12 { penBelow = false }
         }
@@ -16139,7 +16139,35 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     @available(iOS 17.5, *)
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
+        guard Self.firstToHear(tap.timestamp) else { return }
         handlePencilDoubleTap()
+    }
+
+    /// 開著浮動視窗的時候有好幾個筆記本的畫面，同一下只做一次（v12.17.86）
+    private static var pencilHeard: TimeInterval = 0
+    private static func firstToHear(_ time: TimeInterval) -> Bool {
+        defer { pencilHeard = time }
+        return time != pencilHeard
+    }
+
+    /// Apple Pencil Pro 握一下（v12.17.86）：照「設定 > Apple Pencil」選的動作。
+    /// 系統預設是「顯示工具」：跟點一下筆盒的顏色鈕一樣（換下一個顏色，四個以上就整排拿出來、收回去）
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
+        guard squeeze.phase == .ended, Self.firstToHear(squeeze.timestamp) else { return }
+        let box = PenBoxModel.shared
+        switch UIPencilInteraction.preferredSqueezeAction {
+        case .switchEraser:
+            box.toggleEraser()
+        case .switchPrevious:
+            box.togglePrevious()
+        case .showInkAttributes:
+            box.requestSettings()
+        case .showColorPalette, .showContextualPalette:
+            box.tapInk()
+        default:
+            break
+        }
     }
 
     private func handlePencilDoubleTap() {

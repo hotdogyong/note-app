@@ -166,6 +166,34 @@ enum FakePencil {
         return done
     }
 
+    /// 手指按下、滑、放開（點是視窗座標，後面的數字是走到那一點之前等幾秒），走系統真正的手勢判斷（v12.17.86）。
+    /// holding：按下去之後停多久；then：停完才決定要滑到哪裡（例如等東西出現）；cancel：最後是被系統打斷，不是放開
+    static func finger(_ path: [(CGPoint, Double)], in window: UIWindow, holding: Double = 0.05, cancel: Bool = false,
+                       then: () -> [(CGPoint, Double)] = { [] }) async -> Bool {
+        guard let first = path.first?.0, let hit = window.hitTest(first, with: nil) else { return false }
+        fixCoalesced()
+        let t = UITouch()
+        set(t, "setWindow:", object: window)
+        set(t, "setTapCount:", int: 1)
+        move(t, to: first, fresh: true)
+        set(t, "setView:", object: hit)
+        set(t, "_setIsFirstTouchForView:", flag: true)
+        poke(t, "_type", "q", Int(UITouch.TouchType.direct.rawValue))
+        guard send(t, .began, first, to: nil) else { return false }
+        try? await Task.sleep(for: .seconds(holding))
+        var last = first
+        for (p, after) in path.dropFirst() + then() {
+            // 一段分成幾小步走，跟手指一樣
+            for k in 1 ... 4 {
+                try? await Task.sleep(for: .seconds(after / 4))
+                _ = send(t, .moved, CGPoint(x: last.x + (p.x - last.x) * CGFloat(k) / 4, y: last.y + (p.y - last.y) * CGFloat(k) / 4), to: nil)
+            }
+            last = p
+        }
+        try? await Task.sleep(for: .milliseconds(16))
+        return send(t, cancel ? .cancelled : .ended, last, to: nil)
+    }
+
     // MARK: 寫不進去的時候：看卡在哪一步
 
     /// 掛在視窗上、只看不搶：觸控有沒有真的走到手勢
@@ -250,6 +278,8 @@ enum FakePencil {
     }
     #else
     static func write(_ points: [CGPoint], on canvas: PKCanvasView, look: ((String, UITouch) -> Void)? = nil) async -> Bool { false }
+    static func finger(_ path: [(CGPoint, Double)], in window: UIWindow, holding: Double = 0.05, cancel: Bool = false,
+                       then: () -> [(CGPoint, Double)] = { [] }) async -> Bool { false }
     static func choose(on canvas: PKCanvasView, at p: CGPoint) async -> String { "只有模擬器能用" }
     static func ivars() -> String { "" }
     #endif

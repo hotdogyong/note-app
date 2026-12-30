@@ -856,6 +856,13 @@ struct PenBoxView: View {
 
     /// 筆盒上最多直接排幾支筆；超過的用滑的（v12.11.0：以前筆越加筆盒越長）。v12.17.86 多了顏色鈕，10 → 9，整條還是一樣長
     static let visiblePens = 9
+    /// 現在這個畫面直接排得下幾支（iPad 橫放、視窗比較小的時候少一點；以前橫放放滿會比畫面高）
+    private var shownPens: Int {
+        let vertical = box.dock.isVertical
+        let room = (vertical ? containerSize.height : containerSize.width) - 16
+        let rest: CGFloat = vertical ? 323 : 343                       // 筆以外的：三條線、＋、顏色、粗細、工具、留白
+        return min(Self.visiblePens, max(3, Int((room - rest + 4) / 44)))
+    }
     /// 下面那一段工具（橡皮擦、套索、紙膠帶、割刀、區塊）直接排 3 個，其他用滑的
     /// （v12.17.30，使用者：工具列太長把左下角的 100% 遮住了）
     static let visibleTools = 3
@@ -897,10 +904,10 @@ struct PenBoxView: View {
         }
     }
 
-    /// 超過 9 支筆：筆的那一段固定 9 支的長度，沿著筆盒的方向滑；選到畫面外的筆會自己捲過去
+    /// 排不下的時候：筆的那一段固定長度，沿著筆盒的方向滑；選到畫面外的筆會自己捲過去
     private var penScroller: some View {
         let vertical = box.dock.isVertical
-        let length = CGFloat(Self.visiblePens) * 44 - 4               // 一格 = 筆 40 點 + 間距 4 點
+        let length = CGFloat(shownPens) * 44 - 4                      // 一格 = 筆 40 點 + 間距 4 點
         let cross: Edge.Set = vertical ? .horizontal : .vertical
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
         return ScrollViewReader { proxy in
@@ -911,7 +918,7 @@ struct PenBoxView: View {
             .scrollDisabled(movingPen != nil)                         // 長按拖曳換順序的時候不要跟著捲
             .frame(width: vertical ? 56 : length, height: vertical ? length : 56)
             .padding(cross, -8)
-            .onAppear {                                               // 剛超過 9 支（或剛打開）：先捲到正在用的那支
+            .onAppear {                                               // 剛變成要用滑的（或剛打開）：先捲到正在用的那支
                 if case .preset(let id) = box.selection { proxy.scrollTo(id) }
             }
             .onChange(of: box.selection) { _, selection in
@@ -925,7 +932,7 @@ struct PenBoxView: View {
     /// 所有的筆，加上最後面的 ＋
     @ViewBuilder
     private var penGroup: some View {
-                if box.presets.count > Self.visiblePens {
+                if box.presets.count > shownPens {
                     penScroller
                 } else {
                     penButtons

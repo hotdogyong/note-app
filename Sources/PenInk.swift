@@ -386,8 +386,7 @@ struct InkButton: View {
         }
         .padding(Self.pad)
         .frame(width: r.width, height: r.height)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.regularMaterial))
-        .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.regularMaterial))      // 影子跟著筆盒的，不用再加
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { Self.trayOnScreen = $0 }
     }
 

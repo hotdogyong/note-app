@@ -1,0 +1,46 @@
+{ 312.85 468.34 536.64 }
+%CPU RSS  %CPU    RSS COMM
+92.9 21264 PassbookWidgetsExtension-iPad
+20.1 38816 diagnosticd
+11.7 3024 diagnosticd
+10.8 68000 ReportCrashService
+10.1 74576 apsd
+7.3 42928 diskimagesiod
+6.2 42960 SimMetalHost
+6.0 563552 SpringBoard
+5.5 281136 chronod
+3.8 68736 Runner.Worker
+3.7 141312 BatteriesAvocadoWidgetExtension
+3.1 154176 iconservicesagent
+2.7 66640 logd_helper
+2.4 216432 CalendarWidgetExtension
+2.1 14192 simctl
+2.0 80688 runningboardd
+1.6 64896 trustd
+1.5 15072 simctl
+1.5 263376 WidgetRenderer_Default
+1.5 14960 simctl
+1.3 13920 simctl
+1.2 14160 simctl
+1.1 14272 simctl
+1.0 14208 simctl
+1.0 2144   1.0   2144 ps
+0.8 15168 simctl
+0.7 5280 taskgated
+0.6 1440   0.6   1440 head
+0.6 67584 UserEventAgent
+0.6 44096 SimRenderServer
+0.6 89584 securityd
+0.6 12528 provjobd136876113
+0.5 23856 cfprefsd
+0.5 14784 simctl
+0.4 23824   0.4  23824 launchd_sim
+0.4 37408 logd
+0.3 2160   0.3   2160 (bash)
+0.3 154288 mediaremoted
+0.3 1328   0.3   1328 awk
+0.3 5152 seputil
+0.3 129568 linkd
+0.3 7584 mDNSResponder
+0.3 8048 notifyd
+0.3 11200 com.apple.CoreSimulator.CoreSimulatorService

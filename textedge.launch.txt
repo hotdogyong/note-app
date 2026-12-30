@@ -1,0 +1,5 @@
+方塊右邊 589，頁面寬 595（應該 ≤ 頁寬）；固定寬度 208；預設樣式 淡紫藍外框
+[場景結果]
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+[畫面好了]
+com.yuan.noteapp: 22663

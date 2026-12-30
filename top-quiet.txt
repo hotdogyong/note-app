@@ -1,0 +1,57 @@
+Processes: 682 total, 191 running, 18 stuck, 473 sleeping, 2426 threads 
+2026/12/30 09:43:38
+Load Avg: 296.74, 244.53, 154.58 
+CPU usage: 49.48% user, 50.51% sys, 0.0% idle 
+SharedLibs: 41M resident, 8880K data, 8768K linkedit.
+MemRegions: 74543 total, 202M resident, 52M private, 341M shared.
+PhysMem: 6881M used (4237M wired, 1658M compressor), 276M unused.
+VM: 307T vsize, 57G framework vsize, 3666(0) swapins, 81836(0) swapouts.
+Networks: packets: 377884/507M in, 44942/8795K out.
+Disks: 650939/19G read, 235308/7838M written.
+
+PID    COMMAND          %CPU MEM  
+13275  SimRenderServer  0.0  5577M
+13286  SimMetalHost     0.0  255M 
+1069   Runner.Worker    0.0  89M  
+13377  SpringBoard      0.0  88M  
+1057   Runner.Listener  0.0  75M  
+171    WindowServer     0.0  57M  
+5489   Siri AI          0.0  49M  
+1419   diskimagesiod    0.0  48M  
+14899  Unity2025Poster  0.0  47M  
+13287  SimMetalHost     0.0  44M  
+223    syspolicyd       0.0  32M  
+13547  NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+14580  WeatherPoster    0.0  27M  
+363    Finder           0.0  27M  
+14579  MercuryPosterExt 0.0  26M  
+361    ControlCenter    0.0  26M  
+14517  MercuryPosterExt 0.0  26M  
+14698  MercuryPosterExt 0.0  25M  
+14681  RhizomePoster    0.0  25M  
+13443  PosterBoard      0.0  25M  
+14660  RhizomePoster    0.0  25M  
+14685  RhizomePoster    0.0  24M  
+269    softwareupdated  0.0  24M  
+14597  Unity2025Poster  0.0  24M  
+14677  Unity2025Poster  0.0  24M  
+13470  WidgetRenderer_D 0.0  23M  
+13474  Spotlight        0.0  23M  
+14645  WeatherPoster    0.0  22M  
+14771  AegirPoster      0.0  22M  
+1414   diskimagesiod    0.0  22M  
+13473  MercuryPosterExt 0.0  22M  
+14623  GradientPosterEx 0.0  22M  
+1440   diskimagesiod    0.0  22M  
+14514  AegirPoster      0.0  22M  
+1428   diskimagesiod    0.0  22M  
+14505  EmojiPosterExten 0.0  22M  
+14499  EmojiPosterExten 0.0  22M  
+14502  EmojiPosterExten 0.0  21M  
+14501  GradientPosterEx 0.0  21M  
+13492  CalendarWidgetEx 0.0  21M  
+1      launchd          0.0  21M  
+14588  AegirPoster      0.0  21M  
+14747  KaleidoscopePost 0.0  21M  
+14586  GradientPosterEx 0.0  20M  

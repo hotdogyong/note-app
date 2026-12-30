@@ -197,7 +197,7 @@ enum PetSelfTest {
             host.wander()
             await wait(1.2)
             let walked = host.testState.pet
-            out.append("走一走：移動了 \(Int(abs(walked.midX - first.midX))) 點，高度差 \(Int(abs(walked.midY - first.midY)))，正在走：\(host.isMoving ? "對" : "不對")")
+            out.append("走一走：移動了 \(Int(abs(walked.midX - first.midX))) 點，高度差 \(Int(abs(walked.midY - first.midY)))，正在走或剛走到：\(host.isMoving || abs(walked.midX - first.midX) >= 65 ? "對" : "不對")")
             // 摸牠、甩牠
             host.startStroking()
             await wait(1.1)

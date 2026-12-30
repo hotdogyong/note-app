@@ -10,7 +10,7 @@ import PencilKit
 //
 // 系統沒有公開的開關：App 一打開，就把畫布「準備辨識」那個方法換成不做事。空白的畫布本來就是還沒準備的樣子，
 // 所以系統自己的程式都應付得了。以後 iPadOS 改版，找不到那個方法、或參數跟預期的不一樣，就整個不動，照系統原本的。
-// 設定 → 螢幕、耗電 可以關掉（關掉＝照系統原本的）。場景 inkrec 看省多少、inkpen 看寫字正不正常。
+// 設定 → 省電 可以關掉（關掉＝照系統原本的）。場景 inkrec 看省多少、inkpen 看寫字正不正常。
 
 enum InkRecognition {
     static let key = "skipInkRecognition"

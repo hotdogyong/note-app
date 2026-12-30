@@ -103,13 +103,33 @@ enum InkProbe {
                 v.performUndo()
                 await wait(0.5)
                 out.append("　　上一步：擦掉的回來 \(ok(count() == left))")
+                // 停筆後過 0.6～4 秒才存（上次存很久就等久一點）：等它自己存，看要多久
+                let stopped = CACurrentMediaTime()
+                var saved = -1
+                while CACurrentMediaTime() - stopped < 12 {
+                    await wait(0.3)
+                    guard Store.waitingCount == 0 else { continue }
+                    saved = Store.loadDrawing(pv.page.id).strokes.count
+                    if saved == count() { break }
+                }
+                out.append(String(format: "　　停筆 %.1f 秒後檔案裡有 %d 筆 %@", CACurrentMediaTime() - stopped + 0.5, saved, ok(saved == count())))
+                // 寫一筆馬上關掉：不能掉
+                _ = await FakePencil.write(FakePencil.scribble(at: CGPoint(x: mid.x + 20, y: mid.y - 60), size: 40, turn: 3), on: pv.canvas)
+                for _ in 0 ..< 40 where count() == left { await wait(0.05) }        // 等 PencilKit 收進畫布，收進去就馬上關
+                let last = count(), page = pv.page.id
+                library.openNotebook = nil
+                await wait(1.5)
                 Store.finishPendingSaves()
-                await wait(1)
-                let saved = Store.loadDrawing(pv.page.id).strokes.count
-                out.append("　　存進檔案的 \(saved) 筆 \(ok(saved == count()))")
-                print(out.suffix(4).joined(separator: "\n"))
+                saved = Store.loadDrawing(page).strokes.count
+                out.append("　　寫一筆馬上關掉，檔案裡有 \(saved) 筆（多了 \(last - left)） \(ok(saved == last && last == left + 1))")
+                print(out.suffix(5).joined(separator: "\n"))
             }
             InkRecognition.skip = true
+            // 再打開來拍：剛剛寫的都還在
+            library.openNotebook = library.notebook(board.id) ?? board
+            await wait(4)
+            NotebookView.openViews.allObjects.first(where: { $0.window != nil })?.selfTestZoom(percent: 0.6)
+            await wait(3)
             if !FakePencil.missing.isEmpty { out.append("找不到：" + FakePencil.missing.sorted().joined(separator: "、")) }
             out.append(InkRecognition.text)
             print("====== 結果")

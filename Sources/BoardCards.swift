@@ -298,6 +298,27 @@ final class WindowTuck: ObservableObject {
     }
 }
 
+/// 縮放和位移合成一個變形，一起動。分開寫 .scaleEffect＋.offset 放進 .animation(_:body:) 的話，
+/// 只有縮放會慢慢變，位移一下就跳到最後的位置（Mac 上量過）：視窗會先跳到畫面下面，拿出來時從左上角長出來
+private struct TuckShape: GeometryEffect {
+    var k: CGFloat
+    var x: CGFloat
+    var y: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(k, AnimatablePair(x, y)) }
+        set {
+            k = newValue.first
+            x = newValue.second.first
+            y = newValue.second.second
+        }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: x, ty: y))
+    }
+}
+
 /// 一個浮動視窗縮進左下角那顆按鈕、從那裡長出來
 struct TuckFlight: ViewModifier {
     @ObservedObject var tuck: WindowTuck
@@ -316,7 +337,7 @@ struct TuckFlight: ViewModifier {
         let y = small ? tuck.point.y - origin.y - center.y * k : 0
         return content
             .animation(look.moves ? (look.faded ? WindowTuck.into : WindowTuck.outOf) : nil) { v in
-                v.scaleEffect(k, anchor: .topLeading).offset(x: x, y: y)
+                v.modifier(TuckShape(k: k, x: x, y: y))
             }
             .animation(look.moves ? (look.faded ? WindowTuck.fadeOut : WindowTuck.fadeIn) : nil) { v in
                 v.opacity(hidden ? 0 : 1)

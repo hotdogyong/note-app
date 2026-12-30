@@ -59,7 +59,7 @@ enum WindowSelfTest {
         lines = []
         var strips: [(String, [UIImage])] = []
         let w = window.bounds.width
-        func shoot(_ times: [Double], crop: CGRect? = nil, width: CGFloat) async -> [UIImage] {
+        func shoot(_ times: [Double], crop: CGRect? = nil, width: CGFloat, each: () -> Void = {}) async -> [UIImage] {
             let start = CACurrentMediaTime()
             var out: [UIImage] = []
             for t in times {
@@ -70,6 +70,7 @@ enum WindowSelfTest {
                 out.append(UIGraphicsImageRenderer(size: CGSize(width: width, height: area.height * k)).image { _ in
                     window.drawHierarchy(in: CGRect(x: -area.minX * k, y: -area.minY * k, width: window.bounds.width * k, height: window.bounds.height * k), afterScreenUpdates: false)
                 })
+                each()
             }
             return out
         }
@@ -127,13 +128,34 @@ enum WindowSelfTest {
         await wait(1.4)
         say(inner.allSatisfy { opacity($0) > 0.99 } && !view.boardWindowsTucked && near(rects(), base), "再按：都回來")
 
-        // 放慢拍
+        // 放慢拍。飛的路上，大小走到幾成、位置就要在「原本的地方 → 那顆按鈕」直線上的幾成
+        // （一開始只看停下來之後對不對，沒發現位置是一下子跳過去的）
+        var off: CGFloat = 0
+        var went: [Int] = []
+        var goal = view.windowsTuckPoint
+        func track() {
+            for (v, r) in zip(inner, base) {
+                let l = v.layer.presentation() ?? v.layer
+                let now = l.convert(l.bounds, to: window.layer.presentation() ?? window.layer)
+                let s = (1 - now.width / r.width) / (1 - 40 / r.width)
+                off = max(off, hypot(now.midX - r.midX - (goal.x - r.midX) * s, now.midY - r.midY - (goal.y - r.midY) * s))
+                went.append(Int((s * 100).rounded()))
+            }
+        }
+        func judge(_ name: String) {
+            say(off < 14 && went.contains { $0 > 8 && $0 < 92 }, "\(name)的路上一直在往按鈕的直線上，最多偏 \(Int(off)) 點（走到 \(went.map(String.init).joined(separator: "、"))%）")
+            off = 0
+            went = []
+        }
         WindowTuck.slow = 10
         view.onToggleWindows?()
-        strips.append(("收起（放慢 10 倍；0.04、0.1、0.16、0.22、0.28、0.4 秒）", await shoot([0.04, 0.1, 0.16, 0.22, 0.28, 0.4], width: 128)))
+        strips.append(("收起（放慢 10 倍；0.04、0.1、0.16、0.22、0.28、0.4 秒）", await shoot([0.04, 0.1, 0.16, 0.22, 0.28, 0.4], width: 128, each: track)))
+        judge("收起")
         await wait(3)
+        goal = view.windowsTuckPoint
         view.onToggleWindows?()
-        strips.append(("拿出來（0.04、0.08、0.13、0.2、0.3、0.5 秒）", await shoot([0.04, 0.08, 0.13, 0.2, 0.3, 0.5], width: 128)))
+        strips.append(("拿出來（0.04、0.08、0.13、0.2、0.3、0.5 秒）", await shoot([0.04, 0.08, 0.13, 0.2, 0.3, 0.5], width: 128, each: track)))
+        judge("拿出來")
         await wait(5)
         // 最後一個關掉：那一排變短
         let count = view.boardWindowCount

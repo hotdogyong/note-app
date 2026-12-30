@@ -1,0 +1,57 @@
+Processes: 657 total, 102 running, 3 stuck, 552 sleeping, 2261 threads 
+2026/12/30 09:41:22
+Load Avg: 206.39, 233.22, 137.12 
+CPU usage: 61.48% user, 38.51% sys, 0.0% idle 
+SharedLibs: 209M resident, 58M data, 58M linkedit.
+MemRegions: 58712 total, 774M resident, 290M private, 549M shared.
+PhysMem: 7063M used (1602M wired, 811M compressor), 94M unused.
+VM: 297T vsize, 57G framework vsize, 0(0) swapins, 16(0) swapouts.
+Networks: packets: 364678/494M in, 38498/7545K out.
+Disks: 571885/15G read, 155553/5797M written.
+
+PID    COMMAND          %CPU MEM 
+13275  SimRenderServer  0.0  156M
+13286  SimMetalHost     0.0  126M
+1069   Runner.Worker    0.0  97M 
+1057   Runner.Listener  0.0  79M 
+171    WindowServer     0.0  65M 
+13377  SpringBoard      0.0  64M 
+5489   Siri AI          0.0  52M 
+1419   diskimagesiod    0.0  48M 
+223    syspolicyd       0.0  32M 
+123    mds              0.0  31M 
+13547  NewsToday2       0.0  29M 
+361    ControlCenter    0.0  28M 
+363    Finder           0.0  27M 
+269    softwareupdated  0.0  24M 
+1414   diskimagesiod    0.0  22M 
+1440   diskimagesiod    0.0  22M 
+1428   diskimagesiod    0.0  22M 
+13474  Spotlight        0.0  22M 
+1      launchd          0.0  21M 
+13470  WidgetRenderer_D 0.0  21M 
+360    Dock             0.0  21M 
+13443  PosterBoard      0.0  20M 
+165    loginwindow      0.0  20M 
+13473  MercuryPosterExt 0.0  19M 
+13492  CalendarWidgetEx 0.0  19M 
+383    com.apple.dock.e 0.0  18M 
+13553  RemindersWidgetE 0.0  18M 
+1051   provjobd41838127 0.0  17M 
+94     logd             0.0  16M 
+13287  SimMetalHost     0.0  16M 
+442    TextInputMenuAge 0.0  16M 
+13438  chronod          0.0  15M 
+13383  backboardd       0.0  15M 
+353    MenuBarAgent     0.0  15M 
+13465  DockFolderViewSe 0.0  14M 
+406    chronod          0.0  14M 
+7237   spindump         0.0  14M 
+342    WindowManager    0.0  14M 
+13504  EmojiPosterExten 0.0  14M 
+564    siriactionsd     0.0  14M 
+1554   CoreDeviceServic 0.0  14M 
+458    AccessibilityUIS 0.0  14M 
+510    amsengagementd   0.0  14M 
+393    callservicesd    0.0  13M 
+420    routined         0.0  13M 

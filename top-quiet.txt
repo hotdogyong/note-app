@@ -1,0 +1,57 @@
+Processes: 792 total, 225 running, 1 stuck, 566 sleeping, 3046 threads 
+2026/12/30 13:54:52
+Load Avg: 537.25, 386.60, 217.32 
+CPU usage: 67.63% user, 32.36% sys, 0.0% idle 
+SharedLibs: 170M resident, 50M data, 55M linkedit.
+MemRegions: 71511 total, 958M resident, 304M private, 575M shared.
+PhysMem: 7065M used (1754M wired, 1166M compressor), 92M unused.
+VM: 356T vsize, 57G framework vsize, 0(0) swapins, 28(0) swapouts.
+Networks: packets: 412694/543M in, 52231/11M out.
+Disks: 694316/18G read, 166728/6439M written.
+
+PID    COMMAND          %CPU MEM 
+10326  SimRenderServer  0.0  138M
+10358  SimMetalHost     0.0  126M
+1105   Runner.Worker    0.0  96M 
+5913   ValidUpdater     0.0  84M 
+1097   Runner.Listener  0.0  81M 
+10391  SpringBoard      0.0  77M 
+167    WindowServer     0.0  66M 
+7199   Siri AI          0.0  52M 
+1459   diskimagesiod    0.0  48M 
+213    syspolicyd       0.0  31M 
+374    ControlCenter    0.0  28M 
+123    mds              0.0  28M 
+378    Finder           0.0  27M 
+1454   diskimagesiod    0.0  25M 
+10521  Spotlight        0.0  24M 
+251    softwareupdated  0.0  24M 
+1      launchd          0.0  22M 
+10495  homed            0.0  22M 
+10520  MercuryPosterExt 0.0  22M 
+1479   diskimagesiod    0.0  22M 
+1468   diskimagesiod    0.0  22M 
+10382  launchd_sim      0.0  21M 
+372    Dock             0.0  21M 
+10519  WidgetRenderer_D 0.0  21M 
+165    loginwindow      0.0  20M 
+10469  PosterBoard      0.0  20M 
+11445  CalendarWidgetEx 0.0  20M 
+10449  apsd             0.0  19M 
+10412  backboardd       0.0  19M 
+398    com.apple.dock.e 0.0  19M 
+11532  PassbookWidgetsE 0.0  18M 
+10458  chronod          0.0  18M 
+1088   provjobd20213199 0.0  18M 
+94     logd             0.0  18M 
+10733  GeneralMapsWidge 0.0  18M 
+478    chronod          0.0  17M 
+10360  SimMetalHost     0.0  16M 
+11526  AdaptiveMusicWid 0.0  16M 
+444    TextInputMenuAge 0.0  16M 
+10518  DockFolderViewSe 0.0  16M 
+11530  PeopleWidget_iOS 0.0  16M 
+10393  assistantd       0.0  16M 
+1582   DeviceFS         0.0  15M 
+9480   spindump         0.0  15M 
+12619  PassbookWidgetsE 0.0  15M 

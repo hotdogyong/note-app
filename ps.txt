@@ -1,0 +1,46 @@
+{ 815.35 623.55 349.78 }
+%CPU RSS  %CPU    RSS COMM
+55.5 14992 chronod
+44.1 40512 UnityPoster
+33.3 16544 siriactionsd
+31.4 8208 itunescloudd
+30.4 25824 apsd
+29.8 11008 homed
+3.3 6960 financed
+0.7 12752   0.7  12752 (diskutil)
+0.7 56224 Runner.Listener
+0.6 38672 KaleidoscopePoster
+0.6 3936 diskarbitrationd
+0.4 17744 provjobd1669484913
+0.4 43280 Unity2025Poster
+0.3 38688 MercuryPosterExtension
+0.2 12992 launchd
+0.2 38848 KaleidoscopePoster
+0.2 38672 MercuryPosterExtension
+0.1 39952 Unity2025Poster
+0.1 80   0.1     80 (provjobd16694849)
+0.1 19408 RhizomePoster
+0.0 208   0.0    208 xpcproxy_sim
+0.0 208   0.0    208 xpcproxy_sim
+0.0 208   0.0    208 xpcproxy_sim
+0.0 208   0.0    208 xpcproxy_sim
+0.0 208   0.0    208 xpcproxy_sim
+0.0 208 ScreenTimeWidgetExtension
+0.0 208 PhotosReliveWidget
+0.0 2528 MTLCompilerService
+0.0 38560 UnityPoster
+0.0 1360 MTLCompilerService
+0.0 208 RemindersWidgetExtension
+0.0 1936 MTLCompilerService
+0.0 1248 maild
+0.0 27952 RhizomePoster
+0.0 2064 MTLCompilerService
+0.0 3648 biomesyncd
+0.0 2864 communicationtrustd
+0.0 3472 MTLCompilerService
+0.0 2768 seputil
+0.0 928 assessmentagent
+0.0 38400 ExtragalacticPoster
+0.0 3520 MTLCompilerService
+0.0 38368 ExtragalacticPoster
+0.0 1904 MTLCompilerService

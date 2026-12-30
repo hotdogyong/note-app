@@ -30,6 +30,7 @@ enum PetSelfTest {
         case "petdiary": diary(library)
         case "petdrag": drag(library)
         case "pettuck": tuck(library)
+        case "petpower": PowerSelfTest.run(library)
         default: break
         }
     }
@@ -77,6 +78,9 @@ enum PetSelfTest {
             c.fillEllipse(in: CGRect(x: 224, y: 158, width: 11, height: 14))
         }.pngData() ?? Data()
     }
+
+    /// 別的場景要一隻站在旁邊（petpower）
+    static func oneGhost() async -> String { await add("ghost", "小幽靈", UIColor(red: 0.72, green: 0.86, blue: 1, alpha: 1)) }
 
     private static func add(_ id: String, _ name: String, _ color: UIColor) async -> String {
         let picture = ghost(color)

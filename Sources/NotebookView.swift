@@ -12353,6 +12353,38 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return out
     }
 
+    // 場景 petpower（v12.17.85；PowerSelfTest.swift）：照真的手勢、PencilKit 會走的路做一次
+
+    /// 兩指縮放一次，每格動一點
+    func selfTestPinch(_ f: CGFloat, steps: Int = 30) async {
+        guard isBoard else { return }
+        let p = CGPoint(x: bounds.midX, y: bounds.midY)
+        isPinching = true
+        pinchStartZoom = zoom
+        let z0 = zoom
+        captureZoomAnchors(at: p)
+        startBoardPinch(at: p)
+        for k in 1 ... steps {
+            moveBoardPinch(zoom: clampZoom(z0 * pow(f, CGFloat(k) / CGFloat(steps))), at: p)
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        endPinchTogether()
+    }
+
+    /// 假裝寫一筆：下筆 → 筆跡進畫布 → 放開（n：第幾筆，寫在畫面中間一排一排）
+    func selfTestWrite(near n: Int) {
+        guard let pv = boardPV ?? pageViews.values.first, let v = boardVisibleRect() else { return }
+        let c = pv.canvas
+        let at = CGRect(x: v.midX - 200 + CGFloat(n % 20) * 18, y: v.midY - 100 + CGFloat(n / 20 % 8) * 28, width: 4, height: 4)
+        let one = PowerSelfTest.strokes(1, in: at, seed: UInt64(n) &* 7919 &+ 17)
+        pv.canvasViewDidBeginUsingTool(c)
+        c.drawing = c.drawing.appending(PKDrawing(strokes: one))
+        pv.canvasViewDidEndUsingTool(c)
+    }
+
+    /// 捲動停下來（selfTestScroll 自己改捲動位置，系統不會叫這個）
+    func selfTestScrollEnded() { scrollSettled() }
+
     /// App 現在用了多少記憶體（跟系統算的一樣：phys_footprint）
     static func footprintMB() -> Int {
         var info = task_vm_info_data_t()

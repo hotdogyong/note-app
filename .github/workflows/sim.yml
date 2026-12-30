@@ -20,6 +20,9 @@ on:
       device:
         description: "哪一種 iPad（例如 iPad (A16)），沒填用清單上第一台"
         default: ""
+      config:
+        description: "Debug 或 Release（量花多少處理器時間要用 Release，跟裝到 iPad 上的一樣）"
+        default: "Debug"
 
 permissions:
   contents: write
@@ -32,6 +35,7 @@ env:
   BATCH: ${{ inputs.batch }}
   SCENES: ${{ inputs.scenes }}
   DEVICE: ${{ inputs.device }}
+  CONFIG: ${{ inputs.config || 'Debug' }}
 
 jobs:
   sim:
@@ -58,7 +62,7 @@ jobs:
       - name: Build for simulator
         run: |
           set +e
-          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration Debug -sdk iphonesimulator \
+          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration "$CONFIG" -sdk iphonesimulator \
             -destination "id=${{ steps.pick.outputs.udid }}" -derivedDataPath simbuild \
             CODE_SIGNING_ALLOWED=NO build > simbuild.log 2>&1
           echo "xcodebuild exit status: $?"
@@ -79,7 +83,7 @@ jobs:
           set +e
           case "$BATCH" in *[!a-z0-9]*) echo "批次名稱只能用小寫英文、數字"; exit 1 ;; esac
           U="${{ steps.pick.outputs.udid }}"
-          APP=simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app
+          APP="simbuild/Build/Products/$CONFIG-iphonesimulator/NoteApp.app"
           mkdir -p shots
           # 每個 simctl 最多等這麼多秒（macOS 沒有 timeout 指令，用 perl 的 alarm）
           # 2026-12-22：simctl 卡死時 alarm 也殺不掉、整個步驟停住 → 放背景跑，時間到就 kill -9、不等它
@@ -145,6 +149,19 @@ jobs:
                   fi
                   sleep 2
                 done; sleep 5 ;;
+              petpower)                                                               # 花多少力氣（v12.17.85）：App 印「[取樣]」就錄 5 秒，看時間花在哪個函式；最多 9 分鐘
+                P=$(pgrep -nf "NoteApp.app/NoteApp"); t0=$SECONDS; n=0
+                while [ $((SECONDS - t0)) -lt 540 ]; do
+                  grep -q "場景結果" "shots/$scene.launch.txt" && break
+                  m=$(grep -c "\[取樣\]" "shots/$scene.launch.txt")
+                  if [ "$m" -gt "$n" ]; then
+                    n=$m; stamp "取樣 $n"
+                    sudo sample "$P" 5 1 -mayDie -file "shots/sample-$n.txt" >/dev/null 2>&1
+                    sudo chmod a+r "shots/sample-$n.txt"
+                  fi
+                  ps -Ao pid,time,comm | awk -v t="$(date -u +%T)" '/NoteApp.app\/NoteApp|backboardd$/ { k = split($0, a, "/"); printf "%s %s %s  ", t, $2, a[k] } END { print "" }' >> shots/power-ps.txt
+                  sleep 0.7
+                done; sleep 3 ;;
               voicefile|voicestop)                                                    # 模型用處理器跑、同樣的話聽兩輪：最多再等 11 分鐘
                 for i in $(seq 1 330); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 6 ;;
               # 會印結果的場景（SelfTest.show）：等結果出來（最多再等 150 秒），再等數學式排好

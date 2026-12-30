@@ -150,6 +150,66 @@ enum PowerSelfTest {
         }
     }
 
+    /// 場景 undospin：寫過、打過字、按過上一步之後，放著不動就要真的閒下來（以前寫過一筆就一直空轉，到這個畫面放掉為止）；
+    /// 上一步、重做兩個按鈕每一步都要跟真的一樣；關掉之後，那個畫面要放掉（不然佔著記憶體）
+    static func spin(_ library: LibraryModel) {
+        Task { @MainActor in
+            var out: [String] = []
+            func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+            func check(_ name: String, _ undo: Bool, _ redo: Bool) async {
+                guard let v = view else { return out.append("\(name)：沒有打開：不對") }
+                await wait(1.2)
+                let shown = (v.model.canUndo, v.model.canRedo), asks = v.historyAsks, a = PowerMark.now()
+                await wait(2)
+                let used = PowerMark.now().since(a), more = v.historyAsks - asks
+                let right = shown == (undo, redo) && v.history.canUndo == undo && v.history.canRedo == redo
+                out.append("\(name)：上一步\(shown.0 ? "可以" : "不行")、重做\(shown.1 ? "可以" : "不行") \(ok(right))；放 2 秒又問了 \(more) 次 \(ok(more <= 1))，主執行緒忙 \(Int(used.main / max(used.at, 0.001) * 100))%")
+                print(out.last ?? "")
+            }
+            /// 關掉了還留著的畫面（位址印出來，sim.yml 用 leaks 查是誰抓著）
+            func closed(_ name: String) async {
+                library.openNotebook = nil
+                await wait(4)
+                let left = NotebookView.openViews.allObjects
+                for v in left { print("[留著] \(Unmanaged.passUnretained(v).toOpaque()) \(v.model.meta.title)") }
+                out.append("\(name)：畫面還留著 \(left.count) 個 \(ok(left.isEmpty))")
+                print(out.last ?? "")
+            }
+
+            let board = library.addBoard(in: nil, title: "空轉測試白板", width: 20 * 842, height: 20 * 595)
+            await open(library, board)
+            await wait(4)
+            await check("剛打開", false, false)
+            view?.selfTestWrite(near: 1)
+            await check("寫一筆", true, false)
+            view?.performUndo()
+            await check("上一步", false, true)
+            view?.performRedo()
+            await check("重做", true, false)
+            view?.performUndo()
+            await wait(0.6)
+            view?.selfTestWrite(near: 2)
+            await check("上一步之後再寫（重做要不見）", true, false)
+            await view?.selfTestType("打幾個字看看")
+            await check("加方塊、打字、收起來", true, false)
+            await closed("關掉白板")
+
+            let book = library.addNotebook(in: nil, title: "空轉測試筆記本")
+            await open(library, book)
+            await wait(3)
+            view?.selfTestWrite(near: 3)
+            await check("筆記本寫一筆", true, false)
+            view?.clearAllPages()
+            await check("清除所有頁面", true, false)
+            view?.performUndo()
+            await check("清除之後按上一步", false, true)
+            view?.receiveRows([PageRow()])
+            await check("從外面加一頁進來（紀錄整個清掉）", false, false)
+            await closed("關掉筆記本")
+            report(out)
+        }
+    }
+
     /// PencilKit 畫布裡面的圖層：有內容的有幾張、多大（畫布開大一點，它是不是也跟著變大）
     static func layers(_ canvas: PKCanvasView) -> String {
         var rows: [String: Int] = [:]

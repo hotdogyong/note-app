@@ -792,6 +792,8 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "Claude 連線測試")
             case "remoteboard", "remotemarks", "remotefit":
                 library.openNotebook = library.addBoard(in: nil, title: "Claude 白板測試", width: 100 * 842, height: 100 * 595)
+            case "undospin":
+                PowerSelfTest.spin(library)                   // 放著不動要真的閒下來、上一步和重做的按鈕、關掉要放掉（v12.17.85）
             case "textsame":
                 TextSelfTest.same(library)                    // 量字、重排的新舊做法，每一步都要一樣（v12.17.85）
             case "screenset":

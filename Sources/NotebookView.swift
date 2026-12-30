@@ -1240,11 +1240,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         reelTap.delegate = self
         addGestureRecognizer(reelTap)
 
-        // 復原紀錄有變化時，更新右上角復原、重做按鈕能不能按
-        for name in [NSNotification.Name.NSUndoManagerDidCloseUndoGroup, .NSUndoManagerDidUndoChange,
-                     .NSUndoManagerDidRedoChange, .NSUndoManagerCheckpoint] {
+        // 復原紀錄有變化時，更新右上角復原、重做按鈕能不能按。
+        // v12.17.85：不可以聽 NSUndoManagerCheckpoint。問「能不能重做」（canRedo）自己就會發一次 Checkpoint，
+        // 收到又去問、問了又收到：寫過一筆之後，主執行緒就一直空轉到這個畫面放掉為止（最早的版本就有；
+        // 使用者：開這個 App 螢幕會像過熱那樣變暗）。這四個通知已經包含全部的變化
+        for name in [NSNotification.Name.NSUndoManagerDidOpenUndoGroup, .NSUndoManagerDidCloseUndoGroup,
+                     .NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
             NotificationCenter.default.addObserver(self, selector: #selector(historyChanged), name: name, object: history)
         }
+        // 打完字：文字框會把打字時的每一步從紀錄裡拿掉，這件事沒有通知
+        NotificationCenter.default.addObserver(self, selector: #selector(historyChanged), name: UITextView.textDidEndEditingNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(otherSurfaceTapped(_:)), name: Self.surfaceTapped, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(clipSyncChanged), name: ClipSync.changed, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(storeWriteFailed(_:)), name: Store.writeFailed, object: nil)
@@ -3168,9 +3173,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         model.reloadFromDisk()                                   // 分冊（v12.17.36）：照範圍重新拿那一段
-        history.removeAllActions()
-        model.canUndo = false
-        model.canRedo = false
+        clearHistory()
         rebuild()
         layoutDocument()
         jump(toRow: at, page: 0)
@@ -3235,9 +3238,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         model.notebook.rows.insert(contentsOf: rows, at: at)
         model.save()
         for row in rows { for page in row.pages { ActivityLog.touch(pageID: page.id) } }
-        history.removeAllActions()
-        model.canUndo = false
-        model.canRedo = false
+        clearHistory()
         rebuild()
         layoutDocument()
         jump(toRow: at, page: 0)
@@ -6448,7 +6449,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard model.chapter != nil else { return }
         if saveFirst { flushAll() } else { for pv in pageViews.values { pv.flush() } }
         model.reloadFromDisk()
-        history.removeAllActions()
+        clearHistory()
         rebuild()
         layoutDocument()
     }
@@ -6479,9 +6480,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             showMessage("book.pages", db + da < 0 ? "只剩一頁了，不能再少" : "已經到大本的頭（或尾）了")
             return
         }
-        history.removeAllActions()
-        model.canUndo = false
-        model.canRedo = false
+        clearHistory()
         rebuild()
         layoutDocument()
         let rows = model.notebook.rows
@@ -9101,9 +9100,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         if model.chapter != nil { model.reloadFromDisk() } else { model.notebook = whole }   // 分冊：只拿這一章（v12.17.69）
         let data = model.notebook
-        history.removeAllActions()
-        model.canUndo = false
-        model.canRedo = false
+        clearHistory()
         revealedTapes = []
         rebuild()
         for row in data.rows { rowViews[row.id]?.currentIndex = row.mainIndex }   // 每一列先回到主頁
@@ -12386,13 +12383,25 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 假裝寫一筆：下筆 → 筆跡進畫布 → 放開（n：第幾筆，寫在畫面中間一排一排）
     func selfTestWrite(near n: Int) {
-        guard let pv = boardPV ?? pageViews.values.first, let v = boardVisibleRect() else { return }
+        guard let pv = boardPV ?? pageViews.values.first else { return }
+        let v = boardVisibleRect() ?? CGRect(x: 0, y: 0, width: pv.page.spec.width, height: pv.page.spec.height)
         let c = pv.canvas
         let at = CGRect(x: v.midX - 200 + CGFloat(n % 20) * 18, y: v.midY - 100 + CGFloat(n / 20 % 8) * 28, width: 4, height: 4)
         let one = PowerSelfTest.strokes(1, in: at, seed: UInt64(n) &* 7919 &+ 17)
         pv.canvasViewDidBeginUsingTool(c)
         c.drawing = c.drawing.appending(PKDrawing(strokes: one))
         pv.canvasViewDidEndUsingTool(c)
+    }
+
+    /// 新增一個文字方塊、打字、點旁邊收起來
+    func selfTestType(_ text: String) async {
+        createText(at: CGPoint(x: bounds.midX, y: bounds.midY + 120))
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        if let tv = activeText { activate(tv, edit: true) }
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        activeText?.textView.insertText(text)
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        endTextSelection()
     }
 
     /// 遠的方塊重新判斷一次要不要藏
@@ -14303,7 +14312,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if p < row.mainIndex { model.notebook.rows[r].mainIndex -= 1 }
         // v12.9：筆跡檔先不刪，雙指點一下可以復原（以前直接刪掉，只能從歷史版本整本恢復）
         model.save()
-        undoManager?.removeAllActions()
+        clearHistory()
         registerStructureUndo(before, drawings: [:], name: "刪除頁面")
         rebuild()
 
@@ -14344,7 +14353,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // v12.9：筆跡檔先不刪，雙指點一下可以復原
         if model.notebook.rows.isEmpty { model.notebook.rows.append(PageRow()) }
         model.save()
-        undoManager?.removeAllActions()
+        clearHistory()
         registerStructureUndo(before, drawings: [:], name: "刪除頁面")
         rebuild()
         focusRow = min(r, model.notebook.rows.count - 1)
@@ -14377,7 +14386,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         model.notebook.lastPage = nil
         model.placeMarks = []
         model.save()
-        undoManager?.removeAllActions()
+        clearHistory()
         registerStructureUndo(before, drawings: [:], name: "清除所有頁面")
         rebuild()
         focusRow = 0
@@ -14641,7 +14650,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         model.notebook.outline?.removeAll { movedSet.contains($0.pageID) }
         if let last = model.notebook.lastPage, movedSet.contains(last) { model.notebook.lastPage = nil }
         model.save()
-        undoManager?.removeAllActions()
+        clearHistory()
         rebuild()
         for id in movedIDs { Store.deleteDrawing(id) }        // 歷史版本裡還留著一份
         // 少了頁的那幾列：回到（新的）主頁
@@ -16110,13 +16119,28 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // MARK: 復原、重做、停筆變形
 
     @objc private func historyChanged() {
+        guard !historyAsking else { return }                     // 同一下的好幾個通知，問一次就好
+        historyAsking = true
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
+            self.historyAsking = false
+            self.historyAsks += 1
             let u = self.history.canUndo
             let r = self.history.canRedo
             if self.model.canUndo != u { self.model.canUndo = u }
             if self.model.canRedo != r { self.model.canRedo = r }
         }
+    }
+    private var historyAsking = false
+    /// 自動測試：問了幾次（放著不動的時候不可以一直增加）
+    private(set) var historyAsks = 0
+
+    /// 上一步的紀錄整個清掉（頁加進來、搬走、恢復版本之後，舊的紀錄不能用了）。
+    /// 清掉的時候系統不會通知，兩個按鈕要自己關
+    private func clearHistory() {
+        history.removeAllActions()
+        if model.canUndo { model.canUndo = false }
+        if model.canRedo { model.canRedo = false }
     }
 
     /// 右上角的復原、重做按鈕（跟雙指、三指點一樣）
@@ -16126,7 +16150,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     @objc private func undoAction() {
         endTextSelection()
         dismissShapeEditor()
-        guard history.canUndo else { return }
+        guard history.canUndo else { return historyChanged() }
         undoManager?.undo()
         showToast("arrow.uturn.backward")
     }
@@ -16134,7 +16158,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     @objc private func redoAction() {
         endTextSelection()
         dismissShapeEditor()
-        guard history.canRedo else { return }
+        guard history.canRedo else { return historyChanged() }
         undoManager?.redo()
         showToast("arrow.uturn.forward")
     }

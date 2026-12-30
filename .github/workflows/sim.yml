@@ -162,6 +162,13 @@ jobs:
                 lim 90 sudo spindump "$P" 4 10 -onlyTarget -noProcessingWhileSampling -file /tmp/spin.txt >/dev/null 2>&1
                 sudo head -c 400000 /tmp/spin.txt > shots/spindump.txt 2>/dev/null
                 ps -M -p "$P" > shots/threads-2.txt 2>&1 ;;
+              undospin)                                                               # 放著不動要閒下來、關掉的畫面要放掉（v12.17.85）；沒放掉的查是誰抓著
+                for i in $(seq 1 120); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done
+                P=$(pgrep -f "NoteApp.app/NoteApp" | head -1)
+                n=0
+                for A in $(grep -o "留著. 0x[0-9a-f]*" "shots/$scene.launch.txt" | awk '{print $2}' | sort -u | head -3); do
+                  n=$((n + 1)); lim 100 leaks --traceTree="$A" "$P" > /tmp/trace.txt 2>&1; head -c 60000 /tmp/trace.txt > "shots/trace-$n.txt"
+                done ;;
               voicefile|voicestop)                                                    # 模型用處理器跑、同樣的話聽兩輪：最多再等 11 分鐘
                 for i in $(seq 1 330); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 6 ;;
               textsame|petsleep|petlayers)                                                      # 新舊做法各跑兩輪、寵物睡著再醒來：最多 6 分鐘（v12.17.85）

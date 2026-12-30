@@ -1,0 +1,46 @@
+{ 297.28 438.15 502.89 }
+%CPU RSS  %CPU    RSS COMM
+23.8 43008 diskimagesiod
+19.4 45840 diagnosticd
+17.1 59760 swcd
+15.5 126336 cloudd
+13.4 14384 com.apple.geod
+13.3 46592 WeatherWidget
+13.2 53120 Runner.Listener
+11.2 13168  11.2  13168 (diskutil)
+10.8 193968 amsengagementd
+10.8 3216 diagnosticd
+7.1 21376 provjobd4111768400
+6.5 256224 DockFolderViewService
+5.7 17536 launchd
+5.6 4112 diskarbitrationd
+4.6 4352 NewsToday2
+3.9 13536 trustd
+3.8 66864 trustd
+3.2 5632 authd
+2.7 247040 siriactionsd
+1.5 10384 trustd
+1.3 1584 bash
+1.3 6448 fseventsd
+1.2 282144 chronod
+1.1 9872 storagekitd
+1.1 575056 SpringBoard
+1.0 4336 seputil
+1.0 8176 nehelper
+0.9 3136 notifyd
+0.9 109168 syncdefaultsd
+0.8 2080 bash
+0.8 1536   0.8   1536 (grep)
+0.6 1504   0.6   1504 (bash)
+0.6 1536 bash
+0.6 4736 cfprefsd
+0.6 11664 logd
+0.5 1552   0.5   1552 (sed)
+0.5 195968 suggestd
+0.5 5232 taskgated
+0.5 82592 runningboardd
+0.4 108416 dasd
+0.4 80736 apsd
+0.4 8032 opendirectoryd
+0.4 1536   0.4   1536 (sed)
+0.4 52528 logd

@@ -1,0 +1,46 @@
+{ 231.57 89.68 44.28 }
+%CPU RSS  %CPU    RSS COMM
+87.5 22848 photoanalysisd
+12.8 35760 diskimagesiod
+10.4 11664 MTLCompilerService
+6.3 23408   6.3  23408 launchd_sim
+3.1 23408 sharingd
+3.1 74304 accountsd
+2.9 72848 ind
+2.5 13632 maild
+2.3 563520 SpringBoard
+2.1 36192 SimMetalHost
+2.0 13744 amsengagementd
+1.9 70096 sirittsd
+1.9 19200 nanotimekitcompaniond
+1.9 160400 homed
+1.8 21904 bluetoothd
+1.7 11680 fseventsd
+1.4 142992 iconservicesagent
+1.3 6480   1.3   6480 (CalendarWidgetEx)
+1.2 5472   1.2   5472 (RemindersWidgetE)
+1.2 17808 gamed
+0.9 3152   0.9   3152 (xpcproxy_sim)
+0.9 18176 webbookmarksd
+0.7 10976 Spotlight
+0.7 13200 appstored
+0.7 6672   0.7   6672 (NewsToday2)
+0.7 23216 usernotificationsd
+0.6 12640 simctl
+0.5 78864 diagnosticd
+0.5 139120 backboardd
+0.4 14016 simctl
+0.4 116992 linkd
+0.4 18368 mobileassetd
+0.4 158624 intelligenceplatformd
+0.4 13232 simctl
+0.4 331616 PosterBoard
+0.4 35312 logd
+0.4 13136 searchd
+0.4 11808 corespeechd
+0.4 11792 calaccessd
+0.4 31408 com.apple.CloudDocs.iCloudDriveFileProvider
+0.4 12272 siriinferenced
+0.3 1504   0.3   1504 (bash)
+0.3 13264 simctl
+0.3 7040 diagnosticd

@@ -1,0 +1,57 @@
+Processes: 639 total, 58 running, 2 stuck, 579 sleeping, 2060 threads 
+2026/12/30 14:48:28
+Load Avg: 247.56, 193.92, 119.41 
+CPU usage: 32.5% user, 67.94% sys, 0.0% idle 
+SharedLibs: 169M resident, 29M data, 37M linkedit.
+MemRegions: 58955 total, 394M resident, 101M private, 356M shared.
+PhysMem: 6748M used (3372M wired, 1508M compressor), 409M unused.
+VM: 289T vsize, 57G framework vsize, 2068(0) swapins, 38300(0) swapouts.
+Networks: packets: 387245/522M in, 41153/8406K out.
+Disks: 695630/19G read, 218315/7219M written.
+
+PID    COMMAND          %CPU MEM  
+14205  SimRenderServer  0.0  4041M
+14213  SimMetalHost     0.0  145M 
+1063   Runner.Worker    0.0  88M  
+14224  SpringBoard      0.0  78M  
+1054   Runner.Listener  0.0  75M  
+166    WindowServer     0.0  57M  
+5539   Siri AI          0.0  48M  
+1388   diskimagesiod    0.0  48M  
+246    syspolicyd       0.0  31M  
+14215  SimMetalHost     0.0  29M  
+14514  NewsToday2       0.0  29M  
+123    mds              0.0  28M  
+371    Finder           0.0  27M  
+369    ControlCenter    0.0  26M  
+14367  WidgetRenderer_D 0.0  25M  
+14373  Spotlight        0.0  24M  
+14346  PosterBoard      0.0  24M  
+287    softwareupdated  0.0  23M  
+1382   diskimagesiod    0.0  22M  
+14371  MercuryPosterExt 0.0  22M  
+1409   diskimagesiod    0.0  22M  
+1396   diskimagesiod    0.0  22M  
+1      launchd          0.0  21M  
+368    Dock             0.0  20M  
+14229  backboardd       0.0  20M  
+14433  RemindersWidgetE 0.0  19M  
+14396  CalendarWidgetEx 0.0  19M  
+14339  chronod          0.0  19M  
+165    loginwindow      0.0  18M  
+393    com.apple.dock.e 0.0  18M  
+1047   provjobd27592671 0.0  17M  
+94     logd             0.0  17M  
+14226  runningboardd    0.0  17M  
+4910   ValidUpdater     0.0  15M  
+1453   DeviceFS         0.0  15M  
+14365  DockFolderViewSe 0.0  15M  
+184    mobileassetd     0.0  15M  
+493    chronod          0.0  15M  
+14342  callservicesd    0.0  15M  
+364    MenuBarAgent     0.0  15M  
+445    TextInputMenuAge 0.0  14M  
+14340  InputUI          0.0  14M  
+14407  PhotosReliveWidg 0.0  14M  
+579    siriactionsd     0.0  14M  
+8457   spindump         0.0  14M  

@@ -1,0 +1,75 @@
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：放進來一張卡片
+對：名稱「第 3 講 高斯定律」、6.0 秒、1280×720
+對：原本的檔案沒有被拿走
+對：存了一份，大小一樣（175 KB）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：同一部放兩次：2 張卡片、1 個檔案
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：拖進來直的：720×1280、卡片 89×174、名稱「QuickTime影片」
+對：相機的檔名換成日期
+對：檔名怎麼變成名稱
+對：播不了的：影片沒有放進去｜iPad 播不了這種影片（常見的是 mkv、avi、wmv），要先在電腦上轉成 mp4｜好
+對：在播：第 3.1 秒 
+[畫面好了]
+對：跳到第 4 秒、暫停：4.06
+對：倒退 10 秒，不夠就到開頭：0.00
+對：1.5 倍：1.5
+對：時間戳記：⏱ 0:03
+對：點時間戳記：從第 4.9 秒開始
+對：關掉之後記住第 4 秒
+unrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property key對：壓小橫的：175 KB → 67 KB，640×360、6.0 秒、聲音 1 條，花 2.2 秒
+unrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property key對：壓小直的：111 KB → 43 KB，360×640、4.0 秒、聲音 1 條，花 1.8 秒
+unrecognised property keyunrecognised property keyunrecognised property keyunrecognised property key對：壓到一半取消：停了，沒有留下檔案
+unrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property key結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：匯入時壓到 720p：1280×720、479 KB（原本 1 MB）
+對：暫存夾清乾淨了
+對：多大才問
+對：雲端檔名認得回來：影片-53a956cbea55912fac1f5000-第 3 講 高斯定律.mp4
+對：放進備份資料夾：268 KB，放在「假的備份資料夾-A8E0944F-6A42-4757-BDB4-9945A464E384」，新放了 3 部影片
+對：再備份一次：沒有重複放
+對：每天的 zip：18 個檔，沒有影片、有影片的名稱
+對：只刪 iPad 上的：名稱還在
+對：點卡片：影片不在這台 iPad 上｜「第 3 講 高斯定律」可以從備份拿回來，要下載 175 KB。｜拿回來、先不要
+對：拿回來了，核對過
+對：備份裡壞掉的不收：拿回來的檔案跟原本的不一樣（可能壞了），沒有放進去
+對：用在：影片測試
+影片
+對：放進來一張卡片
+對：名稱「第 3 講 高斯定律」、6.0 秒、1280×720
+對：原本的檔案沒有被拿走
+對：存了一份，大小一樣（175 KB）
+對：同一部放兩次：2 張卡片、1 個檔案
+對：拖進來直的：720×1280、卡片 89×174、名稱「QuickTime影片」
+對：相機的檔名換成日期
+對：檔名怎麼變成名稱
+對：播不了的：影片沒有放進去｜iPad 播不了這種影片（常見的是 mkv、avi、wmv），要先在電腦上轉成 mp4｜好
+對：在播：第 3.1 秒 
+對：跳到第 4 秒、暫停：4.06
+對：倒退 10 秒，不夠就到開頭：0.00
+對：1.5 倍：1.5
+對：時間戳記：⏱ 0:03
+對：點時間戳記：從第 4.9 秒開始
+對：關掉之後記住第 4 秒
+對：壓小橫的：175 KB → 67 KB，640×360、6.0 秒、聲音 1 條，花 2.2 秒
+對：壓小直的：111 KB → 43 KB，360×640、4.0 秒、聲音 1 條，花 1.8 秒
+對：壓到一半取消：停了，沒有留下檔案
+對：匯入時壓到 720p：1280×720、479 KB（原本 1 MB）
+對：暫存夾清乾淨了
+對：多大才問
+對：雲端檔名認得回來：影片-53a956cbea55912fac1f5000-第 3 講 高斯定律.mp4
+對：放進備份資料夾：268 KB，放在「假的備份資料夾-A8E0944F-6A42-4757-BDB4-9945A464E384」，新放了 3 部影片
+對：再備份一次：沒有重複放
+對：每天的 zip：18 個檔，沒有影片、有影片的名稱
+對：只刪 iPad 上的：名稱還在
+對：點卡片：影片不在這台 iPad 上｜「第 3 講 高斯定律」可以從備份拿回來，要下載 175 KB。｜拿回來、先不要
+對：拿回來了，核對過
+對：備份裡壞掉的不收：拿回來的檔案跟原本的不一樣（可能壞了），沒有放進去
+對：用在：影片測試
+不對的 0 個
+[場景結果]
+com.yuan.noteapp: 16241

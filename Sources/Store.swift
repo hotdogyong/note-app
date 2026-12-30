@@ -176,6 +176,9 @@ enum Store {
     }
 
     static func ensureDir(_ url: URL) {
+        // 已經在就不用再叫系統建一次（v12.17.85）：每次存檔都會來這裡，建的那一下要跟正在寫的檔案搶同一個資料夾
+        var folder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return }
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 

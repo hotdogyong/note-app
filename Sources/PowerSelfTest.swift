@@ -156,7 +156,7 @@ enum PowerSelfTest {
         Task { @MainActor in
             var out: [String] = []
             func ok(_ b: Bool) -> String { b ? "對" : "不對" }
-            func check(_ name: String, _ undo: Bool, _ redo: Bool) async {
+            @MainActor func check(_ name: String, _ undo: Bool, _ redo: Bool) async {
                 guard let v = view else { return out.append("\(name)：沒有打開：不對") }
                 await wait(1.2)
                 let shown = (v.model.canUndo, v.model.canRedo), asks = v.historyAsks, a = PowerMark.now()
@@ -167,7 +167,7 @@ enum PowerSelfTest {
                 print(out.last ?? "")
             }
             /// 關掉了還留著的畫面（位址印出來，sim.yml 用 leaks 查是誰抓著）
-            func closed(_ name: String) async {
+            @MainActor func closed(_ name: String) async {
                 library.openNotebook = nil
                 await wait(4)
                 let left = NotebookView.openViews.allObjects
@@ -208,6 +208,40 @@ enum PowerSelfTest {
             await closed("關掉筆記本")
             report(out)
         }
+    }
+
+    /// 場景 inkrec 用：6000 筆的白板
+    static func testBoard(_ library: LibraryModel) -> NotebookMeta { makeBoard(library) }
+
+    /// 場景 inkrec 用：關掉再打開，停著、寫、捲、縮放，主執行緒以外的用掉幾毫秒
+    static func inkCost(_ library: LibraryModel, _ board: NotebookMeta) async -> [(String, Int)] {
+        library.openNotebook = nil
+        await wait(1.5)
+        var out: [(String, Int)] = []
+        let work: [(String, @MainActor () async -> Void)] = [
+            ("打開停 6 秒", {
+                await open(library, board)
+                view?.selfTestZoom(percent: 0.6)
+                await wait(6)
+            }),
+            ("寫 8 筆", {
+                for _ in 0 ..< 8 {
+                    turn += 1
+                    view?.selfTestWrite(near: turn)
+                    await wait(0.3)
+                }
+                await wait(1.2)
+            }),
+            ("捲 3 次", { for i in 0 ..< 3 { await scroll(0.6, i % 2 == 0 ? 22 : -22); await wait(0.9) } }),
+            ("縮放 2 次", { for f in [0.5, 2] as [CGFloat] { await view?.selfTestPinch(f); await wait(1.3) } })
+        ]
+        for (name, run) in work {
+            let a = PowerMark.now()
+            await run()
+            let used = PowerMark.now().since(a)
+            out.append((name, Int((used.cpu - used.main) * 1000)))
+        }
+        return out
     }
 
     /// PencilKit 畫布裡面的圖層：有內容的有幾張、多大（畫布開大一點，它是不是也跟著變大）

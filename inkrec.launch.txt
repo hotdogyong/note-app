@@ -1,0 +1,542 @@
+系統 Version 27.0 (Build 24A434)
+== PKRecognitionController：33 個
+   .cxx_destruct　v@:
+   canConvertTextToHandwriting:　B@:@
+   contextLookupResultsAtLocation:completion:　@@:{CGPoint=dd}@?
+   contextLookupResultsForPath:completion:　@@:^{CGPath=}@?
+   contextLookupResultsWithSelectedStrokes:completion:　@@:@@?
+   convertTextToHandwriting:bounds:inkColor:inputScale:suggestedHeight:suggestedDrawing:progress:completion:shouldCancel:　v@:@{CGRect={CGPoint=dd}{CGSize=dd}}@dd@@?@?@?
+   dataDetectorController　@@:
+   dealloc　v@:
+   drawing　@@:
+   initWithDrawing:visibleOnscreenStrokes:useSessionCache:sessionCacheIdentifier:preferredLocales:　@@:@@B@@
+   initWithDrawing:visibleOnscreenStrokes:useSessionCache:sessionCacheIdentifier:　@@:@@B@
+   initWithDrawing:visibleOnscreenStrokes:useSessionCache:　@@:@@B
+   initWithDrawing:visibleOnscreenStrokes:　@@:@@
+   initWithDrawing:　@@:@
+   isAnyStrokeInMathGroup:　B@:@
+   mathRecognitionController　@@:
+   recognitionSessionManager:foundDataDetectorItems:　v@:@@
+   recognitionSessionManager:foundHashtagItems:　v@:@@
+   recognitionSessionManager:foundMentionItems:　v@:@@
+   recognitionSessionManager:foundProofreadingItems:　v@:@@
+   recognitionSessionManager:foundStrokeGroupItems:　v@:@@
+   refineStrokes:drawing:inputScale:completion:　v@:@@d@?
+   reflowableLinesInitialStrokes:atLocation:completion:　@@:@{CGPoint=dd}@?
+   replaceStrokes:withString:inBounds:inputScale:completion:　v@:@@{CGRect={CGPoint=dd}{CGSize=dd}}d@?
+   setCalculateDocumentProvider:　v@:@
+   setCanvasAttachmentProvider:　v@:@
+   setDrawing:withVisibleOnscreenStrokes:　v@:@@
+   setDrawing:　v@:@
+   setVisibleOnscreenStrokes:　v@:@
+   shouldCancelForAutoRefineCompletion　B@:
+   straightenStrokes:drawing:completionBlockWithStrokeTransformInfo:　v@:@@@?
+   tagAsActive　v@:
+   tagAsIdle　v@:
+== PKRecognitionSessionManager：18 個
+   .cxx_destruct　v@:
+   autoRefineQuery:didUpdateWithQueryItem:validProviderVersion:　v@:@@@
+   calculateDocumentProviderSnapshot　@@:
+   canvasAttachmentProviderSnapshot　@@:
+   dataDetectorQuery:foundItems:　v@:@@
+   dealloc　v@:
+   groupQuery:foundItems:　v@:@@
+   hashtagQuery:foundItems:　v@:@@
+   init　@@:
+   listeners　@@:
+   mentionQuery:foundItems:　v@:@@
+   proofreadingQuery:foundItems:　v@:@@
+   recognitionSessionDidUpdateRecognitionResult:　v@:@
+   saveRecognitionSessionIfNecessary　v@:
+   setState:　v@:q
+   state　q@:
+   strokeProviderSnapshot　@@:
+   textInputDidChange:　v@:@
+== PKAttachmentView：165 個
+   .cxx_destruct　v@:
+   _accessibilityUserTestingChildren　@@:
+   _cancelOffscreenTiles　v@:
+   _checkStrokesForExtendedDynamicRange:　B@:@
+   _didEnterBackground:　v@:@
+   _firstStrokesInSelectedStrokes:　@@:@
+   _handleAutoRefineSettingsDidChange　v@:
+   _handleProofreadingSettingsDidChange　v@:
+   _handleSingleTapAtDrawingLocation:fromTapStroke:　B@:{CGPoint=dd}B
+   _handleSingleTapAtDrawingLocation:　B@:{CGPoint=dd}
+   _hideHUD　v@:
+   _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty:　v@:@@B
+   _initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:　v@:@@
+   _initializeRecognitionForDrawingIfNecessary:　v@:@
+   _isDrawing　B@:
+   _lastStrokesInSelectedStrokes:　@@:@
+   _logHDRStrokesForDrawing:　v@:@
+   _progressChanged　v@:
+   _purgeAllTiles　v@:
+   _showHUDWithProgress:　v@:@
+   _toolPickerDidShowHide:　v@:@
+   _unregisterProgressObserver　v@:
+   _willEnterForeground:　v@:@
+   additionalStrokesForHandle:　@@:@
+   additionalStrokesHandles　@@:
+   alertControllerDidCancel:　v@:@
+   attachmentContainerView　@@:
+   attachmentView　@@:
+   autoRefineTaskCoordinatorAutoRefineController:　@@:@
+   autoRefineTaskCoordinatorCurrentStroke:　@@:@
+   autoRefineTaskCoordinatorTiledView:　@@:@
+   autoRefineTaskCoordinator　@@:
+   beganStroke:　v@:@
+   boundingBoxForHashtagOrMentionWithUUID:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@
+   cachedBounds　{CGRect={CGPoint=dd}{CGSize=dd}}@:
+   canConvertTextToHandwriting:　B@:@
+   cancelledStroke:　v@:@
+   clearTileDrawingTransform　v@:
+   containingScrollViewDidScroll　v@:
+   contentHidden　B@:
+   contentTypeForIntersectedStrokes:　q@:@
+   convertTextToHandwriting:bounds:inkColor:completion:　v@:@{CGRect={CGPoint=dd}{CGSize=dd}}@@?
+   convertTextToHandwriting:bounds:suggestedHeight:inkColor:completion:　v@:@{CGRect={CGPoint=dd}{CGSize=dd}}d@@?
+   convertTextToHandwriting:bounds:suggestedHeight:suggestedDrawing:inkColor:completion:　v@:@{CGRect={CGPoint=dd}{CGSize=dd}}d@@@?
+   currentProgress　@@:
+   dataDetectorHelper　@@:
+   dataDetectorInteractionHelper:registerUndoCommand:　v@:@@
+   dataDetectorInteractionHelperInputScale:　d@:@
+   dataDetectorInteractionHelperNeedsLayout:　v@:@
+   dataDetectorInteractionHelperSelectionInteraction:　@@:@
+   dealloc　v@:
+   didBeginDrawing　v@:
+   didBeginModifyDrawing　v@:
+   didEndDrawing　v@:
+   didEndModifyDrawing　v@:
+   didFinishCalculatingVisibleOnscreenStrokes:drawing:　v@:@@
+   didMoveToSuperview　v@:
+   didMoveToWindow　v@:
+   didReceiveTextConversion　B@:
+   disableTileAnimations　B@:
+   drawingDidChangeVisibleStrokes:　v@:B
+   drawingDidChange　v@:
+   drawingDidEraseStrokes:　v@:@
+   drawingTransform　{CGAffineTransform=dddddd}@:
+   drawing　@@:
+   endedStroke:　v@:@
+   eraserMovedToLocation:　v@:{CGPoint=dd}
+   fetchIntersectedStrokesAtPoint:selectionType:inputType:visibleOnscreenStrokes:completion:　v@:{CGPoint=dd}qq@@?
+   fetchIntersectedStrokesBetweenTopPoint:bottomPoint:liveScrollOffset:completion:　v@:{CGPoint=dd}{CGPoint=dd}{CGPoint=dd}@?
+   fetchStrokesAmbiguouslyBelowAndAboveInsertSpaceHandleWithStrokes:completion:　v@:@@?
+   fetchTranscriptionForStrokes:completion:　v@:@@?
+   fingerDrawingEnabledDidChange　v@:
+   fullyRendered　v@:
+   hasSeenAnyExtendedDynamicRangeStrokes　B@:
+   hashtagAndMentionsDelegate　@@:
+   heightFromDrawing:delta:　d@:@d
+   hitByTouchLocation:bounds:　B@:{CGPoint=dd}{CGRect={CGPoint=dd}{CGSize=dd}}
+   hitChrome:isStylus:event:　B@:{CGPoint=dd}B@
+   hitMiniMenu:　@@:{CGPoint=dd}
+   initWithCoder:　@@:@
+   initWithFrame:drawing:　@@:{CGRect={CGPoint=dd}{CGSize=dd}}@
+   initWithFrame:　@@:{CGRect={CGPoint=dd}{CGSize=dd}}
+   inlineViewAtPoint:　@@:{CGPoint=dd}
+   isAtEndOfDocument　B@:
+   isExternalAttachment　B@:
+   isRTL　B@:
+   isSharedViaICloud　B@:
+   layoutSubviews　v@:
+   mentionUUIDtoParticipant　@@:
+   mergedAdditionalStrokes　@@:
+   observeValueForKeyPath:ofObject:change:context:　v@:@@@^v
+   offscreenTiles　@@:
+   pixelAlignForContentScale:enclosingScrollView:　v@:d@
+   preResizeDrawingTransform　{CGAffineTransform=dddddd}@:
+   progressAlertController　@@:
+   proofreadingView:didReplaceWithString:　v@:@@
+   proofreadingView:willDismissStringsForProofreadingItem:　v@:@@
+   proofreadingView:willPresentStringsForProofreadingItem:　v@:@@
+   purgedTiles　@@:
+   recognitionController:foundDataDetectorItems:　v@:@@
+   recognitionController:foundHashtagItems:　v@:@@
+   recognitionController:foundMentionItems:　v@:@@
+   recognitionController:foundProofreadingItems:　v@:@@
+   recognitionController　@@:
+   recognitionManager　@@:
+   renderingEnabled　B@:
+   replaceStrokes:withString:inBounds:completion:　v@:@@{CGRect={CGPoint=dd}{CGSize=dd}}@?
+   selectionDidChange　v@:
+   setAdditionalStrokes:forHandle:　@@:@@
+   setAdditionalStrokesHandles:　v@:@
+   setAttachmentChromeVisible:animated:highlightBackground:　v@:BBB
+   setCachedBounds:　v@:{CGRect={CGPoint=dd}{CGSize=dd}}
+   setContentHidden:　v@:B
+   setCurrentProgress:　v@:@
+   setDataDetectorHelper:　v@:@
+   setDidReceiveTextConversion:　v@:B
+   setDrawing:　v@:@
+   setFrame:　v@:{CGRect={CGPoint=dd}{CGSize=dd}}
+   setHasSeenAnyExtendedDynamicRangeStrokes:　v@:B
+   setHashtagAndMentionsDelegate:　v@:@
+   setIsSharedViaICloud:　v@:B
+   setMentionUUIDtoParticipant:　v@:@
+   setPreResizeDrawingTransform:　v@:{CGAffineTransform=dddddd}
+   setProgressAlertController:　v@:@
+   setRecognitionController:　v@:@
+   setReflowingStrokeIds:　v@:@
+   setRenderingEnabled:　v@:B
+   setShouldCancelConvertToHandwritting:　v@:B
+   setSixChannelBlending:　v@:B
+   setTileContainerView:　v@:@
+   setTileDrawingTransform:　v@:{CGAffineTransform=dddddd}
+   setTileTransform:　v@:{CGAffineTransform=dddddd}
+   setTransform:　v@:{CGAffineTransform=dddddd}
+   setWantsDataDetection:　v@:B
+   setWantsHashtagDetection:　v@:B
+   setWantsMentionDetection:　v@:B
+   shouldCancelConvertToHandwritting　B@:
+   shouldDiscardEndedStroke:　B@:@?
+   sixChannelBlending　B@:
+   strokeSpatialCache　@@:
+   tileContainerView　@@:
+   tileDrawingTransform　{CGAffineTransform=dddddd}@:
+   tileMaskView　@@:
+   tiledView　@@:
+   tiles　@@:
+   toolPickerDidHide　v@:
+   toolPickerDidShow　v@:
+   updateAllPossibleParticipantNameTokens　v@:
+   updateDataDetectorResults:　v@:@
+   updateDrawingHeight:notifyDrawingDidChange:　v@:dB
+   updateDrawingHeight:　v@:d
+   updateFrameForTextContainer　v@:
+   updateHashtagResults:　v@:@
+   updateHeightAfterDrawing　B@:
+   updateMentionResults:　v@:@
+   updateProofreadingResults:　v@:@
+   updateTileContainerViewFrame　v@:
+   viewRep　@@:
+   visibleOnscreenBoundsDidChange:　v@:{CGRect={CGPoint=dd}{CGSize=dd}}
+   wantsAutoRefine　B@:
+   wantsDataDetection　B@:
+   wantsFullyRendered　B@:
+   wantsHashtagDetection　B@:
+   wantsMentionDetection　B@:
+   willMoveToWindow:　v@:@
+== CHRecognitionSession：109 個
+   .cxx_destruct　v@:
+   _setLastRecognitionResult:　v@:@
+   _setLatestCalculateDocumentProvider:　v@:@
+   _setLatestCanvasAttachmentProvider:　v@:@
+   _setLatestStrokeProvider:　v@:@
+   _setSessionVersion:　v@:@
+   _setStatus:　v@:q
+   activeTextInputQuery　@@:
+   autoCapitalizationMode　i@:
+   autoCorrectionMode　i@:
+   baseWritingDirection　i@:
+   cancelOngoingRequests　v@:
+   contextLookupResultsAtLocation:completion:shouldCancel:　@@:{CGPoint=dd}@?@?
+   contextLookupResultsWithSelectedStrokes:completion:shouldCancel:　@@:@@?@?
+   contextLookupResultsWithSelectionPath:completion:shouldCancel:　@@:^{CGPath=}@?@?
+   contextualTextResultsForContextStrokes:completion:shouldCancel:　@@:@@?@?
+   dataSource　@@:
+   dealloc　v@:
+   disableMathTextSwapping　B@:
+   documentLayoutAnalyzer　@@:
+   encodeWithCoder:　v@:@
+   evaluationResultForStrokeGroupIdentifier:　@@:q
+   forceLocaleNumberFormat　B@:
+   indexableContent　@@:
+   initWithCoder:　@@:@
+   initWithMode:recognitionSessionResult:dataSource:　@@:q@@
+   initWithMode:withVersion:　@@:q@
+   initWithMode:　@@:q
+   init　@@:
+   lastRecognitionResultWaitingForPendingTasks　@@:
+   lastRecognitionResult　@@:
+   latestCalculateDocumentProvider　@@:
+   latestCanvasAttachmentProvider　@@:
+   latestStrokeProvider　@@:
+   leverageAllProvidedVariables　B@:
+   lineWrapper　@@:
+   loadSessionData:error:　B@:@^@
+   locales　@@:
+   mathRecognizer　@@:
+   mathTranscriptionWithEvaluationResultForStrokeGroup:outStrokeIdentifiers:outStrokes:　@@:@^@^@
+   mode　q@:
+   preferredLocales　@@:
+   priority　q@:
+   q_needsForegroundRecognition　B@:
+   q_wantsAutoRefine　B@:
+   rebuildRecognitionResults　v@:
+   recognitionEnvironment　q@:
+   recognitionOptionForKey:　@@:@
+   recognizableDrawingForStrokeGroupQueryItem:　@@:@
+   recognizerForLocale:　@@:@
+   refinedTokensForContextStrokes:styleControlParameter:completion:shouldCancel:　@@:@@@?@?
+   refinedTokensForSingleLineContextStrokes:styleControlParameter:transcription:completion:shouldCancel:　@@:@@@@?@?
+   refinementOfContextStrokes:styleControlParameter:completion:shouldCancel:　@@:@@@?@?
+   reflowableTextLinesForContextStrokes:point:completion:shouldCancel:　@@:@{CGPoint=dd}@?@?
+   registerChangeObserver:　v@:@
+   registerInputDrawingClient:　v@:@
+   remoteTextSynthesizer　@@:
+   runOnSessionQueueForTesting:　v@:@?
+   sessionData　@@:
+   sessionVersion　@@:
+   setActiveTextInputQuery:　v@:@
+   setActive　v@:
+   setAutoCapitalizationMode:　v@:i
+   setAutoCorrectionMode:　v@:i
+   setBaseWritingDirection:　v@:i
+   setCachedFastGroupingRecognitionResultForTesting:　v@:@
+   setDataSource:　v@:@
+   setDisableMathTextSwapping:　v@:B
+   setForceLocaleNumberFormat:　v@:B
+   setIdle　v@:
+   setLeverageAllProvidedVariables:　v@:B
+   setLocales:　v@:@
+   setNeedsRecognitionUpdateImmediately:　v@:B
+   setNeedsRecognitionUpdate　v@:
+   setPreferredLocales:　v@:@
+   setPriority:　v@:q
+   setRecognitionEnvironment:　v@:q
+   setShouldForceFastGrouping:　v@:B
+   setSkipMathOperatorsInference:　v@:B
+   setSkipMathTransliterations:　v@:B
+   setSkipPopulatingStyleInventory:　v@:B
+   setSkipPrincipalLines:　v@:B
+   setStrokeGroupOrdering:　v@:Q
+   setStrokeGroupingOnly:　v@:B
+   shouldForceFastGrouping　B@:
+   skipMathOperatorsInference　B@:
+   skipMathTransliterations　B@:
+   skipPopulatingStyleInventory　B@:
+   skipPrincipalLines　B@:
+   status　q@:
+   strokeGroupOrdering　Q@:
+   strokeGroupingOnly　B@:
+   strokeIdentifiersForContextStrokesForTesting:point:tokenizationLevel:strokeProvider:outResultLevel:shouldCancel:　@@:@{CGPoint=dd}q@^q@?
+   strokePointTransformationsForContextStrokes:parameters:completionWithTelemetry:shouldCancel:　@@:@@@?@?
+   structuredContextualTextResultsWithTextResults:　@@:@
+   styleSampleOptionsForPoint:shouldCancel:　@@:{CGPoint=dd}@?
+   synthesizeTokensForString:point:synthesisOptions:completion:shouldCancel:　@@:@{CGPoint=dd}@@?@?
+   synthesizeTokensForString:replacingStrokes:completion:shouldCancel:　@@:@@@?@?
+   textCorrectionRecognizerForLocales:　@@:@
+   textSynthesizerWithLocaleFallbackIsSupported　B@:
+   textSynthesizerWithLocaleFallback　@@:
+   textSynthesizer　@@:
+   tokenStrokeIdentifiersForContextStrokes:point:tokenizationLevel:completion:shouldCancel:　@@:@{CGPoint=dd}q@?@?
+   tokenStrokeIdentifiersWithCoveringStroke:completion:shouldCancel:　@@:@@?@?
+   unregisterChangeObserver:　v@:@
+   unregisterInputDrawingClient:　v@:@
+   updateLatestStrokeProviderVisibleStrokesForTesting　v@:
+   updateRecognitionOptions:　v@:@
+   waitForPendingRecognitionTasks　v@:
+== PKCanvasView（挑過）：4 個
+   _drawingGestureRecognizer　@@:
+   _hoverGestureRecognizer　@@:
+   _pinchGestureRecognizer　@@:
+   drawingGestureRecognizer　@@:
+== PKTiledView（挑過）：71 個
+   _addAttachmentsUnderView:toArray:　v@:@@
+   _attachmentForUUID:　@@:@
+   _canvasView:eraserMoved:attachment:　v@:@{CGPoint=dd}@
+   _copyFromCanvas:intoAttachment:hideCanvas:strokes:forPreview:　v@:@@B@B
+   _didAddDrawingAttachmentView　v@:
+   _finishCombiningStrokesIfNecessaryForAttachment:　v@:@
+   _getAllHandwritingTranscription:　v@:@
+   _handleDrawingDidChangeForAttachment:didChangeVisibleStrokes:　v@:@B
+   _handleDrawingDidChangeForAttachment:　v@:@
+   _handleSingleTapAtLocation:forAttachment:　v@:{CGPoint=dd}@
+   _hitAttachment:includeStandinAttachment:expandBottomAttachment:　@@:{CGPoint=dd}BB
+   _hitAttachment:includeStandinAttachment:　@@:{CGPoint=dd}B
+   _hitAttachment:　@@:{CGPoint=dd}
+   _isValidDropPointForStrokes:didInsertNewAttachment:　B@:{CGPoint=dd}^B
+   _setExternalAttachments:　v@:@
+   _shouldExpandBottomAttachmentForDragAndDrop　B@:
+   _shouldUpdateHeightOfAttachments　B@:
+   _showEditMenuFromLocation:forAttachment:　v@:{CGPoint=dd}@
+   _tilesForAttachment:bounds:invert:　@@:@{CGRect={CGPoint=dd}{CGSize=dd}}B
+   _totalVisibleStrokes　q@:
+   _transientlyUpdateHeightOfAttachment:delta:　v@:@d
+   _updateAttachmentHeightIfNecessaryForDrawing:　v@:@
+   _updateAttachmentOnscreenBounds　v@:
+   _updateHeightOfAttachmentIfNecessary:　B@:@
+   _updateSymbolPreviewViewForTouch:attachment:alpha:　v@:{?=(?={CGPoint=dd}{CGPoint=dd})dddddddBqddBdqq}@d
+   _visibleAttachments　@@:
+   _visibleTilesForAttachment:　@@:@
+   attachmentBoundsForDrawing:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@
+   attachmentContainerView　@@:
+   attachmentForHoverPreviewAt:　@@:{?=(?={CGPoint=dd}{CGPoint=dd})dddddddBqddBdqq}
+   attachmentForUUID:　@@:@
+   attachmentViews　@@:
+   attachments　@@:
+   canvasView:attachmentViewForDrawing:　@@:@@
+   convertInputPoint:toAttachment:　{?=(?={CGPoint=dd}{CGPoint=dd})dddddddBqddBdqq}@:{?=(?={CGPoint=dd}{CGPoint=dd})dddddddBqddBdqq}@
+   cropDrawingAttachmentsWhenViewIsSmaller　B@:
+   drawingGestureRecognizer　@@:
+   generateTile:inAttachment:rendering:offscreen:overrideAdditionalStrokes:　@@:{CGPoint=dd}@BB@
+   generationToolGestureRecognizer　@@:
+   gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:　B@:@@
+   gestureRecognizerShouldBegin:　B@:@
+   getAttachment:strokeTransform:paperTransform:scrollViewContentOffset:　v@:@^{CGAffineTransform=dddddd}^{CGAffineTransform=dddddd}{CGPoint=dd}
+   getAttachment:strokeTransform:paperTransform:　v@:@^{CGAffineTransform=dddddd}^{CGAffineTransform=dddddd}
+   hitAttachment:includeStandinAttachment:expandBottomAttachment:　@@:{CGPoint=dd}BB
+   hitAttachment:includeStandinAttachment:　@@:{CGPoint=dd}B
+   hitAttachment:　@@:{CGPoint=dd}
+   hoverGestureRecognizer　@@:
+   insertAttachmentIfInBlankSpace:　B@:{CGPoint=dd}
+   liveAttachment　@@:
+   onScreenRotationForDrawing:　{CGAffineTransform=dddddd}@:@
+   p_shouldSkipStrokeCacheInvalidationForAttachment:　B@:@
+   pencilLongPressGestureRecognizer　@@:
+   renderAttachment:intoCanvas:showing:　v@:@@B
+   selectedStrokeIdsForAttachment:　@@:@
+   setAttachmentContainerView:　v@:@
+   setCropDrawingAttachmentsWhenViewIsSmaller:　v@:B
+   setSelectedStrokeIds:selectionType:forAttachment:　v@:@q@
+   simultaneousDrawingGestureRecognizer　@@:
+   standInAttachmentView　@@:
+   tileForOffset:inAttachment:offscreen:tileZoomScale:　@@:{CGPoint=dd}@Bd
+   tileIsVisibleForOffset:inAttachment:distanceToMiddle:　B@:{CGPoint=dd}@^d
+   topZAttachment　@@:
+   transformFromStrokeSpaceToViewInAttachment:　{CGAffineTransform=dddddd}@:@
+   transformFromViewToStrokeSpaceInAttachment:　{CGAffineTransform=dddddd}@:@
+   updateEndAttachment　v@:
+   viewForAttachmentAtBlankSpace　@@:
+   viewToMakeFirstResponderWhenHoveringOverAttachment:　@@:@
+   visibleAttachments　@@:
+   visibleOnScreenStrokesForDrawing:　@@:@
+   visibleOnscreenBoundsForDrawing:slack:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@{CGSize=dd}
+   visibleOnscreenBoundsForDrawing:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@
+== PKTiledCanvasView（挑過）：15 個
+   _gestureRecognizerFailed:　v@:@
+   _isShapeRecognitionEnabled　B@:
+   _strokeTransformForAttachment:　{CGAffineTransform=dddddd}@:@
+   drawingGestureRecognizer:shouldBeginDrawingWithTouches:event:　B@:@@@
+   drawingGestureRecognizer:shouldDelayDrawingBeganWithTouch:　B@:@@
+   drawingGestureRecognizer:touchesEndedWithDrawingTouch:　v@:@@
+   drawingGestureRecognizer　@@:
+   gestureRecognizer:shouldBeRequiredToFailByGestureRecognizer:　B@:@@
+   gestureRecognizer:shouldReceiveTouch:　B@:@@
+   gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:　B@:@@
+   hasVisibleStrokes　B@:
+   setDrawingGestureRecognizer:　v@:@
+   strokeTransformForAttachment:　{CGAffineTransform=dddddd}@:@
+   updateHasVisibleStrokes　v@:
+   visibleStrokesBounds　{CGRect={CGPoint=dd}{CGSize=dd}}@:
+== PKDrawing（挑過）：29 個
+   _cachedVisibleStrokes　@@:
+   _teardownRecognitionObjects　v@:
+   _updateRecognitionSession　v@:
+   _visibleStrokeForIdentifier:　@@:@
+   _visibleStrokes　@@:
+   cachedVisibleStrokes　@@:
+   cancelOngoingRecognitionRequests　v@:
+   fetchIntersectedStrokesBetweenPoint:otherPoint:visibleOnscreenStrokes:completion:　v@:{CGPoint=dd}{CGPoint=dd}@@?
+   firstIntersectedStrokeAtPoint:inputType:visibleOnscreenStrokes:　@@:{CGPoint=dd}q@
+   forcedRecognitionLocales　@@:
+   intersectedStrokesAtPoint:selectionType:inputType:visibleOnscreenStrokes:　@@:{CGPoint=dd}qq@
+   intersectedStrokesFromRect:visibleOnscreenStrokes:pathStepSize:　@@:{CGRect={CGPoint=dd}{CGSize=dd}}@d
+   intersectedStrokesFromRect:visibleOnscreenStrokes:　@@:{CGRect={CGPoint=dd}{CGSize=dd}}@
+   intersectedStrokesFromStroke:visibleOnscreenStrokes:　@@:@@
+   intersectedStrokesTest:inBounds:visibleOnscreenStrokes:　@@:@?{CGRect={CGPoint=dd}{CGSize=dd}}@
+   invalidateVisibleStrokes　v@:
+   recognitionEnabled　B@:
+   recognitionManager　@@:
+   recognitionSession　@@:
+   setForcedRecognitionLocales:　v@:@
+   setNeedsRecognitionUpdate　v@:
+   setRecognitionEnabled:　v@:B
+   setRecognitionManager:　v@:@
+   setRecognitionSession:　v@:@
+   set_cachedVisibleStrokes:　v@:@
+   strokesIntersectedByPoint:prevPoint:minThreshold:transform:onscreenVisibleStrokes:　@@:{CGPoint=dd}{CGPoint=dd}d{CGAffineTransform=dddddd}@
+   strokesIntersectedByPoint:prevPoint:onscreenVisibleStrokes:　@@:{CGPoint=dd}{CGPoint=dd}@
+   visibleStrokeForInsertingStroke:　@@:@
+   visibleStrokes　@@:
+== PKSelectionController（挑過）：1 個
+   attachmentBoundsForDrawing:　{CGRect={CGPoint=dd}{CGSize=dd}}@:@
+== PKSmartSelectionController（挑過）：10 個
+   currentAttachment　@@:
+   didFinishCalculatingVisibleOnscreenStrokes:drawing:　v@:@@
+   fetchIntersectedStrokesAtPoint:selectionType:inputType:visibleOnscreenStrokes:completion:　v@:{CGPoint=dd}qq@@?
+   initWithDelegate:canvasView:drawing:gestureRecognizer:　@@:@@@@
+   initWithDelegate:canvasView:gestureRecognizer:recognitionController:　@@:@@@@
+   recognitionController　@@:
+   selectionInteraction:didSelectStrokes:selectionType:inAttachment:　v@:@@q@
+   selectionInteraction:handleTapOnCanvasAtLocation:inAttachment:　B@:@{CGPoint=dd}@
+   setExternalAttachment:　v@:@
+   strokeSpatialCacheForAttachment:　@@:@
+== PKStrokeProvider（挑過）：3 個
+   initWithDrawing:visibleOnscreenStrokes:shouldProcessVisibleStrokes:transcriptionCache:　@@:@@B@
+   strokeProviderVersion　@@:
+   visibleStrokeEncodedIdentifiers　@@:
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+[畫面好了]
+照系統的：打開停 6 秒 5908、寫 8 筆 3422、捲 3 次 2133、縮放 2 次 2581
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不讓畫布啟動辨識：打開停 6 秒 755、寫 8 筆 689、捲 3 次 486、縮放 2 次 1028
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不把筆跡交給辨識：打開停 6 秒 2777、寫 8 筆 2133、捲 3 次 4274、縮放 2 次 3916
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+筆跡變了不通知辨識：打開停 6 秒 3101、寫 8 筆 2832、捲 3 次 2347、縮放 2 次 1664
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+照系統的：打開停 6 秒 2428、寫 8 筆 1791、捲 3 次 1883、縮放 2 次 1794
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不讓畫布啟動辨識：打開停 6 秒 332、寫 8 筆 159、捲 3 次 227、縮放 2 次 261
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不把筆跡交給辨識：打開停 6 秒 2486、寫 8 筆 3617、捲 3 次 2774、縮放 2 次 732
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有

@@ -1,0 +1,46 @@
+{ 13.03 77.91 100.92 }
+%CPU RSS  %CPU    RSS COMM
+90.0 15152  90.0  15152 launchd_sim
+42.2 23776 logd
+27.1 226288 GeneralMapsWidget
+24.0 34704 apsd
+17.5 131808 com.apple.MapKit.SnapshotService
+8.7 41184 helpd
+8.6 609968 NoteApp
+3.4 40976 trustd
+1.9 1680 bash
+1.9 5376 fseventsd
+1.6 32752 securityd
+1.0 5488 notifyd
+1.0 15232 cfprefsd
+0.8 12672 mds
+0.8 27952 provjobd3123710310
+0.6 74128 DockFolderViewService
+0.6 7312 mDNSResponder
+0.6 13600 com.apple.CoreSimulator.CoreSimulatorService
+0.6 349840 SpringBoard
+0.5 1584 bash
+0.5 50912 SimMetalHost
+0.5 3872 weatherd
+0.4 5024 coreservicesd
+0.4 94848 backboardd
+0.4 12928 configd_sim
+0.4 206992 com.apple.WebKit.WebContent
+0.4 18016 dasd
+0.2 17360 jetpackassetd
+0.2 86992 callservicesd
+0.2 30560 fileproviderd
+0.2 40784 SimRenderServer
+0.2 46336 runningboardd
+0.1 42512 Runner.Worker
+0.1 19520 logd
+0.1 155296 com.apple.WebKit.GPU
+0.0 22864 parsec-fbf
+0.0 29040 GSSCred
+0.0 79168 AppSSODaemon
+0.0 26896 com.apple.accessibility.mediaaccessibilityd
+0.0 54560 webprivacyd
+0.0 241888 kbd
+0.0 15552 ScreenSharingSubscriber
+0.0 10848   0.0  10848 cloudphotod
+0.0 18944 CallHistorySyncHelper

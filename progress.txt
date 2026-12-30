@@ -1,0 +1,25 @@
+09:03:35 先開一次，登記 149 個不要開的服務
+09:10:08 登記好了，關機
+09:10:13 boot
+09:11:10 bootstatus
+09:12:47 開好了：負載 { 261.02 310.90 188.55 }
+09:12:50 正在跑的服務 47 個，其中該關沒關掉的 0 個
+09:14:27 負載 188
+09:15:36 install
+09:17:07 scene board
+09:17:44 截圖 board
+09:17:50 scene bigboard
+09:18:34 截圖 bigboard
+09:18:39 scene imageboard
+09:20:17 截圖 imageboard
+09:20:24 scene pinchjump
+09:21:01 截圖 pinchjump
+09:21:05 scene lod8
+09:21:39 截圖 lod8
+09:21:43 scene lod22
+09:22:15 截圖 lod22
+09:22:33 scene inkheavy
+09:23:23 截圖 inkheavy
+09:23:26 scene zoom300
+09:24:01 截圖 zoom300
+09:24:06 done

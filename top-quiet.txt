@@ -1,0 +1,57 @@
+Processes: 697 total, 105 running, 592 sleeping, 2269 threads 
+2026/12/30 09:15:29
+Load Avg: 208.43, 264.22, 189.73 
+CPU usage: 79.93% user, 20.6% sys, 0.0% idle 
+SharedLibs: 282M resident, 97M data, 71M linkedit.
+MemRegions: 65815 total, 646M resident, 171M private, 936M shared.
+PhysMem: 7054M used (3076M wired, 1365M compressor), 103M unused.
+VM: 315T vsize, 57G framework vsize, 0(0) swapins, 36(0) swapouts.
+Networks: packets: 422407/548M in, 61486/13M out.
+Disks: 646147/16G read, 204689/6773M written.
+
+PID    COMMAND          %CPU MEM 
+13697  SimRenderServer  0.0  756M
+13715  SimMetalHost     0.0  230M
+13718  SimMetalHost     0.0  150M
+1081   Runner.Worker    0.0  97M 
+13806  SpringBoard      0.0  85M 
+1067   Runner.Listener  0.0  79M 
+174    WindowServer     0.0  65M 
+5462   ValidUpdater     0.0  60M 
+5813   Siri AI          0.0  54M 
+1407   diskimagesiod    0.0  48M 
+239    syspolicyd       0.0  31M 
+13998  NewsToday2       0.0  30M 
+14027  sirittsd         0.0  30M 
+123    mds              0.0  28M 
+366    ControlCenter    0.0  28M 
+368    Finder           0.0  27M 
+13862  PosterBoard      0.0  25M 
+17161  RhizomePoster    0.0  25M 
+17180  MercuryPosterExt 0.0  25M 
+1435   diskimagesiod    0.0  24M 
+13908  Spotlight        0.0  24M 
+17165  Unity2025Poster  0.0  24M 
+17176  Unity2025Poster  0.0  24M 
+13898  WidgetRenderer_D 0.0  23M 
+279    softwareupdated  0.0  23M 
+1402   diskimagesiod    0.0  22M 
+13907  MercuryPosterExt 0.0  22M 
+1416   diskimagesiod    0.0  22M 
+1      launchd          0.0  21M 
+15084  CalendarWidgetEx 0.0  21M 
+365    Dock             0.0  21M 
+17183  EmojiPosterExten 0.0  20M 
+17162  EmojiPosterExten 0.0  20M 
+164    loginwindow      0.0  20M 
+17150  GradientPosterEx 0.0  20M 
+13811  backboardd       0.0  20M 
+175    mobileassetd     0.0  19M 
+13853  chronod          0.0  19M 
+1056   provjobd49548194 0.0  18M 
+14011  homed            0.0  18M 
+14173  GeneralMapsWidge 0.0  17M 
+14145  SleepWidgetExten 0.0  17M 
+393    com.apple.dock.e 0.0  17M 
+11812  spindump         0.0  17M 
+94     logd             0.0  17M 

@@ -5069,6 +5069,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             selectImage(hit.1, on: hit.0)
             return
         }
+        // 長按小圖（v12.17.85）：選起來，拖著就能搬（以前跑去選字，要用套索圈才搬得動）
+        if let hit = imageHit(at: p), hit.1.isMini {
+            hidePasteButton()
+            selectMini(hit.1, on: hit.0)
+            return
+        }
         // 長按一般圖片（v12.17.22，使用者：圖上不要跳圓盤，直接長壓往右選字）：選手指下面那個字，拖曳延伸
         if let hit = imageHit(at: p), stroke(at: p) == nil {
             hidePasteButton()
@@ -7145,6 +7151,39 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         showMessage(above ? "square.3.layers.3d.top.filled" : "square.3.layers.3d.bottom.filled", above ? "整組放到筆跡上面" : "整組放到筆跡下面")
     }
 
+    /// 整組縮成一張小圖（v12.17.85，使用者：一組照片的不能縮小嗎）：每一張排成小圖裡的一塊，點一下彈出整組的大圖
+    func miniWholeGroup() {
+        guard let (pv, images, members) = groupMembers() else { return }
+        guard !members.contains(where: { $0.link != nil }) else {      // 筆記本卡片縮成小圖，打開白板時會自己放回來，整組就散了
+            showMessage("exclamationmark.circle", "這一組裡有筆記本卡片，先把卡片拆開才能縮成小圖")
+            return
+        }
+        inkOnImageCancel()
+        var all = images
+        for i in all.indices where members.contains(where: { $0.id == all[i].id }) {
+            all[i].mini = true
+            all[i].miniPart = ImageBox.MiniPart(rect: .zero, mark: false)      // 真的位置由 fitGroupMinis 算
+        }
+        model.setImages(all, pageID: pv.page.id)
+        pv.syncImages(all)
+        endImageSelection()
+        showMessage("arrow.down.right.and.arrow.up.left", "整組縮成一張小圖了：點一下看大圖，長按可以搬")
+    }
+
+    /// 這張小圖一起的有哪幾張：整組縮的就是整組，不然只有自己
+    private func miniMembers(_ box: ImageBox, pageID: UUID) -> [ImageBox] {
+        guard box.miniPart != nil, let gid = box.groupID else { return [box] }
+        return model.images(of: pageID).filter { $0.groupID == gid && $0.miniPart != nil }
+    }
+
+    /// 選取小圖（整組縮的就是整組）：用套索那種框，可以拖、刪、拷貝
+    private func selectMini(_ box: ImageBox, on pv: NotePageView) {
+        endTextSelection()
+        endImageSelection()
+        showSelection(on: pv, indices: [], images: miniMembers(box, pageID: pv.page.id))
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
     /// 整組：刪掉（可以按上一步復原）
     func deleteWholeGroup() {
         guard let g = proxyGroup, let pv = imageEditor?.pageView else { return }
@@ -8002,6 +8041,119 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
+    /// 場景 groupmini（v12.17.85）：一組 4 張拉角縮小、整組縮成小圖、點開、放回、搬動、上一步；groupminiview：停在整組的大圖
+    func selfTestGroupMini(viewer: Bool, _ done: @escaping (String) -> Void) {
+        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
+              let visible = boardVisibleRect() else { done("找不到白板"); return }
+        let pageID = page.id
+        var boxes: [ImageBox] = []
+        let gid = UUID()
+        var y = visible.minY + 40
+        for (i, c) in [UIColor.systemTeal, .systemOrange, .systemIndigo, .systemGreen].enumerated() {
+            let high: CGFloat = [500, 300, 700, 400][i]
+            let img = UIGraphicsImageRenderer(size: CGSize(width: 1000, height: high)).image { ctx in
+                c.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 1000, height: high))
+                ("第 \(i + 1) 張" as NSString).draw(at: CGPoint(x: 60, y: high / 2 - 80), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 130), .foregroundColor: UIColor.white])
+            }
+            guard let file = Store.saveImage(img, pageID: pageID) else { done("圖存不了"); return }
+            var b = ImageBox(file: file)
+            b.width = 300
+            b.height = 300 * high / 1000
+            b.x = visible.minX + 60
+            b.y = y
+            b.groupID = gid
+            y += b.height
+            boxes.append(b)
+        }
+        model.setImages(boxes, pageID: pageID)
+        pv.syncImages(boxes)
+        var out: [String] = []
+        func now() -> [ImageBox] { model.images(of: pageID).filter { $0.groupID == gid } }
+        /// 小圖一塊一塊有沒有緊接著、長邊是不是 120
+        func tight(_ list: [ImageBox]) -> String {
+            let rects = list.map(\.miniRect).sorted { $0.minY < $1.minY }
+            var gap: CGFloat = 0
+            for i in rects.indices.dropFirst() { gap = max(gap, abs(rects[i].minY - rects[i - 1].maxY), abs(rects[i].minX - rects[0].minX)) }
+            let u = rects.reduce(CGRect.null) { $0.union($1) }
+            return String(format: "%.0f×%.0f、最大的縫 %.2f、記號 %d 個", u.width, u.height, gap, list.filter { $0.miniPart?.mark == true }.count)
+        }
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        // 1. 拉角縮小
+        selectImageGroup(gid, on: pv)
+        if let editor = imageEditor {
+            let b = editor.box
+            let corners = [CGPoint(x: b.x, y: b.y), CGPoint(x: b.x + b.width, y: b.y), CGPoint(x: b.x + b.width, y: b.y + b.height), CGPoint(x: b.x, y: b.y + b.height)]
+            out.append("四個角按下去：" + corners.map { editor.selfTestMode(at: CGPoint(x: $0.x * s, y: $0.y * s)) }.joined(separator: "、") + "（應該都 scale）")
+            var half = b
+            half.width *= 0.5
+            half.height *= 0.5
+            imageEdited(half, commit: true)
+            out.append("拉到一半大：每張寬 " + now().map { String(format: "%.0f", $0.width) }.joined(separator: "、") + "（應該都 150）")
+        }
+        endImageSelection()
+        history.undo()
+        out.append("上一步：\(now() == boxes ? "回到原本（對）" : "沒有回到原本")")
+        // 2. 整組縮成小圖
+        selectImageGroup(gid, on: pv)
+        miniWholeGroup()
+        out.append("縮成小圖：\(now().filter(\.isMini).count) 張一起，\(tight(now()))（應該 4 張、長邊 120、縫 0、記號 1）")
+        let shown = now().compactMap { pv.imageViews[$0.id]?.frame }.reduce(CGRect.null) { $0.union($1) }
+        out.append(String(format: "畫面上：%.0f×%.0f（頁面 1 點＝%.2f）", shown.width, shown.height, s))
+        history.undo()
+        out.append("上一步：\(now() == boxes ? "回到原本（對）" : "沒有回到原本")")
+        history.redo()
+        out.append("重做：\(now().allSatisfy { $0.isMini && $0.miniPart != nil } ? "又是小圖（對）" : "不對")")
+        let coded = (try? JSONEncoder().encode(now())).flatMap { try? JSONDecoder().decode([ImageBox].self, from: $0) }
+        out.append("存檔再讀回來：\(coded?.map { $0.miniPart?.mark } == now().map { $0.miniPart?.mark } && coded?.count == 4 ? "一樣" : "不一樣")")
+        // 3. 點一下
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self = self else { return }
+            let mid = now().map(\.miniRect).reduce(CGRect.null) { $0.union($1) }
+            self.singleTap(at: self.convert(CGPoint(x: mid.midX * s, y: mid.midY * s), from: pv))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                guard let self = self else { return }
+                if let iv = self.imageViewerImage {
+                    out.append(String(format: "點一下：大圖 %d 張、%.0f×%.0f（寬高比 %.3f，應該 %.3f）", iv.subviews.count, iv.frame.width, iv.frame.height, iv.frame.width / max(iv.frame.height, 1), 300 / 570.0))
+                } else { out.append("點一下：大圖沒有出來") }
+                if viewer { done(out.joined(separator: "\n")); return }
+                self.closeImageViewer(to: nil)
+                self.expandMiniImage(boxes[1].id, pageID: pageID)
+                out.append("放回原本的大小：\(now() == boxes ? "整組都回來（對）" : "不對")")
+                // 4. 再縮一次，選起來搬；整組放大 1.5 倍（套索）也不會散開
+                self.selectImageGroup(gid, on: pv)
+                self.miniWholeGroup()
+                if let one = now().first { self.selectMini(one, on: pv) }
+                out.append("長按小圖：選取框 \(self.shapeEditor == nil ? "沒有" : "有")、裡面 \(self.shapeEditor?.currentImages().count ?? 0) 張")
+                self.dismissShapeEditor()
+                var moved = self.model.images(of: pageID)
+                for i in moved.indices {
+                    moved[i].x += 420
+                    moved[i].y = visible.minY + 60 + (moved[i].y - visible.minY - 40) * 1.5
+                    moved[i].width *= 1.5
+                    moved[i].height *= 1.5
+                }
+                self.setImagesRecorded(moved, pageID: pageID)
+                out.append("搬走、放大 1.5 倍之後：\(tight(now()))")
+                // 5. 旁邊放一組沒縮的選起來（看工具列），右下角放匯出的樣子
+                var other = boxes
+                let g2 = UUID()
+                for i in other.indices { other[i].id = UUID(); other[i].groupID = g2 }
+                self.setImagesRecorded(self.model.images(of: pageID) + other, pageID: pageID)
+                self.selectImageGroup(g2, on: pv)
+                if let full = self.model.notebook.rows.first?.pages.first {
+                    let m = now().map(\.miniRect).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -30, dy: -30)
+                    let iv = UIImageView(image: PageRenderer.renderCrop(full, crop: m))
+                    iv.contentMode = .scaleAspectFit
+                    iv.frame = CGRect(x: self.bounds.width - 190, y: self.bounds.height - 330, width: 170, height: 260)
+                    iv.layer.borderWidth = 2
+                    iv.layer.borderColor = UIColor.systemYellow.cgColor
+                    self.addSubview(iv)
+                }
+                done(out.joined(separator: "\n"))
+            }
+        }
+    }
+
     /// 場景 imagescale（v12.17.25）：左邊一張大圖，右邊一張小圖；拉小圖右下角，下緣離大圖下緣 5 點 → 吸到剛好對齊、出輔助線
     func selfTestImageScale(_ done: @escaping (String) -> Void) {
         guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],
@@ -8606,7 +8758,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard !readOnly, let pv = pageViews[pageID] else { return }
         var images = model.images(of: pageID)
         guard let i = images.firstIndex(where: { $0.id == id }) else { return }
-        images[i].mini = nil
+        let ids = Set(miniMembers(images[i], pageID: pageID).map(\.id))     // 整組縮的：整組放回去（v12.17.85）
+        for j in images.indices where ids.contains(images[j].id) {
+            images[j].mini = nil
+            images[j].miniPart = nil
+        }
         setImagesRecorded(images, pageID: pageID)
         pv.syncImages(images)
     }
@@ -8617,15 +8773,48 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     func showImageViewer(_ box: ImageBox, on pv: NotePageView) {
         imageViewer?.removeFromSuperview()
-        guard let image = Store.loadImage(box.file, pageID: pv.page.id), let thumb = pv.imageViews[box.id] else { return }
-        let start = thumb.convert(thumb.bounds, to: self)
+        let members = miniMembers(box, pageID: pv.page.id)
+        let group = members.count > 1
+        let content: UIView, contentSize: CGSize, start: CGRect
+        if group {
+            // 整組的大圖（v12.17.85）：照原本的樣子接起來；先放頁面上那張小的，清楚的在背景讀好再換
+            let u = members.reduce(CGRect.null) { $0.union(CGRect(x: $1.x, y: $1.y, width: $1.width, height: $1.height)) }
+            guard u.width > 0, u.height > 0 else { return }
+            content = UIView(frame: CGRect(origin: .zero, size: u.size))
+            contentSize = u.size
+            var from = CGRect.null
+            for m in members {
+                let part = UIImageView(frame: CGRect(x: m.x - u.minX, y: m.y - u.minY, width: m.width, height: m.height))
+                part.contentMode = .scaleToFill
+                part.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleWidth, .flexibleTopMargin, .flexibleBottomMargin, .flexibleHeight]
+                content.addSubview(part)
+                if let thumb = pv.imageViews[m.id] {
+                    part.image = thumb.image
+                    from = from.union(thumb.convert(thumb.bounds, to: self))
+                }
+                ImageDisplay.show(m, pageID: pv.page.id, in: part, size: 2048)
+            }
+            guard !from.isNull else { return }
+            start = from
+        } else {
+            guard let image = Store.loadImage(box.file, pageID: pv.page.id), let thumb = pv.imageViews[box.id] else { return }
+            let single = UIImageView(image: image)
+            single.contentMode = .scaleAspectFit
+            content = single
+            contentSize = image.size
+            start = thumb.convert(thumb.bounds, to: self)
+        }
         let overlay = UIView(frame: bounds)
         overlay.backgroundColor = UIColor(white: 0, alpha: 0)
-        let iv = UIImageView(image: image)
-        iv.contentMode = .scaleAspectFit
+        let iv = content
         iv.clipsToBounds = true
         iv.layer.cornerRadius = 8
         overlay.addSubview(iv)
+        // 兩指放大、放大之後一指移動（v12.17.85：一組常常很長，整張放進畫面字會太小）
+        overlay.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(imageViewerPinched(_:))))
+        let drag = UIPanGestureRecognizer(target: self, action: #selector(imageViewerDragged(_:)))
+        drag.maximumNumberOfTouches = 1
+        overlay.addGestureRecognizer(drag)
         // 下面兩個按鈕：放回原本的大小、關閉
         let bar = UIStackView()
         bar.axis = .horizontal
@@ -8665,9 +8854,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 從小圖的位置彈出來
         let maxW = bounds.width * 0.86
         let maxH = (bounds.height - topReserved) * 0.78
-        let k = min(maxW / max(image.size.width, 1), maxH / max(image.size.height, 1))
-        let w = image.size.width * k
-        let h = image.size.height * k
+        let k = min(maxW / max(contentSize.width, 1), maxH / max(contentSize.height, 1))
+        let w = contentSize.width * k
+        let h = contentSize.height * k
         let target = CGRect(x: (bounds.width - w) / 2, y: topReserved + (bounds.height - topReserved - h) / 2 - 20,
                             width: w, height: h)
         iv.frame = start
@@ -8682,7 +8871,49 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     private var viewerStart: CGRect = .zero
-    private weak var imageViewerImage: UIImageView?
+    private weak var imageViewerImage: UIView?
+
+    @objc private func imageViewerPinched(_ g: UIPinchGestureRecognizer) {
+        guard let iv = imageViewerImage, let overlay = imageViewer else { return }
+        if g.state == .began || g.state == .changed {
+            let old = iv.transform.a
+            let f = min(max(old * g.scale, 0.8), 6) / max(old, 0.01)
+            g.scale = 1
+            let c = g.location(in: overlay)
+            let p = CGPoint(x: c.x - iv.center.x, y: c.y - iv.center.y)          // 兩指中間的那一點不動
+            iv.transform = iv.transform.concatenating(CGAffineTransform(translationX: -p.x, y: -p.y))
+                .concatenating(CGAffineTransform(scaleX: f, y: f)).concatenating(CGAffineTransform(translationX: p.x, y: p.y))
+        } else {
+            settleImageViewer()
+        }
+    }
+
+    @objc private func imageViewerDragged(_ g: UIPanGestureRecognizer) {
+        guard let iv = imageViewerImage, let overlay = imageViewer, iv.transform.a > 1.01 else { return }
+        if g.state == .began || g.state == .changed {
+            let d = g.translation(in: overlay)
+            g.setTranslation(.zero, in: overlay)
+            iv.transform = iv.transform.concatenating(CGAffineTransform(translationX: d.x, y: d.y))
+        } else {
+            settleImageViewer()
+        }
+    }
+
+    /// 放手：比原本小就彈回原本；拖過頭就回到邊邊
+    private func settleImageViewer() {
+        guard let iv = imageViewerImage, let overlay = imageViewer else { return }
+        var t = iv.transform
+        if t.a <= 1.01 {
+            t = .identity
+        } else {
+            let slackX = max(0, (iv.bounds.width * t.a - overlay.bounds.width * 0.86) / 2)
+            let slackY = max(0, (iv.bounds.height * t.a - overlay.bounds.height * 0.7) / 2)
+            t.tx = min(max(t.tx, -slackX), slackX)
+            t.ty = min(max(t.ty, -slackY), slackY)
+        }
+        guard t != iv.transform else { return }
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { iv.transform = t }
+    }
 
     /// 點大圖外面的暗處：收回小圖（點在大圖上不動）
     @objc private func imageViewerTapped(_ g: UITapGestureRecognizer) {
@@ -8695,7 +8926,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let overlay = imageViewer, let iv = imageViewerImage else { return }
         imageViewer = nil
         UIView.animate(withDuration: 0.28, delay: 0, options: [.curveEaseIn], animations: {
-            if let r = rect { iv.frame = r } else { iv.alpha = 0 }
+            if let r = rect { iv.transform = .identity; iv.frame = r } else { iv.alpha = 0 }
             overlay.backgroundColor = UIColor(white: 0, alpha: 0)
             for v in overlay.subviews where v !== iv { v.alpha = 0 }
         }, completion: { _ in

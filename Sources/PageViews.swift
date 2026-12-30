@@ -639,7 +639,9 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     /// 依資料更新這一頁的圖片（新增、更新、移除、上下層）
-    func syncImages(_ boxes: [ImageBox]) {
+    func syncImages(_ given: [ImageBox]) {
+        var boxes = given
+        ImageBox.fitGroupMinis(&boxes)                       // 整組縮成的小圖（v12.17.85）
         let ids = Set(boxes.map { $0.id })
         for (id, view) in imageViews where !ids.contains(id) {
             view.removeFromSuperview()
@@ -739,10 +741,12 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             let r = box.miniRect
             view.bounds = CGRect(x: 0, y: 0, width: r.width * s, height: r.height * s)
             view.center = CGPoint(x: r.midX * s, y: r.midY * s)
-            view.layer.cornerRadius = min(8, r.width * s * 0.15)
-            view.layer.borderWidth = 1.5
+            let part = box.miniPart != nil                    // 整組縮成一張（v12.17.85）：一塊一塊接起來，不要各自圓角、白框
+            view.layer.cornerRadius = part ? 0 : min(8, r.width * s * 0.15)
+            view.layer.borderWidth = part ? 0 : 1.5
             view.layer.borderColor = UIColor(white: 1, alpha: 0.85).cgColor
             view.clipsToBounds = true
+            if part, box.miniPart?.mark != true { view.viewWithTag(badgeTag)?.removeFromSuperview(); return }
             let badge = (view.viewWithTag(badgeTag) as? UIImageView) ?? UIImageView()
             if badge.superview == nil {
                 badge.tag = badgeTag
@@ -753,12 +757,12 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 badge.clipsToBounds = true
                 view.addSubview(badge)
             }
-            let side = min(16, view.bounds.width * 0.4)
+            let side = min(16, view.bounds.width * 0.4, max(view.bounds.height - 4, 4))
             badge.frame = CGRect(x: view.bounds.width - side - 2, y: view.bounds.height - side - 2, width: side, height: side)
             badge.layer.cornerRadius = side / 2
             return
         }
-        if view.layer.borderWidth != 0 {                       // 剛剛還是小圖：拿掉小圖的樣子
+        if view.clipsToBounds {                                // 剛剛還是小圖：拿掉小圖的樣子
             view.viewWithTag(badgeTag)?.removeFromSuperview()
             view.layer.cornerRadius = 0
             view.layer.borderWidth = 0
@@ -2601,7 +2605,7 @@ enum PageRenderer {
                 continue
             }
             // v12.17.44：首頁封面、小縮圖不讀原圖（以前白板封面會把板上每張原圖讀進記憶體而且一直留著）
-            let need = (box.isMini ? ImageBox.miniSide : max(box.width, box.height)) * k * 3
+            let need = box.shownSide * k * 3
             let small: UIImage? = need < 1024 && Store.imageCache[box.file] == nil
                 ? ImageDisplay.decode(Store.imagesDir(page.id).appendingPathComponent(box.file), maxPixel: max(64, Int(need)))
                 : nil
@@ -2609,6 +2613,7 @@ enum PageRenderer {
             if box.isMini {                                       // 縮成小圖：匯出、縮圖也畫小圖
                 let r = box.miniRect
                 let target = CGRect(x: rect.minX + r.minX * k, y: rect.minY + r.minY * k, width: r.width * k, height: r.height * k)
+                if box.miniPart != nil { image.draw(in: target); continue }      // 整組的一塊（v12.17.85）
                 let clip = UIBezierPath(roundedRect: target, cornerRadius: min(8 * k, target.width * 0.15))
                 ctx.saveGState()
                 clip.addClip()
@@ -2914,7 +2919,7 @@ enum Thumbnail {
         }
         let pageID = page.id
         let spec = page.spec
-        let boxes = (page.images ?? []).map { ($0.file, $0.isMini ? ImageBox.miniSide : max($0.width, $0.height)) }
+        let boxes = (page.images ?? []).map { ($0.file, $0.shownSide) }
         let screenScale = UIScreen.main.scale
         let pdf = page.pdf
         let started = CFAbsoluteTimeGetCurrent()
@@ -3043,7 +3048,7 @@ enum ImageDisplay {
     /// factor＝頁面座標 1 點在螢幕上幾個像素；不知道（還沒放上畫面）就照舊的 ×3
     static let levels = [256, 512, 1024, 2048, 3072, 4096]
     static func pixelSize(_ box: ImageBox, factor: CGFloat? = nil) -> Int {
-        let side = box.isMini ? ImageBox.miniSide : max(box.width, box.height)
+        let side = box.shownSide
         let need = side * (factor ?? 3) * (factor == nil ? 1 : 1.25)
         return levels.first { CGFloat($0) >= need } ?? 4096
     }

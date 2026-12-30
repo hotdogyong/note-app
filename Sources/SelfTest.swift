@@ -532,6 +532,8 @@ enum SelfTest {
                 library.openNotebook = library.addBoard(in: nil, title: "圖上筆跡跟著動", width: 20 * 842, height: 20 * 595)
             case "imagescale":
                 library.openNotebook = library.addBoard(in: nil, title: "圖片縮放對齊", width: 20 * 842, height: 20 * 595)
+            case "groupmini", "groupminiview":
+                library.openNotebook = library.addBoard(in: nil, title: "整組縮成小圖", width: 20 * 842, height: 20 * 595)
             case "imagesnap":
                 library.openNotebook = library.addBoard(in: nil, title: "圖片吸附測試", width: 20 * 842, height: 20 * 595)
             case "textsplit":
@@ -1109,6 +1111,14 @@ enum SelfTest {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
                 view?.selfTestImageScale { show($0) }
+            }
+            return
+        }
+        if scene == "groupmini" || scene == "groupminiview", view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            let viewer = scene == "groupminiview"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in
+                view?.selfTestGroupMini(viewer: viewer) { show($0) }
             }
             return
         }

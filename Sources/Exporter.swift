@@ -135,7 +135,7 @@ enum Exporter {
         }
         if preview {
             let dir = Store.imagesDir(page.id)
-            let boxes = (page.images ?? []).map { ($0.file, $0.isMini ? ImageBox.miniSide : max($0.width, $0.height)) }
+            let boxes = (page.images ?? []).map { ($0.file, $0.shownSide) }
             parts.pictures = await Task.detached(priority: .userInitiated) {
                 var out: [String: UIImage] = [:]
                 for (file, side) in boxes where out[file] == nil {

@@ -282,6 +282,7 @@ struct ImageBox: Codable, Hashable, Identifiable {
     var groupID: UUID? = nil        // 一組（v12.17.12）：吸附接起來的圖，拖一張整組一起動
     var chapter: ChapterRef? = nil  // 章節分冊的卡片（v12.17.36；Chapters.swift）：只開大本的這一段
     var strip: Int? = nil           // HTML 卡片下面的名片是第幾個顏色（v12.17.81；HTMLStrip.swift）；nil：沒有名片
+    var miniPart: MiniPart? = nil   // 整組縮成一張小圖（v12.17.85）：這一張在小圖裡佔哪一塊；nil：自己縮成一張
     var url: String? = nil          // 影片卡片（v12.17.11）：YouTube 網址；點一下浮動播放（Video.swift）
 
     var isLocked: Bool { locked ?? false }
@@ -290,8 +291,50 @@ struct ImageBox: Codable, Hashable, Identifiable {
     /// 小圖在頁面上的大小：長邊 64 點、照原本的比例（左上角跟原本一樣）
     static let miniSide: CGFloat = 64
     var miniRect: CGRect {
+        if let part = miniPart { return part.rect.offsetBy(dx: x, dy: y) }
         let k = Self.miniSide / max(width, height, 1)
         return CGRect(x: x, y: y, width: max(width * k, 16), height: max(height * k, 16))
+    }
+    /// 現在在頁面上長邊多長（決定要讀多大的圖）
+    var shownSide: CGFloat { isMini ? max(miniRect.width, miniRect.height) : max(width, height) }
+
+    /// 整組縮成的小圖（v12.17.85，使用者：一組照片的不能縮小嗎）：長邊 120 點（一組通常很長，跟單張一樣 64 會太窄）
+    static let groupMiniSide: CGFloat = 120
+
+    /// 小圖裡的一塊
+    struct MiniPart: Codable, Hashable {
+        var rect: CGRect            // 跟這張圖自己的左上角差多少、多大（搬動的時候不用改）
+        var mark: Bool              // 右下角的小記號畫在這一塊
+    }
+
+    /// 整組縮小的：照每一張原本的位置、大小，排出它在小圖裡的那一塊（小圖的左上角＝整組的左上角）。
+    /// 存進資料、放上畫面之前都算一次：套索放大、拿掉其中一張之後才不會散開
+    static func fitGroupMinis(_ images: inout [ImageBox]) {
+        guard images.contains(where: { $0.miniPart != nil }) else { return }
+        var groups: [UUID: [Int]] = [:]
+        for i in images.indices where images[i].miniPart != nil {
+            if let g = images[i].groupID, images[i].isMini { groups[g, default: []].append(i) } else { images[i].miniPart = nil }
+        }
+        for (_, idx) in groups {
+            guard idx.count > 1 else { images[idx[0]].miniPart = nil; continue }
+            var u = CGRect.null
+            var last = idx[0]
+            var far = -CGFloat.greatestFiniteMagnitude
+            for i in idx {
+                let r = CGRect(x: images[i].x, y: images[i].y, width: images[i].width, height: images[i].height)
+                u = u.union(r)
+                if r.maxX + r.maxY > far { far = r.maxX + r.maxY; last = i }      // 最右下角那一塊
+            }
+            let k = groupMiniSide / max(u.width, u.height, 1)
+            for i in idx {
+                let b = images[i]
+                let r = CGRect(x: (u.minX - b.x) + (b.x - u.minX) * k, y: (u.minY - b.y) + (b.y - u.minY) * k, width: b.width * k, height: b.height * k)
+                // 只是小數的誤差就不改（不然每存一次都算有改過）
+                if let old = b.miniPart, old.mark == (i == last), abs(old.rect.minX - r.minX) < 0.01, abs(old.rect.minY - r.minY) < 0.01,
+                   abs(old.rect.width - r.width) < 0.01, abs(old.rect.height - r.height) < 0.01 { continue }
+                images[i].miniPart = MiniPart(rect: r, mark: i == last)
+            }
+        }
     }
 }
 

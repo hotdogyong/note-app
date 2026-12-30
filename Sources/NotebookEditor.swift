@@ -1344,8 +1344,10 @@ final class NotebookModel: ObservableObject {
     private(set) var droppedHTML = Set<String>()
     func selfTestForgetDropped() { droppedHTML = [] }
 
-    func setImages(_ images: [ImageBox], pageID: UUID) {
+    func setImages(_ given: [ImageBox], pageID: UUID) {
         guard let loc = location(of: pageID) else { return }
+        var images = given
+        ImageBox.fitGroupMinis(&images)                        // 整組縮成的小圖（v12.17.85）
         let previous = notebook.rows[loc.row].pages[loc.page].images ?? []
         if previous != images {
             let lost = HTMLSweep.changed(from: previous, to: images, notebook: meta.id)

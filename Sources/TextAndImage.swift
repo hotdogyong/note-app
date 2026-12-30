@@ -269,6 +269,7 @@ final class ImageEditorView: UIView, EdgeDragging {
                                            ("doc.on.doc", UIColor.white, { [weak self] in self?.host?.copyWholeGroup(cut: false) }),
                                            ("plus.square.on.square", UIColor.white, { [weak self] in self?.host?.duplicateWholeGroup() }),
                                            ("square.3.layers.3d", UIColor.white, { [weak self] in self?.host?.toggleWholeGroupLayer() }),
+                                           ("arrow.down.right.and.arrow.up.left", UIColor.white, { [weak self] in self?.host?.miniWholeGroup() }),   // 整組縮成一張小圖（v12.17.85）
                                            ("trash", UIColor.systemRed, { [weak self] in self?.host?.deleteWholeGroup() })] as [(String, UIColor, () -> Void)] {
                 let b = UIButton(type: .system)
                 b.setImage(UIImage(systemName: symbol), for: .normal)
@@ -508,7 +509,9 @@ final class ImageEditorView: UIView, EdgeDragging {
         bar.isHidden = cropping
         var barY = maxY + 14
         // v12.17.20（使用者：成組的圖，工具列壓在組裡另一張圖上）：照整組的外框放，下面放不下就放整組上面
-        let groupRect = box.groupID != nil ? host?.groupRectInPage : nil
+        // v12.17.85：選整組的時候也一樣（以前整組比畫面高，工具列就跑到畫面外面）
+        let groupRect = isGroupProxy ? CGRect(x: box.x * s, y: box.y * s, width: box.width * s, height: box.height * s)
+            : box.groupID != nil ? host?.groupRectInPage : nil
         if let g = groupRect, !cropping {
             midX = g.midX
             maxY = g.maxY + 4
@@ -524,7 +527,7 @@ final class ImageEditorView: UIView, EdgeDragging {
             }
         }
         var barX = midX - w / 2
-        if isHTML, !cropping, let win = window, w < win.bounds.width - 16 {     // 按鈕比較多：靠近畫面邊邊時往裡面挪，不要跑出去
+        if isHTML || isGroupProxy, !cropping, let win = window, w < win.bounds.width - 16 {     // 按鈕比較多：靠近畫面邊邊時往裡面挪，不要跑出去
             let left = convert(CGPoint(x: barX, y: barY), to: nil).x
             barX += min(max(left, 8), win.bounds.width - 8 - w) - left
         }

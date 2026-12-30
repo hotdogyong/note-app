@@ -1,4 +1,4 @@
 board
-undojump
-browser
-winover
+groupmini
+groupminiview
+imagesnap

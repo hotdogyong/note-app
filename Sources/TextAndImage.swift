@@ -2606,14 +2606,9 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
 
     /// 有沒有數學式的記號
     static func containsMath(_ text: String) -> Bool {
-        text.contains("$") || text.contains("\\(") || text.contains("\\[") || bareEnvironment(text)
-    }
-
-    /// 沒有 $$ 包起來、直接寫 \begin{aligned}…\end{aligned} 的數學式（v12.16.3，使用者：從 AI 貼過來的常常是這樣）
-    static let bareEnvironments = ["aligned", "align", "align*", "equation", "equation*", "gather", "gather*", "gathered",
-                                   "cases", "pmatrix", "bmatrix", "vmatrix", "matrix", "array"]
-    static func bareEnvironment(_ text: String) -> Bool {
-        bareEnvironments.contains { text.contains("\\begin{\($0)}") }
+        // 也認沒有 $$ 包起來、直接寫 \begin{aligned}…\end{aligned} 的（v12.16.3，使用者：從 AI 貼過來的常常是這樣）。
+        // v12.17.85：一次掃完（以前從頭找 17 遍，每個方塊每次重排都要）
+        TextScan.math(text)
     }
 
     /// 文字方塊要怎麼排（畫面上和匯出用同一套，排出來的圖片才會一樣）

@@ -165,7 +165,7 @@ struct TableLook: Codable, Hashable {
     static let widths: [Double] = [0.03, 0.06, 0.115]
 
     /// 有沒有表格可以選（Markdown 方塊才會排成表格）
-    static func applies(to box: TextBox) -> Bool { box.isMarkdown && box.text.contains("---") && HTMLListText.hasMarkdownTable(box.text) }
+    static func applies(to box: TextBox) -> Bool { box.isMarkdown && TextScan.has(box.text, "---") && HTMLListText.hasMarkdownTable(box.text) }
 
     /// 「所有表格都用這個」：字是淺色的（深色紙）、深色的各存一個
     private static func key(_ rgba: [Double]) -> String {

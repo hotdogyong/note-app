@@ -105,7 +105,8 @@ enum PowerSelfTest {
             let k = l.contentsScale
             if metal != nil || l.contents != nil {
                 let size = metal?.drawableSize ?? CGSize(width: l.bounds.width * k, height: l.bounds.height * k)
-                rows["\(type(of: l.delegate ?? l)) \(Int(size.width))×\(Int(size.height))", default: 0] += 1
+                let owner = l.delegate.map { String(describing: type(of: $0)) } ?? String(describing: type(of: l))
+                rows["\(owner) \(Int(size.width))×\(Int(size.height))", default: 0] += 1
                 pixels += Double(size.width * size.height)
             }
             for s in l.sublayers ?? [] where depth < 14 { walk(s, depth + 1) }

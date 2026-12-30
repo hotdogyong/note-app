@@ -1,0 +1,46 @@
+{ 513.23 498.13 396.22 }
+%CPU RSS  %CPU    RSS COMM
+58.6 115792 chronod
+54.6 117136 maild
+32.4 147744 amsengagementd
+29.1 53456 rapportd
+28.5 68656 promotedcontentd
+28.5 70128 financed
+26.5 45296 geod
+26.2 65376 amsaccountsd
+9.5 78912 newsd
+1.5 79120 spotlightknowledged.updater
+1.0 2192   1.0   2192 ps
+0.6 12096 airportd
+0.2 62912 Runner.Listener
+0.1 2240 heard
+0.1 2064 clocksyncd
+0.0 736   0.0    736 xpcproxy_sim
+0.0 89152 intents_helper
+0.0 229712 BackgroundShortcutRunner
+0.0 6016 WirelessRadioManagerd
+0.0 4672 findmybeaconingd
+0.0 99840 icloudmailagent
+0.0 64912 voicebankingd
+0.0 9392 com.apple.Safari.SafeBrowsing.Service
+0.0 180016 healthappd
+0.0 25008 com.apple.StreamingUnzipService
+0.0 60688 FitnessIntelligenceSnapshotService
+0.0 34768 SetStoreUpdateService
+0.0 63376 PromotedContentJetService
+0.0 27184 DayStreamProcessorService
+0.0 51088 homeeventsd
+0.0 26432 HistoricalAnalyzerService
+0.0 5584 mdmclient
+0.0 108592 NewsTodayIntents
+0.0 35104 SetStoreUpdateService
+0.0 23888 STExtractionService
+0.0 119568 NewsTag
+0.0 80752 fitcored
+0.0 37600 assetsubscriptiond
+0.0 62800 FitnessIntelligenceInferenceService
+0.0 31920 HostInferenceProviderService
+0.0 33264 SetStoreUpdateService
+0.0 33264 SetStoreUpdateService
+0.0 41328 mediaanalysisd
+0.0 64016 jetpackassetd

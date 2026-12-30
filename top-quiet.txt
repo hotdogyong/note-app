@@ -1,0 +1,57 @@
+Processes: 768 total, 83 running, 29 stuck, 654 sleeping, 2 unknown, 2820 threads 
+2026/12/30 13:04:50
+Load Avg: 383.16, 267.86, 144.88 
+CPU usage: 54.1% user, 45.98% sys, 0.0% idle 
+SharedLibs: 224M resident, 82M data, 70M linkedit.
+MemRegions: 68927 total, 923M resident, 313M private, 602M shared.
+PhysMem: 6925M used (1778M wired, 1108M compressor), 232M unused.
+VM: 344T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 386510/529M in, 36477/7163K out.
+Disks: 673871/17G read, 169957/6325M written.
+
+PID    COMMAND          %CPU MEM 
+10853  SimRenderServer  0.0  155M
+11010  SimMetalHost     0.0  127M
+1055   Runner.Worker    0.0  92M 
+1046   Runner.Listener  0.0  79M 
+11044  SpringBoard      0.0  77M 
+168    WindowServer     0.0  65M 
+7410   Siri AI          0.0  53M 
+1402   diskimagesiod    0.0  48M 
+243    syspolicyd       0.0  31M 
+375    ControlCenter    0.0  28M 
+123    mds              0.0  28M 
+378    Finder           0.0  27M 
+15550  NewsToday2       0.0  25M 
+1397   diskimagesiod    0.0  25M 
+11212  Spotlight        0.0  24M 
+11209  WidgetRenderer_D 0.0  23M 
+271    softwareupdated  0.0  23M 
+11200  homed            0.0  22M 
+11210  MercuryPosterExt 0.0  22M 
+1422   diskimagesiod    0.0  22M 
+1411   diskimagesiod    0.0  22M 
+1      launchd          0.0  21M 
+11236  CalendarWidgetEx 0.0  21M 
+374    Dock             0.0  21M 
+11023  launchd_sim      0.0  20M 
+11148  PosterBoard      0.0  20M 
+165    loginwindow      0.0  20M 
+11131  chronod          0.0  19M 
+11419  RemindersWidgetE 0.0  19M 
+11915  HealthBalanceWid 0.0  19M 
+11351  PhotosReliveWidg 0.0  18M 
+13105  PassbookWidgetsE 0.0  18M 
+398    com.apple.dock.e 0.0  18M 
+11071  backboardd       0.0  18M 
+1040   provjobd39980337 0.0  17M 
+11763  SleepWidgetExten 0.0  17M 
+94     logd             0.0  17M 
+11720  PeopleWidget_iOS 0.0  17M 
+11526  ScreenTimeWidget 0.0  17M 
+11047  assistantd       0.0  17M 
+11732  AdaptiveMusicWid 0.0  16M 
+14297  SafariWidgetExte 0.0  16M 
+11011  SimMetalHost     0.0  16M 
+453    TextInputMenuAge 0.0  16M 
+11292  assetsd          0.0  16M 

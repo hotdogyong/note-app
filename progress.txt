@@ -1,0 +1,32 @@
+09:28:01 先開一次，登記 149 個不要開的服務
+09:32:04 登記好了，關機
+09:32:08 boot
+09:32:52 bootstatus
+09:38:59 開好了：負載 { 482.98 323.18 182.93 }
+09:39:40 正在跑的服務 49 個，其中該關沒關掉的 0 個
+09:41:13 負載 152
+09:41:13 install
+09:41:30 scene board
+09:42:00 截圖 board
+09:42:04 scene tablelook
+09:42:46 截圖 tablelook
+09:42:51 scene htmlcard
+09:43:25 截圖 htmlcard
+09:43:30 scene htmllook
+09:44:04 截圖 htmllook
+09:44:09 scene htmlsweep
+09:44:50 截圖 htmlsweep
+09:45:05 scene pastehtml
+09:45:37 截圖 pastehtml
+09:45:41 scene pastetable
+09:46:17 截圖 pastetable
+09:46:20 scene pastemix
+09:46:51 截圖 pastemix
+09:46:55 scene textpaste
+09:47:26 截圖 textpaste
+09:47:30 scene htmldrop
+09:47:54 診斷 1
+09:48:02 截圖 htmldrop
+09:48:06 scene dropfile
+09:48:38 截圖 dropfile
+09:48:41 scene dropnote

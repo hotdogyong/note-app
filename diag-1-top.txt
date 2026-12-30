@@ -1,0 +1,26 @@
+Processes: 640 total, 5 running, 635 sleeping, 1961 threads 
+2026/12/30 09:47:54
+Load Avg: 14.43, 86.52, 121.84 
+CPU usage: 25.64% user, 74.35% sys, 0.0% idle 
+SharedLibs: 427M resident, 134M data, 131M linkedit.
+MemRegions: 63494 total, 951M resident, 247M private, 783M shared.
+PhysMem: 6970M used (1746M wired, 726M compressor), 188M unused.
+VM: 288T vsize, 57G framework vsize, 51790(0) swapins, 79672(0) swapouts.
+Networks: packets: 528797/659M in, 104986/27M out.
+Disks: 995206/30G read, 264714/9295M written.
+
+PID    COMMAND          %CPU MEM 
+12449  SimRenderServer  0.0  188M
+12474  SimMetalHost     0.0  147M
+12483  SpringBoard      0.0  99M 
+1054   Runner.Worker    0.0  89M 
+12475  SimMetalHost     0.0  83M 
+1042   Runner.Listener  0.0  82M 
+32133  NoteApp          0.0  74M 
+12488  backboardd       0.0  72M 
+166    WindowServer     0.0  58M 
+6040   Siri AI          0.0  48M 
+1407   diskimagesiod    0.0  48M 
+32809  com.apple.WebKit 0.0  33M 
+222    syspolicyd       0.0  31M 
+16798  sirittsd         0.0  30M 

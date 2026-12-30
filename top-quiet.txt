@@ -1,0 +1,57 @@
+Processes: 602 total, 17 running, 8 stuck, 577 sleeping, 2069 threads 
+2026/12/30 09:10:34
+Load Avg: 91.05, 251.23, 203.69 
+CPU usage: 46.57% user, 53.42% sys, 0.0% idle 
+SharedLibs: 399M resident, 119M data, 109M linkedit.
+MemRegions: 59654 total, 919M resident, 328M private, 633M shared.
+PhysMem: 7020M used (1713M wired, 416M compressor), 138M unused.
+VM: 272T vsize, 57G framework vsize, 56586(0) swapins, 187564(0) swapouts.
+Networks: packets: 509900/695M in, 41905/8811K out.
+Disks: 972161/33G read, 294888/10G written.
+
+PID    COMMAND          %CPU MEM 
+13877  SimRenderServer  0.0  224M
+13984  SimMetalHost     0.0  185M
+1098   Runner.Worker    0.0  88M 
+14004  SpringBoard      0.0  85M 
+1085   Runner.Listener  0.0  80M 
+169    WindowServer     0.0  57M 
+1441   diskimagesiod    0.0  48M 
+5288   Siri AI          0.0  48M 
+249    syspolicyd       0.0  31M 
+5532   sirittsd         0.0  30M 
+123    mds              0.0  27M 
+363    Finder           0.0  27M 
+361    ControlCenter    0.0  26M 
+14100  Spotlight        0.0  23M 
+14009  backboardd       0.0  23M 
+14097  WidgetRenderer_D 0.0  23M 
+275    softwareupdated  0.0  23M 
+14068  PosterBoard      0.0  23M 
+1      launchd          0.0  22M 
+1436   diskimagesiod    0.0  22M 
+14234  MercuryPosterExt 0.0  22M 
+1449   diskimagesiod    0.0  22M 
+1463   diskimagesiod    0.0  22M 
+359    Dock             0.0  21M 
+94     logd             0.0  19M 
+387    com.apple.dock.e 0.0  19M 
+165    loginwindow      0.0  18M 
+14058  chronod          0.0  18M 
+15204  HealthBalanceWid 0.0  18M 
+13986  SimMetalHost     0.0  17M 
+5531   homed            0.0  17M 
+458    chronod          0.0  17M 
+15356  SleepWidgetExten 0.0  16M 
+16480  iconservicesagen 0.0  16M 
+1079   provjobd34574400 0.0  16M 
+16061  RemindersWidgetE 0.0  16M 
+15617  GeneralMapsWidge 0.0  16M 
+15160  AdaptiveMusicWid 0.0  16M 
+5286   siriinferenced   0.0  16M 
+15273  SafariWidgetExte 0.0  16M 
+15237  HealthCycleTrack 0.0  15M 
+1578   DeviceFS         0.0  15M 
+14096  DockFolderViewSe 0.0  15M 
+5528   assistantd       0.0  15M 
+358    MenuBarAgent     0.0  15M 

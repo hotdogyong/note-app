@@ -1,0 +1,30 @@
+08:55:29 先開一次，登記 149 個不要開的服務
+09:01:40 登記好了，關機
+09:01:46 boot
+09:02:11 bootstatus
+09:07:00 開好了：負載 { 356.95 321.62 203.19 }
+09:09:01 逾時 40 秒：xcrun simctl spawn
+09:09:01 正在跑的服務 0 個，其中該關沒關掉的 0 個
+09:10:33 負載 105
+09:10:34 install
+09:10:50 scene board
+09:11:24 截圖 board
+09:11:29 scene tallbox
+09:12:13 截圖 tallbox
+09:12:17 scene tallbar
+09:12:53 截圖 tallbar
+09:12:56 scene tallstyle
+09:14:03 截圖 tallstyle
+09:14:09 scene airy
+09:14:42 截圖 airy
+09:14:46 scene cutmd
+09:15:26 截圖 cutmd
+09:15:29 scene cutrow
+09:16:06 截圖 cutrow
+09:16:11 scene textsplit
+09:16:43 截圖 textsplit
+09:16:47 scene widebox
+09:17:21 截圖 widebox
+09:17:24 scene quotecut
+09:17:52 截圖 quotecut
+09:17:56 scene mathwide

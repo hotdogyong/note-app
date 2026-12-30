@@ -1,0 +1,46 @@
+{ 13.01 68.27 127.10 }
+%CPU RSS  %CPU    RSS COMM
+74.5 11296 com.apple.WebKit.Networking
+30.7 439552 NoteApp
+29.8 116336 com.apple.WebKit.GPU
+23.8 29344 apsd
+23.7 14464  23.7  14464 launchd_sim
+20.9 106208 com.apple.WebKit.WebContent
+4.3 17632 logd
+3.2 37680 trustd
+2.7 1760 bash
+1.7 45216 runningboardd
+1.7 22768 securityd
+1.4 9760 cfprefsd
+1.0 59312 backboardd
+1.0 5440 fseventsd
+0.9 1456   0.9   1456 sleep
+0.9 12048 com.apple.CoreSimulator.CoreSimulatorService
+0.9 9760 mds
+0.8 7376 mDNSResponder
+0.8 10480 secd
+0.6 13456 symptomsd
+0.6 3200 notifyd
+0.5 42240 diskimagesiod
+0.5 8976 WiFiAgent
+0.5 324656 SpringBoard
+0.5 22016 SimMetalHost
+0.4 1584 bash
+0.4 5168 configd_sim
+0.3 16080 launchd
+0.3 27360 provjobd3457440032
+0.3 23552 mediaremoted
+0.3 5408 taskgated
+0.2 132864 coreidvd
+0.1 14816 logd
+0.1 10656 trustd
+0.1 40928 Runner.Worker
+0.1 9120 imagent
+0.0 15312 imageplaygroundd
+0.0 5680 AuthenticationServicesAgent
+0.0 544 MessagesBlastDoorService
+0.0 14800 filevaultd
+0.0 11552 appleaccounttransparencyd
+0.0 17824 businessservicesd
+0.0 119952 splashboardd
+0.0 51104 swcd

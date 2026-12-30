@@ -1,0 +1,57 @@
+Processes: 787 total, 222 running, 3 stuck, 562 sleeping, 2958 threads 
+2026/12/30 10:05:09
+Load Avg: 475.10, 312.14, 172.82 
+CPU usage: 75.32% user, 24.67% sys, 0.0% idle 
+SharedLibs: 212M resident, 68M data, 58M linkedit.
+MemRegions: 69773 total, 1015M resident, 320M private, 729M shared.
+PhysMem: 7021M used (1779M wired, 991M compressor), 137M unused.
+VM: 353T vsize, 57G framework vsize, 0(0) swapins, 136(0) swapouts.
+Networks: packets: 443591/605M in, 37026/7872K out.
+Disks: 636093/39G read, 172016/6558M written.
+
+PID    COMMAND          %CPU MEM 
+7620   SimRenderServer  0.0  142M
+7837   SimMetalHost     0.0  123M
+1099   Runner.Worker    0.0  91M 
+1090   Runner.Listener  0.0  78M 
+7875   SpringBoard      0.0  78M 
+163    WindowServer     0.0  65M 
+5260   Siri AI          0.0  52M 
+123    mds              0.0  32M 
+231    syspolicyd       0.0  31M 
+372    ControlCenter    0.0  28M 
+375    Finder           0.0  27M 
+1414   diskimagesiod    0.0  24M 
+276    softwareupdated  0.0  23M 
+8083   WidgetRenderer_D 0.0  22M 
+1      launchd          0.0  22M 
+8091   Spotlight        0.0  22M 
+8090   homed            0.0  22M 
+1406   diskimagesiod    0.0  22M 
+8089   MercuryPosterExt 0.0  22M 
+1433   diskimagesiod    0.0  22M 
+1422   diskimagesiod    0.0  22M 
+12551  CalendarWidgetEx 0.0  21M 
+370    Dock             0.0  21M 
+12621  GeneralMapsWidge 0.0  21M 
+8046   PosterBoard      0.0  21M 
+165    loginwindow      0.0  20M 
+5711   sirittsd         0.0  20M 
+7867   launchd_sim      0.0  20M 
+396    com.apple.dock.e 0.0  19M 
+7999   chronod          0.0  19M 
+1080   provjobd11702636 0.0  18M 
+5707   homed            0.0  18M 
+7896   backboardd       0.0  18M 
+94     logd             0.0  17M 
+12788  AdaptiveMusicWid 0.0  16M 
+470    chronod          0.0  16M 
+443    TextInputMenuAge 0.0  16M 
+7838   SimMetalHost     0.0  16M 
+7877   assistantd       0.0  16M 
+12933  HearingWidgetExt 0.0  16M 
+8082   DockFolderViewSe 0.0  16M 
+12819  PeopleWidget_iOS 0.0  15M 
+8197   spindump         0.0  15M 
+12775  FitnessWidget    0.0  15M 
+1529   DeviceFS         0.0  15M 

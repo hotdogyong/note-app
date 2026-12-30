@@ -1,0 +1,46 @@
+{ 29.55 157.71 212.09 }
+%CPU RSS  %CPU    RSS COMM
+56.2 16992 diagnosticd
+34.5 38816 apsd
+33.9 3136 diagnosticd
+3.8 35360 trustd
+2.5 1856 bash
+2.4 34720 securityd
+1.5 14096 cfprefsd
+1.4 22624 logd
+1.2 29792 identityservicesd
+1.2 8864 com.apple.CoreSimulator.CoreSimulatorService
+1.2 166800 dataaccessd
+1.1 11472 symptomsd
+1.1 222080 remindd
+0.9 6640 fseventsd
+0.9 6848 mDNSResponder
+0.8 67920 NoteApp
+0.8 106224 homed
+0.6 37312 syncdefaultsd
+0.6 28688 akd
+0.6 50512 jetpackassetd
+0.6 33104 fileproviderd
+0.6 81424 fitcored
+0.6 79200 wcd
+0.6 35728 callservicesd
+0.6 74112 nanotimekitcompaniond
+0.5 244624 icloudmailagent
+0.5 43440 familycircled
+0.5 45680 ScreenTimeAgent
+0.5 74768 adprivacyd
+0.5 8880 configd_sim
+0.5 36944 appleaccountd
+0.5 137168 assistantd
+0.4 134032 amsengagementd
+0.4 45808 appstored
+0.4 71520 financed
+0.4 32896 findmylocated
+0.4 38112 sharingd
+0.4 101424 mobileassetd
+0.4 5040 notifyd
+0.3 76000 storekitd
+0.3 1456   0.3   1456 sleep
+0.3 127520 parsecd
+0.3 9408 airportd
+0.3 27936 provjobd1170263620

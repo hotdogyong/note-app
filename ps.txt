@@ -1,0 +1,46 @@
+{ 246.42 378.02 325.93 }
+%CPU RSS  %CPU    RSS COMM
+45.3 9936  45.3   9936 (mlhostd)
+27.9 15296 diagnosticd
+17.8 2784 diagnosticd
+15.9 26800 provjobd1983678814
+15.8 468480 NoteApp
+11.5 32368 apsd
+8.6 77360 backboardd
+5.0 42640 diskimagesiod
+4.8 30368 SimMetalHost
+1.7 1632 bash
+1.6 31888 trustd
+1.4 310832 SpringBoard
+1.0 14512 launchd
+0.9 45872 runningboardd
+0.9 25136 SimRenderServer
+0.8 155616 InputUI
+0.7 21936 securityd
+0.7 16688 logd
+0.6 344480 NewsToday2
+0.5 8976 cfprefsd
+0.5 154864 Spotlight
+0.5 168368 com.apple.WebKit.WebContent
+0.4 19584 identityservicesd
+0.4 362848 MobileCal
+0.4 182832 icloudmailagent
+0.4 54704 financed
+0.3 6000 symptomsd
+0.3 116608 WidgetRenderer_Default
+0.3 341792 NewsTag
+0.3 8832 mDNSResponder
+0.3 5104 notifyd
+0.3 24880 deviceaccessd
+0.3 68032   0.3  68032 assetsd
+0.3 3696 networkserviceproxy
+0.3 2608 com.apple.geod
+0.3 6816 com.apple.CoreSimulator.CoreSimulatorService
+0.3 73072 generativeexperiencesd
+0.3 6688 fileindexerd
+0.3 5424 fseventsd
+0.3 39392 medialibraryd
+0.3 25344 managedassetsd
+0.3 68256 biomed
+0.3 176848 amsengagementd
+0.2 10160 mds

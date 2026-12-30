@@ -1,0 +1,9 @@
+[畫面好了]
+2026-12-30 12:47:55.116 NoteApp[26758:79161] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-30 12:47:55.117 NoteApp[26758:79161] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+第 1 輪（舊）做完，24 步；量了 339 次、直接用 0 次；等排好最久 2.61 秒
+第 2 輪（新）做完，24 步；量了 146 次、直接用 206 次；等排好最久 2.24 秒
+第 3 輪（舊）做完，24 步；量了 341 次、直接用 0 次；等排好最久 2.71 秒
+第 4 輪（新）做完，24 步；量了 146 次、直接用 211 次；等排好最久 2.72 秒
+第 5 輪（只記大小）做完，24 步；量了 3 次、直接用 339 次；等排好最久 2.40 秒
+第 6 輪（只有沒變不重設）做完，24 步；量了 353 次、直接用 0 次；等排好最久 2.64 秒

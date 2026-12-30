@@ -1,0 +1,57 @@
+Processes: 500 total, 60 running, 99 stuck, 341 sleeping, 2109 threads 
+2026/12/30 07:59:32
+Load Avg: 485.93, 406.21, 241.85 
+CPU usage: 20.0% user, 80.0% sys, 0.0% idle 
+SharedLibs: 71M resident, 18M data, 31M linkedit.
+MemRegions: 54937 total, 323M resident, 78M private, 410M shared.
+PhysMem: 6942M used (2239M wired, 1286M compressor), 213M unused.
+VM: 225T vsize, 57G framework vsize, 11873(0) swapins, 47252(0) swapouts.
+Networks: packets: 354025/493M in, 21026/4361K out.
+Disks: 828989/28G read, 212175/7761M written.
+
+PID    COMMAND          %CPU MEM  
+12952  SimRenderServer  0.0  4543M
+13082  SimMetalHost     0.0  192M 
+1081   Runner.Worker    0.0  95M  
+13091  SpringBoard      0.0  86M  
+1071   Runner.Listener  0.0  79M  
+166    WindowServer     0.0  58M  
+5901   Siri AI          0.0  48M  
+1417   diskimagesiod    0.0  48M  
+231    syspolicyd       0.0  31M  
+123    mds              0.0  27M  
+378    Finder           0.0  27M  
+13409  MercuryPosterExt 0.0  26M  
+376    ControlCenter    0.0  26M  
+13410  MercuryPosterExt 0.0  26M  
+13434  AegirPoster      0.0  25M  
+1427   diskimagesiod    0.0  24M  
+13158  PosterBoard      0.0  23M  
+13379  GradientPosterEx 0.0  23M  
+13483  AegirPoster      0.0  23M  
+13195  WidgetRenderer_D 0.0  23M  
+13309  MercuryPosterExt 0.0  22M  
+1411   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+13383  GradientPosterEx 0.0  22M  
+1441   diskimagesiod    0.0  22M  
+13198  Spotlight        0.0  21M  
+13096  backboardd       0.0  21M  
+374    Dock             0.0  21M  
+13485  PhotosPosterProv 0.0  20M  
+13704  EmojiPosterExten 0.0  20M  
+13541  KaleidoscopePost 0.0  20M  
+165    loginwindow      0.0  18M  
+1065   provjobd13375217 0.0  18M  
+94     logd             0.0  18M  
+404    com.apple.dock.e 0.0  18M  
+6218   homed            0.0  17M  
+13083  SimMetalHost     0.0  17M  
+479    chronod          0.0  16M  
+13192  DockFolderViewSe 0.0  15M  
+1478   DeviceFS         0.0  15M  
+366    MenuBarAgent     0.0  15M  
+13152  callservicesd    0.0  15M  
+436    TextInputMenuAge 0.0  15M  
+6225   assistantd       0.0  14M  
+13148  InputUI          0.0  14M  

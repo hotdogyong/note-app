@@ -1,0 +1,57 @@
+Processes: 797 total, 133 running, 33 stuck, 631 sleeping, 2898 threads 
+2026/12/30 12:36:09
+Load Avg: 443.25, 344.39, 197.08 
+CPU usage: 51.27% user, 48.72% sys, 0.0% idle 
+SharedLibs: 231M resident, 77M data, 66M linkedit.
+MemRegions: 71503 total, 881M resident, 291M private, 671M shared.
+PhysMem: 7070M used (1776M wired, 1186M compressor), 88M unused.
+VM: 358T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 399294/531M in, 46215/10M out.
+Disks: 674037/17G read, 174493/6221M written.
+
+PID    COMMAND          %CPU MEM 
+9721   SimRenderServer  0.0  153M
+9848   SimMetalHost     0.0  126M
+1080   Runner.Worker    0.0  95M 
+5563   ValidUpdater     0.0  82M 
+1069   Runner.Listener  0.0  79M 
+9893   SpringBoard      0.0  77M 
+166    WindowServer     0.0  66M 
+7183   Siri AI          0.0  53M 
+1477   diskimagesiod    0.0  48M 
+234    syspolicyd       0.0  32M 
+377    ControlCenter    0.0  28M 
+123    mds              0.0  28M 
+379    Finder           0.0  27M 
+14321  NewsToday2       0.0  26M 
+10162  Spotlight        0.0  24M 
+265    softwareupdated  0.0  24M 
+1472   diskimagesiod    0.0  24M 
+10108  homed            0.0  22M 
+10158  WidgetRenderer_D 0.0  22M 
+10159  MercuryPosterExt 0.0  22M 
+9852   launchd_sim      0.0  22M 
+1498   diskimagesiod    0.0  22M 
+1487   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+374    Dock             0.0  21M 
+10696  CalendarWidgetEx 0.0  20M 
+10036  PosterBoard      0.0  20M 
+164    loginwindow      0.0  20M 
+10010  chronod          0.0  19M 
+10708  HealthBalanceWid 0.0  19M 
+10034  apsd             0.0  18M 
+10680  PassbookWidgetsE 0.0  18M 
+10693  ShortcutsWidgetE 0.0  18M 
+401    com.apple.dock.e 0.0  18M 
+10592  GeneralMapsWidge 0.0  18M 
+9918   backboardd       0.0  17M 
+1064   provjobd21637301 0.0  17M 
+94     logd             0.0  17M 
+10683  SleepWidgetExten 0.0  17M 
+10695  AdaptiveMusicWid 0.0  16M 
+12549  SafariWidgetExte 0.0  16M 
+450    TextInputMenuAge 0.0  16M 
+10019  callservicesd    0.0  16M 
+11885  HealthMedication 0.0  16M 
+9850   SimMetalHost     0.0  16M 

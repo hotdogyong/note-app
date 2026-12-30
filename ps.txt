@@ -1,0 +1,46 @@
+{ 297.69 383.60 284.21 }
+%CPU RSS  %CPU    RSS COMM
+126.0 288320 BackgroundShortcutRunner
+32.3 23360 diagnosticd
+18.3 3760 diagnosticd
+7.2 13440   7.2  13440 (diskutil)
+6.3 38080 apsd
+6.2 48240   6.2  48240 (sips)
+4.6 26848 provjobd2163730115
+3.2 5568 authd
+3.0 5888 notifyd
+3.0 4336 diskarbitrationd
+2.8 19504 launchd
+1.2 410672 NoteApp
+1.1 23760 logd
+1.1 76656 linkd
+1.0 12736 trustd
+0.8 10368 storagekitd
+0.7 32848 trustd
+0.6 1600 bash
+0.5 1536   0.5   1536 (sed)
+0.5 20144 securityd
+0.4 17584 logd
+0.4 1520   0.4   1520 (grep)
+0.4 1488   0.4   1488 xpcproxy
+0.4 1984 findmydeviced
+0.4 1456   0.4   1456 (sleep)
+0.4 13600 cfprefsd
+0.4 1552   0.4   1552 (sed)
+0.3 1520   0.3   1520 (bash)
+0.3 3120 notifyd
+0.3 4912 cfprefsd
+0.2 2208 bash
+0.2 11440 opendirectoryd
+0.2 7504 analyticsd
+0.2 4992 syspolicyd
+0.2 39760 locationd
+0.1 1904 distnoted
+0.1 5024 cfprefsd
+0.1 17440 nsurlsessiond
+0.1 5376 symptomsd
+0.1 10784 com.apple.CoreSimulator.CoreSimulatorService
+0.1 5040 syncdefaultsd
+0.1 18960 identityservicesd
+0.1 8256 configd_sim
+0.1 6864 mDNSResponder

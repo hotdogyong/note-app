@@ -1,0 +1,57 @@
+Processes: 741 total, 188 running, 2 stuck, 551 sleeping, 2796 threads 
+2026/12/30 10:02:47
+Load Avg: 294.25, 232.59, 125.58 
+CPU usage: 56.47% user, 43.52% sys, 0.0% idle 
+SharedLibs: 204M resident, 50M data, 50M linkedit.
+MemRegions: 63481 total, 831M resident, 338M private, 569M shared.
+PhysMem: 7064M used (1701M wired, 906M compressor), 93M unused.
+VM: 334T vsize, 57G framework vsize, 0(0) swapins, 136(0) swapouts.
+Networks: packets: 404577/560M in, 26380/5550K out.
+Disks: 583162/36G read, 162265/6372M written.
+
+PID   COMMAND          %CPU MEM 
+7620  SimRenderServer  0.0  139M
+7837  SimMetalHost     0.0  110M
+1099  Runner.Worker    0.0  91M 
+1090  Runner.Listener  0.0  78M 
+7875  SpringBoard      0.0  76M 
+163   WindowServer     0.0  65M 
+5260  Siri AI          0.0  51M 
+123   mds              0.0  32M 
+231   syspolicyd       0.0  31M 
+372   ControlCenter    0.0  28M 
+375   Finder           0.0  27M 
+1414  diskimagesiod    0.0  24M 
+276   softwareupdated  0.0  23M 
+8089  MercuryPosterExt 0.0  22M 
+1     launchd          0.0  22M 
+1406  diskimagesiod    0.0  22M 
+1433  diskimagesiod    0.0  22M 
+1422  diskimagesiod    0.0  22M 
+370   Dock             0.0  21M 
+165   loginwindow      0.0  20M 
+8083  WidgetRenderer_D 0.0  20M 
+396   com.apple.dock.e 0.0  19M 
+550   hybridsearchd    0.0  19M 
+8090  homed            0.0  18M 
+1080  provjobd11702636 0.0  18M 
+7999  chronod          0.0  18M 
+94    logd             0.0  17M 
+5707  homed            0.0  17M 
+7896  backboardd       0.0  17M 
+470   chronod          0.0  16M 
+443   TextInputMenuAge 0.0  16M 
+7877  assistantd       0.0  16M 
+7867  launchd_sim      0.0  16M 
+8082  DockFolderViewSe 0.0  16M 
+1529  DeviceFS         0.0  15M 
+365   MenuBarAgent     0.0  15M 
+8038  callservicesd    0.0  15M 
+5697  assistantd       0.0  14M 
+348   WindowManager    0.0  14M 
+7838  SimMetalHost     0.0  14M 
+521   siriactionsd     0.0  14M 
+483   AccessibilityUIS 0.0  14M 
+8036  InputUI          0.0  14M 
+1484  CoreDeviceServic 0.0  14M 
+419   routined         0.0  14M 

@@ -1,0 +1,33 @@
+08:33:29 先開一次，登記 149 個不要開的服務
+08:37:06 登記好了，關機
+08:37:09 boot
+08:37:18 bootstatus
+08:38:13 開好了：負載 { 168.55 144.14 70.78 }
+08:38:21 正在跑的服務 52 個，其中該關沒關掉的 0 個
+08:40:24 負載 220
+08:40:25 install
+08:40:36 scene board
+08:41:00 截圖 board
+08:41:04 scene tiles
+08:41:28 截圖 tiles
+08:41:31 scene collapsed
+08:41:55 截圖 collapsed
+08:41:59 scene clearall
+08:42:29 截圖 clearall
+08:42:32 scene sidemove
+08:43:02 截圖 sidemove
+08:43:05 scene chapters
+08:43:35 截圖 chapters
+08:43:38 scene mindfold
+08:44:08 截圖 mindfold
+08:44:11 scene drafts
+08:44:41 截圖 drafts
+08:44:44 scene draftpull
+08:45:12 截圖 draftpull
+08:45:15 scene selresize
+08:45:45 截圖 selresize
+08:45:47 scene fracmerge
+08:46:17 截圖 fracmerge
+08:46:20 scene framesnap
+08:46:50 截圖 framesnap
+08:46:53 scene boardsettings

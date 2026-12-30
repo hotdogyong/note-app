@@ -1,0 +1,57 @@
+Processes: 644 total, 96 running, 1 stuck, 547 sleeping, 2283 threads 
+2026/12/30 04:08:45
+Load Avg: 209.93, 373.29, 269.00 
+CPU usage: 35.84% user, 64.15% sys, 0.0% idle 
+SharedLibs: 223M resident, 84M data, 62M linkedit.
+MemRegions: 59864 total, 905M resident, 337M private, 589M shared.
+PhysMem: 7065M used (1647M wired, 256M compressor), 93M unused.
+VM: 291T vsize, 57G framework vsize, 49940(0) swapins, 113216(0) swapouts.
+Networks: packets: 453367/623M in, 41528/7709K out.
+Disks: 1142148/41G read, 254488/9267M written.
+
+PID    COMMAND          %CPU MEM 
+25141  SimRenderServer  0.0  154M
+25270  SimMetalHost     0.0  132M
+1102   Runner.Worker    0.0  93M 
+1094   Runner.Listener  0.0  85M 
+25351  SpringBoard      0.0  74M 
+173    WindowServer     0.0  59M 
+224    syspolicyd       0.0  53M 
+16727  Siri AI          0.0  49M 
+1404   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+17275  sirittsd         0.0  30M 
+370    Finder           0.0  27M 
+367    ControlCenter    0.0  26M 
+267    softwareupdated  0.0  25M 
+1      launchd          0.0  23M 
+25515  NewsToday2       0.0  23M 
+25457  WidgetRenderer_D 0.0  22M 
+1399   diskimagesiod    0.0  22M 
+1424   diskimagesiod    0.0  22M 
+25459  MercuryPosterExt 0.0  22M 
+1413   diskimagesiod    0.0  22M 
+25460  Spotlight        0.0  21M 
+94     logd             0.0  20M 
+366    Dock             0.0  20M 
+398    iconservicesagen 0.0  19M 
+163    loginwindow      0.0  18M 
+1085   provjobd14514352 0.0  18M 
+25433  chronod          0.0  18M 
+390    com.apple.dock.e 0.0  17M 
+25441  PosterBoard      0.0  17M 
+473    chronod          0.0  17M 
+25576  GeneralMapsWidge 0.0  17M 
+25513  CalendarWidgetEx 0.0  17M 
+25517  RemindersWidgetE 0.0  16M 
+25272  SimMetalHost     0.0  16M 
+25360  backboardd       0.0  16M 
+19632  spindump         0.0  16M 
+25436  callservicesd    0.0  15M 
+1552   DeviceFS         0.0  15M 
+25455  DockFolderViewSe 0.0  15M 
+360    MenuBarAgent     0.0  15M 
+466    AccessibilityUIS 0.0  15M 
+438    TextInputMenuAge 0.0  15M 
+557    siriactionsd     0.0  14M 
+609    NewsTag          0.0  14M 

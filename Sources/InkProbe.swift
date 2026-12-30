@@ -3,9 +3,9 @@ import PencilKit
 import UIKit
 
 // InkProbe.swift（v12.17.85，自動測試用）：PencilKit 在背景把整頁手寫拿去做辨識，花多少力氣、有沒有辦法關掉。
-// 場景 inkrec：列出相關的方法、誰在叫，再用三種做法各跑同一串動作比處理器時間。平常不會跑。
+// 場景 inkrec：列出相關的方法、誰在叫，再用幾種做法各跑同一串動作比處理器時間。平常不會跑。
 
-/// 0：照系統的；1：把 PKDrawing 的 recognitionEnabled 固定成關；2：不把筆跡交給辨識
+/// 0：照系統的；1：不讓畫布啟動辨識；2：不把筆跡交給辨識；3：筆跡變了不通知辨識
 enum InkHook {
     nonisolated(unsafe) static var mode = 0
     nonisolated(unsafe) static var calls: [String: Int] = [:]
@@ -15,83 +15,117 @@ enum InkHook {
     static func note(_ name: String) {
         lock.lock()
         defer { lock.unlock() }
-        calls[name, default: 0] += 1
-        if stacks[name] == nil { stacks[name] = Array(Thread.callStackSymbols.dropFirst(2).prefix(14)) }
+        calls["\(mode)｜\(name)", default: 0] += 1
+        if stacks[name] == nil { stacks[name] = Array(Thread.callStackSymbols.dropFirst(2).prefix(16)) }
     }
 
-    /// 換掉一個方法，回傳原本的
-    static func swap(_ cls: String, _ name: String, _ make: (IMP, Selector) -> Any) -> String {
-        guard let c = NSClassFromString(cls) else { return "\(cls)：沒有這個類別" }
-        let sel = NSSelectorFromString(name)
-        guard let m = class_getInstanceMethod(c, sel) else { return "\(cls) \(name)：沒有" }
-        let type = method_getTypeEncoding(m).map { String(cString: $0) } ?? "?"
-        method_setImplementation(m, imp_implementationWithBlock(make(method_getImplementation(m), sel)))
-        return "\(cls) \(name)：有（\(type)）"
+    /// 這個類別自己的方法（名稱、參數型別）
+    static func methods(_ cls: String) -> [(name: String, type: String, method: Method)] {
+        guard let k = NSClassFromString(cls) else { return [] }
+        var n: UInt32 = 0
+        guard let list = class_copyMethodList(k, &n) else { return [] }
+        defer { free(list) }
+        return (0 ..< Int(n)).map { i in
+            let type = method_getTypeEncoding(list[i]).map { String(cString: $0) } ?? "?"
+            return (NSStringFromSelector(method_getName(list[i])), type.filter { !$0.isNumber }, list[i])
+        }
     }
 
-    static func install() -> [String] {
-        typealias One = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
-        typealias Two = @convention(c) (AnyObject, Selector, AnyObject?, AnyObject?) -> Void
-        typealias Flag = @convention(c) (AnyObject, Selector, ObjCBool) -> Void
+    /// 這個方法在哪一種做法不要做（nil＝只數幾次）
+    private static func blockedIn(_ cls: String, _ name: String) -> Int? {
+        if cls == "PKAttachmentView", name.hasPrefix("_initializeRecognition") { return 1 }
+        if cls == "PKRecognitionController" || cls == "PKRecognitionSessionManager",
+           name.hasPrefix("setDrawing") || name.contains("isibleOnscreenStrokes") { return 2 }
+        if cls == "PKDrawing", ["setNeedsRecognitionUpdate", "_updateRecognitionSession"].contains(name) { return 3 }
+        return nil
+    }
+
+    /// 參數簡單的方法換成「數一下再照做」；擋的那幾種做法就不照做
+    static func watch(_ cls: String, only: ((String) -> Bool)? = nil) -> [String] {
+        typealias F0 = @convention(c) (AnyObject, Selector) -> Void
+        typealias F1 = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
+        typealias F2 = @convention(c) (AnyObject, Selector, AnyObject?, AnyObject?) -> Void
+        typealias F2B = @convention(c) (AnyObject, Selector, AnyObject?, AnyObject?, ObjCBool) -> Void
+        typealias F1B = @convention(c) (AnyObject, Selector, AnyObject?, ObjCBool) -> Void
+        typealias FB = @convention(c) (AnyObject, Selector, ObjCBool) -> Void
         var out: [String] = []
-        out.append(swap("PKDrawing", "setRecognitionEnabled:") { imp, sel in
-            let old = unsafeBitCast(imp, to: Flag.self)
-            let new: @convention(block) (AnyObject, ObjCBool) -> Void = { me, on in
-                note("setRecognitionEnabled:\(on.boolValue ? 1 : 0)")
-                old(me, sel, mode == 1 ? false : on)
-            }
-            return new
-        })
-        out.append(swap("PKRecognitionSessionManager", "setDrawing:withVisibleOnscreenStrokes:") { imp, sel in
-            let old = unsafeBitCast(imp, to: Two.self)
-            let new: @convention(block) (AnyObject, AnyObject?, AnyObject?) -> Void = { me, a, b in
-                note("setDrawing:withVisibleOnscreenStrokes:")
-                if mode != 2 { old(me, sel, a, b) }
-            }
-            return new
-        })
-        for name in ["setDrawing:", "setVisibleOnscreenStrokes:"] {
-            out.append(swap("PKRecognitionSessionManager", name) { imp, sel in
-                let old = unsafeBitCast(imp, to: One.self)
-                let new: @convention(block) (AnyObject, AnyObject?) -> Void = { me, a in
-                    note("PKRecognitionSessionManager \(name)")
-                    if mode != 2 { old(me, sel, a) }
+        for (name, type, m) in methods(cls) {
+            if name == "dealloc" || name.hasPrefix(".") || name.hasPrefix("init") { continue }
+            if let only, !only(name) { continue }
+            let block = blockedIn(cls, name)
+            let sel = method_getName(m)
+            let imp = method_getImplementation(m)
+            let full = "\(cls) \(name)"
+            let make: Any?
+            switch type {
+            case "v@:":
+                let old = unsafeBitCast(imp, to: F0.self)
+                let new: @convention(block) (AnyObject) -> Void = { me in note(full); if mode == 0 || mode != block { old(me, sel) } }
+                make = new
+            case "v@:@":
+                let old = unsafeBitCast(imp, to: F1.self)
+                let new: @convention(block) (AnyObject, AnyObject?) -> Void = { me, a in note(full); if mode == 0 || mode != block { old(me, sel, a) } }
+                make = new
+            case "v@:@@":
+                let old = unsafeBitCast(imp, to: F2.self)
+                let new: @convention(block) (AnyObject, AnyObject?, AnyObject?) -> Void = { me, a, b in
+                    note(full)
+                    if mode == 0 || mode != block { old(me, sel, a, b) }
                 }
-                return new
-            })
+                make = new
+            case "v@:@@B":
+                let old = unsafeBitCast(imp, to: F2B.self)
+                let new: @convention(block) (AnyObject, AnyObject?, AnyObject?, ObjCBool) -> Void = { me, a, b, c in
+                    note(full)
+                    if mode == 0 || mode != block { old(me, sel, a, b, c) }
+                }
+                make = new
+            case "v@:@B":
+                let old = unsafeBitCast(imp, to: F1B.self)
+                let new: @convention(block) (AnyObject, AnyObject?, ObjCBool) -> Void = { me, a, c in
+                    note(full)
+                    if mode == 0 || mode != block { old(me, sel, a, c) }
+                }
+                make = new
+            case "v@:B":
+                let old = unsafeBitCast(imp, to: FB.self)
+                let new: @convention(block) (AnyObject, ObjCBool) -> Void = { me, c in note(full); if mode == 0 || mode != block { old(me, sel, c) } }
+                make = new
+            default:
+                make = nil
+            }
+            if let make { method_setImplementation(m, imp_implementationWithBlock(make)) }
+            if let block { out.append("做法 \(block) 擋 \(full)（\(type)）：\(make == nil ? "型別不一樣，沒換" : "換好了")") }
         }
         return out
     }
 
-    /// 名稱裡有「recogni」的方法、變數（PencilKit 整個掃一遍）
-    static func names() -> [String] {
-        guard let c = NSClassFromString("PKCanvasView"), let image = class_getImageName(c) else { return ["找不到 PencilKit"] }
-        var n: UInt32 = 0
-        guard let list = objc_copyClassNamesForImage(image, &n) else { return [] }
-        defer { free(UnsafeMutableRawPointer(mutating: list)) }
-        var out: [String] = []
-        for i in 0 ..< Int(n) {
-            let name = String(cString: list[i])
-            guard let k = NSClassFromString(name) else { continue }
-            var found: [String] = []
-            var m: UInt32 = 0
-            if let ms = class_copyMethodList(k, &m) {
-                for j in 0 ..< Int(m) {
-                    let s = NSStringFromSelector(method_getName(ms[j]))
-                    if s.lowercased().contains("recogni"), !s.contains("estureRecogni"), !s.contains("shapeRecogni") { found.append(s) }
-                }
-                free(ms)
-            }
-            var v: UInt32 = 0
-            if let vs = class_copyIvarList(k, &v) {
-                for j in 0 ..< Int(v) {
-                    let s = ivar_getName(vs[j]).map { String(cString: $0) } ?? ""
-                    if s.lowercased().contains("recogni"), !s.contains("estureRecogni") { found.append("〔\(s)〕") }
-                }
-                free(vs)
-            }
-            if !found.isEmpty { out.append("\(name)：" + found.joined(separator: " ")) }
+    /// 相關類別的方法全部印出來
+    static func dump() -> String {
+        var out = ["系統 \(ProcessInfo.processInfo.operatingSystemVersionString)"]
+        for cls in ["PKRecognitionController", "PKRecognitionSessionManager", "PKAttachmentView", "CHRecognitionSession"] {
+            let list = methods(cls)
+            out.append("== \(cls)：\(list.count) 個" + (NSClassFromString(cls) == nil ? "（沒有這個類別）" : ""))
+            out += list.map { "   \($0.name)　\($0.type)" }.sorted()
         }
+        for cls in ["PKCanvasView", "PKTiledView", "PKTiledCanvasView", "PKDrawing", "PKSelectionController", "PKSmartSelectionController", "PKStrokeProvider"] {
+            let list = methods(cls).filter {
+                let s = $0.name.lowercased()
+                return s.contains("recogni") || s.contains("handwriting") || s.contains("onscreen") || s.contains("visiblestroke") || s.contains("detector")
+                    || s.contains("strokeprovider") || s.contains("attachment")
+            }
+            out.append("== \(cls)（挑過）：\(list.count) 個")
+            out += list.map { "   \($0.name)　\($0.type)" }.sorted()
+        }
+        return out.joined(separator: "\n")
+    }
+
+    static func install() -> [String] {
+        var out: [String] = []
+        out += watch("PKAttachmentView") { $0.contains("ecogni") || $0.contains("nscreen") }
+        out += watch("PKRecognitionController")
+        out += watch("PKRecognitionSessionManager")
+        out += watch("PKDrawing") { $0.contains("ecogni") }
         return out
     }
 }
@@ -100,14 +134,13 @@ enum InkHook {
 enum InkProbe {
     static func run(_ library: LibraryModel) {
         Task { @MainActor in
-            var out: [String] = []
-            print("== 名稱裡有 recogni 的\n" + InkHook.names().joined(separator: "\n"))
-            out += InkHook.install()
+            print(InkHook.dump())
+            var out = InkHook.install()
             let board = PowerSelfTest.testBoard(library)
-            let titles = ["照系統的", "recognitionEnabled 關掉", "不交給辨識"]
-            var rows: [[String]] = [[], [], []]
+            let titles = ["照系統的", "不讓畫布啟動辨識", "不把筆跡交給辨識", "筆跡變了不通知辨識"]
+            var rows: [[String]] = [[], [], [], []]
             for _ in 0 ..< 2 {
-                for mode in 0 ..< 3 {
+                for mode in 0 ..< 4 {
                     InkHook.mode = mode
                     var line: [String] = []
                     for (name, ms) in await PowerSelfTest.inkCost(library, board) { line.append("\(name) \(ms)") }
@@ -118,8 +151,8 @@ enum InkProbe {
             for (name, stack) in InkHook.stacks.sorted(by: { $0.key < $1.key }) {
                 print("== 誰叫 \(name)\n" + stack.joined(separator: "\n"))
             }
-            out.append("叫了幾次：" + InkHook.calls.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "、"))
-            for mode in 0 ..< 3 { out.append("\(titles[mode])，其他執行緒用掉幾毫秒：\n  " + rows[mode].joined(separator: "\n  ")) }
+            out.append("叫了幾次（做法｜方法）：\n  " + InkHook.calls.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "\n  "))
+            for mode in 0 ..< 4 { out.append("\(titles[mode])，其他執行緒用掉幾毫秒：\n  " + rows[mode].joined(separator: "\n  ")) }
             print("====== 結果")
             print(out.joined(separator: "\n"))
             print("[場景結果]")

@@ -1,0 +1,46 @@
+{ 363.22 155.86 72.75 }
+%CPU RSS  %CPU    RSS COMM
+92.9 41344 STExtractionService
+13.8 147184 intelligenceplatformd
+12.0 10368 NewsToday2
+11.2 7152  11.2   7152 (NewsTag)
+10.2 22976 appstored
+9.9 65616 diagnosticd
+9.5 10720 BatteriesWidgetExtension
+9.2 327088 PosterBoard
+9.1 22512 calaccessd
+8.8 6512   8.8   6512 (RemindersWidgetE)
+8.7 23456 maild
+8.7 24288 amsengagementd
+8.3 23184 remindd
+8.2 19248   8.2  19248 (CalendarWidgetEx)
+6.7 22304 Spotlight
+5.6 6608 diagnosticd
+4.5 99616 nsurlsessiond
+4.4 76320 runningboardd
+4.0 147472 locationd
+3.1 68080 apsd
+2.5 244928 chronod
+1.9 8976 taskgated
+1.5 12288 launchd
+1.0 570384 SpringBoard
+0.9 33696 containermanagerd
+0.8 21776 mds
+0.8 10880 simctl
+0.7 11456   0.7  11456 (diskutil)
+0.6 84992 com.apple.MobileAsset.DownloadService.Builtin
+0.6 10224 fseventsd
+0.5 47504 diskimagesiod
+0.4 6720 notifyd
+0.4 59440   0.4  59440 (trustd)
+0.4 13744 opendirectoryd
+0.4 28736 logd
+0.3 2208   0.3   2208 ps
+0.3 31008 com.apple.CoreSimulator.CoreSimulatorService
+0.3 10944 simctl
+0.2 17552 nsurlsessiond
+0.2 18192 cfprefsd
+0.2 22608 provjobd4064078494
+0.2 13440 simctl
+0.1 5456   0.1   5456 (seputil)
+0.1 13280 simctl

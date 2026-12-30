@@ -1,0 +1,57 @@
+Processes: 785 total, 112 running, 42 stuck, 630 sleeping, 1 unknown, 2898 threads 
+2026/12/30 13:48:28
+Load Avg: 405.48, 274.38, 148.67 
+CPU usage: 71.6% user, 28.93% sys, 0.0% idle 
+SharedLibs: 163M resident, 52M data, 51M linkedit.
+MemRegions: 69363 total, 697M resident, 197M private, 615M shared.
+PhysMem: 7076M used (1822M wired, 1172M compressor), 81M unused.
+VM: 351T vsize, 57G framework vsize, 0(0) swapins, 44(0) swapouts.
+Networks: packets: 430417/587M in, 42181/8125K out.
+Disks: 653468/17G read, 165486/6399M written.
+
+PID   COMMAND          %CPU MEM 
+8778  SimRenderServer  0.0  153M
+8992  SimMetalHost     0.0  126M
+1090  Runner.Worker    0.0  95M 
+1085  Runner.Listener  0.0  81M 
+9054  SpringBoard      0.0  77M 
+164   WindowServer     0.0  65M 
+6562  Siri AI          0.0  52M 
+1410  diskimagesiod    0.0  48M 
+233   syspolicyd       0.0  33M 
+123   mds              0.0  31M 
+356   ControlCenter    0.0  28M 
+362   Finder           0.0  27M 
+9338  Spotlight        0.0  24M 
+266   softwareupdated  0.0  24M 
+9326  WidgetRenderer_D 0.0  23M 
+1     launchd          0.0  22M 
+1405  diskimagesiod    0.0  22M 
+9334  MercuryPosterExt 0.0  22M 
+1430  diskimagesiod    0.0  22M 
+9304  homed            0.0  22M 
+1418  diskimagesiod    0.0  22M 
+9490  CalendarWidgetEx 0.0  21M 
+353   Dock             0.0  21M 
+9012  launchd_sim      0.0  21M 
+9255  PosterBoard      0.0  20M 
+9190  chronod          0.0  20M 
+166   loginwindow      0.0  19M 
+533   hybridsearchd    0.0  18M 
+9075  backboardd       0.0  18M 
+390   com.apple.dock.e 0.0  18M 
+94    logd             0.0  17M 
+464   chronod          0.0  17M 
+1078  provjobd37073705 0.0  17M 
+9242  callservicesd    0.0  16M 
+9207  apsd             0.0  16M 
+613   HomeEnergyWidget 0.0  16M 
+439   TextInputMenuAge 0.0  16M 
+8994  SimMetalHost     0.0  16M 
+9056  assistantd       0.0  15M 
+9325  DockFolderViewSe 0.0  15M 
+1482  DeviceFS         0.0  15M 
+357   MenuBarAgent     0.0  15M 
+9437  assetsd          0.0  15M 
+9520  financed         0.0  15M 
+9062  routined         0.0  14M 

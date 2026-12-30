@@ -1,0 +1,46 @@
+{ 46.57 185.49 160.35 }
+%CPU RSS  %CPU    RSS COMM
+34.1 16672  34.1  16672 launchd_sim
+21.9 26976 provjobd1121556967
+13.6 20240 logd
+8.8 8160 simctl
+8.8 32256 apsd
+8.7 237600 GeneralMapsWidget
+7.3 14496 networkserviceproxy
+7.1 38784 AuthenticationServicesAgent
+6.1 162464 com.apple.MapKit.SnapshotService
+1.2 1600 bash
+1.0 1616 bash
+1.0 3920 com.apple.Virtualization.AppleVirtualPlatformIdentity
+0.9 1472   0.9   1472 head
+0.9 41008 trustd
+0.8 22048 mobileassetd
+0.7 418496 NoteApp
+0.6 1584 bash
+0.5 19584 launchd
+0.5 28928 securityd
+0.5 6992 fseventsd
+0.4 14560 mds
+0.4 4944 notifyd
+0.4 16784 lskdd
+0.4 11504 cfprefsd
+0.4 5376 fpassetmanagerd
+0.3 371424 SpringBoard
+0.3 35088 Runner.Worker
+0.3 7808 mDNSResponder
+0.3 5488 cfprefsd
+0.3 6096 FeatureAccessAgent
+0.3 2144   0.3   2144 ps
+0.3 9664 symptomsd
+0.3 1456   0.3   1456 sleep
+0.2 17840 suggestd
+0.2 4496 securityd_system
+0.2 12960 com.apple.CoreSimulator.CoreSimulatorService
+0.2 41872 logd
+0.1 7968 nehelper
+0.1 15968 trustd
+0.1 4304 coreservicesd
+0.1 5168 timed
+0.1 42208 diskimagesiod
+0.1 5024 cfprefsd
+0.1 8448 akd

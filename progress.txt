@@ -1,0 +1,16 @@
+15:10:34 先開一次，登記 149 個不要開的服務
+15:16:28 登記好了，關機
+15:16:39 boot
+15:16:59 bootstatus
+15:18:34 開好了：負載 { 268.66 290.88 164.55 }
+15:18:41 正在跑的服務 51 個，其中該關沒關掉的 0 個
+15:20:51 負載 322
+15:20:52 install
+15:21:13 scene board
+15:21:43 截圖 board
+15:21:53 scene pencolordock
+15:22:30 截圖 pencolordock
+15:22:34 scene pencolorwide
+15:23:05 截圖 pencolorwide
+15:23:09 scene tuckanim
+15:23:54 截圖 tuckanim

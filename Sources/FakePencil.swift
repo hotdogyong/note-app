@@ -105,8 +105,13 @@ enum FakePencil {
         set(t, "setPhase:", int: phase.rawValue)
         let h = hid(p, phase)
         set(t, "_setHidEvent:", raw: h)
-        let get = NSSelectorFromString("_touchesEvent"), clear = NSSelectorFromString("_clearTouches"), add = "_addTouch:forDelayedDelivery:"
-        guard UIApplication.shared.responds(to: get), let e = UIApplication.shared.perform(get)?.takeUnretainedValue() as? UIEvent else { missing.insert("_touchesEvent"); return false }
+        // 每個視窗有自己的那一份（舊的系統只有共用的）
+        let mine = NSSelectorFromString("_touchesEventForWindow:"), shared = NSSelectorFromString("_touchesEvent")
+        let clear = NSSelectorFromString("_clearTouches"), add = "_addTouch:forDelayedDelivery:"
+        let app = UIApplication.shared
+        var found = app.responds(to: mine) ? app.perform(mine, with: t.window)?.takeUnretainedValue() as? UIEvent : nil
+        if found == nil, app.responds(to: shared) { found = app.perform(shared)?.takeUnretainedValue() as? UIEvent }
+        guard let e = found else { missing.insert("_touchesEvent"); return false }
         if e.responds(to: clear) { e.perform(clear) } else { missing.insert("_clearTouches") }
         set(e, "_setHIDEvent:", raw: h)
         if let (f, s) = imp(e, add, (@convention(c) (AnyObject, Selector, AnyObject, ObjCBool) -> Void).self) { f(e, s, t, ObjCBool(false)) }
@@ -117,7 +122,7 @@ enum FakePencil {
             default: g.touchesEnded([t], with: e)
             }
         } else {
-            UIApplication.shared.sendEvent(e)
+            app.sendEvent(e)
         }
         if let h { Unmanaged<AnyObject>.fromOpaque(h).release() }
         return true
@@ -139,7 +144,8 @@ enum FakePencil {
         set(t, "setWindow:", object: window)
         set(t, "setTapCount:", int: 1)
         move(t, to: first, fresh: true)
-        let target = canvas.hitTest(canvas.convert(first, from: nil), with: nil) ?? canvas
+        // 寫字的手勢掛在畫布裡面的某一層：交給那一層，手勢才會收到
+        let target = canvas.drawingGestureRecognizer.view ?? canvas
         set(t, "setView:", object: target)
         set(t, "_setIsFirstTouchForView:", flag: true)
         poke(t, "_type", "q", Int((way == .finger ? UITouch.TouchType.direct : .pencil).rawValue))
@@ -207,7 +213,7 @@ enum FakePencil {
         out.append("觸控的方法：" + methods(UITouch.self) { $0.hasPrefix("_set") || $0.hasPrefix("set") })
         out.append("App 的方法：" + methods(UIApplication.self) { $0.contains("ouchesEvent") || $0.contains("EventEnvironment") })
         out.append("碰到的是")
-        out += tree(canvas.hitTest(canvas.convert(p, from: nil), with: nil) ?? canvas)
+        out += tree(g.view ?? canvas)
         for w in Way.allCases {
             way = w
             let sniff = Sniffer(target: nil, action: nil)

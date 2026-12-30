@@ -1,0 +1,57 @@
+Processes: 760 total, 210 running, 17 stuck, 533 sleeping, 2770 threads 
+2026/12/30 13:26:13
+Load Avg: 437.90, 309.80, 168.87 
+CPU usage: 67.19% user, 32.80% sys, 0.0% idle 
+SharedLibs: 207M resident, 76M data, 62M linkedit.
+MemRegions: 67983 total, 928M resident, 293M private, 612M shared.
+PhysMem: 7023M used (1782M wired, 1096M compressor), 135M unused.
+VM: 341T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 476711/657M in, 33123/6949K out.
+Disks: 710031/19G read, 176018/7005M written.
+
+PID    COMMAND          %CPU MEM 
+9368   SimRenderServer  0.0  153M
+9706   SimMetalHost     0.0  127M
+1085   Runner.Worker    0.0  98M 
+1066   Runner.Listener  0.0  79M 
+9724   SpringBoard      0.0  76M 
+161    WindowServer     0.0  65M 
+6507   Siri AI          0.0  51M 
+1405   diskimagesiod    0.0  48M 
+237    syspolicyd       0.0  31M 
+123    mds              0.0  31M 
+422    ControlCenter    0.0  28M 
+424    Finder           0.0  27M 
+269    softwareupdated  0.0  23M 
+9851   Spotlight        0.0  23M 
+1400   diskimagesiod    0.0  22M 
+9819   homed            0.0  22M 
+1425   diskimagesiod    0.0  22M 
+1413   diskimagesiod    0.0  22M 
+9850   MercuryPosterExt 0.0  22M 
+9849   WidgetRenderer_D 0.0  22M 
+1      launchd          0.0  21M 
+10420  CalendarWidgetEx 0.0  21M 
+421    Dock             0.0  21M 
+9718   launchd_sim      0.0  20M 
+165    loginwindow      0.0  20M 
+9801   PosterBoard      0.0  20M 
+10791  HealthBalanceWid 0.0  18M 
+9793   chronod          0.0  18M 
+9745   backboardd       0.0  17M 
+1058   provjobd21689400 0.0  17M 
+94     logd             0.0  17M 
+10778  AdaptiveMusicWid 0.0  17M 
+435    com.apple.dock.e 0.0  17M 
+9708   SimMetalHost     0.0  16M 
+9726   assistantd       0.0  16M 
+482    TextInputMenuAge 0.0  16M 
+9790   apsd             0.0  16M 
+9842   DockFolderViewSe 0.0  15M 
+1516   DeviceFS         0.0  15M 
+354    MenuBarAgent     0.0  15M 
+9966   financed         0.0  15M 
+9796   callservicesd    0.0  15M 
+6777   assistantd       0.0  15M 
+378    chronod          0.0  14M 
+338    WindowManager    0.0  14M 

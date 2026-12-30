@@ -1,0 +1,57 @@
+Processes: 794 total, 197 running, 11 stuck, 586 sleeping, 2840 threads 
+2026/12/30 13:04:55
+Load Avg: 362.49, 298.19, 167.18 
+CPU usage: 56.52% user, 43.47% sys, 0.0% idle 
+SharedLibs: 229M resident, 81M data, 68M linkedit.
+MemRegions: 71318 total, 1023M resident, 355M private, 717M shared.
+PhysMem: 7065M used (1799M wired, 1052M compressor), 93M unused.
+VM: 357T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 440209/604M in, 37541/7766K out.
+Disks: 626721/35G read, 172478/6669M written.
+
+PID    COMMAND          %CPU MEM 
+8512   SimRenderServer  0.0  140M
+8739   SimMetalHost     0.0  119M
+1072   Runner.Worker    0.0  93M 
+1052   Runner.Listener  0.0  79M 
+8763   SpringBoard      0.0  77M 
+177    WindowServer     0.0  65M 
+6180   Siri AI          0.0  51M 
+225    syspolicyd       0.0  31M 
+123    mds              0.0  28M 
+384    ControlCenter    0.0  28M 
+390    Finder           0.0  27M 
+1422   diskimagesiod    0.0  26M 
+8759   launchd_sim      0.0  24M 
+256    softwareupdated  0.0  23M 
+8883   WidgetRenderer_D 0.0  23M 
+8887   Spotlight        0.0  23M 
+8860   homed            0.0  22M 
+1417   diskimagesiod    0.0  22M 
+8885   MercuryPosterExt 0.0  22M 
+1430   diskimagesiod    0.0  22M 
+1442   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+9334   CalendarWidgetEx 0.0  21M 
+382    Dock             0.0  21M 
+8840   PosterBoard      0.0  21M 
+12169  ShortcutsWidgetE 0.0  20M 
+165    loginwindow      0.0  20M 
+15100  amsengagementd   0.0  19M 
+10165  HealthBalanceWid 0.0  19M 
+9031   PhotosReliveWidg 0.0  19M 
+11008  PassbookWidgetsE 0.0  19M 
+8218   spindump         0.0  18M 
+13960  GeneralMapsWidge 0.0  18M 
+8828   chronod          0.0  18M 
+8784   backboardd       0.0  18M 
+417    com.apple.dock.e 0.0  18M 
+1046   provjobd22375088 0.0  18M 
+9643   SleepWidgetExten 0.0  18M 
+8857   mobileassetd     0.0  17M 
+94     logd             0.0  17M 
+9129   AdaptiveMusicWid 0.0  17M 
+11367  SafariWidgetExte 0.0  17M 
+8743   SimMetalHost     0.0  16M 
+9687   HealthMedication 0.0  16M 
+8765   assistantd       0.0  16M 

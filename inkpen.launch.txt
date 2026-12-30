@@ -1,0 +1,152 @@
+觸控裡面的變數：_movementMagnitudeSquared d、_phase q、_tapCount Q、_edgeType q、_edgeAim Q、_precision Q、_touchIdentifier I、_window @"UIWindow"、_responder @"UIResponde、_cachedResponderView @"UIView"、_warpedIntoView @"UIView"、_gestureRecognizers @"NSMutableA、_forwardingRecord @"NSMutableA、_locationInWindow {CGPoint="x"、_previousLocationInWindow {CGPoint="x"、_preciseLocationInWindow {CGPoint="x"、_precisePreviousLocationInWindow {CGPoint="x"、_previousPressure d、_pathIndex q、_pathIdentity C、_pathMajorRadius d、_majorRadiusTolerance d、_pressure d、_maxObservedPressure d、_zGradient f、_touchFlags {?="_firstTo、_touchPredictor @"_UITouchPr、_rollAngle d、_previousRollAngle d、_eaten B、_needsForceUpdate B、_hasForceUpdate B、_forceStage C、_needsRollUpdate B、_hasRollUpdate B、__expectedToBecomeDrag B、_timestamp d、_updateCorrelationToken q、_maximumPossiblePressure d、_senderID Q、_hidEvent ^{__IOHIDEve、_provenance @"<BKSHIDEve、_altitudeAngle d、_pointerSenderID Q、_pointerSource Q、_touchAuthenticationRecord @"_UISTouchA、_type q、__phaseChangeDelegate @"<_UITouchP、__windowServerHitTestWindow @"UIWindow"、_azimuthAngleInCADisplay d、_azimuthAngleInWindow d、__authenticationMessage @"BKSHIDEven、__hitTestSecurityAnalysis @"BKSWindowS、_initialTouchTimestamp d、_displacement {CGSize="wid
+結束圖片選取：筆跡復原紀錄 沒有
+寫字的手勢 PKDrawingGestureRecognizer → UIGestureRecognizer，開 true，狀態 0，掛在 PKTiledGestureView
+它的方法：_beginDrawingWithTouch:、_cancelDrawing、_drawingBegan、_drawingCancelled、_drawingEnded、_drawingMoved:、_endDrawing、_shouldBeginDrawing:withEvent:、_updateDrawingWithEvent:、drawingTarget、drawingTouch、initWithTarget:action:、setDrawingTarget:、setDrawingTouch:、touchesBegan:withEvent:、touchesCancelled:withEvent:、touchesEnded:withEvent:、touchesEstimatedPropertiesUpdated:、touchesMoved:withEvent:
+觸控的方法：_setEdgeAim:、_setEdgeType:、_setEventComponentPhase:、_setForceStage:、_setHidEvent:、_setIsFirstTouchForView:、_setIsPointerTouch:、_setIsRestingTouch:、_setIsTapToClick:、_setLocationInWindow:resetPrevious:、_setPathIdentity:、_setPathIndex:、_setPointerSenderID:、_setPreviousTouch:、_setResponder:、_setSenderID:、_setTouchAuthenticationRecord:、_setType:、_setZGradient:、setInitialTouchTimestamp:、setIsDelayed:、setPhase:、setTapCount:、setTimestamp:、setView:、setWindow:
+App 的方法：_mainEventEnvironment、_touchesEvent、_touchesEventForWindow:
+碰到的是
+   PKTiledGestureView：PKDrawingGestureRecognizer[2]、PKDrawingGestureRecognizer[2]、PKLongPressGestureRecognizer[2]
+   PKTiledView：—
+   NoteCanvas：UIScrollViewDelayedTouchesBeganGestureRecognizer（關）[2]、UIScrollViewPanGestureRecognizer（關）[0]、UIScrollViewKnobLongPressGestureRecognizer（關）[0,2,3]、UIScrollViewKnobLongPressGestureRecognizer（關）[0,2,3]、UIHoverGestureRecognizer[0,1,2,3]、_UIDragAutoScrollGestureRecognizer[2]、_UIPressGestureRecognizer[2]
+   NotePageView：—
+   PageRowView：UIScrollViewDelayedTouchesBeganGestureRecognizer[0]、UIScrollViewPanGestureRecognizer[0]、UIScrollViewKnobLongPressGestureRecognizer[0,2,3]、UIScrollViewKnobLongPressGestureRecognizer[0,2,3]、UIHoverGestureRecognizer[0,1,2,3]、_UIDragAutoScrollGestureRecognizer[]、_UIPressGestureRecognizer[0,1,2,3]
+   UIView：—
+   PalmScrollView：UIScrollViewDelayedTouchesBeganGestureRecognizer[0]、UIScrollViewPanGestureRecognizer[0]、UIScrollViewKnobLongPressGestureRecognizer[0,2,3]、UIScrollViewKnobLongPressGestureRecognizer[0,2,3]、UIHoverGestureRecognizer[0,1,2,3]、_UIDragAutoScrollGestureRecognizer[]、_UIPressGestureRecognizer[0,1,2,3]、UIPinchGestureRecognizer[0]
+   NotebookView：UITapGestureRecognizer[0]、UITapGestureRecognizer[0]、UIScreenEdgePanGestureRecognizer[0,1,3]、UITapGestureRecognizer[0]、UITapGestureRecognizer[0]、UITapGestureRecognizer[0]、UILongPressGestureRecognizer[0]、UIPanGestureRecognizer（關）[2]、UIPanGestureRecognizer（關）[0,1,2,3]、UIPanGestureRecognizer（關）[2]、UITapGestureRecognizer（關）[2]、PencilHoldTracker[2]、UIHoverGestureRecognizer[2]、UIPanGestureRecognizer（關）[2]、GatedLongPress[0]、UIPanGestureRecognizer（關）[2]
+   UIKitPlatformViewHost<PlatformViewRepresentableAdaptor<DocumentRepresentable>>：—
+   HostingView：UIKitHoverGestureRecognizer[0,1,2,3]
+   UIViewControllerWrapperView：—
+   UINavigationTransitionView：—
+   UILayoutContainerView：_UIParallaxTransitionPanGestureRecognizer[0,1,3]、_UIParallaxTransitionPanGestureRecognizer[0,1,3]
+   UIKitPlatformViewHost<PlatformViewControllerRepresentableAdaptor<NavigationStackRepresentable>>：—
+   _UIHostingView<ModifiedContent<LazyView<_ConditionalContent<RestoreStuckView, ContentView>>, RootModifier>>：UIKitHoverGestureRecognizer[0,1,2,3]
+   UIDropShadowView：—
+   UITransitionView：—
+   UIWindow：_UIFocusEngineJoystickGestureRecognizer[]、_UIFocusMovementShoulderButtonPressGestureRecognizer[]、_UIFocusMovementTabulatorPressGestureRecognizer[]、_UIFocusMovementDirectionalPressGestureRecognizer[]、_UIPassthroughScrollGestureRecognizer[0,1,2,3]、_UIPassthroughGateGestureRecognizer[0,1,2,3]、_UIDoubleTapInteractionGestureRecognizer[0,1,2,3]、_UISystemGestureGateGestureRecognizer[0,1,2,3]、_UISystemGestureGateGestureRecognizer[0,1,2,3]、UITapGestureRecognizer[]、_UIFlexInteractionPanGestureRecognizer[0,1,2,3]、_UIFlexInteractionPanGestureRecognizer[0,1,2,3]、_UIFlexInteractionPanGestureRecognizer[0,1,2,3]
+【照系統的順序送進 App】送出 true，多了 1 筆；視窗的手勢看到：下（型 2）、移（型 2）、移（型 2）、移（型 2）、移（型 2）、移（型 2）
+   下筆：狀態 1、1 點、型 2、位置 (29863.0, 20975.670890680965)、掛著 5 個手勢（PKDrawingGestureRecognizer、PKDrawingGestureRecognizer、PKLongPressGestureRecognizer、PencilHoldTracker、Sniffer）
+   移動 1：狀態 2、1 點、型 2、位置 (29867.0, 20978.886251482636)、掛著 4 個手勢
+   移動 7：狀態 2、1 點、型 2、位置 (29891.0, 20939.0517104091)、掛著 4 個手勢
+   抬筆：狀態 0、0 點、型 2、位置 (29923.0, 20978.77652317909)、掛著 0 個手勢
+用這一種
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+[畫面好了]
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+照系統的：寫 24 筆，送出 24，多了 24 筆 對；主執行緒 1602 ms、其他 8917 ms（9.3 秒）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+　　上一步 5 次剩 19 對，重做一次 20 對，上一步按鈕 true
+　　上一步之後馬上再寫，多了 1 筆 對；再按上一步 對
+　　橡皮擦劃過一排，少了 15 筆 對
+　　上一步：擦掉的回來 對
+　　停筆 4.3 秒後檔案裡有 6021 筆 對
+　　寫一筆馬上關掉，檔案裡有 6022 筆（多了 1） 對
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+不做背景辨識：寫 24 筆，送出 24，多了 24 筆 對；主執行緒 1984 ms、其他 1190 ms（9.4 秒）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+　　上一步 5 次剩 19 對，重做一次 20 對，上一步按鈕 true
+　　上一步之後馬上再寫，多了 1 筆 對；再按上一步 對
+　　橡皮擦劃過一排，少了 21 筆 對
+　　上一步：擦掉的回來 對
+　　停筆 7.6 秒後檔案裡有 6042 筆 對
+　　寫一筆馬上關掉，檔案裡有 6043 筆（多了 1） 對
+====== 結果
+換掉的方法：_initializeRecognitionForDrawingIfNecessary:withVisibleOnscreenStrokes:createIfDrawingIfEmpty: 對
+假的 Pencil：照系統的順序送進 App
+照系統的：寫 24 筆，送出 24，多了 24 筆 對；主執行緒 1602 ms、其他 8917 ms（9.3 秒）
+　　上一步 5 次剩 19 對，重做一次 20 對，上一步按鈕 true
+　　上一步之後馬上再寫，多了 1 筆 對；再按上一步 對
+　　橡皮擦劃過一排，少了 15 筆 對
+　　上一步：擦掉的回來 對
+　　停筆 4.3 秒後檔案裡有 6021 筆 對
+　　寫一筆馬上關掉，檔案裡有 6022 筆（多了 1） 對
+不做背景辨識：寫 24 筆，送出 24，多了 24 筆 對；主執行緒 1984 ms、其他 1190 ms（9.4 秒）
+　　上一步 5 次剩 19 對，重做一次 20 對，上一步按鈕 true
+　　上一步之後馬上再寫，多了 1 筆 對；再按上一步 對
+　　橡皮擦劃過一排，少了 21 筆 對
+　　上一步：擦掉的回來 對
+　　停筆 7.6 秒後檔案裡有 6042 筆 對
+　　寫一筆馬上關掉，檔案裡有 6043 筆（多了 1） 對
+不做（擋下 82 次）
+[場景結果]
+com.yuan.noteapp: 21076

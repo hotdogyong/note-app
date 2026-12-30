@@ -120,12 +120,19 @@ jobs:
           sudo mdutil -a -i off >/dev/null 2>&1
           killall -9 XCBBuildService SWBBuildService SourceKitService ibtoold actool swift-frontend swift-driver >/dev/null 2>&1
           killall -9 "Siri AI" sirittsd siriinferenced assistantd homed WeatherWidget mediaanalysisd photoanalysisd corespotlightd suggestd >/dev/null 2>&1
-          python3 ci/quiet.py "$U" > shots/quiet-list.txt 2> shots/quiet.txt
+          python3 ci/quiet.py "$U" /tmp/quiet-paths > shots/quiet-list.txt 2> shots/quiet.txt
           stamp "先開一次，登記 $(wc -l < shots/quiet-list.txt | tr -d ' ') 個不要開的服務"
           sudo purge >/dev/null 2>&1
           clock 200 xcrun simctl boot "$U"
           # 清單要在裡面讀：clock 把指令放背景跑，外面接的輸入會變成空的
-          clock 200 bash -c 'xargs -P 8 -I{} xcrun simctl spawn "$0" launchctl disable "system/{}" < shots/quiet-list.txt' "$U" >> shots/quiet.txt 2>&1
+          # 2026-12-30：一個一個登記，慢的機器要四分鐘，做不完就關機的話剩下七八十個照樣開著、整台塞死
+          # → 先用 unload -w 一次全部給（一個指令），再問哪些還沒關掉，剩下的才一個一個來，給夠時間
+          clock 150 bash -c 'xargs -0 xcrun simctl spawn "$0" launchctl unload -w < /tmp/quiet-paths' "$U" >> shots/quiet.txt 2>&1
+          clock 60 xcrun simctl spawn "$U" launchctl print-disabled system > shots/disabled.txt 2>&1
+          grep -E '=> *(disabled|true)' shots/disabled.txt | sed -E 's/^[^"]*"([^"]*)".*/\1/' > /tmp/off.txt
+          grep -vxFf /tmp/off.txt shots/quiet-list.txt > shots/quiet-left.txt
+          stamp "一次全部關：還剩 $(wc -l < shots/quiet-left.txt | tr -d ' ') 個"
+          [ -s shots/quiet-left.txt ] && clock 420 bash -c 'xargs -P 8 -I{} xcrun simctl spawn "$0" launchctl disable "system/{}" < shots/quiet-left.txt' "$U" >> shots/quiet.txt 2>&1
           stamp "登記好了，關機"
           clock 90 xcrun simctl shutdown "$U"
           # 第一次開機時幾百個服務一起跑，有的機器會整台塞死（負載 850、鎖住 5 GB 記憶體）：關不掉的整個收掉，裡面的服務會一起結束

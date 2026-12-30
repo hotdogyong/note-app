@@ -2647,18 +2647,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // v12.13.0：多了「卡片樣式」一顆（630 → 674）；v12.16.0 多了麥克風（→ 718）；畫面比較窄（浮動視窗裡）就縮到放得下
         // v12.17.12：多了切割、便利貼收起來（只有便利貼時）：寬度照實際顯示的按鈕數算
         let size = CGSize(width: min(textBar.preferredWidth, max(bounds.width - 16, 320)), height: 44)
-        var y: CGFloat
-        if tv.textView.isFirstResponder {
-            // 輸入中：放在文字上面，盡量不擋到要寫字的地方
-            y = r.minY - 12 - size.height
-            if y < 8 { y = r.maxY + 12 }
-        } else {
-            // 選取中：方塊四邊外面有連線用的點，工具列再往外讓一點
-            y = r.maxY + 36
-            if y + size.height > bounds.height - 8 - bottomObstruction { y = r.minY - 36 - size.height }
-        }
-        // v12.9.8：鍵盤出來時不要被鍵盤蓋住
-        if keyboardOverlap > 0 { y = min(y, bounds.height - keyboardOverlap - size.height - 8) }
         // v12.13.0：筆盒停在左邊或右邊時，工具列不要鑽到筆盒底下（最後面的刪除、完成會按不到）。
         // 只有這個畫面真的貼著螢幕那一邊才算（浮動視窗裡的不算）
         var left: CGFloat = 8
@@ -2671,6 +2659,21 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         var x = min(max(r.midX - size.width / 2, left), max(left, bounds.width - size.width - right))
         if x + size.width > bounds.width - right { x = max(8, bounds.width - size.width - 8) }   // 畫面太窄：讓不開就算了
+        var y: CGFloat
+        if tv.textView.isFirstResponder {
+            // 輸入中：放在文字上面，盡量不擋到要寫字的地方
+            y = r.minY - 12 - size.height
+            if y < 8 { y = r.maxY + 12 }
+        } else {
+            // 選取中：方塊四邊外面有連線用的點，工具列再往外讓一點
+            y = r.maxY + 36
+            let above = r.minY - 36 - size.height
+            if y + size.height > bounds.height - 8 - bottomObstruction { y = above }
+            // v12.17.86：下面會碰到左下角的百分比、右下角的位置預覽（以前兩邊的按鈕被它們蓋住），上面放得下就放上面
+            else if above >= 8, cornerHUDs.contains(where: { $0.frame.insetBy(dx: -6, dy: -6).intersects(CGRect(origin: CGPoint(x: x, y: y), size: size)) }) { y = above }
+        }
+        // v12.9.8：鍵盤出來時不要被鍵盤蓋住
+        if keyboardOverlap > 0 { y = min(y, bounds.height - keyboardOverlap - size.height - 8) }
         textBar.frame = CGRect(x: x, y: max(8, y), width: size.width, height: size.height)
     }
 
@@ -5705,6 +5708,22 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // 留給截圖
         if bar {
             if let v = pv.textViews[id] { activate(v, edit: false) }
+            // 方塊的下緣在畫面的各個高度：工具列都不可以被左下角、右下角那幾顆蓋住
+            let start = outer.contentOffset
+            var covered = 0, over = 0
+            for k in 0 ..< 24 {
+                outer.contentOffset.y = start.y + CGFloat(k) * 40 - 480
+                setNeedsLayout()
+                layoutIfNeeded()
+                positionTextBar()
+                setNeedsLayout()
+                layoutIfNeeded()
+                if textBarCovered { covered += 1 }
+                if cornerHUDs.contains(where: { $0.frame.intersects(textBar.frame) }) { over += 1 }
+            }
+            outer.contentOffset = start
+            positionTextBar()
+            out.append("工具列沒有被角落那幾顆蓋住（24 個高度，碰到的 \(over) 個）：\(ok(covered == 0))")
         } else {
             pv.textViews[id]?.testReel(to: 0.4)
             if let v = pv.textViews[id] { startReeling(v) }    // 截圖看亮框和提示
@@ -9491,6 +9510,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pageZoomButton.frame = CGRect(x: 4, y: 0, width: 88, height: 44)
         pageLockButton.frame = CGRect(x: 90, y: 0, width: 46, height: 44)
         bringSubviewToFront(pageZoomHUD)
+        raiseBars()
     }
 
     /// 左下角、右下角那幾顆碰到筆盒、或拿出來的整排顏色（v12.17.86）：停在下面的往上讓，停在兩邊的往裡面讓。
@@ -9512,9 +9532,21 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return out
     }
 
-    /// 自動測試用：左下角、右下角那幾顆在螢幕的哪裡
-    var cornerFrames: [CGRect] {
-        [pageZoomHUD, hud, mapHUD].filter { $0.superview != nil }.map { convert($0.frame, to: nil) }
+    /// 左下角的百分比、右下角的位置預覽（有放的那幾個）
+    private var cornerHUDs: [UIView] { [pageZoomHUD, hud, mapHUD].filter { $0.superview === self } }
+
+    /// 角落那幾顆每次排版都會放到最上層：正開著的工具列要在它們上面，按鈕才按得到（v12.17.86）
+    private func raiseBars() {
+        if activeText != nil, textBar.superview === self { bringSubviewToFront(textBar) }
+        if selectedLink != nil, linkBar.superview === self { bringSubviewToFront(linkBar) }
+        for bar in [pinBar, frameBar] where bar.superview === self && !bar.isHidden { bringSubviewToFront(bar) }
+    }
+
+    /// 自動測試用：左下角、右下角那幾顆在螢幕的哪裡；文字工具列有沒有被它們蓋住
+    var cornerFrames: [CGRect] { cornerHUDs.map { convert($0.frame, to: nil) } }
+    var textBarCovered: Bool {
+        guard activeText != nil, let mine = subviews.firstIndex(of: textBar) else { return false }
+        return cornerHUDs.contains { $0.frame.intersects(textBar.frame) && (subviews.firstIndex(of: $0) ?? -1) > mine }
     }
 
     private func updatePageZoomHUD() {
@@ -9665,6 +9697,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         bringSubviewToFront(mapHUD)
         layoutMinimap()
         bringSubviewToFront(minimap)
+        raiseBars()
     }
 
     /// 位置預覽的大小：最寬 260、最高 260，比例跟白板一樣

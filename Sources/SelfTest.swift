@@ -792,6 +792,8 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "Claude 連線測試")
             case "remoteboard", "remotemarks", "remotefit":
                 library.openNotebook = library.addBoard(in: nil, title: "Claude 白板測試", width: 100 * 842, height: 100 * 595)
+            case "inkpen":                                          // 假裝 Pencil 真的在寫（v12.17.85，FakePencil.swift）
+                InkProbe.pen(library)
             case "inkrec":
                 InkProbe.run(library)                         // PencilKit 自己的手寫辨識：誰在叫、關掉省多少（v12.17.85）
             case "undospin":

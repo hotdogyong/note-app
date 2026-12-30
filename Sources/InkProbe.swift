@@ -132,6 +132,72 @@ enum InkHook {
 
 @MainActor
 enum InkProbe {
+    private static func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+
+    /// 場景 inkpen：假裝 Pencil 真的在寫（走 PencilKit 自己收筆的那條路），四種做法各寫 24 筆：
+    /// 筆跡有沒有少、上一步和橡皮擦對不對、其他執行緒花多少
+    static func pen(_ library: LibraryModel) {
+        Task { @MainActor in
+            print("觸控裡面的變數：" + FakePencil.ivars())
+            var out = InkHook.install()
+            let titles = ["照系統的", "不讓畫布啟動辨識", "不把筆跡交給辨識", "筆跡變了不通知辨識"]
+            let board = PowerSelfTest.testBoard(library)
+            func ok(_ b: Bool) -> String { b ? "對" : "不對" }
+            for mode in 0 ..< 4 {
+                InkHook.mode = mode
+                library.openNotebook = nil
+                await wait(1)
+                library.openNotebook = library.notebook(board.id) ?? board
+                await wait(4)
+                guard let v = NotebookView.openViews.allObjects.first(where: { $0.window != nil }), let pv = v.pageViews.values.first, let window = v.window else { continue }
+                v.selfTestZoom(percent: 0.6)
+                await wait(5)
+                let mid = CGPoint(x: window.bounds.midX - 200, y: window.bounds.midY - 150)
+                @MainActor func count() -> Int { pv.canvas.drawing.strokes.count }
+                let before = count()
+                let a = PowerMark.now()
+                var sent = 0
+                for i in 0 ..< 24 {
+                    let p = CGPoint(x: mid.x + CGFloat(i % 6) * 62, y: mid.y + CGFloat(i / 6) * 56)
+                    if await FakePencil.write(FakePencil.scribble(at: p, size: 44, turn: i), on: pv.canvas) { sent += 1 }
+                    await wait(0.12)
+                }
+                await wait(1.5)
+                let used = PowerMark.now().since(a)
+                let wrote = count() - before
+                out.append("\(titles[mode])：寫 24 筆，送出 \(sent)，多了 \(wrote) 筆 \(ok(wrote == 24))；主執行緒 \(Int(used.main * 1000)) ms、其他 \(Int((used.cpu - used.main) * 1000)) ms（\(String(format: "%.1f", used.at)) 秒）")
+                print(out.last ?? "")
+                for _ in 0 ..< 5 { v.performUndo(); await wait(0.25) }
+                let undone = count()
+                v.performRedo()
+                await wait(0.4)
+                out.append("　　上一步 5 次剩 \(undone - before) \(ok(undone - before == wrote - 5))，重做一次 \(count() - before) \(ok(count() - before == wrote - 4))，上一步按鈕 \(v.model.canUndo)")
+                // 橡皮擦：從第一排中間劃過去
+                let tool = pv.canvas.tool
+                pv.canvas.tool = PKEraserTool(.vector)
+                let left = count()
+                _ = await FakePencil.write((0 ..< 40).map { CGPoint(x: mid.x - 6 + CGFloat($0) * 9.6, y: mid.y + 2) }, on: pv.canvas)
+                await wait(0.8)
+                pv.canvas.tool = tool
+                let erased = left - count()
+                out.append("　　橡皮擦劃過一排，少了 \(erased) 筆 \(ok(erased >= 4))")
+                print(out.suffix(2).joined(separator: "\n"))
+                v.performUndo()
+                await wait(0.5)
+                out.append("　　上一步：擦掉的回來 \(ok(count() == left))")
+                Store.finishPendingSaves()
+                await wait(1)
+                let saved = Store.loadDrawing(pv.page.id).strokes.count
+                out.append("　　存進檔案的 \(saved) 筆 \(ok(saved == count()))")
+            }
+            if !FakePencil.missing.isEmpty { out.append("找不到：" + FakePencil.missing.sorted().joined(separator: "、")) }
+            out.append("叫了幾次（做法｜方法）：\n  " + InkHook.calls.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "\n  "))
+            print("====== 結果")
+            print(out.joined(separator: "\n"))
+            print("[場景結果]")
+        }
+    }
+
     static func run(_ library: LibraryModel) {
         Task { @MainActor in
             print(InkHook.dump())

@@ -171,7 +171,7 @@ jobs:
                 done ;;
               voicefile|voicestop)                                                    # 模型用處理器跑、同樣的話聽兩輪：最多再等 11 分鐘
                 for i in $(seq 1 330); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 6 ;;
-              textsame|petsleep|petlayers|inkrec)                                                      # 新舊做法各跑兩輪、寵物睡著再醒來：最多 6 分鐘（v12.17.85）
+              textsame|petsleep|petlayers|inkrec|inkpen)                                                      # 新舊做法各跑兩輪、寵物睡著再醒來：最多 6 分鐘（v12.17.85）
                 for i in $(seq 1 180); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 4 ;;
               # 會印結果的場景（SelfTest.show）：等結果出來（最多再等 150 秒），再等數學式排好
               tilestore|tiledboard|coverperf|boardcover|widebox|tallbox|tallbar|tallstyle|tallpanel|tablelook|airy|inkhit|inkhitboard|templates|clearall|sidemove|editwrap|cropside|pinchjump|inkheavy|zoom300|pageflip|pdfink|cardperf|bigboard|lod8|lod22|cutmd|cutrow|exportrun|exportpanel|exportpick|exportboard|tuckanim|imagetext|linklabel|inkmore|imageink|imagescale|imagesnap|groupmini|groupminiview|imageboard|imagesharp|boardimage|textsplit|video|voicepolish|voicemath|voice|voicewords|pet*|restore*|browser*|backupbusy|winover|winovertabs|googlefull|htmlcard|htmllook|htmlsweep|framesnap|ringedge|pastehtml|pastetable|selresize|fracmerge|dropfile|dropnote|scroll*|flagcard|undoink|undojump|drafts|draftpull|draftfull|mindfold|mathpaste|textedge|invert|placemarks|wintuck|windock|texttidy|linkedit|frametap|linkdrop|chapters|remote|remoteboard|remotefit|remotemarks|filesafe|outlinedrag|samename|movie*)

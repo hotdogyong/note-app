@@ -1,0 +1,5 @@
+結束圖片選取：筆跡復原紀錄 沒有
+2026-12-30 09:03:01.950 NoteApp[19597:57387] addTextFromVisionDocument: numWordQuads = 1, elapsedTime = 0.033332 secs
+2026-12-30 09:03:03.235 NoteApp[19597:57390] addTextFromVisionDocument: numWordQuads = 1, elapsedTime = 0.00099504 secs
+[畫面好了]
+com.yuan.noteapp: 19597

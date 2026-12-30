@@ -1,0 +1,8 @@
+2026-12-30 09:01:39.623 NoteApp[16435:48706] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-30 09:01:39.623 NoteApp[16435:48706] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+輸入中字跑到框外（v12.17.52）
+固定寬度 300：字右邊 490、框右邊 509；字下緣 194、框下緣 200（字都應該 ≤ 框）；最後一個字點得到：是
+自動寬度：字右邊 863、框右邊 958；字下緣 131、框下緣 137（字都應該 ≤ 框）；最後一個字點得到：是
+[場景結果]
+[畫面好了]
+com.yuan.noteapp: 16435

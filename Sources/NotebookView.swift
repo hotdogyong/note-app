@@ -12357,6 +12357,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return out
     }
 
+    /// 場景 textsame（v12.17.85；TextSelfTest.swift）：選取（edit＝開始輸入）、改（拖就是改 x、y），跟工具列、手勢走同一條路
+    func selfTestText(_ id: UUID, edit: Bool = false, change: ((inout TextBox) -> Void)? = nil) {
+        guard let tv = pageViews.values.lazy.compactMap({ $0.textViews[id] }).first else { return }
+        if activeText !== tv || edit { activate(tv, edit: edit) }
+        if let change = change { updateActive(change) }
+    }
+
     // 場景 petpower（v12.17.85；PowerSelfTest.swift）：照真的手勢、PencilKit 會走的路做一次
 
     /// 兩指縮放一次，每格動一點

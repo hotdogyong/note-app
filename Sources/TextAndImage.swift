@@ -1779,7 +1779,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         self.pageWidth = pageWidth
         self.pageHeight = pageHeight
         super.init(frame: .zero)
-        placeholder.text = "輸入文字"
+        placeholder.text = Self.emptyHint
         placeholder.textColor = UIColor.systemGray
         placeholder.isUserInteractionEnabled = false
         addSubview(placeholder)
@@ -1959,7 +1959,10 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     func update(_ newBox: TextBox) {
         box = newBox
-        if let v = madeTextView, v.text != newBox.text { v.text = newBox.text }
+        if let v = madeTextView, v.text != newBox.text {
+            v.text = newBox.text
+            dress = nil                              // 換了字，樣子要重新套
+        }
         relayout()
     }
 
@@ -1972,6 +1975,22 @@ final class TextBoxView: UIView, UITextViewDelegate {
     // 以前每個方塊都自己拿著一張 4 倍解析度的圖，系統會把畫面樹上的圖全部解開（畫面外的也算）：
     // 800 多個方塊就是 4～5 GB。現在大小另外記（MathRenderer.size），圖只有畫面附近的方塊才載入，
     // 在背景照「螢幕上需要的像素」解碼（1、1/2、1/4…），離開畫面就放掉
+
+    /// 上次套到輸入框上的樣子、排出來多高（v12.17.85）
+    private struct Dress: Equatable {
+        var text: String
+        var scale: CGFloat, size: CGFloat
+        var bold: Bool
+        var rgba: [Double]
+        var align: Int
+        var mark: String
+        var clear: Bool
+    }
+    private var dress: Dress?
+    private var fitted: (width: CGFloat, height: CGFloat, oneLine: CGFloat?)?
+    /// 自動測試會關掉比較快慢、比較排出來的樣子
+    static var keepDress = true
+    private static let emptyHint = "輸入文字"
 
     private var shownMathKey: String?                // mathView 現在這張圖是哪一段排出來的
     private var shownMathLevel = 0                   // 這張圖是原圖的 1/2^level
@@ -2142,22 +2161,28 @@ final class TextBoxView: UIView, UITextViewDelegate {
         // 不換字型、不量字（以前 800 多個方塊每次縮放都把 18 萬字重排一次）；選取或輸入時再照常排
         let skipText = far || greek || (Self.fastLayout && mathSize != nil && !editing && !isActive && box.sticky != true)
         if skipText { madeTextView?.isHidden = true } else { textView.isHidden = false }
-        if !skipText {
+        // v12.17.85：字、字級、顏色都跟上次套的一樣就不要再設——每設一次，系統就把整段重排、重畫一次
+        // （拖方塊時每動一格都會來這裡；270 個字排一次要 2～3 毫秒）。輸入中一律照常做
+        let look = skipText || editing ? nil
+            : Dress(text: currentText, scale: s, size: box.fontSize, bold: box.bold, rgba: box.rgba, align: box.align,
+                    mark: box.isMarkdown ? "" : UnderlineMark.css(box), clear: mathSize != nil)
+        let dressed = look != nil && Self.keepDress && dress == look
+        if !skipText && !dressed {
             textView.font = font
             textView.textColor = box.color
             textView.textAlignment = Self.alignment(box.align)
             applyUnderline(box)
+            dress = look
+            fitted = nil
         }
         placeholder.font = font
         // 寬度依內容自動決定；最寬是整頁的寬度（v11.30 起跟位置無關：移動時不會重新換行、越拉越長）
         let maxWidth = Self.maxTextWidth(pageWidth: wrapPage)
-        var measuredCache: CGRect?
-        func measured() -> CGRect {
+        var measuredCache: CGSize?
+        func measured() -> CGSize {
             if let m = measuredCache { return m }
-            let m = ((currentText.isEmpty ? (placeholder.text ?? "") : currentText) as NSString)
-                .boundingRect(with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
-                              options: [.usesLineFragmentOrigin, .usesFontLeading],
-                              attributes: [.font: Self.font(for: box, scale: 1)], context: nil)
+            let m = TextSizes.size(currentText.isEmpty ? Self.emptyHint : currentText, fontSize: box.fontSize, bold: box.bold,
+                                   width: maxWidth, keep: !editing)
             measuredCache = m
             return m
         }
@@ -2173,15 +2198,22 @@ final class TextBoxView: UIView, UITextViewDelegate {
         }
         let ix = Self.insetX * s
         let iy = Self.insetY * s
-        if !skipText { textView.textContainerInset = UIEdgeInsets(top: iy, left: ix, bottom: iy, right: ix) }
+        if !skipText && !dressed { textView.textContainerInset = UIEdgeInsets(top: iy, left: ix, bottom: iy, right: ix) }
         var displayW = box.width * s
+        var oneLine: CGFloat?
         // v12.17.8（使用者：本來排好的字縮小之後跑到第二行）：寬度是照 100% 量的，字變小時系統的字寬不完全照比例，
         // 一行剛好放得下的字就被擠到下一行。自動寬度、本來就是一行裝得下的方塊：照畫面上的字再量一次
         if !greek, !far, mathSize == nil, box.fixedWidth == nil, abs(s - 1) > 0.01, measured().width < maxWidth - 2 {
-            let shown = ((currentText.isEmpty ? (placeholder.text ?? "") : currentText) as NSString)
-                .boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
-                              options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
-            displayW = max(displayW, ceil(shown.width) + 2)
+            if dressed, let w = fitted?.oneLine {
+                oneLine = w
+                displayW = max(displayW, w)
+            } else {
+                let shown = ((currentText.isEmpty ? Self.emptyHint : currentText) as NSString)
+                    .boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
+                                  options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
+                oneLine = ceil(shown.width) + 2
+                displayW = max(displayW, ceil(shown.width) + 2)
+            }
         }
         var contentW = displayW + ix * 2
         var contentH: CGFloat
@@ -2195,13 +2227,17 @@ final class TextBoxView: UIView, UITextViewDelegate {
             } else if let last = lastHeight, last.key == heightKey {
                 contentH = last.h * s
             } else {
-                let est = (box.text as NSString).boundingRect(with: CGSize(width: max(box.width, 1), height: .greatestFiniteMagnitude),
-                                                              options: [.usesLineFragmentOrigin, .usesFontLeading],
-                                                              attributes: [.font: Self.font(for: box, scale: 1)], context: nil)
-                contentH = max(est.height, box.fontSize * 1.2) * s + iy * 2
+                let est = TextSizes.size(box.text, fontSize: box.fontSize, bold: box.bold, width: max(box.width, 1)).height
+                contentH = max(est, box.fontSize * 1.2) * s + iy * 2
             }
         } else {
-            let fit = textView.sizeThatFits(CGSize(width: contentW, height: .greatestFiniteMagnitude)).height
+            let fit: CGFloat
+            if dressed, let last = fitted, last.width == contentW {
+                fit = last.height
+            } else {
+                fit = textView.sizeThatFits(CGSize(width: contentW, height: .greatestFiniteMagnitude)).height
+                fitted = editing ? nil : (contentW, fit, oneLine)
+            }
             contentH = max(fit, font.lineHeight + iy * 2)
         }
         if box.sticky == true {
@@ -2217,7 +2253,7 @@ final class TextBoxView: UIView, UITextViewDelegate {
         fullHeight = full / s
         let window = editing ? nil : box.window(fullHeight)
         if let h = window { contentH = h * s }
-        if !skipText { textView.textColor = mathSize == nil ? box.color : .clear }
+        if !skipText && !dressed { textView.textColor = mathSize == nil ? box.color : .clear }
         mathView.isHidden = mathSize == nil
         if editing {
             // 輸入中：整張頁面都是書寫區，文字用留白推到方塊的位置（寫到頁面右邊才換行）。

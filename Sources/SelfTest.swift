@@ -792,6 +792,23 @@ enum SelfTest {
                 library.openNotebook = library.addNotebook(in: nil, title: "Claude 連線測試")
             case "remoteboard", "remotemarks", "remotefit":
                 library.openNotebook = library.addBoard(in: nil, title: "Claude 白板測試", width: 100 * 842, height: 100 * 595)
+            case "textsame":
+                TextSelfTest.same(library)                    // 量字、重排的新舊做法，每一步都要一樣（v12.17.85）
+            case "screenset":
+                // v12.17.85：設定裡「螢幕」那一段（假裝很熱），下面是備份那一段（上次失敗、什麼時候再試）
+                PowerLog.testHeat = 2
+                _ = BackupManager.shared.testRetry()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    let vc = UIHostingController(rootView: NavigationStack {
+                        Form {
+                            ScreenSection()
+                            BackupSection()
+                        }
+                        .navigationTitle("設定").navigationBarTitleDisplayMode(.inline)
+                    })
+                    vc.modalPresentationStyle = .formSheet
+                    Presenter.present(vc)
+                }
             case "remotesettings":
                 RemoteAccess.shared.enabled = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {

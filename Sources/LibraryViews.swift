@@ -1138,7 +1138,7 @@ struct SettingsSheet: View {
 }
 
 /// 螢幕（v12.17.85，使用者：開這個 App 的時候螢幕容易像過熱那樣變暗）
-private struct ScreenSection: View {
+struct ScreenSection: View {
     @AppStorage(ScreenAwake.readingKey) private var reading = true
     @State private var heat = PowerLog.heat
 

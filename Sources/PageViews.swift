@@ -980,6 +980,16 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     private let linkPreview = CAShapeLayer()
     private var linkLayoutPaused = false             // 一次改很多個方塊時先不要每個都重畫
     private var linkPaths: [UUID: CGPath] = [:]      // 每一條線目前的樣子（這個視圖的座標；判斷點到哪一條用）
+    /// 每一條線上次畫的樣子（v12.17.85）
+    private struct LinkLook: Equatable {
+        let path: CGPath
+        let scale: CGFloat
+        let color: UIColor
+        let width: Double?
+        let dash: Bool, chosen: Bool
+    }
+    private var linkLooks: [UUID: LinkLook] = [:]
+    static var keepLinks = true                      // 自動測試會關掉比較
     private(set) var laidLinks: [UUID: LaidLink] = [:]   // 排好的線（主幹、字的位置；v12.17.20）
     private var linkLabels: [String: UILabel] = [:]   // 線上的字："線id"＝自己的、"線id-t"＝主幹的
 
@@ -1185,11 +1195,16 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 linkView.layer.addSublayer(shape)
                 linkLayers[link.id] = shape
             }
+            alive.insert(link.id)
+            let chosen = link.id == selectedLink
+            // 沒變的線不要再設（v12.17.85）：拖一個方塊時每動一格整頁的線都會來這裡，設一次系統就重畫一次
+            let look = LinkLook(path: path, scale: s, color: BoxLinkPath.color(link), width: link.width.map { Double($0) }, dash: link.dash == true, chosen: chosen)
+            if Self.keepLinks, linkLooks[link.id] == look { continue }
+            linkLooks[link.id] = look
             styleLinkLayer(shape, scale: s)
-            shape.strokeColor = BoxLinkPath.color(link).cgColor
+            shape.strokeColor = look.color.cgColor
             shape.lineWidth = max(CGFloat(link.width ?? 2) * s, 1)
             shape.lineDashPattern = link.dash == true ? [NSNumber(value: Double(7 * s)), NSNumber(value: Double(6 * s))] : nil
-            let chosen = link.id == selectedLink
             shape.shadowColor = UIColor.systemBlue.cgColor
             shape.shadowOffset = CGSize.zero
             shape.shadowRadius = 5
@@ -1198,12 +1213,12 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             shape.frame = box
             var shift = CGAffineTransform(translationX: -box.minX, y: -box.minY)
             shape.path = path.copy(using: &shift)
-            alive.insert(link.id)
         }
         for (id, shape) in linkLayers where !alive.contains(id) {
             shape.removeFromSuperlayer()
             linkLayers[id] = nil
             linkPaths[id] = nil
+            linkLooks[id] = nil
         }
         for (key, label) in linkLabels where !aliveLabels.contains(key) {
             label.removeFromSuperview()
@@ -2760,12 +2775,8 @@ enum PageRenderer {
             h = size.height / MathRenderer.scaleFactor
             if t.fixedWidth == nil { w = max(16, size.width / MathRenderer.scaleFactor) }
         } else {
-            let font = TextBoxView.font(for: t, scale: 1)
-            let text = t.text.isEmpty ? "輸入文字" : t.text
-            let size = (text as NSString).boundingRect(with: CGSize(width: t.width + 2, height: CGFloat.greatestFiniteMagnitude),
-                                                       options: [.usesLineFragmentOrigin, .usesFontLeading],
-                                                       attributes: [.font: font], context: nil)
-            h = max(ceil(size.height), font.lineHeight)
+            let size = TextSizes.size(t.text.isEmpty ? "輸入文字" : t.text, fontSize: t.fontSize, bold: t.bold, width: t.width + 2)
+            h = max(ceil(size.height), TextBoxView.font(for: t, scale: 1).lineHeight)
         }
         let full = h + TextBoxView.insetY * 2
         return CGRect(x: t.x, y: t.y, width: w + TextBoxView.insetX * 2, height: t.window(full) ?? full)   // 固定高度的只有那麼高（v12.17.74）

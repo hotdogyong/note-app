@@ -2069,6 +2069,8 @@ final class TextBoxView: UIView, UITextViewDelegate {
 
     /// 上次真的排版時的縮放（v12.17.43）
     private var laidScale: CGFloat = 1
+    /// 自動測試（textsame）：這個方塊是在哪一種狀態、哪個大小排的
+    var testState: String { String(format: "%@%@%@@%.5f", distant ? "遠" : "近", laidDistant ? "估" : "排", staleScale ? "縮" : "", laidScale) }
     /// 縮放換了、但還沒重排（畫面外的方塊先整個縮放，進到畫面附近才重排）
     private(set) var staleScale = false
     private var laidOnce = false

@@ -1137,9 +1137,10 @@ struct SettingsSheet: View {
     }
 }
 
-/// 螢幕（v12.17.85，使用者：開這個 App 的時候螢幕容易像過熱那樣變暗）
+/// 螢幕、省電（v12.17.85，使用者：開這個 App 的時候螢幕容易像過熱那樣變暗）
 struct ScreenSection: View {
     @AppStorage(ScreenAwake.readingKey) private var reading = true
+    @State private var skipInk = InkRecognition.skip
     @State private var heat = PowerLog.heat
 
     var body: some View {
@@ -1156,6 +1157,17 @@ struct ScreenSection: View {
             Text("開著筆記本、白板的時候，10 分鐘內有碰過就不會自己變暗、鎖起來（低耗電模式是 4 分鐘）。關掉就照 iPad「設定 → 螢幕顯示與亮度 → 自動鎖定」的時間。溫度到「很熱」時系統會自己把螢幕調暗，這個 App 擋不了，涼下來就會亮回來。")
         }
         .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).receive(on: DispatchQueue.main)) { _ in heat = PowerLog.heat }
+        Section {
+            Toggle("不要在背景辨識手寫", isOn: $skipInk)
+                .disabled(InkRecognition.blocked == nil)
+                .onChange(of: skipInk) { InkRecognition.skip = skipInk }
+        } header: {
+            Text("省電")
+        } footer: {
+            Text(InkRecognition.blocked == nil
+                 ? "這一版 iPadOS 沒辦法不做，照系統原本的。"
+                 : "iPadOS 會一直在背景把整頁手寫認成文字，很耗電。Notee 的選取、手寫變文字都是自己做的，用不到它。寫起來怪怪的時候把這個關掉，再重新打開筆記本試試看。")
+        }
     }
 }
 

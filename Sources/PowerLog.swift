@@ -253,6 +253,7 @@ enum PowerLog {
             "sinceLaunch": PowerMark.now().since(born).text,
             "backup": BackupManager.shared.tryText,
             "awake": ScreenAwake.text,
+            "ink": InkRecognition.text,
             "busyWhenStill": stacks,
             "notes": notes.suffix(all ? keep : 90).map(line)
         ]

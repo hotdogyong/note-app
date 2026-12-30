@@ -125,7 +125,10 @@ enum Store {
                                    // v12.17.69：後來加的設定以前都沒備份到（語音詞庫、圖片吸附、隨手記寬度…）
                                    "voice", "imageSnap", "linkLabelRecent", "draftOpenFull", "draftWidth", "placeFlagsShown",
                                    "splitAutoLink", "videoTime.", "pageInverted.", "boardRightToolsHidden", "boardLeftToolsHidden",
-                                   "removedClipImages"]
+                                   "removedClipImages",
+                                   // v12.17.85：這幾個也沒備份到（選檔案的看法、匯出的設定、日誌的看法…）
+                                   "browser", "chapterStyle", "exportStyle", "htmlStripTint", "logbookMode", "movieSpeed", "restoreStyle",
+                                   "tallPasteScroll", "reelTold", "readingAwake", "skipInkRecognition"]
 
     /// 設定最後一次存到資料夾的時間（v12.9）：資料夾裡的比較新（例如重裝、換裝置）才讀回來
     static let settingsStampKey = "settingsSavedAt"

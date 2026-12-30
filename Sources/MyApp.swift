@@ -10,6 +10,7 @@ struct MyApp: App {
     init() {
         RestoreLaunch.run()
         RestoreSelfTest.rightAfterSwap()               // 自動測試才會做事
+        InkRecognition.install()                       // 系統背景的手寫辨識用不到、很耗電：不要做（v12.17.85；要在第一張畫布之前）
     }
 
     var body: some Scene {

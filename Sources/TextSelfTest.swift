@@ -10,18 +10,19 @@ enum TextSelfTest {
     private struct Step {
         var name: String
         var frames: [CGRect] = []
+        var state: [String] = []
         var picture: UIImage?
-        var ms = 0.0
+        var ms = 0.0, settle = 0.0
     }
 
     private static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
     private static var view: NotebookView? { NotebookView.openViews.allObjects.first { $0.window != nil } }
 
-    private static func use(new: Bool) {
-        TextSizes.on = new
-        TextBoxView.keepDress = new
-        NotePageView.keepLinks = new
-        TextSizes.testReset(file: !new)
+    private static func use(sizes: Bool, dress: Bool, links: Bool) {
+        TextSizes.on = sizes
+        TextBoxView.keepDress = dress
+        NotePageView.keepLinks = links
+        TextSizes.testReset(file: !sizes)
     }
 
     static func same(_ library: LibraryModel) {
@@ -35,34 +36,59 @@ enum TextSelfTest {
                 if let v = view, let pv = v.pageViews.values.first, pv.window != nil,
                    !pv.textViews.values.contains(where: { $0.mathNotShown && !$0.distant }) { break }
             }
-            var runs: [(new: Bool, steps: [Step])] = []
-            for (i, new) in [false, true, false, true].enumerated() {
+            // 舊、新各兩輪，再各開一樣（不一樣的時候才知道是哪一個造成的）
+            let ways: [(name: String, sizes: Bool, dress: Bool, links: Bool)] = [
+                ("舊", false, false, false), ("新", true, true, true), ("舊", false, false, false), ("新", true, true, true),
+                ("只記大小", true, false, false), ("只有沒變不重設", false, true, false), ("只有線", false, false, true)]
+            var runs: [(name: String, steps: [Step])] = []
+            for (i, w) in ways.enumerated() {
                 library.openNotebook = nil
                 await wait(0.8)
-                use(new: new)
+                use(sizes: w.sizes, dress: w.dress, links: w.links)
                 let steps = await play(library, make(library, i + 1))
-                runs.append((new, steps))
-                print("第 \(i + 1) 輪（\(new ? "新" : "舊")）做完，\(steps.count) 步；量了 \(TextSizes.measured) 次、直接用 \(TextSizes.reused) 次")
+                runs.append((w.name, steps))
+                print("第 \(i + 1) 輪（\(w.name)）做完，\(steps.count) 步；量了 \(TextSizes.measured) 次、直接用 \(TextSizes.reused) 次；等排好最久 \(String(format: "%.2f", steps.map(\.settle).max() ?? 0)) 秒")
             }
-            use(new: true)
+            use(sizes: true, dress: true, links: true)
             let old = runs[0].steps, now = runs[1].steps, again = runs[2].steps
             var bad = 0
+            var shown = 0
             for i in 0 ..< min(old.count, now.count) {
-                let moved = zip(old[i].frames, now[i].frames).filter { a, b in
-                    abs(a.minX - b.minX) > 0.01 || abs(a.minY - b.minY) > 0.01 || abs(a.width - b.width) > 0.01 || abs(a.height - b.height) > 0.01
-                }.count
+                let moved = shifted(old[i], now[i]), same = shifted(old[i], again[i])
                 let pixels = different(old[i].picture, now[i].picture), noise = different(old[i].picture, again[i].picture)
-                let ok = moved == 0 && old[i].frames.count == now[i].frames.count && pixels <= noise + 40
+                let ok = moved.count <= same.count && old[i].frames.count == now[i].frames.count && pixels <= noise + 40
                 if !ok { bad += 1 }
-                let a = runs.filter { !$0.new }.map { $0.steps[i].ms }.min() ?? 0, b = runs.filter { $0.new }.map { $0.steps[i].ms }.min() ?? 0
-                out.append(String(format: "%@ %@：位置不一樣 %d 個、畫面不一樣 %d 點（舊的跑兩次本來就差 %d）；%.1f → %.1f 毫秒",
-                                  ok ? "對" : "不對", old[i].name, moved, pixels, noise, a, b))
+                func ms(_ name: String) -> Double { runs.filter { $0.name == name }.map { $0.steps[i].ms }.min() ?? 0 }
+                let others = runs[4...].map { r in "\(r.name) \(shifted(old[i], r.steps[i]).count) 個 \(different(old[i].picture, r.steps[i].picture)) 點" }
+                out.append(String(format: "%@ %@：位置不一樣 %d 個、畫面不一樣 %d 點（舊的跑兩次本來就差 %d 個、%d 點）；%.1f → %.1f 毫秒",
+                                  ok ? "對" : "不對", old[i].name, moved.count, pixels, same.count, noise, ms("舊"), ms("新"))
+                           + (ok ? "" : "；" + others.joined(separator: "、")))
+                if !ok, shown < 5 {
+                    shown += 1
+                    for k in moved.prefix(6) {
+                        func t(_ s: Step) -> String {
+                            let f = s.frames[k]
+                            return String(format: "(%.2f, %.2f, %.2f×%.2f) %@", f.minX, f.minY, f.width, f.height, s.state[k])
+                        }
+                        out.append("    方塊 \(k)：舊 \(t(old[i]))｜新 \(t(now[i]))｜舊第二次 \(t(again[i]))")
+                    }
+                }
             }
             out.append(bad == 0 ? "全部一樣" : "有 \(bad) 步不一樣")
             print("====== 結果")
             print(out.joined(separator: "\n"))
             print("[場景結果]")
         }
+    }
+
+    /// 位置、大小不一樣的是哪幾個
+    private static func shifted(_ x: Step, _ y: Step) -> [Int] {
+        var out: [Int] = []
+        for (k, pair) in zip(x.frames, y.frames).enumerated() {
+            let (a, b) = pair
+            if abs(a.minX - b.minX) > 0.01 || abs(a.minY - b.minY) > 0.01 || abs(a.width - b.width) > 0.01 || abs(a.height - b.height) > 0.01 { out.append(k) }
+        }
+        return out
     }
 
     // MARK: 同一串動作
@@ -81,10 +107,16 @@ enum TextSelfTest {
         await wait(1.2)
 
         @MainActor func note(_ name: String, _ ms: Double, picture: Bool = true) async {
-            await wait(0.6)
+            let t0 = CACurrentMediaTime()
+            await wait(0.3)
+            for _ in 0 ..< 100 where pv.unrefinedTexts > 0 { await wait(0.05) }       // 分到後面幾格排的都排好
+            let settle = CACurrentMediaTime() - t0
+            await wait(0.3)
             pv.layoutIfNeeded()
             var s = Step(name: name, ms: ms)
+            s.settle = settle
             s.frames = made.ids.map { id in pv.textViews[id].map { $0.linkRect } ?? .null }
+            s.state = made.ids.map { id in pv.textViews[id].map { $0.testState } ?? "" }
             // 上緣的工具列、右邊和下面的位置條不比（會淡出）
             if picture {
                 let r = CGRect(x: 0, y: 120, width: v.bounds.width - 30, height: v.bounds.height - 260)

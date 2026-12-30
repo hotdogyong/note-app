@@ -1,0 +1,57 @@
+Processes: 782 total, 143 running, 16 stuck, 623 sleeping, 2819 threads 
+2026/12/30 13:51:51
+Load Avg: 332.24, 324.13, 203.31 
+CPU usage: 68.23% user, 31.76% sys, 0.0% idle 
+SharedLibs: 222M resident, 81M data, 68M linkedit.
+MemRegions: 70178 total, 920M resident, 294M private, 639M shared.
+PhysMem: 7083M used (1803M wired, 1147M compressor), 74M unused.
+VM: 351T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 434202/598M in, 31017/6664K out.
+Disks: 659438/17G read, 195519/6027M written.
+
+PID    COMMAND          %CPU MEM 
+9310   SimRenderServer  0.0  152M
+9338   SimMetalHost     0.0  128M
+1070   Runner.Worker    0.0  88M 
+1050   Runner.Listener  0.0  81M 
+9548   SpringBoard      0.0  77M 
+166    WindowServer     0.0  65M 
+6284   ValidUpdater     0.0  64M 
+6603   Siri AI          0.0  53M 
+1512   diskimagesiod    0.0  48M 
+240    syspolicyd       0.0  31M 
+354    ControlCenter    0.0  28M 
+123    mds              0.0  27M 
+356    Finder           0.0  27M 
+9639   PosterBoard      0.0  24M 
+277    softwareupdated  0.0  23M 
+9681   Spotlight        0.0  23M 
+9661   homed            0.0  23M 
+1507   diskimagesiod    0.0  22M 
+9680   MercuryPosterExt 0.0  22M 
+1535   diskimagesiod    0.0  22M 
+1522   diskimagesiod    0.0  22M 
+9377   launchd_sim      0.0  22M 
+1      launchd          0.0  22M 
+353    Dock             0.0  21M 
+164    loginwindow      0.0  20M 
+9679   WidgetRenderer_D 0.0  20M 
+9627   chronod          0.0  18M 
+378    com.apple.dock.e 0.0  18M 
+9573   backboardd       0.0  18M 
+10063  GeneralMapsWidge 0.0  17M 
+9550   assistantd       0.0  17M 
+1044   provjobd32203710 0.0  17M 
+11449  SleepWidgetExten 0.0  17M 
+9697   amsengagementd   0.0  17M 
+94     logd             0.0  17M 
+9758   assetsd          0.0  17M 
+10116  AdaptiveMusicWid 0.0  16M 
+9560   healthd          0.0  16M 
+9340   SimMetalHost     0.0  16M 
+441    TextInputMenuAge 0.0  16M 
+11695  HearingWidgetExt 0.0  16M 
+12087  HealthCycleTrack 0.0  16M 
+9678   DockFolderViewSe 0.0  15M 
+1580   DeviceFS         0.0  15M 
+9557   routined         0.0  15M 

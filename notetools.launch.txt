@@ -1,0 +1,4 @@
+2026-12-30 13:33:19.917 NoteApp[22687:68094] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-30 13:33:19.918 NoteApp[22687:68094] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+[畫面好了]
+com.yuan.noteapp: 22687

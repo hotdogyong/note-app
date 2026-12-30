@@ -396,8 +396,14 @@ enum Store {
         let first = pendingNotebooks[id] == nil
         pendingNotebooks[id] = (saveGeneration, notebook, url)
         saveLock.unlock()
-        if first { saveQueue.asyncAfter(deadline: .now() + 0.3) { writePendingNotebook(id) } }
+        if first { saveQueue.asyncAfter(deadline: .now() + notebookDelay(id)) { writePendingNotebook(id) } }
     }
+
+    /// 改了多久之後寫檔：平常 0.3 秒；存一次要很久的大白板等久一點、最多 2 秒（v12.17.85：以前打字、拖方塊時不管多大都每 0.3 秒整本重寫一次）
+    private static func notebookDelay(_ id: UUID) -> Double {
+        min(2, max(0.3, (notebookCost[id] ?? 0) * 20))
+    }
+    private static let notebookCost = LockedMap<UUID, Double>()
 
     nonisolated(unsafe) private static var pendingNotebooks: [UUID: (generation: Int, data: NotebookData, url: URL)] = [:]
 
@@ -406,6 +412,7 @@ enum Store {
         let job = pendingNotebooks[id]
         saveLock.unlock()
         guard let job = job else { return }
+        let started = CFAbsoluteTimeGetCurrent()
         var ok = true
         do {
             let data = try PowerLog.job("存筆記本") { try json(job.data) }
@@ -415,6 +422,7 @@ enum Store {
             ok = false
             reportWriteFailure(error)
         }
+        if ok { notebookCost[id] = CFAbsoluteTimeGetCurrent() - started }
         saveLock.lock()
         let newer = pendingNotebooks[id].map { $0.generation != job.generation } ?? false
         if ok, !newer { pendingNotebooks[id] = nil }
@@ -422,7 +430,7 @@ enum Store {
         if !ok {
             retryLater("notebook-" + id.uuidString) { writePendingNotebook(id) }       // 存不進去（空間滿）：留著記憶體這份，過一下再試
         } else if newer {
-            saveQueue.asyncAfter(deadline: .now() + 0.3) { writePendingNotebook(id) }  // 寫的時候又改了：再寫一次
+            saveQueue.asyncAfter(deadline: .now() + notebookDelay(id)) { writePendingNotebook(id) }  // 寫的時候又改了：再寫一次
         }
     }
 

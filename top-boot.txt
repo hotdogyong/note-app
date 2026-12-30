@@ -1,0 +1,57 @@
+Processes: 712 total, 51 running, 72 stuck, 589 sleeping, 2381 threads 
+2026/12/30 05:03:42
+Load Avg: 243.57, 223.29, 135.25 
+CPU usage: 23.17% user, 76.82% sys, 0.0% idle 
+SharedLibs: 58M resident, 15M data, 10M linkedit.
+MemRegions: 73255 total, 295M resident, 83M private, 391M shared.
+PhysMem: 6963M used (2258M wired, 1357M compressor), 193M unused.
+VM: 321T vsize, 57G framework vsize, 1680(0) swapins, 41596(0) swapouts.
+Networks: packets: 534786/730M in, 52150/9683K out.
+Disks: 847646/25G read, 245386/8447M written.
+
+PID    COMMAND          %CPU MEM  
+22632  SimRenderServer  0.0  4375M
+22820  SimMetalHost     0.0  164M 
+1059   Runner.Worker    0.0  93M  
+22837  SpringBoard      0.0  80M  
+1054   Runner.Listener  0.0  78M  
+166    WindowServer     0.0  58M  
+243    syspolicyd       0.0  54M  
+14107  Siri AI          0.0  48M  
+1379   diskimagesiod    0.0  48M  
+23424  Unity2025Poster  0.0  48M  
+123    mds              0.0  32M  
+22822  SimMetalHost     0.0  31M  
+383    Finder           0.0  27M  
+23184  MercuryPosterExt 0.0  27M  
+23183  MercuryPosterExt 0.0  26M  
+380    ControlCenter    0.0  26M  
+23374  RhizomePoster    0.0  25M  
+23346  RhizomePoster    0.0  25M  
+275    softwareupdated  0.0  24M  
+23215  AegirPoster      0.0  24M  
+23385  Unity2025Poster  0.0  24M  
+22906  PosterBoard      0.0  23M  
+22950  Spotlight        0.0  23M  
+23244  AegirPoster      0.0  23M  
+22948  WidgetRenderer_D 0.0  23M  
+1      launchd          0.0  23M  
+23139  GradientPosterEx 0.0  22M  
+23038  MercuryPosterExt 0.0  22M  
+1374   diskimagesiod    0.0  22M  
+1399   diskimagesiod    0.0  22M  
+1388   diskimagesiod    0.0  22M  
+23135  EmojiPosterExten 0.0  22M  
+23138  GradientPosterEx 0.0  21M  
+22842  backboardd       0.0  21M  
+23137  EmojiPosterExten 0.0  21M  
+379    Dock             0.0  20M  
+94     logd             0.0  20M  
+23287  KaleidoscopePost 0.0  20M  
+23258  KaleidoscopePost 0.0  20M  
+23291  PhotosPosterProv 0.0  20M  
+23294  PhotosPosterProv 0.0  19M  
+23329  ExtragalacticPos 0.0  19M  
+23322  ExtragalacticPos 0.0  19M  
+23425  UnityPoster      0.0  19M  
+22897  chronod          0.0  18M  

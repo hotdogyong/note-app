@@ -1,0 +1,244 @@
+[取樣] 剛打開：主執行緒 2871 次裡 3 次在忙（系統說正在跑 4 次）；用掉：程式 3 ms、系統核心 0 ms
+
+其他執行緒 574 輪裡 71 次在忙
+67 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+ 41 Foundation`-[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:]
+  24 Foundation`-[NSXPCEncoder _encodeObject:]
+[畫面好了]
+第 1 輪　白板停著：8.4 秒，處理器 5452 ms（主執行緒 10，其中系統核心 3；其他 5442）＝64.8%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 9.1 ms；背景：沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+第 1 輪　寫 24 筆：9.4 秒，處理器 12067 ms（主執行緒 1146，其中系統核心 213；其他 10921）＝128.9%，叫醒每秒 12 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 276.2 ms；背景：存筆跡 1 次 121 ms
+第 1 輪　捲一下停一下 5 次：7.8 秒，處理器 4939 ms（主執行緒 726，其中系統核心 156；其他 4213）＝63.2%，叫醒每秒 109 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 199.1 ms；背景：畫筆跡圖 1 次 378 ms、讀圖片 3 次 20 ms
+第 1 輪　縮放 4 次：8.2 秒，處理器 6366 ms（主執行緒 2264，其中系統核心 237；其他 4103）＝77.7%，叫醒每秒 107 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 270.4 ms；背景：讀圖片 241 次 1619 ms
+第 1 輪　關掉再打開 2 次：9.8 秒，處理器 9622 ms（主執行緒 3121，其中系統核心 186；其他 6502）＝98.0%，叫醒每秒 23 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 124.9 ms；背景：讀圖片 18 次 599 ms、存筆記本 2 次 12 ms
+第 1 輪　首頁停著：9.0 秒，處理器 411 ms（主執行緒 307，其中系統核心 16；其他 104）＝4.6%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 27.6 ms；背景：存筆記本 1 次 7 ms
+第 2 輪　白板停著：8.1 秒，處理器 3659 ms（主執行緒 5，其中系統核心 1；其他 3654）＝45.1%，叫醒每秒 2 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 4.8 ms；背景：沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+第 2 輪　寫 24 筆：9.3 秒，處理器 10177 ms（主執行緒 815，其中系統核心 141；其他 9363）＝109.5%，叫醒每秒 12 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 207.9 ms；背景：存筆跡 1 次 53 ms
+第 2 輪　捲一下停一下 5 次：7.8 秒，處理器 2641 ms（主執行緒 238，其中系統核心 28；其他 2402）＝33.7%，叫醒每秒 103 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 126.7 ms；背景：畫筆跡圖 1 次 270 ms
+第 2 輪　縮放 4 次：8.0 秒，處理器 8627 ms（主執行緒 1639，其中系統核心 139；其他 6988）＝108.0%，叫醒每秒 116 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 211.7 ms；背景：讀圖片 157 次 635 ms
+第 2 輪　關掉再打開 2 次：9.8 秒，處理器 7560 ms（主執行緒 2527，其中系統核心 130；其他 5032）＝77.5%，叫醒每秒 19 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 104.8 ms；背景：存筆記本 2 次 9 ms
+第 2 輪　首頁停著：9.1 秒，處理器 328 ms（主執行緒 236，其中系統核心 15；其他 92）＝3.6%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 26.3 ms；背景：存筆記本 1 次 5 ms
+[取樣] 白板停著：主執行緒 5243 次裡 4 次在忙（系統說正在跑 6 次）；用掉：程式 2 ms、系統核心 0 ms
+
+其他執行緒 1048 輪裡 396 次在忙
+393 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+ 238 CoreHandwriting`CHGetSynthesisModelVersionForLocale
+  194 CoreFoundation`__NSSetI_new
+   158 CoreFoundation`____NSSetI_new_block_invoke
+    53 CoreHandwriting+33428
+ 60 Foundation`-[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:]
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+[取樣] 寫 24 筆：主執行緒 4771 次裡 473 次在忙（系統說正在跑 586 次）；用掉：程式 682 ms、系統核心 139 ms
+449 NoteApp`main
+ 407 libdispatch.dylib`_dispatch_main_queue_drain
+  270 libswift_Concurrency.dylib`_ZN5swift34runJobInEstablishedExecutorContextEPNS_3JobENS_17SerialExecutorRefENS_15TaskExecutorRefE
+   224 NoteApp`$s7NoteApp13PowerSelfTestO3runyyAA12LibraryModelCFZyyYacfU_yyYaYbScMYccfU0_TY4_
+    224 NoteApp`$s7NoteApp12NotebookViewC13selfTestWrite4nearySi_tF
+其他執行緒 954 輪裡 1666 次在忙
+1653 libdispatch.dylib`_dispatch_root_queue_drain_deferred_wlh
+ 1072 libdispatch.dylib`_dispatch_call_block_and_release
+  828 PencilKit`-[PKStrokeProvider encodedStrokeIdentifier:]
+   659 Foundation`+[NSKeyedArchiver archivedDataWithRootObject:requiringSecureCoding:error:]
+    315 Foundation`-[NSKeyedArchiver finishEncoding]
+     282 CoreFoundation`__CFBinaryPlistWriteOrPresize
+      154 CoreFoundation`_flattenPlist
+       130 CoreFoundation`_flattenPlist
+        102 CoreFoundation`_flattenPlist
+      62 CoreFoundation`_appendObject
+    195 Foundation`_encodeObject
+     125 PencilKit`-[PKStrokeProviderSliceIdentifierConcrete encodeWithCoder:]
+      85 PencilKit`-[PKStrokeProviderSliceIdentifier encodeWithCoder:]
+       67 Foundation`_encodeObject
+    79 Foundation`-[NSKeyedArchiver dealloc]
+     44 CoreFoundation`_CFRelease
+    48 Foundation`-[NSKeyedArchiver initRequiringSecureCoding:]
+     38 Foundation`-[NSKeyedArchiver _initWithOutput:]
+   75 PencilKit`-[PKStrokeProvider _cacheStrokeIdentifier:withEncodedStrokeIdentifier:]
+    58 CoreFoundation`-[__NSDictionaryM objectForKey:]
+   66 PencilKit`-[PKStrokeProvider sliceForIdentifier:]
+    40 CoreFoundation`-[__NSOrderedSetM indexOfObject:]
+  93 PencilKit`__28-[PKTileController runTasks]_block_invoke
+   64 PencilKit`-[PKMetalRenderer updateTile:strokes:clear:waitUntilCompleted:offscreen:stopBlock:]
+    50 PencilKit`-[PKMetalRenderer _renderStrokes:clippedToStrokeSpaceRect:strokeTransform:stopBlock:]
+ 71 PencilKit`__74-[PKStrokeSpatialCache _generateStrokesOnCanvasForVisibleFrame:inDrawing:]_block_invoke
+ 452 libdispatch.dylib`_dispatch_lane_serial_drain
+  315 CoreFoundation`__NSSetI_new
+   247 CoreFoundation`____NSSetI_new_block_invoke
+    113 CoreHandwriting+33428
+     57 libsystem_platform.dylib`_platform_memcmp
+  50 libobjc.A.dylib`_ZL27object_cxxDestructFromClassP11objc_objectP10objc_class
+[取樣] 捲一下停一下 5 次：主執行緒 5178 次裡 201 次在忙（系統說正在跑 268 次）；用掉：程式 238 ms、系統核心 39 ms
+
+其他執行緒 1035 輪裡 408 次在忙
+340 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+ 188 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+  69 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+   62 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+  60 Foundation`-[NSXPCConnection _sendInvocation:orArguments:count:methodSignature:selector:withProxy:]
+   42 Foundation`-[NSXPCEncoder _encodeObject:]
+ 146 CoreHandwriting`CHGetSynthesisModelVersionForLocale
+  99 PencilKit`-[PKStrokeProviderSlice _interpolatedPointForSplineSegment:t:transform:]
+   64 PencilKit`-[PKStrokeProviderSlice _splineControlPoint:transform:]
+[取樣] 縮放 4 次：主執行緒 5145 次裡 1049 次在忙（系統說正在跑 1106 次）；用掉：程式 1345 ms、系統核心 128 ms
+1008 NoteApp`main
+ 1007 CoreFoundation`__CFRunLoopRun
+  669 libdispatch.dylib`_dispatch_main_queue_drain
+   366 NoteApp`$sIegh_IeyBh_TR
+    365 NoteApp`$s7NoteApp0A8PageViewC10refineSoon33_C955DE46AD4973BDE7967E7E651B0BF7LLyyFyyYbScMYccfU0_
+     359 NoteApp`$s7NoteApp0A8PageViewC11refineTexts33_C955DE46AD4973BDE7967E7E651B0BF7LL6budgetySd_tF
+      353 NoteApp`$s7NoteApp11TextBoxViewC8relayout33_380F3D13362F6822F364CAEE67B740ADLLyyF
+   254 NoteApp`$s7NoteApp12NotebookViewC13selfTestPinch_5stepsy12CoreGraphics7CGFloatV_SitYaFTY3_
+其他執行緒 1029 輪裡 1066 次在忙
+973 libdispatch.dylib`_dispatch_root_queue_drain_deferred_wlh
+ 832 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+  635 CoreFoundation`__NSSetI_new
+   524 CoreFoundation`____NSSetI_new_block_invoke
+    184 CoreHandwriting+33428
+     70 libsystem_platform.dylib`_platform_memcmp
+  58 CoreHandwriting+b55cc
+ 135 libdispatch.dylib`_dispatch_client_callout
+  113 libdispatch.dylib`_dispatch_call_block_and_release
+   61 PencilKit`-[PKStrokeProvider visibleStrokeEncodedIdentifiers]
+    53 PencilKit`-[PKStrokeProvider encodedStrokeIdentifier:]
+     44 Foundation`+[NSKeyedArchiver archivedDataWithRootObject:requiringSecureCoding:error:]
+88 libswift_Concurrency.dylib`_ZN5swift34runJobInEstablishedExecutorContextEPNS_3JobENS_17SerialExecutorRefENS_15TaskExecutorRefE
+[取樣] 關掉再打開 2 次：主執行緒 5223 次裡 1387 次在忙（系統說正在跑 1426 次）；用掉：程式 1766 ms、系統核心 104 ms
+1091 NoteApp`main
+ 1091 CoreFoundation`__CFRunLoopRun
+  623 libdispatch.dylib`_dispatch_main_queue_drain
+   470 NoteApp`$s7NoteApp12NotebookViewC14layoutSubviewsyyFyyYaYbScMYccfU_TY0_
+    470 NoteApp`$s7NoteApp12NotebookViewC19restoreLastPosition33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+     470 NoteApp`$s7NoteApp12NotebookViewC012restoreBoardD033_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+      452 NoteApp`$s7NoteApp12NotebookViewC15placeFlagTapped33_880E07B79426ACDC87561ECF1CACCC4BLLyySo22UITapGestureRecognizerCFToTm
+       452 NoteApp`$s7NoteApp12NotebookViewC06scrollD9DidScrollyySo08UIScrollD0CF
+        435 NoteApp`$s7NoteApp12NotebookViewC17updateLoadedPages33_880E07B79426ACDC87561ECF1CACCC4BLLyyF
+         435 NoteApp`$s7NoteApp12NotebookViewC17buildVisiblePages33_880E07B79426ACDC87561ECF1CACCC4BLL2in5pagesyAA07PageRowD0C_SayAA0aO0VGtF
+          435 NoteApp`$s7NoteApp12NotebookViewC9buildPage33_880E07B79426ACDC87561ECF1CACCC4BLL_5index2inyAA0aF0V_SiAA0f3RowD0CtF
+           409 NoteApp`$s7NoteApp12NotebookViewC08makePageD033_880E07B79426ACDC87561ECF1CACCC4BLL_2inAA0afD0CAA0aF0V_AA0f3RowD0CtF
+            389 NoteApp`$s7NoteApp0A8PageViewC4pageAcA0aC0V_tcfc
+             292 NoteApp`$s7NoteApp5StoreO11loadDrawingy9PencilKit9PKDrawingV10Foundation4UUIDVFZ
+              292 NoteApp`$s7NoteApp10BoardTilesO7loadAll6folder8remember9PencilKit9PKDrawingV10Foundation3URLV_SbtFZ
+               229 NoteApp`$s7NoteApp10BoardTilesO9signatureys6UInt64VSay9PencilKit8PKStrokeVGFZTf4nd_n
+  248 UIKitCore`_UIUpdateSequenceRunNext
+其他執行緒 1044 輪裡 879 次在忙
+856 libdispatch.dylib`_dispatch_root_queue_drain_deferred_wlh
+ 689 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+  323 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+   159 PencilKit`-[PKStrokeProviderSlice enumeratePointsWithDistanceStep:usingBlock:]
+    65 PencilKit`-[PKStrokeProviderSlice _lengthOfSplineSegment:transform:]
+     43 PencilKit`-[PKStrokeProviderSlice _splineControlPoint:transform:]
+    62 PencilKit`-[PKStrokeProviderSlice _lengthOfSplineSegment:transform:]
+   75 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+    57 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+  249 CoreHandwriting`CHGetSynthesisModelVersionForLocale
+   169 PencilKit`-[PKStrokeProviderSlice _interpolatedPointForSplineSegment:t:transform:]
+    99 PencilKit`-[PKStrokeProviderSlice _splineControlPoint:transform:]
+   52 CoreHandwriting`_Z13getAlphaShapeP7NSArrayIP7NSValueEd
+    42 PencilKit`-[PKStrokeProviderSlice enumeratePointsWithTimestep:usingBlock:]
+  93 PencilKit`-[PKStrokeProvider encodedStrokeIdentifier:]
+   69 Foundation`+[NSKeyedArchiver archivedDataWithRootObject:requiringSecureCoding:error:]
+ 158 libdispatch.dylib`_dispatch_client_callout
+  92 libdispatch.dylib`_dispatch_call_block_and_release
+   67 PencilKit`-[PKStrokeProvider visibleStrokeEncodedIdentifiers]
+    58 PencilKit`-[PKStrokeProvider encodedStrokeIdentifier:]
+     48 Foundation`+[NSKeyedArchiver archivedDataWithRootObject:requiringSecureCoding:error:]
+  62 PencilKit`__74-[PKStrokeSpatialCache _generateStrokesOnCanvasForVisibleFrame:inDrawing:]_block_invoke
+   50 PencilKit`-[_PKStrokeConcrete renderBounds]
+[取樣] 首頁停著：主執行緒 5221 次裡 13 次在忙（系統說正在跑 13 次）；用掉：程式 22 ms、系統核心 1 ms
+
+其他執行緒 1044 輪裡 9 次在忙
+
+====== 結果
+小幽靈：動作圖 482 KB，加進來了
+做白板 1.3 秒
+60%：畫布 1559×2242 點（畫面 820×1180）；有內容的圖層一共是畫面的 4.93 倍：CALayer 797×797 × 30
+第 1 輪　白板停著：8.4 秒，處理器 5452 ms（主執行緒 10，其中系統核心 3；其他 5442）＝64.8%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 9.1 ms；背景：沒有
+第 1 輪　寫 24 筆：9.4 秒，處理器 12067 ms（主執行緒 1146，其中系統核心 213；其他 10921）＝128.9%，叫醒每秒 12 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 276.2 ms；背景：存筆跡 1 次 121 ms
+第 1 輪　捲一下停一下 5 次：7.8 秒，處理器 4939 ms（主執行緒 726，其中系統核心 156；其他 4213）＝63.2%，叫醒每秒 109 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 199.1 ms；背景：畫筆跡圖 1 次 378 ms、讀圖片 3 次 20 ms
+第 1 輪　縮放 4 次：8.2 秒，處理器 6366 ms（主執行緒 2264，其中系統核心 237；其他 4103）＝77.7%，叫醒每秒 107 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 270.4 ms；背景：讀圖片 241 次 1619 ms
+第 1 輪　關掉再打開 2 次：9.8 秒，處理器 9622 ms（主執行緒 3121，其中系統核心 186；其他 6502）＝98.0%，叫醒每秒 23 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 124.9 ms；背景：讀圖片 18 次 599 ms、存筆記本 2 次 12 ms
+第 1 輪　首頁停著：9.0 秒，處理器 411 ms（主執行緒 307，其中系統核心 16；其他 104）＝4.6%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 27.6 ms；背景：存筆記本 1 次 7 ms
+第 2 輪　白板停著：8.1 秒，處理器 3659 ms（主執行緒 5，其中系統核心 1；其他 3654）＝45.1%，叫醒每秒 2 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 4.8 ms；背景：沒有
+第 2 輪　寫 24 筆：9.3 秒，處理器 10177 ms（主執行緒 815，其中系統核心 141；其他 9363）＝109.5%，叫醒每秒 12 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 207.9 ms；背景：存筆跡 1 次 53 ms
+第 2 輪　捲一下停一下 5 次：7.8 秒，處理器 2641 ms（主執行緒 238，其中系統核心 28；其他 2402）＝33.7%，叫醒每秒 103 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 126.7 ms；背景：畫筆跡圖 1 次 270 ms
+第 2 輪　縮放 4 次：8.0 秒，處理器 8627 ms（主執行緒 1639，其中系統核心 139；其他 6988）＝108.0%，叫醒每秒 116 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 211.7 ms；背景：讀圖片 157 次 635 ms
+第 2 輪　關掉再打開 2 次：9.8 秒，處理器 7560 ms（主執行緒 2527，其中系統核心 130；其他 5032）＝77.5%，叫醒每秒 19 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 104.8 ms；背景：存筆記本 2 次 9 ms
+第 2 輪　首頁停著：9.1 秒，處理器 328 ms（主執行緒 236，其中系統核心 15；其他 92）＝3.6%，叫醒每秒 4 次，顯示卡 0 ms，0.00 焦耳；畫面系統每秒 26.3 ms；背景：存筆記本 1 次 5 ms
+打開到第一次畫好：[1911, 789, 741, 912, 794, 613] ms
+記一筆：12-30 05:09:43｜5 秒｜處理器 0.2%（主 0.1，系統核心 0.0）｜顯示卡 0.0%｜0.00 W｜叫醒 2/秒｜正常｜亮度 0.50｜電 -100%｜195 MB｜首頁、寫 72 筆｜背景：讀圖片 66 次 352 ms、畫筆跡圖 1 次 260 ms、存筆跡 1 次 42 ms、存筆記本 3 次 13 ms
+從來沒備份過：會（應該會）
+剛失敗：不會、5 小時後 不會、6.1 小時後 會（應該不會、不會、會）
+做到一半被關掉：半小時後 不會、1.1 小時後 會（應該不會、會）
+成功之後：23 小時後 不會、25 小時後 會（應該不會、會）
+[場景結果]
+com.yuan.noteapp: 28977

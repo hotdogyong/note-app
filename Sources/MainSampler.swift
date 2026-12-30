@@ -13,10 +13,29 @@ enum MainSampler {
     @MainActor private static let port: thread_t = mach_thread_self()
     @MainActor private static let task: mach_port_t = mach_task_self_
 
+    /// 一條執行緒到現在用掉幾毫秒：在程式裡、在系統核心裡；這一刻是不是正在跑
+    private static func spent(_ t: thread_t) -> (user: Double, kernel: Double, running: Bool) {
+        var info = thread_basic_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) { p in
+            p.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { thread_info(t, thread_flavor_t(THREAD_BASIC_INFO), $0, &count) }
+        }
+        guard kr == KERN_SUCCESS else { return (0, 0, false) }
+        func ms(_ v: time_value_t) -> Double { Double(v.seconds) * 1000 + Double(v.microseconds) / 1000 }
+        return (ms(info.user_time), ms(info.system_time), info.run_state == TH_STATE_RUNNING)
+    }
+
+    /// 主執行緒在系統核心裡用掉幾秒（不是我們的程式在算，是叫系統做事）
+    @MainActor static var kernel: Double { spent(port).kernel / 1000 }
+
     struct Tree: Sendable {
         var samples = 0
         /// 停在「等事情來」以外的有幾次
         var busy = 0
+        /// 系統說主執行緒正在跑的有幾次；這段時間主執行緒用掉幾毫秒：在程式裡、在系統核心裡
+        var running = 0
+        var user = 0.0
+        var kernel = 0.0
         var lines: [String] = []
         /// 其他執行緒加在一起：看了幾輪、忙的有幾次（兩條同時忙就算兩次）
         var otherRounds = 0
@@ -24,7 +43,8 @@ enum MainSampler {
         var otherLines: [String] = []
 
         var text: String {
-            "主執行緒 \(samples) 次裡 \(busy) 次在忙\n" + lines.joined(separator: "\n")
+            "主執行緒 \(samples) 次裡 \(busy) 次在忙（系統說正在跑 \(running) 次）；用掉：程式 \(Int(user)) ms、系統核心 \(Int(kernel)) ms\n"
+                + lines.joined(separator: "\n")
                 + "\n其他執行緒 \(otherRounds) 輪裡 \(otherBusy) 次在忙\n" + otherLines.joined(separator: "\n")
         }
     }
@@ -42,9 +62,10 @@ enum MainSampler {
                 let side = UnsafeMutablePointer<UInt>.allocate(capacity: many * depth)
                 side.initialize(repeating: 0, count: many * depth)
                 let me = mach_thread_self()
-                var n = 0, k = 0, rounds = 0
-                let end = CACurrentMediaTime() + seconds
+                var n = 0, k = 0, rounds = 0, running = 0
+                let end = CACurrentMediaTime() + seconds, before = spent(main)
                 while n < most, CACurrentMediaTime() < end {
+                    if spent(main).running { running += 1 }
                     grab(main, task, room + n * depth)
                     n += 1
                     if n % 5 == 0 {
@@ -64,7 +85,11 @@ enum MainSampler {
                     }
                     usleep(1000)
                 }
+                let after = spent(main)
                 var tree = Tree()
+                tree.running = running
+                tree.user = after.user - before.user
+                tree.kernel = after.kernel - before.kernel
                 (tree.busy, tree.lines) = build(room, n, max(Int(Double(n) * least), 2))
                 (tree.otherBusy, tree.otherLines) = build(side, k, max(Int(Double(rounds) * least), 2))
                 tree.samples = n

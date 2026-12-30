@@ -12,8 +12,9 @@ struct PowerMark {
     var at = 0.0
     /// 全部執行緒用掉的處理器時間（秒）
     var cpu = 0.0
-    /// 其中主執行緒（秒）
+    /// 其中主執行緒（秒）；主執行緒花在系統核心裡的（秒）
     var main = 0.0
+    var core = 0.0
     /// 顯示卡（秒）、處理器用掉的電（焦耳）：系統沒給就是 0
     var gpu = 0.0
     var energy = 0.0
@@ -25,6 +26,7 @@ struct PowerMark {
         m.at = CACurrentMediaTime()
         m.cpu = Double(clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)) / 1e9
         m.main = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9
+        m.core = MainSampler.kernel
         var info = task_power_info_v2_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_power_info_v2_data_t>.size / MemoryLayout<natural_t>.size)
         let kr = withUnsafeMutablePointer(to: &info) {
@@ -43,14 +45,15 @@ struct PowerMark {
 
     /// 從 old 到這一刻用掉的
     func since(_ old: PowerMark) -> PowerMark {
-        PowerMark(at: at - old.at, cpu: cpu - old.cpu, main: main - old.main, gpu: gpu - old.gpu, energy: energy - old.energy, wakes: wakes - old.wakes)
+        PowerMark(at: at - old.at, cpu: cpu - old.cpu, main: main - old.main, core: core - old.core, gpu: gpu - old.gpu,
+                  energy: energy - old.energy, wakes: wakes - old.wakes)
     }
 
     /// 給人看的一行（相減之後的）
     var text: String {
         let s = max(at, 0.001)
-        return String(format: "%.1f 秒，處理器 %.0f ms（主執行緒 %.0f、其他 %.0f）＝%.1f%%，叫醒每秒 %.0f 次，顯示卡 %.0f ms，%.2f 焦耳",
-                      at, cpu * 1000, main * 1000, (cpu - main) * 1000, cpu / s * 100, Double(wakes) / s, gpu * 1000, energy)
+        return String(format: "%.1f 秒，處理器 %.0f ms（主執行緒 %.0f，其中系統核心 %.0f；其他 %.0f）＝%.1f%%，叫醒每秒 %.0f 次，顯示卡 %.0f ms，%.2f 焦耳",
+                      at, cpu * 1000, main * 1000, core * 1000, (cpu - main) * 1000, cpu / s * 100, Double(wakes) / s, gpu * 1000, energy)
     }
 }
 
@@ -62,6 +65,8 @@ enum PowerLog {
         /// 一顆核心全速＝100
         var cpu = 0.0
         var main = 0.0
+        /// 主執行緒花在系統核心裡的
+        var core = 0.0
         var gpu = 0.0
         var wakes = 0.0
         var watt = 0.0
@@ -163,6 +168,7 @@ enum PowerLog {
         n.sec = d.at
         n.cpu = d.cpu / d.at * 100
         n.main = d.main / d.at * 100
+        n.core = d.core / d.at * 100
         n.gpu = d.gpu / d.at * 100
         n.wakes = Double(d.wakes) / d.at
         n.watt = d.energy / d.at
@@ -237,8 +243,8 @@ enum PowerLog {
         let f = DateFormatter()
         f.dateFormat = "MM-dd HH:mm:ss"
         func line(_ n: Note) -> String {
-            String(format: "%@｜%.0f 秒｜處理器 %.1f%%（主 %.1f）｜顯示卡 %.1f%%｜%.2f W｜叫醒 %.0f/秒｜%@｜亮度 %.2f｜電 %d%%%@%@｜%d MB｜%@",
-                   f.string(from: Date(timeIntervalSince1970: n.at)), n.sec, n.cpu, n.main, n.gpu, n.watt, n.wakes, heatName(n.heat), n.light,
+            String(format: "%@｜%.0f 秒｜處理器 %.1f%%（主 %.1f，系統核心 %.1f）｜顯示卡 %.1f%%｜%.2f W｜叫醒 %.0f/秒｜%@｜亮度 %.2f｜電 %d%%%@%@｜%d MB｜%@",
+                   f.string(from: Date(timeIntervalSince1970: n.at)), n.sec, n.cpu, n.main, n.core, n.gpu, n.watt, n.wakes, heatName(n.heat), n.light,
                    n.battery, n.plugged ? " 充電中" : "", n.saver ? " 低耗電模式" : "", n.memory, n.what) + (n.jobs.isEmpty ? "" : "｜背景：" + n.jobs)
         }
         return [

@@ -205,6 +205,11 @@
 - 換 PencilKit 畫布（上一步）：新的那張模擬器上要 1.3 秒才畫好，太早拿掉舊的 → 整片筆跡不見一下；新畫布上的 `canvasViewDidFinishRendering` 沒有等到過，不能靠它。直接在原本那張上換 `drawing` 不會閃、0.1 秒內就變；清殘影的新畫布等停手才在底下準備（`refreshCanvasWhenIdle`，v12.17.84）。
 - 壓整個資料夾要好幾分鐘，這期間 App 照樣存檔，壓到一半檔案被換掉就整個失敗：先用 `BackupSnapshot` 抄一份（APFS 複製，不佔空間）再壓。
 - 黑底 `.ignoresSafeArea(edges: .top)` 的東西放在浮動視窗裡，視窗靠近螢幕上緣時黑底會往上長、蓋住上面的東西，也會把觸控吃掉。
+- 自動做的大工作（備份）失敗了要隔很久才再試：以前每次打開 App 就把整個資料夾重壓一次，iPad 又熱又耗電（v12.17.85 改成 6 小時後；做到一半被關掉的 1 小時後）。
+- 會重複的動畫掛著就一直耗電，停在同一格也一樣；做完的動畫系統要等下一次畫面有變動才拿掉，要自己 `removeAnimation`（寵物做完一輪就拿掉、停幾秒再做一輪）。
+- 被取消的 `Task` 裡 `try? await Task.sleep` 會馬上回來：`while` 迴圈一定要看 `Task.isCancelled`，不然主執行緒一直空轉。
+- 每一格、每次重排都會叫到的地方不要用 `String.contains("…")`（很慢）、不要重複量同一段字：用 `TextScan`、`TextSizes`。
+- 本機的 `main` 常常是舊的：看這一版改了什麼用 `git diff origin/main`。
 - 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
 
 ## 7. 目前狀態（2026-12-28）

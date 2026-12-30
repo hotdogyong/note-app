@@ -155,7 +155,13 @@ jobs:
                   grep -q "場景結果" "shots/$scene.launch.txt" && break
                   ps -Ao pid,time,comm | awk -v t="$(date -u +%T)" '/NoteApp.app\/NoteApp|backboardd$/ { k = split($0, a, "/"); printf "%s %s %s  ", t, $2, a[k] } END { print "" }' >> shots/power-ps.txt
                   sleep 0.7
-                done; sleep 3 ;;
+                done; sleep 3
+                # 每條執行緒用掉多少（程式裡、系統核心裡）、停在核心的哪裡
+                P=$(pgrep -f "NoteApp.app/NoteApp" | head -1)
+                ps -M -p "$P" > shots/threads-1.txt 2>&1
+                lim 90 sudo spindump "$P" 4 10 -onlyTarget -noProcessingWhileSampling -file /tmp/spin.txt >/dev/null 2>&1
+                sudo head -c 400000 /tmp/spin.txt > shots/spindump.txt 2>/dev/null
+                ps -M -p "$P" > shots/threads-2.txt 2>&1 ;;
               voicefile|voicestop)                                                    # 模型用處理器跑、同樣的話聽兩輪：最多再等 11 分鐘
                 for i in $(seq 1 330); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 6 ;;
               textsame|petsleep|petlayers)                                                      # 新舊做法各跑兩輪、寵物睡著再醒來：最多 6 分鐘（v12.17.85）

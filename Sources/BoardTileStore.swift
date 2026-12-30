@@ -19,19 +19,19 @@ import PencilKit
 /// 平行讀格子時放結果的盒子
 private final class TileParts: @unchecked Sendable {
     private let lock = NSLock()
-    private var parts: [[PKStroke]?]
+    private var parts: [(strokes: [PKStroke]?, sig: UInt64)]
 
     init(count: Int) {
-        parts = Array(repeating: nil, count: count)
+        parts = Array(repeating: (nil, 0), count: count)
     }
 
-    func set(_ i: Int, _ strokes: [PKStroke]?) {
+    func set(_ i: Int, _ strokes: [PKStroke]?, sig: UInt64) {
         lock.lock()
-        parts[i] = strokes
+        parts[i] = (strokes, sig)
         lock.unlock()
     }
 
-    var all: [[PKStroke]?] {
+    var all: [(strokes: [PKStroke]?, sig: UInt64)] {
         lock.lock()
         defer { lock.unlock() }
         return parts
@@ -214,16 +214,19 @@ extension BoardTiles {
         let tileKeys = keys(in: folder)
         let box = TileParts(count: tileKeys.count)
         DispatchQueue.concurrentPerform(iterations: tileKeys.count) { i in
-            box.set(i, loadFile(folder.appendingPathComponent(tileKeys[i].fileName)))
+            let strokes = loadFile(folder.appendingPathComponent(tileKeys[i].fileName))
+            // 指紋也在這裡算（v12.17.85）：每一筆的外框第一次問都要現算，以前在外面一格一格排隊算，
+            // 打開六千筆的白板，讀取的時間八成花在這裡
+            box.set(i, strokes, sig: remember ? strokes.map { signature($0) } ?? 0 : 0)
         }
         let loaded = box.all
         var parts: [[PKStroke]] = []
         var sigs: [TileKey: UInt64] = [:]
         var lost = 0
         for (i, key) in tileKeys.enumerated() {
-            if let strokes = loaded[i] {
+            if let strokes = loaded[i].strokes {
                 parts.append(strokes)
-                if !strokes.isEmpty { sigs[key] = signature(strokes) }
+                if !strokes.isEmpty { sigs[key] = loaded[i].sig }
             } else if remember {
                 // 讀不出來的格子：改個名字留著（不會被之後的存檔蓋掉或刪掉）。
                 // v12.17.69：名字加時間，以前留著的不會被這次的蓋掉；跟使用者說一聲（以前不吭聲，那一塊的筆跡就不見）

@@ -1,0 +1,57 @@
+Processes: 643 total, 100 running, 543 sleeping, 2285 threads 
+2026/12/30 03:48:11
+Load Avg: 199.21, 366.70, 262.66 
+CPU usage: 36.1% user, 63.98% sys, 0.0% idle 
+SharedLibs: 219M resident, 80M data, 66M linkedit.
+MemRegions: 60329 total, 877M resident, 363M private, 604M shared.
+PhysMem: 7082M used (1626M wired, 232M compressor), 75M unused.
+VM: 290T vsize, 57G framework vsize, 38514(0) swapins, 129484(0) swapouts.
+Networks: packets: 458038/608M in, 54078/11M out.
+Disks: 1042663/33G read, 264122/9515M written.
+
+PID    COMMAND          %CPU MEM 
+26771  SimRenderServer  0.0  155M
+26789  SimMetalHost     0.0  135M
+1103   Runner.Worker    0.0  90M 
+1096   Runner.Listener  0.0  83M 
+26844  SpringBoard      0.0  66M 
+164    WindowServer     0.0  59M 
+226    syspolicyd       0.0  54M 
+17413  Siri AI          0.0  49M 
+1410   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+377    Finder           0.0  27M 
+372    ControlCenter    0.0  26M 
+258    softwareupdated  0.0  25M 
+1431   diskimagesiod    0.0  24M 
+1      launchd          0.0  23M 
+27057  NewsToday2       0.0  23M 
+1405   diskimagesiod    0.0  22M 
+1419   diskimagesiod    0.0  22M 
+26954  Spotlight        0.0  21M 
+26945  WidgetRenderer_D 0.0  20M 
+94     logd             0.0  20M 
+371    Dock             0.0  20M 
+26952  MercuryPosterExt 0.0  19M 
+172    loginwindow      0.0  18M 
+399    iconservicesagen 0.0  18M 
+393    com.apple.dock.e 0.0  17M 
+19856  spindump         0.0  17M 
+1088   provjobd22460795 0.0  17M 
+26977  CalendarWidgetEx 0.0  17M 
+27061  RemindersWidgetE 0.0  17M 
+26919  PosterBoard      0.0  16M 
+26791  SimMetalHost     0.0  16M 
+27054  GeneralMapsWidge 0.0  16M 
+462    chronod          0.0  16M 
+1520   DeviceFS         0.0  15M 
+26903  chronod          0.0  15M 
+26849  backboardd       0.0  15M 
+367    MenuBarAgent     0.0  15M 
+447    TextInputMenuAge 0.0  14M 
+482    AccessibilityUIS 0.0  14M 
+568    siriactionsd     0.0  14M 
+26943  DockFolderViewSe 0.0  14M 
+1456   CoreDeviceServic 0.0  14M 
+612    NewsTag          0.0  14M 
+618    NewsToday2       0.0  14M 

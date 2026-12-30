@@ -1,0 +1,12 @@
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+2026-12-30 09:45:55.505 NoteApp[26994:73855] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-30 09:45:55.505 NoteApp[26994:73855] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+網頁表格 → Markdown 方塊：是
+Markdown 原文表格 → Markdown 方塊：是
+網址 → 捷徑：是（↗ Claude 對話）
+工具列貼上：有貼進去、在新的一行
+備份：成功，1.6 MB，放在「備份測試」；資料夾裡 1 個檔：筆記軟體備份-2026-12-30-0945.zip
+[場景結果]
+[畫面好了]
+com.yuan.noteapp: 26994

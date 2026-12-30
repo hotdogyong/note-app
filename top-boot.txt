@@ -1,0 +1,57 @@
+Processes: 781 total, 203 running, 30 stuck, 548 sleeping, 2870 threads 
+2026/12/30 12:34:31
+Load Avg: 396.52, 294.69, 163.63 
+CPU usage: 69.7% user, 30.92% sys, 0.0% idle 
+SharedLibs: 190M resident, 52M data, 55M linkedit.
+MemRegions: 69490 total, 805M resident, 254M private, 679M shared.
+PhysMem: 7075M used (1756M wired, 1118M compressor), 82M unused.
+VM: 351T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 385651/524M in, 34142/7376K out.
+Disks: 633162/16G read, 169505/6135M written.
+
+PID    COMMAND          %CPU MEM 
+9721   SimRenderServer  0.0  153M
+9848   SimMetalHost     0.0  126M
+1080   Runner.Worker    0.0  96M 
+5563   ValidUpdater     0.0  79M 
+1069   Runner.Listener  0.0  79M 
+9893   SpringBoard      0.0  77M 
+166    WindowServer     0.0  66M 
+7183   Siri AI          0.0  51M 
+1477   diskimagesiod    0.0  48M 
+234    syspolicyd       0.0  33M 
+377    ControlCenter    0.0  28M 
+123    mds              0.0  28M 
+379    Finder           0.0  27M 
+10684  NewsToday2       0.0  24M 
+10162  Spotlight        0.0  24M 
+265    softwareupdated  0.0  24M 
+1472   diskimagesiod    0.0  24M 
+10159  MercuryPosterExt 0.0  22M 
+10108  homed            0.0  22M 
+1      launchd          0.0  22M 
+1498   diskimagesiod    0.0  22M 
+1487   diskimagesiod    0.0  22M 
+374    Dock             0.0  21M 
+10158  WidgetRenderer_D 0.0  21M 
+9852   launchd_sim      0.0  20M 
+10036  PosterBoard      0.0  20M 
+164    loginwindow      0.0  20M 
+10010  chronod          0.0  19M 
+401    com.apple.dock.e 0.0  18M 
+1064   provjobd21637301 0.0  17M 
+9918   backboardd       0.0  17M 
+94     logd             0.0  17M 
+450    TextInputMenuAge 0.0  16M 
+10157  DockFolderViewSe 0.0  16M 
+9850   SimMetalHost     0.0  16M 
+1583   DeviceFS         0.0  15M 
+9899   assistantd       0.0  15M 
+10019  callservicesd    0.0  15M 
+372    MenuBarAgent     0.0  15M 
+10648  fitcored         0.0  14M 
+365    WindowManager    0.0  14M 
+9905   routined         0.0  14M 
+10273  PhotosPosterProv 0.0  14M 
+417    chronod          0.0  14M 
+10387  financed         0.0  14M 

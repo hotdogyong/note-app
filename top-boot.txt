@@ -1,0 +1,57 @@
+Processes: 695 total, 69 running, 25 stuck, 601 sleeping, 2252 threads 
+2026/12/30 07:37:26
+Load Avg: 175.44, 199.28, 107.46 
+CPU usage: 40.0% user, 60.0% sys, 0.0% idle 
+SharedLibs: 204M resident, 52M data, 54M linkedit.
+MemRegions: 61832 total, 733M resident, 256M private, 564M shared.
+PhysMem: 7059M used (1702M wired, 991M compressor), 98M unused.
+VM: 314T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 384634/544M in, 20706/3427K out.
+Disks: 642517/16G read, 164872/6625M written.
+
+PID    COMMAND          %CPU MEM 
+18291  SimRenderServer  0.0  158M
+18354  SimMetalHost     0.0  157M
+1068   Runner.Worker    0.0  95M 
+1065   Runner.Listener  0.0  78M 
+18412  SpringBoard      0.0  77M 
+166    WindowServer     0.0  65M 
+10867  Siri AI          0.0  51M 
+1386   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+235    syspolicyd       0.0  31M 
+354    ControlCenter    0.0  28M 
+356    Finder           0.0  27M 
+276    softwareupdated  0.0  23M 
+18508  WidgetRenderer_D 0.0  23M 
+18587  NewsToday2       0.0  23M 
+1      launchd          0.0  23M 
+1381   diskimagesiod    0.0  22M 
+1406   diskimagesiod    0.0  22M 
+18518  MercuryPosterExt 0.0  22M 
+1394   diskimagesiod    0.0  22M 
+18521  Spotlight        0.0  21M 
+352    Dock             0.0  21M 
+18475  PosterBoard      0.0  20M 
+165    loginwindow      0.0  20M 
+94     logd             0.0  19M 
+18419  backboardd       0.0  18M 
+1057   provjobd33029892 0.0  18M 
+385    iconservicesagen 0.0  18M 
+18468  chronod          0.0  18M 
+383    com.apple.dock.e 0.0  17M 
+18584  CalendarWidgetEx 0.0  17M 
+18356  SimMetalHost     0.0  17M 
+431    TextInputMenuAge 0.0  16M 
+18503  DockFolderViewSe 0.0  16M 
+1446   DeviceFS         0.0  15M 
+350    MenuBarAgent     0.0  15M 
+18470  callservicesd    0.0  15M 
+468    chronod          0.0  15M 
+341    WindowManager    0.0  14M 
+459    AccessibilityUIS 0.0  14M 
+1435   CoreDeviceServic 0.0  14M 
+583    siriactionsd     0.0  14M 
+18469  InputUI          0.0  14M 
+394    callservicesd    0.0  14M 
+346    WallpaperAgent   0.0  13M 

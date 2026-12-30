@@ -205,6 +205,24 @@ final class DraftDrawerState: ObservableObject {
 /// ・拉出來時紙跟著手指出來，放手的地方就是抽屜的寬度（太窄就收回去）
 /// ・抓左邊那一條：左右拖改寬度；往右拖到底（或往右甩）就收回去，一路跟著手指
 /// ・上面只留一排（收起、全螢幕、頁數；上一步、下一步、＋、放進筆記本）
+/// 右邊緣的小把手放哪裡：靠近右下角。筆盒停在右邊、排到這裡來的時候再往下讓一點（v12.17.86；以前會蓋到一角）
+private struct BesidePens: ViewModifier {
+    @ObservedObject private var spot = PenSpot.shared
+    let size: CGSize
+    let top: CGFloat                             // 這一層的上緣在螢幕的哪裡
+
+    func body(content: Content) -> some View {
+        var y = max(size.height * 0.6, size.height - 150)
+        let pens = spot.cover
+        if pens.dock == .trailing, !pens.rect.isEmpty {
+            y = min(max(y, pens.rect.maxY - top + 8 + 32), size.height - 36)
+        }
+        return content
+            .position(x: size.width - 13, y: y)
+            .animation(.easeInOut(duration: 0.25), value: y)
+    }
+}
+
 struct DraftDrawerLayer: View {
     @EnvironmentObject private var library: LibraryModel
     @ObservedObject var parent: NotebookModel
@@ -473,7 +491,7 @@ struct DraftDrawerLayer: View {
         .background(UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 0,
                                            topTrailingRadius: 0, style: .continuous).fill(Color.orange.opacity(0.85)))
         .contentShape(Rectangle().inset(by: -8))
-        .position(x: size.width - 13, y: max(size.height * 0.6, size.height - 150))   // 靠近右下角（筆盒停在右邊時不會被擋住）
+        .modifier(BesidePens(size: size, top: box.minY))
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .updating($pulling) { _, on, _ in on = true }

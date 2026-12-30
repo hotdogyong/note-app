@@ -95,6 +95,13 @@ struct PenCover: Equatable {
     var rect = CGRect.zero
 }
 
+/// 筆盒現在蓋住哪裡，給要讓開的小東西看（放進 PenBoxModel 的 @Published，整個編輯畫面會跟著重算）
+@MainActor
+final class PenSpot: ObservableObject {
+    static let shared = PenSpot()
+    @Published var cover = PenCover()
+}
+
 extension PenBoxModel {
     static let inkKey = "penBoxInks"               // 「penBox」開頭的設定都會跟著備份
     /// 這麼多個以內：點一下換下一個。再多，要點好幾下才輪得到，改成點一下整排拿出來

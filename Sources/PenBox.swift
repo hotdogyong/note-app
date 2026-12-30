@@ -271,7 +271,13 @@ final class PenBoxModel: ObservableObject {
     @Published private(set) var version = 0
     @Published var inks: [String: [PenInk]] = PenBoxModel.loadInks()   // 每支筆的常用顏色，照筆的編號記，每一本都一樣（v12.17.86，PenInk.swift）
     @Published var inkTray = false                // 常用顏色整排拿出來，留在筆盒旁邊
-    var boxCover = PenCover() { didSet { if boxCover != oldValue { coversMoved() } } }      // 筆盒蓋住螢幕的哪裡
+    var boxCover = PenCover() {                    // 筆盒蓋住螢幕的哪裡
+        didSet {
+            guard boxCover != oldValue else { return }
+            PenSpot.shared.cover = boxCover
+            coversMoved()
+        }
+    }
     var inkCover = PenCover() { didSet { if inkCover != oldValue { coversMoved() } } }      // 整排顏色蓋住螢幕的哪裡
     var clearingCorners = false
     @Published private(set) var settingsRequest = 0      // Pencil 點兩下要打開目前這支筆的設定

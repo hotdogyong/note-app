@@ -2243,15 +2243,10 @@ struct NotebookEditorView: View {
             .onChange(of: penBox.version) { _, _ in
                 applyPenBoxTool()
             }
-            .onChange(of: penBox.dock) { _, _ in
-                model.documentView?.layoutBoardHUD()           // 白板左下角：筆盒停在下面時讓開
-            }
-            .onChange(of: penBox.minimized) { _, _ in
-                model.documentView?.layoutBoardHUD()
-            }
-            .onChange(of: penBox.corner) { _, _ in
-                model.documentView?.layoutBoardHUD()
-            }
+            // 左下角、右下角那幾顆讓開筆盒。v12.17.86：慢慢移過去，以前是一下子跳過去
+            .onChange(of: penBox.dock) { _, _ in penBox.coversMoved() }
+            .onChange(of: penBox.minimized) { _, _ in penBox.coversMoved() }
+            .onChange(of: penBox.corner) { _, _ in penBox.coversMoved() }
             .onChange(of: library.openNotebook?.id) { old, new in
                 // v12.17.50：換掉正在看的白板（回首頁、換分頁）那一刻白板還在畫面上 → 拍下來當封面
                 // （關掉後 SwiftUI 不一定把畫面拿掉，所以不能等 willMove(toWindow:)）

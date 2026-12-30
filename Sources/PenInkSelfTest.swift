@@ -350,29 +350,32 @@ enum PenInkSelfTest {
         while box.presets.count < 11 { box.add(.pen) }
         box.select(.preset(pen))
         box.setInks(pen, [mix, red, blue, yellow, green])
-        window.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { print("轉不過去：\($0)") }
+        // iPad 的視窗模式不讓程式轉向：直接把視窗撐成橫的大小來排
+        let old = window.frame
+        window.frame = CGRect(x: 0, y: 0, width: 1180, height: 820)
         await wait(2)
-        box.setInkTray(true)
-        await wait(1.5)
-        let b = InkButton.onScreen, r = InkButton.trayOnScreen
-        say(window.bounds.width > window.bounds.height, "橫放 \(window.bounds.size)")
-        say(window.bounds.contains(r), "整排在 \(r)，顏色鈕在 \(b)")
-        corners("停在右邊", window)
-        // 停在左邊、下面：左下角的百分比要讓開；收回去再看一次
         box.setInks(pen, [mix, PenInk(PenPreset.blue3F53D9, dark: PenPreset.white)] + PenSettingsView.swatches.prefix(10).map { PenInk($0) })
-        for dock in [PenDock.leading, .bottom] {
+        var shots: [UIImage] = []
+        for dock in [PenDock.trailing, .leading, .bottom] {
             box.dock = dock
-            box.setInkTray(true)
-            await wait(1.2)
-            corners("停在 \(dock.rawValue)、整排拿出來", window)
             box.setInkTray(false)
             await wait(1)
+            say(window.bounds.contains(InkButton.onScreen), "橫放 \(window.bounds.size)、停在 \(dock.rawValue)：顏色鈕在 \(InkButton.onScreen)")
             corners("停在 \(dock.rawValue)、收回去", window)
+            shots.append(shot(window, window.bounds, 0.33))
+            box.setInkTray(true)
+            await wait(1.2)
+            say(window.bounds.contains(InkButton.trayOnScreen), "整排在 \(InkButton.trayOnScreen)")
+            corners("停在 \(dock.rawValue)、整排拿出來", window)
+            shots.append(shot(window, window.bounds, 0.33))
         }
-        box.dock = .leading
-        box.setInkTray(true)
-        await wait(1.2)
+        window.frame = old
+        box.dock = .trailing
+        box.setInkTray(false)
+        await wait(1)
         print(lines.joined(separator: "\n"))
+        paste([("橫放，停在右邊：收回去、整排拿出來", Array(shots[0 ..< 2])), ("停在左邊", Array(shots[2 ..< 4])), ("停在下面", Array(shots[4 ..< 6]))], on: window, from: 230)
+        SelfTest.show("橫放、十一支筆、十二個顏色：不對的 \(lines.filter { $0.hasPrefix("不對") }.count) 項")
         print("[場景結果]")
     }
 }

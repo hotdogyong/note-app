@@ -1,0 +1,5 @@
+com.apple.ModelCatalogAgent
+com.apple.accountsd.sync
+com.apple.cloudd.sync
+com.apple.diagnosticd
+com.apple.syncdefaultsd.sync

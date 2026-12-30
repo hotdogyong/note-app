@@ -206,12 +206,22 @@ enum WindowSelfTest {
         judge("拿出來")
         await wait(5)
         if split {
+            // 工具列也要慢慢變寬、變窄，不可以一下子跳過去
             let top = CGRect(x: 0, y: 0, width: w, height: 90)
+            var wide: [Int] = []
+            func gradual(_ name: String) {
+                say(wide.filter { CGFloat($0) > bar + 20 && CGFloat($0) < w - 20 }.count >= 3, "\(name)的路上工具列慢慢變（寬 \(wide.map(String.init).joined(separator: "、"))）")
+                wide = []
+            }
             view.onToggleWindows?()
-            strips.append(("分屏收起來：上面的工具列回到左邊（0.04、0.12、0.2、0.4 秒）", await shoot([0.04, 0.12, 0.2, 0.4], crop: top, width: 194)))
+            strips.append(("分屏收起來：上面的工具列回到左邊（0.05、0.09、0.13、0.17、0.22、0.4 秒）",
+                           await shoot([0.05, 0.09, 0.13, 0.17, 0.22, 0.4], crop: top, width: 128, each: { wide.append(Int(SplitPad.width)) })))
+            gradual("收起")
             await wait(3)
             view.onToggleWindows?()
-            strips.append(("拿出來：讓回右半邊（0.04、0.12、0.2、0.5 秒）", await shoot([0.04, 0.12, 0.2, 0.5], crop: top, width: 194)))
+            strips.append(("拿出來：讓回右半邊（0.05、0.09、0.13、0.17、0.22、0.5 秒）",
+                           await shoot([0.05, 0.09, 0.13, 0.17, 0.22, 0.5], crop: top, width: 128, each: { wide.append(Int(SplitPad.width)) })))
+            gradual("拿出來")
             await wait(4)
         }
         // 最後一個關掉：那一排變短

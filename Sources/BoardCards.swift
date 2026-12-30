@@ -333,8 +333,24 @@ struct SplitPad: ViewModifier {
         let away = look.faded && (window.map { look.ids.contains($0) } ?? false)
         return content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { Self.width = $0 }
-            .padding(.leading, away ? 0 : pad)
-            .animation(look.moves ? (away ? WindowTuck.into : WindowTuck.outOf) : nil, value: away)
+            .modifier(SlidingPad(pad: away ? 0 : pad))
+            .animation(look.moves ? WindowTuck.into : nil, value: away)
+    }
+}
+
+/// 左邊的留白慢慢變，每一格真的照當下的寬度排。
+/// 直接對 .padding 做動畫的話，版面一下子就排成最後的樣子，只有「前後都在」的東西會慢慢移；
+/// 工具列寬、窄用的是不同的排法（ViewThatFits），換了一份就直接出現在最後的位置，看起來是用跳的（Mac 上量過）
+private struct SlidingPad: ViewModifier, Animatable {
+    var pad: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { pad }
+        set { pad = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.padding(.leading, pad)
     }
 }
 

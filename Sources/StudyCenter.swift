@@ -248,7 +248,7 @@ final class StudyCenter: NSObject, ObservableObject {
     // 超過了：番茄鐘停在最後一次有動的地方，碰一下自己接著數，寵物說一聲，真的在念可以按一下補算。
     // 有動＝碰螢幕（手指、Pencil）、打字、捲頁、語音輸入、影片在播。Claude 從 Mac 改筆記不算。
 
-    private var movedAt = Date()
+    private(set) var movedAt = Date()
     private var touch: TouchWatch?
     private var free = StudyStill()
     private var lastOpen: String?

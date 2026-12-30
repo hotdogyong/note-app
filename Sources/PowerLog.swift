@@ -85,6 +85,9 @@ enum PowerLog {
     private static var seenHeat = 0
     private static var toldHeat = Date.distantPast
     private static var metrics: MetricCatcher?
+    /// 明明沒人在碰、卻一直很忙的時候，主執行緒停在哪些函式（最近 5 段）
+    private static var stacks: [String] = []
+    private static var stackAt = Date.distantPast
     private static let keep = 900
     nonisolated private static let file = URL.cachesDirectory.appendingPathComponent("耗電紀錄.json")
 
@@ -180,6 +183,20 @@ enum PowerLog {
         notes.append(n)
         if notes.count > keep { notes.removeFirst(notes.count - keep) }
         if notes.count % 5 == 0 { save() }
+        if !away { catchBusy(n) }
+    }
+
+    /// 這一分鐘主執行緒三成以上在忙、或整個 App 用掉一顆核心，而且 15 秒沒人碰：錄兩秒，之後才知道是誰。10 分鐘最多一次
+    private static func catchBusy(_ n: Note) {
+        guard n.main > 30 || n.cpu > 90, Date().timeIntervalSince(StudyCenter.shared.movedAt) > 15,
+              Date().timeIntervalSince(stackAt) > 600, UIApplication.shared.applicationState == .active else { return }
+        stackAt = Date()
+        Task {
+            let t = await MainSampler.record(2, least: 0.08)
+            guard t.busy > t.samples / 5 || t.otherBusy > t.otherRounds / 3 else { return }     // 剛好停了：沒有東西好看
+            stacks.append("\(n.what)（處理器 \(Int(n.cpu))%、主 \(Int(n.main))%）\n" + t.text)
+            if stacks.count > 5 { stacks.removeFirst() }
+        }
     }
 
     /// 只是紀錄：存不進去就算了，不用吵使用者
@@ -230,6 +247,7 @@ enum PowerLog {
             "sinceLaunch": PowerMark.now().since(born).text,
             "backup": BackupManager.shared.tryText,
             "awake": ScreenAwake.text,
+            "busyWhenStill": stacks,
             "notes": notes.suffix(all ? keep : 90).map(line)
         ]
     }

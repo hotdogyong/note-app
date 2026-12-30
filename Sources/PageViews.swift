@@ -293,6 +293,52 @@ final class NoteCanvas: PKCanvasView {
     }
 }
 
+/// 縮放時墊在畫布底下的筆跡圖（v12.17.85）：上、下、左、右四條拼起來，中間空著的那一塊就是畫布。
+/// v12.8.7 以前用遮罩挖空，每一格都要另外算一次；之後改成另外做一張挖了洞的圖，可是每次捲動停下來畫布換了位置就要重做
+/// （三千多像素高、30 幾 MB）。四條都指到同一張圖，換位置只要改四個框
+private final class PinchInkView: UIView {
+    private let strips = [CALayer(), CALayer(), CALayer(), CALayer()]
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        for l in strips { layer.addSublayer(l) }
+    }
+    required init?(coder: NSCoder) { nil }
+
+    var image: CGImage? {
+        didSet {
+            guard image !== oldValue else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)              // 不然系統會自己淡入 0.25 秒
+            for l in strips { l.contents = image }
+            CATransaction.commit()
+        }
+    }
+
+    /// region、hole 是頁面座標
+    func layout(region r: CGRect, hole: CGRect?, scale s: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        frame = CGRect(x: r.minX * s, y: r.minY * s, width: r.width * s, height: r.height * s)
+        var parts = [r, CGRect.zero, CGRect.zero, CGRect.zero]
+        if let h = hole?.intersection(r), !h.isNull, h.width > 0, h.height > 0 {
+            parts = [CGRect(x: r.minX, y: r.minY, width: r.width, height: h.minY - r.minY),
+                     CGRect(x: r.minX, y: h.maxY, width: r.width, height: r.maxY - h.maxY),
+                     CGRect(x: r.minX, y: h.minY, width: h.minX - r.minX, height: h.height),
+                     CGRect(x: h.maxX, y: h.minY, width: r.maxX - h.maxX, height: h.height)]
+        }
+        for (l, p) in zip(strips, parts) {
+            l.isHidden = p.width <= 0 || p.height <= 0
+            guard !l.isHidden, r.width > 0, r.height > 0 else { continue }
+            l.frame = CGRect(x: (p.minX - r.minX) * s, y: (p.minY - r.minY) * s, width: p.width * s, height: p.height * s)
+            l.contentsRect = CGRect(x: (p.minX - r.minX) / r.width, y: (p.minY - r.minY) / r.height,
+                                    width: p.width / r.width, height: p.height / r.height)
+        }
+    }
+}
+
 final class NotePageView: UIView, PKCanvasViewDelegate {
     private(set) var page: NotePage
     private(set) var canvas = NoteCanvas()
@@ -1582,32 +1628,28 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     // MARK: 白板縮放中（v12.8.3）：畫布外面的筆跡用一張低解析度的圖補；格線先鋪大一點
 
-    private var pinchInkView: UIImageView?
+    private var pinchInkView: PinchInkView?
     private var pinchInkRegion: CGRect?
+    private var pinchInkHole: CGRect?
 
-    /// 筆跡圖放在畫布底下（頁面座標的 region）；畫布那一塊在圖上已經是空的（畫布自己畫的比較清楚）
-    func showPinchInk(_ image: UIImage, region: CGRect) {
-        let v = pinchInkView ?? UIImageView()
-        v.isUserInteractionEnabled = false
-        v.contentMode = .scaleToFill
-        v.image = image
+    /// 筆跡圖放在畫布底下（頁面座標的 region）。aroundCanvas：畫布那一塊不墊（畫布自己畫的比較清楚，兩份疊在一起會變粗）
+    func showPinchInk(_ image: UIImage, region: CGRect, aroundCanvas: Bool = false) {
+        let v = pinchInkView ?? PinchInkView()
+        let s = max(bounds.width / max(page.spec.width, 1), 0.0001)
+        let c = canvas.frame
+        v.image = image.cgImage
         v.layer.removeAllAnimations()
         v.alpha = 1
         if v.superview == nil { insertSubview(v, belowSubview: canvas) }
         pinchInkView = v
         pinchInkRegion = region
+        pinchInkHole = aroundCanvas ? CGRect(x: c.minX / s, y: c.minY / s, width: c.width / s, height: c.height / s) : nil
         layoutPinchInk()
     }
 
     func layoutPinchInk() {
         guard let v = pinchInkView, v.superview != nil, let region = pinchInkRegion else { return }
-        let s = bounds.width / max(page.spec.width, 1)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        v.frame = CGRect(x: region.minX * s, y: region.minY * s, width: region.width * s, height: region.height * s)
-        // v12.8.7：以前用遮罩把畫布那一塊挖空，遮罩蓋在幾萬點大的圖上，每一格都要另外算一次，縮放很卡；
-        // 改成畫圖時就把那一塊清掉（見 NotebookView.startBoardPinch）
-        CATransaction.commit()
+        v.layout(region: region, hole: pinchInkHole, scale: bounds.width / max(page.spec.width, 1))
     }
 
     /// 放手後過一下再淡出拿掉（等畫布換好位置、畫好）

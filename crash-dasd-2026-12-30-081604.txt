@@ -1,0 +1,245 @@
+{"app_name":"dasd","timestamp":"2026-12-30 08:16:04.00 +0000","app_version":"1.0","slice_uuid":"bae56805-d979-37a1-8881-7b130f019d6d","build_version":"1","platform":7,"share_with_app_devs":0,"is_first_party":1,"bug_type":"309","os_version":"macOS 27.0.1 (26A434)","roots_installed":0,"incident_id":"C3FDC4AB-DFF1-4ECE-9970-17FECD66D9D5","name":"dasd"}
+{
+  "uptime" : 710,
+  "procRole" : "Unspecified",
+  "version" : 2,
+  "userID" : 501,
+  "deployVersion" : 210,
+  "modelCode" : "VirtualMac2,1",
+  "coalitionID" : 1123,
+  "osVersion" : {
+    "train" : "macOS 27.0.1",
+    "build" : "26A434",
+    "releaseType" : "User"
+  },
+  "captureTime" : "2026-12-30 08:15:37.2158 +0000",
+  "codeSigningMonitor" : 0,
+  "incident" : "C3FDC4AB-DFF1-4ECE-9970-17FECD66D9D5",
+  "pid" : 5916,
+  "translated" : false,
+  "cpuType" : "ARM-64",
+  "procLaunch" : "2026-12-30 08:09:01.3284 +0000",
+  "procStartAbsTime" : 7589710201,
+  "procExitAbsTime" : 17081616352,
+  "procName" : "dasd",
+  "procPath" : "\/Volumes\/VOLUME\/*\/dasd",
+  "bundleInfo" : {"CFBundleVersion":"1","CFBundleShortVersionString":"1.0"},
+  "parentProc" : "Exited process",
+  "parentPid" : 5882,
+  "coalitionName" : "com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40",
+  "crashReporterKey" : "D541D59D-94C5-164F-3678-B19A603B432D",
+  "developerMode" : 1,
+  "responsiblePid" : 5884,
+  "responsibleProc" : "SimulatorTrampoline",
+  "codeSigningID" : "com.apple.dasd",
+  "codeSigningTeamID" : "",
+  "codeSigningFlags" : 570442241,
+  "codeSigningValidationCategory" : 1,
+  "codeSigningTrustLevel" : 4294967295,
+  "codeSigningAuxiliaryInfo" : 0,
+  "instructionByteStream" : {"beforePC":"ARAA1MADX9aQBYCSARAA1MADX9awBYCSARAA1MADX9bQBYCSARAA1A==","atPC":"wANf1vAFgJIBEADUwANf1hAGgJIBEADUwANf1jAGgJIBEADUwANf1g=="},
+  "bootSessionUUID" : "31B04A31-5E33-48BF-9019-82D90D32E5FF",
+  "sip" : "disabled",
+  "exception" : {"codes":"0x0000000000000000, 0x0000000000000000","rawCodes":[0,0],"type":"EXC_CRASH","signal":"SIGKILL"},
+  "termination" : {"flags":6,"code":4,"namespace":"LIBXPC","indicator":"XPC_EXIT_REASON_SIGTERM_TIMEOUT"},
+  "extMods" : {"caller":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"system":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"targeted":{"thread_create":0,"thread_set_state":0,"task_for_pid":0},"warnings":0},
+  "faultingThread" : 0,
+  "threads" : [{"triggered":true,"id":20248,"threadState":{"x":[{"value":268451845},{"value":21526299143},{"value":8591185171},{"value":11351598565139},{"value":4611689471581101571},{"value":11351598563328},{"value":2},{"value":0},{"value":0},{"value":17179869184},{"value":1250579},{"value":2},{"value":1073742628},{"value":0},{"value":2643},{"value":184},{"value":18446744073709551569},{"value":1},{"value":0},{"value":0},{"value":2},{"value":11351598563328},{"value":4611689471581101571},{"value":11351598565139},{"value":21526299143},{"value":6099258104},{"value":8591185171},{"value":18446744073709550527},{"value":4371693568,"symbolLocation":0,"symbol":"_libkernel_string_functions"}],"flavor":"ARM_THREAD_STATE64","lr":{"value":4371472612},"cpsr":{"value":4096},"fp":{"value":6099257952},"sp":{"value":6099257872},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4371401564,"matchesCrashFrame":1},"far":{"value":0}},"queue":"MC migration check queue","frames":[{"imageOffset":2908,"symbol":"mach_msg2_trap","symbolLocation":8,"imageIndex":6},{"imageOffset":73956,"symbol":"mach_msg2_internal","symbolLocation":72,"imageIndex":6},{"imageOffset":35928,"symbol":"mach_msg_overwrite","symbolLocation":484,"imageIndex":6},{"imageOffset":3804,"symbol":"mach_msg","symbolLocation":20,"imageIndex":6},{"imageOffset":179276,"symbol":"_xpc_pipe_mach_msg","symbolLocation":52,"imageIndex":10},{"imageOffset":175344,"symbol":"_xpc_pipe_routine","symbolLocation":428,"imageIndex":10},{"imageOffset":13512,"symbol":"_xpc_interface_routine","symbolLocation":188,"imageIndex":10},{"imageOffset":15440,"symbol":"_xpc_look_up_endpoint","symbolLocation":316,"imageIndex":10},{"imageOffset":59076,"symbol":"_xpc_connection_bootstrap_look_up_slow","symbolLocation":288,"imageIndex":10},{"imageOffset":76024,"symbol":"_xpc_connection_init","symbolLocation":224,"imageIndex":10},{"imageOffset":61296,"symbol":"_xpc_connection_activate_if_needed","symbolLocation":544,"imageIndex":10},{"imageOffset":68016,"symbol":"xpc_connection_resume","symbolLocation":100,"imageIndex":10},{"imageOffset":54088,"symbol":"container_xpc_create_connection","symbolLocation":324,"imageIndex":11},{"imageOffset":53372,"symbol":"container_xpc_shared_copy_connection","symbolLocation":100,"imageIndex":11},{"imageOffset":67712,"symbol":"_block_invoke","symbolLocation":400,"imageIndex":11},{"imageOffset":65460,"symbol":"container_xpc_send_message","symbolLocation":264,"imageIndex":11},{"imageOffset":66692,"symbol":"container_xpc_send_sync_message","symbolLocation":120,"imageIndex":11},{"imageOffset":103840,"symbol":"_container_query_execute","symbolLocation":1680,"imageIndex":11},{"imageOffset":109432,"symbol":"___container_query_get_result_at_index_block_invoke","symbolLocation":40,"imageIndex":11},{"imageOffset":22480,"symbol":"os_activity_apply_f","symbolLocation":84,"imageIndex":12},{"imageOffset":106512,"symbol":"_container_query_get_result_at_index","symbolLocation":172,"imageIndex":11},{"imageOffset":155964,"symbol":"_container_legacy_lookup","symbolLocation":1196,"imageIndex":11},{"imageOffset":160772,"symbol":"__container_system_group_path_for_identifier_block_invoke","symbolLocation":72,"imageIndex":11},{"imageOffset":22480,"symbol":"os_activity_apply_f","symbolLocation":84,"imageIndex":12},{"imageOffset":160632,"symbol":"container_system_group_path_for_identifier","symbolLocation":180,"imageIndex":11},{"imageOffset":81056,"symbol":"MCSystemGroupContainerPathWithGroupIdentifier","symbolLocation":60,"imageIndex":13},{"imageOffset":81392,"symbol":"__MCConfigurationProfilesSystemGroupContainer_block_invoke","symbolLocation":32,"imageIndex":13},{"imageOffset":114616,"symbol":"_dispatch_client_callout","symbolLocation":12,"imageIndex":14},{"imageOffset":16288,"symbol":"_dispatch_once_callout","symbolLocation":28,"imageIndex":14},{"imageOffset":81352,"symbol":"MCConfigurationProfilesSystemGroupContainer","symbolLocation":40,"imageIndex":13},{"imageOffset":82152,"symbol":"__MCSystemProfileLibraryDirectory_block_invoke","symbolLocation":20,"imageIndex":13},{"imageOffset":114616,"symbol":"_dispatch_client_callout","symbolLocation":12,"imageIndex":14},{"imageOffset":16288,"symbol":"_dispatch_once_callout","symbolLocation":28,"imageIndex":14},{"imageOffset":82124,"symbol":"MCSystemProfileLibraryDirectory","symbolLocation":40,"imageIndex":13},{"imageOffset":82432,"symbol":"__MCSystemProfileStorageDirectory_block_invoke","symbolLocation":20,"imageIndex":13},{"imageOffset":114616,"symbol":"_dispatch_client_callout","symbolLocation":12,"imageIndex":14},{"imageOffset":16288,"symbol":"_dispatch_once_callout","symbolLocation":28,"imageIndex":14},{"imageOffset":82404,"symbol":"MCSystemProfileStorageDirectory","symbolLocation":40,"imageIndex":13},{"imageOffset":82712,"symbol":"__MCSystemPublicInfoDirectory_block_invoke","symbolLocation":20,"imageIndex":13},{"imageOffset":114616,"symbol":"_dispatch_client_callout","symbolLocation":12,"imageIndex":14},{"imageOffset":16288,"symbol":"_dispatch_once_callout","symbolLocation":28,"imageIndex":14},{"imageOffset":82684,"symbol":"MCSystemPublicInfoDirectory","symbolLocation":40,"imageIndex":13},{"imageOffset":84760,"symbol":"__MCSystemMetadataFilePath_block_invoke","symbolLocation":20,"imageIndex":13},{"imageOffset":114616,"symbol":"_dispatch_client_callout","symbolLocation":12,"imageIndex":14},{"imageOffset":16288,"symbol":"_dispatch_once_callout","symbolLocation":28,"imageIndex":14},{"imageOffset":84732,"symbol":"MCSystemMetadataFilePath","symbolLocation":40,"imageIndex":13},{"imageOffset":318052,"symbol":"__MCHasMigrated_block_invoke","symbolLocation":144,"imageIndex":13},{"imageOffset":114616,"symbol":"_dispatch_client_callout","symbolLocation":12,"imageIndex":14},{"imageOffset":72488,"symbol":"_dispatch_lane_barrier_sync_invoke_and_complete","symbolLocation":92,"imageIndex":14},{"imageOffset":317816,"symbol":"MCHasMigrated","symbolLocation":108,"imageIndex":13},{"imageOffset":483856,"symbol":"-[MCProfileConnection(Private) needsCheckIn]","symbolLocation":24,"imageIndex":13},{"imageOffset":425436,"symbol":"-[MCProfileConnection(Settings) effectiveBoolValueForSetting:outAsk:]","symbolLocation":44,"imageIndex":13},{"imageOffset":460104,"symbol":"-[MCProfileConnection(Misc) isAutomaticAppUpdatesAllowed]","symbolLocation":24,"imageIndex":13},{"imageOffset":432832,"imageIndex":0},{"imageOffset":551480,"imageIndex":0},{"imageOffset":956464,"imageIndex":0},{"imageOffset":66384,"symbol":"start_sim","symbolLocation":20,"imageIndex":1},{"imageOffset":204416,"symbol":"start","symbolLocation":6688,"imageIndex":9}]},{"id":20469,"frames":[],"threadState":{"x":[{"value":6099824640},{"value":5379},{"value":6099288064},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6099824640},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":20795,"frames":[],"threadState":{"x":[{"value":6100398080},{"value":8707},{"value":6099861504},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6100398080},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":20864,"frames":[],"threadState":{"x":[{"value":6100971520},{"value":8979},{"value":6100434944},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6100971520},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":21084,"frames":[],"threadState":{"x":[{"value":6101544960},{"value":12547},{"value":6101008384},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6101544960},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":21087,"frames":[],"threadState":{"x":[{"value":6102118400},{"value":12811},{"value":6101581824},{"value":0},{"value":409602},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6102118400},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":21089,"frames":[],"threadState":{"x":[{"value":6103265280},{"value":17667},{"value":6102728704},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6103265280},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":23280,"frames":[],"threadState":{"x":[{"value":6103838720},{"value":32259},{"value":6103302144},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6103838720},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":23281,"frames":[],"threadState":{"x":[{"value":6104412160},{"value":32003},{"value":6103875584},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6104412160},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":23282,"frames":[],"threadState":{"x":[{"value":6104985600},{"value":24323},{"value":6104449024},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6104985600},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":23283,"frames":[],"threadState":{"x":[{"value":6105559040},{"value":25091},{"value":6105022464},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6105559040},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":23284,"frames":[],"threadState":{"x":[{"value":6106132480},{"value":26115},{"value":6105595904},{"value":0},{"value":409602},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6106132480},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":23285,"frames":[],"threadState":{"x":[{"value":6106705920},{"value":29955},{"value":6106169344},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6106705920},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":23286,"frames":[],"threadState":{"x":[{"value":6107279360},{"value":27139},{"value":6106742784},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6107279360},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":23287,"frames":[],"threadState":{"x":[{"value":6107852800},{"value":27651},{"value":6107316224},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6107852800},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":24266,"frames":[],"threadState":{"x":[{"value":6108426240},{"value":19495},{"value":6107889664},{"value":0},{"value":409602},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6108426240},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":24353,"frames":[],"threadState":{"x":[{"value":6108999680},{"value":42243},{"value":6108463104},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6108999680},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":24354,"frames":[],"threadState":{"x":[{"value":6109573120},{"value":36099},{"value":6109036544},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6109573120},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":24355,"frames":[],"threadState":{"x":[{"value":6110146560},{"value":41731},{"value":6109609984},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6110146560},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":24356,"frames":[],"threadState":{"x":[{"value":6110720000},{"value":36867},{"value":6110183424},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6110720000},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":24357,"frames":[],"threadState":{"x":[{"value":6111293440},{"value":35335},{"value":6110756864},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6111293440},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":24358,"frames":[],"threadState":{"x":[{"value":6111866880},{"value":16911},{"value":6111330304},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6111866880},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":24441,"frames":[],"threadState":{"x":[{"value":6112440320},{"value":38147},{"value":6111903744},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6112440320},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":36832,"frames":[],"threadState":{"x":[{"value":6113013760},{"value":16647},{"value":6112477184},{"value":0},{"value":409602},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6113013760},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":38414,"frames":[],"threadState":{"x":[{"value":6102691840},{"value":38403},{"value":6102155264},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6102691840},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":38476,"frames":[],"threadState":{"x":[{"value":6113587200},{"value":39427},{"value":6113050624},{"value":0},{"value":409604},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6113587200},"esr":{"value":1442840704,"description":"(Syscall)"},"pc":{"value":4373125748},"far":{"value":0}}},{"id":38504,"frames":[],"threadState":{"x":[{"value":6114160640},{"value":0},{"value":6113624064},{"value":0},{"value":278530},{"value":18446744073709551615},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0},{"value":0}],"flavor":"ARM_THREAD_STATE64","lr":{"value":0},"cpsr":{"value":4096},"fp":{"value":0},"sp":{"value":6114160640},"esr":{"value":0},"pc":{"value":4373125748},"far":{"value":0}}}],
+  "usedImages" : [
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4367613952,
+    "size" : 1441792,
+    "uuid" : "bae56805-d979-37a1-8881-7b130f019d6d",
+    "path" : "\/Volumes\/VOLUME\/*\/dasd",
+    "name" : "dasd"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4372103168,
+    "size" : 376832,
+    "uuid" : "6fae6738-0877-3f55-80b9-6ae42fcb8606",
+    "path" : "\/Volumes\/VOLUME\/*\/dyld_sim",
+    "name" : "dyld_sim"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4369645568,
+    "CFBundleShortVersionString" : "1.0",
+    "CFBundleIdentifier" : "com.apple.coretelephony.CTCarrierSpace",
+    "size" : 65536,
+    "uuid" : "8b903ef4-61f9-39e1-bd08-f71c8aea7c45",
+    "path" : "\/Volumes\/VOLUME\/*\/CTCarrierSpace.framework\/CTCarrierSpace",
+    "name" : "CTCarrierSpace",
+    "CFBundleVersion" : "13487.7"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4369498112,
+    "CFBundleShortVersionString" : "1.0",
+    "CFBundleIdentifier" : "com.apple.DASDelegate",
+    "size" : 16384,
+    "uuid" : "6a4f2215-dd01-398c-b3f3-ba042353d97f",
+    "path" : "\/Volumes\/VOLUME\/*\/DASDelegate.framework\/DASDelegate",
+    "name" : "DASDelegate",
+    "CFBundleVersion" : "1"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4373676032,
+    "CFBundleShortVersionString" : "1.5",
+    "CFBundleIdentifier" : "com.apple.ExposureNotification",
+    "size" : 311296,
+    "uuid" : "3c24aefe-782a-3dc7-81c3-c93fec2b537f",
+    "path" : "\/Volumes\/VOLUME\/*\/ExposureNotification.framework\/ExposureNotification",
+    "name" : "ExposureNotification",
+    "CFBundleVersion" : "150.1"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4372938752,
+    "size" : 49152,
+    "uuid" : "284a4cd2-a934-3ba7-9277-47f5ef53d245",
+    "path" : "\/usr\/lib\/system\/libsystem_platform.dylib",
+    "name" : "libsystem_platform.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4371398656,
+    "size" : 262144,
+    "uuid" : "b07862d0-c2de-3aed-898c-88190e38064e",
+    "path" : "\/usr\/lib\/system\/libsystem_kernel.dylib",
+    "name" : "libsystem_kernel.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4373118976,
+    "size" : 65536,
+    "uuid" : "08833bec-e49c-31b7-85fd-6ef2bac2b425",
+    "path" : "\/usr\/lib\/system\/libsystem_pthread.dylib",
+    "name" : "libsystem_pthread.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 4375920640,
+    "size" : 49152,
+    "uuid" : "12c7ec97-b630-3c56-b481-4edb0606935e",
+    "path" : "\/Volumes\/VOLUME\/*\/libobjc-trampolines.dylib",
+    "name" : "libobjc-trampolines.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64e",
+    "base" : 4369907712,
+    "size" : 786432,
+    "uuid" : "d341ddcb-7969-3a9c-8e03-0cf4751398a9",
+    "path" : "\/usr\/lib\/dyld",
+    "name" : "dyld"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 7517249536,
+    "size" : 290924,
+    "uuid" : "9d3f74e7-3220-393a-9a25-1988de69945e",
+    "path" : "\/Volumes\/VOLUME\/*\/libxpc.dylib",
+    "name" : "libxpc.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 8885960704,
+    "size" : 231160,
+    "uuid" : "061ae9e3-059b-3341-80ae-3b9076733c6c",
+    "path" : "\/Volumes\/VOLUME\/*\/libsystem_containermanager.dylib",
+    "name" : "libsystem_containermanager.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 7780139008,
+    "size" : 124664,
+    "uuid" : "12062460-3b5c-3b98-8d37-c7962f3f22e0",
+    "path" : "\/Volumes\/VOLUME\/*\/libsystem_trace.dylib",
+    "name" : "libsystem_trace.dylib"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 7818850304,
+    "size" : 1078564,
+    "uuid" : "6add9195-311a-3983-8ba4-cdeec3b3d87b",
+    "path" : "\/Volumes\/VOLUME\/*\/ManagedConfiguration.framework\/ManagedConfiguration",
+    "name" : "ManagedConfiguration"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 8158027776,
+    "size" : 281688,
+    "uuid" : "a0ea2486-b842-3ba5-aedf-210e821d01f7",
+    "path" : "\/Volumes\/VOLUME\/*\/libdispatch.dylib",
+    "name" : "libdispatch.dylib"
+  },
+  {
+    "size" : 0,
+    "source" : "A",
+    "base" : 0,
+    "uuid" : "00000000-0000-0000-0000-000000000000"
+  },
+  {
+    "source" : "P",
+    "arch" : "arm64",
+    "base" : 8590323712,
+    "size" : 915072,
+    "uuid" : "1bee7fed-dfcf-39fd-9176-e9fad9a256a5",
+    "path" : "\/Volumes\/VOLUME\/*\/CVNLP.framework\/CVNLP",
+    "name" : "CVNLP"
+  }
+],
+  "sharedCache" : {
+  "base" : 7516192768,
+  "size" : 3956064256,
+  "uuid" : "5827bb56-52e1-3d0b-ac02-7a3201246563"
+},
+  "vmSummary" : "ReadOnly portion of Libraries: Total=1.5G resident=0K(0%) swapped_out_or_unallocated=1.5G(100%)\nWritable regions: Total=43.8M written=1446K(3%) resident=1446K(3%) swapped_out=0K(0%) unallocated=42.4M(97%)\n\n                                VIRTUAL   REGION \nREGION TYPE                        SIZE    COUNT (non-coalesced) \n===========                     =======  ======= \nActivity Tracing                   256K        1 \nDispatch Continuations            3072K        1 \nDyld Private Memory               53.4G        9 \nFoundation                          16K        1 \nGuard                            385.0G        1 \nMalloc                            17.1M        8 \nMalloc Guard Page                 3792K        4 \nOS Alloc Once                       32K        1 \nStack                             21.8M       27 \nStack Guard                       56.4M       27 \n__AUTH_CONST                        32K        1 \n__DATA                            17.2M      424 \n__DATA_CONST                      63.5M      431 \n__DATA_DIRTY                       139K       13 \n__FONT_DATA                        2352        1 \n__LINKEDIT                         1.0G       11 \n__TEXT                           463.9M      453 \n__TPRO_CONST                       184K        5 \nmapped file                       34.5M        4 \npage table in kernel              1446K        1 \nshared memory                       16K        1 \n===========                     =======  ======= \nTOTAL                            440.1G     1425 \n",
+  "legacyInfo" : {
+  "threadTriggered" : {
+    "queue" : "MC migration check queue"
+  }
+},
+  "logWritingSignature" : "f2edeacbc95c5050fd34b365960e86c2f0a48699",
+  "bug_type" : "309",
+  "roots_installed" : 0,
+  "trmStatus" : 2105344,
+  "trialInfo" : {
+  "rollouts" : [
+    {
+      "rolloutId" : "645197bf528fbf3c3af54105",
+      "factorPackIds" : [
+        "663e65b4a1526e1ca0e288a1"
+      ],
+      "deploymentId" : 240000002
+    },
+    {
+      "rolloutId" : "682ef9612c2ae30e2f38d3a4",
+      "factorPackIds" : [
+
+      ],
+      "deploymentId" : 240000006
+    }
+  ],
+  "experiments" : [
+
+  ]
+}
+}

@@ -2694,7 +2694,15 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// v12.17.43：以前是沒有上限的字典（800 多個方塊的白板，排好的圖全部留在記憶體）→ 有上限的快取，滿了自動丟舊的
     /// （畫面上的方塊自己還拿著圖；丟掉的下次從磁碟讀回來）
     private let memory = ImageMemory()
-    func purgeMemory() { memory.removeAll() }
+    /// 最近放掉的（離開畫面附近、關掉白板）：馬上又看到時不用從檔案重讀、重解（v12.17.85；進背景、記憶體不夠時清掉）
+    private let recent = ImageMemory(limitMB: 64)
+    /// 自動測試會關掉比較
+    static var keepRecent = true
+    private static func recentKey(_ k: String, _ level: Int) -> String { "\(k)#\(level)" }
+    func purgeMemory() {
+        memory.removeAll()
+        recent.removeAll()
+    }
     // v12.16.3：失敗的不再永遠記著（以前排版失敗一次，那一段就一直顯示原文，要重開 App 才會再排）；30 秒後可以再試
     private var failedAt: [String: Date] = [:]
     private var renderToken = UUID()               // 這一次排版的編號：逾時或網頁當掉之後，舊的回覆不要再算
@@ -2759,6 +2767,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     func forget(_ k: String) {
         pixelSizes[k] = nil
         memory[k] = nil
+        for level in 0 ... 5 { recent[Self.recentKey(k, level)] = nil }
     }
 
     /// 快取檔不見了、或壞掉解不開：整個丟掉重排（只是快取；v12.17.69：以前壞掉的檔會一直重讀、永遠排不出來）
@@ -2825,6 +2834,8 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
     /// 在背景把圖讀成原圖的 1/2^level（同時最多 3 張）
     func load(_ k: String, level: Int, done: @escaping @MainActor (UIImage?) -> Void) {
         guard let px = pixelSizes[k] else { done(nil); return }
+        let kept = Self.recentKey(k, level)
+        if Self.keepRecent, let image = recent[kept] { done(image); return }
         let long = max(px.width, px.height)
         // 給畫面用的最長 8192 像素（再大顯示卡不收）；畫的時候照方塊的大小拉開
         let maxPixel = max(Int(min(long / CGFloat(1 << level), Self.safePixels).rounded(.up)), 8)
@@ -2843,6 +2854,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
                 if long > 8192, let cg = got?.cgImage, Self.isBlank(cg) { return nil }   // 以前拍壞的：外面會丟掉重排
                 return got
             }
+            if let image, Self.keepRecent, self.pixelSizes[k] == px { self.recent[kept] = image }
             done(image)
         }
     }

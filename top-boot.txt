@@ -1,0 +1,57 @@
+Processes: 740 total, 137 running, 4 stuck, 599 sleeping, 2588 threads 
+2026/12/30 13:59:49
+Load Avg: 225.74, 169.46, 90.68 
+CPU usage: 74.16% user, 25.83% sys, 0.0% idle 
+SharedLibs: 183M resident, 52M data, 54M linkedit.
+MemRegions: 65150 total, 813M resident, 269M private, 668M shared.
+PhysMem: 7032M used (1748M wired, 972M compressor), 125M unused.
+VM: 333T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 384556/523M in, 34603/7215K out.
+Disks: 616668/16G read, 161347/6251M written.
+
+PID    COMMAND          %CPU MEM 
+9468   SimRenderServer  0.0  154M
+9716   SimMetalHost     0.0  126M
+1075   Runner.Worker    0.0  95M 
+1068   Runner.Listener  0.0  78M 
+9757   SpringBoard      0.0  77M 
+166    WindowServer     0.0  65M 
+5904   Siri AI          0.0  51M 
+1390   diskimagesiod    0.0  48M 
+249    syspolicyd       0.0  32M 
+123    mds              0.0  31M 
+355    ControlCenter    0.0  28M 
+9978   NewsToday2       0.0  28M 
+360    Finder           0.0  27M 
+9892   Spotlight        0.0  24M 
+9889   WidgetRenderer_D 0.0  23M 
+273    softwareupdated  0.0  23M 
+1385   diskimagesiod    0.0  22M 
+9890   MercuryPosterExt 0.0  22M 
+1410   diskimagesiod    0.0  22M 
+1398   diskimagesiod    0.0  22M 
+9855   homed            0.0  22M 
+1      launchd          0.0  22M 
+353    Dock             0.0  21M 
+9835   PosterBoard      0.0  20M 
+164    loginwindow      0.0  20M 
+9826   chronod          0.0  19M 
+586    hybridsearchd    0.0  19M 
+9991   RemindersWidgetE 0.0  18M 
+9956   CalendarWidgetEx 0.0  18M 
+9981   PhotosReliveWidg 0.0  18M 
+9725   launchd_sim      0.0  18M 
+393    com.apple.dock.e 0.0  18M 
+1061   provjobd26441994 0.0  18M 
+9776   backboardd       0.0  18M 
+9718   SimMetalHost     0.0  16M 
+94     logd             0.0  16M 
+9888   DockFolderViewSe 0.0  16M 
+433    TextInputMenuAge 0.0  16M 
+9759   assistantd       0.0  16M 
+4877   ValidUpdater     0.0  15M 
+1491   DeviceFS         0.0  15M 
+9830   callservicesd    0.0  15M 
+356    MenuBarAgent     0.0  15M 
+9970   assetsd          0.0  15M 
+10137  AdaptiveMusicWid 0.0  15M 

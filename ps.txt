@@ -1,0 +1,46 @@
+{ 438.39 380.81 240.27 }
+%CPU RSS  %CPU    RSS COMM
+43.5 145360 ScreenTimeWidgetExtension
+40.8 13776 diagnosticd
+27.6 36096 apsd
+27.1 3200 diagnosticd
+25.5 375760 NewsTag
+10.9 13424  10.9  13424 (diskutil)
+6.7 40032 diskimagesiod
+4.8 3648 diskarbitrationd
+4.5 15232 launchd
+3.7 28688 trustd
+2.4 6144 authd
+2.3 9680 storagekitd
+2.1 16160 securityd
+1.4 8576 cfprefsd
+1.4 1584 bash
+1.2 7072 trustd
+1.1 11888 logd
+1.0 10096 com.apple.CoreSimulator.CoreSimulatorService
+0.9 12016 identityservicesd
+0.8 6320 mDNSResponder
+0.7 322816 NoteApp
+0.6 4512 cfprefsd
+0.6 1616 bash
+0.5 29040 sharingd
+0.5 9696 logd
+0.4 2624 configd_sim
+0.4 3552 notifyd
+0.4 1536   0.4   1536 (sed)
+0.4 1536   0.4   1536 (grep)
+0.4 297056 SpringBoard
+0.4 1520   0.4   1520 (bash)
+0.4 12496 mobileassetd
+0.3 41792 routined
+0.3 1552   0.3   1552 (sed)
+0.3 2160 bash
+0.3 2848 notifyd
+0.3 13696 dasd
+0.3 3600 syspolicyd
+0.2 18256 syncdefaultsd
+0.2 4592 fseventsd
+0.2 31488 financed
+0.2 17904 managedassetsd
+0.2 9504 mds
+0.2 7536 opendirectoryd

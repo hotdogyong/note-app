@@ -271,6 +271,9 @@ final class PenBoxModel: ObservableObject {
     @Published private(set) var version = 0
     @Published var inks: [String: [PenInk]] = PenBoxModel.loadInks()   // 每支筆的常用顏色，照筆的編號記，每一本都一樣（v12.17.86，PenInk.swift）
     @Published var inkTray = false                // 常用顏色整排拿出來，留在筆盒旁邊
+    var boxCover = PenCover() { didSet { if boxCover != oldValue { coversMoved() } } }      // 筆盒蓋住螢幕的哪裡
+    var inkCover = PenCover() { didSet { if inkCover != oldValue { coversMoved() } } }      // 整排顏色蓋住螢幕的哪裡
+    var clearingCorners = false
     @Published private(set) var settingsRequest = 0      // Pencil 點兩下要打開目前這支筆的設定
     private var previous: PenSelection?     // 筆的設定一有變化就 +1，筆記本畫面看到後套用到畫布
 
@@ -733,6 +736,8 @@ struct PenBoxView: View {
     @State private var movingFrom = 0              // 開始拖的時候它排第幾個
     @State private var askResetPens = false        // 「回到預設」先問一次（v12.4）
     @State private var askDefaultPens = false      // 「設成預設」先問一次
+    @State private var origin = CGPoint.zero       // 這一層在螢幕上的左上角
+    @State private var boxSize = CGSize.zero       // 筆盒多大
 
     /// 收起、打開的動畫（自動測試時放慢來看）
     static var slow: Double = 1
@@ -767,6 +772,8 @@ struct PenBoxView: View {
                                             removal: .scale(scale: 0.08, anchor: bubbleCenter(.near(box.dock))).combined(with: .opacity)))
             }
         }
+        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin = $0 }
+        .onChange(of: cover, initial: true) { _, c in box.boxCover = c }
         .onChange(of: holdingPen) { _, on in
             guard !on, movingPen != nil else { return }     // 沒有正常放開（被系統打斷）：筆縮回來、順序存起來
             movingPen = nil
@@ -776,6 +783,20 @@ struct PenBoxView: View {
             if box.minimized { box.minimized = false }
             editing = box.selection                    // Pencil 點兩下：打開目前這支筆的設定
         }
+    }
+
+    /// 筆盒停好的時候蓋住螢幕的哪一塊（用算的：打開、收起的動畫中間量到的大小不準）
+    private var cover: PenCover {
+        guard !box.minimized, boxSize.width > 0 else { return PenCover(dock: box.dock) }
+        let pad = edgePadding, size = boxSize, room = containerSize
+        let x: CGFloat, y: CGFloat
+        switch box.dock {
+        case .leading: (x, y) = (pad.leading, (room.height - size.height) / 2)
+        case .trailing: (x, y) = (room.width - pad.trailing - size.width, (room.height - size.height) / 2)
+        case .top: (x, y) = ((room.width - size.width) / 2, pad.top)
+        case .bottom: (x, y) = ((room.width - size.width) / 2, room.height - pad.bottom - size.height)
+        }
+        return PenCover(dock: box.dock, rect: CGRect(origin: CGPoint(x: x + origin.x, y: y + origin.y), size: size))
     }
 
     private var dragToDock: some Gesture {
@@ -836,6 +857,7 @@ struct PenBoxView: View {
             }
         }
         .padding(6)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { boxSize = $0 }
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.regularMaterial))
         .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
         .offset(dragOffset)
@@ -844,7 +866,7 @@ struct PenBoxView: View {
 
     /// 顏色鈕（v12.17.86，PenInk.swift）：點一下換下一個常用顏色，整排可以拿出來放在筆盒旁邊
     private var inkButton: some View {
-        InkButton(box: box, containerSize: containerSize)
+        InkButton(box: box, containerSize: containerSize, origin: origin, moving: dragOffset != .zero)
             .zIndex(2)                                 // 整排從這顆鈕長出來的時候，畫在旁邊的筆上面
     }
 

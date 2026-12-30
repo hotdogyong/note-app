@@ -89,6 +89,12 @@ extension InkDot {
 
 // MARK: - 資料
 
+/// 停在某一邊的時候蓋住螢幕的哪裡（沒有就是 .zero）
+struct PenCover: Equatable {
+    var dock = PenDock.trailing
+    var rect = CGRect.zero
+}
+
 extension PenBoxModel {
     static let inkKey = "penBoxInks"               // 「penBox」開頭的設定都會跟著備份
     /// 這麼多個以內：點一下換下一個。再多，要點好幾下才輪得到，改成點一下整排拿出來
@@ -125,6 +131,19 @@ extension PenBoxModel {
         // 正開著的文字工具列跟著讓開
         UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             for v in NotebookView.openViews.allObjects where v.window != nil { v.positionTextBar() }
+        }
+    }
+
+    /// 筆盒或整排顏色換了地方：左下角的百分比、右下角的位置預覽跟著讓開。
+    /// 換邊的時候按鈕的位置會分兩次更新，等這一輪都排好再一起算
+    func coversMoved() {
+        guard !clearingCorners else { return }
+        clearingCorners = true
+        DispatchQueue.main.async { [self] in
+            clearingCorners = false
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
+                for v in NotebookView.openViews.allObjects where v.window != nil { v.layoutBoardHUD() }
+            }
         }
     }
 
@@ -166,6 +185,8 @@ extension PenBoxModel {
 struct InkButton: View {
     @ObservedObject var box: PenBoxModel
     let containerSize: CGSize
+    let origin: CGPoint                                  // 筆盒那一層在螢幕上的左上角
+    let moving: Bool                                     // 筆盒正被拖著走
 
     /// 手指還按著。被系統打斷（跳通知、手掌）會自己變回 false，不會一直停在「按著」
     @GestureState private var touching = false
@@ -223,6 +244,7 @@ struct InkButton: View {
             .onChange(of: touching) { _, on in
                 if !on, down { letGo() }                 // 沒有正常放開（被系統打斷）
             }
+            .onChange(of: cover(out, list.count), initial: true) { _, c in box.inkCover = c }
     }
 
     private func label(_ preset: PenPreset?, _ list: [PenInk], _ out: Bool) -> String {
@@ -362,6 +384,11 @@ struct InkButton: View {
         case .top: return CGRect(x: start, y: spot.maxY + off, width: length, height: Self.across)
         case .bottom: return CGRect(x: start, y: spot.minY - off - Self.across, width: length, height: Self.across)
         }
+    }
+
+    private func cover(_ out: Bool, _ count: Int) -> PenCover {
+        guard out, !moving, spot.width > 0 else { return PenCover(dock: box.dock) }
+        return PenCover(dock: box.dock, rect: tray(count).offsetBy(dx: origin.x, dy: origin.y))
     }
 
     private static func full(_ count: Int) -> CGFloat { pad * 2 + CGFloat(count) * cell + tail * 2 }

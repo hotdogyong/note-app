@@ -9487,10 +9487,34 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         let y = bounds.height - 44 - (penBelow ? 112 : 28)
         let bubble: CGFloat = box.minimized && box.corner == .bottomLeading ? 66 : 0      // 筆盒縮在左下角：讓開（v12.17.74）
-        pageZoomHUD.frame = CGRect(x: 16 + bubble, y: y, width: 140, height: 44)
+        pageZoomHUD.frame = clearOfPens(CGRect(x: 16 + bubble, y: y, width: 140, height: 44))
         pageZoomButton.frame = CGRect(x: 4, y: 0, width: 88, height: 44)
         pageLockButton.frame = CGRect(x: 90, y: 0, width: 46, height: 44)
         bringSubviewToFront(pageZoomHUD)
+    }
+
+    /// 左下角、右下角那幾顆碰到筆盒、或拿出來的整排顏色（v12.17.86）：停在下面的往上讓，停在兩邊的往裡面讓。
+    /// iPad 橫放、筆盒停在左邊時，以前也會蓋到左下角的百分比
+    private func clearOfPens(_ r: CGRect) -> CGRect {
+        let pens = PenBoxModel.shared
+        guard window != nil, !pens.minimized else { return r }
+        var out = r
+        for cover in [pens.boxCover, pens.inkCover] where cover.dock == pens.dock && !cover.rect.isEmpty {
+            let c = convert(cover.rect, from: nil).insetBy(dx: -8, dy: -8)
+            guard c.intersects(out) else { continue }
+            switch pens.dock {
+            case .bottom: out.origin.y = c.minY - out.height
+            case .leading: out.origin.x = c.maxX
+            case .trailing: out.origin.x = max(8, c.minX - out.width)
+            case .top: break
+            }
+        }
+        return out
+    }
+
+    /// 自動測試用：左下角、右下角那幾顆在螢幕的哪裡
+    var cornerFrames: [CGRect] {
+        [pageZoomHUD, hud, mapHUD].filter { $0.superview != nil }.map { convert($0.frame, to: nil) }
     }
 
     private func updatePageZoomHUD() {
@@ -9627,7 +9651,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let lead: CGFloat = boardWindowCount > 0 ? 50 : 0
         windowsButton.alpha = boardWindowCount == 0 ? 0 : 1            // 0 就點不到；不用 isHidden，才能淡出來（v12.17.85）
         let bubble: CGFloat = box.minimized && box.corner == .bottomLeading ? 66 : 0      // 筆盒縮在左下角：讓開（v12.17.74）
-        hud.frame = CGRect(x: 16 + boardLeftInset + bubble, y: y, width: 146 + lead, height: 48)
+        hud.frame = clearOfPens(CGRect(x: 16 + boardLeftInset + bubble, y: y, width: 146 + lead, height: 48))
         windowsButton.transform = boardWindowCount == 0 ? CGAffineTransform(scaleX: 0.4, y: 0.4) : .identity
         windowsButton.bounds.size = CGSize(width: 50, height: 48)
         windowsButton.center = CGPoint(x: 31, y: 24)
@@ -9635,7 +9659,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         lockButton.frame = CGRect(x: 90 + lead, y: 0, width: 50, height: 48)
         // 右下角：位置預覽（筆盒停在右邊時往左讓開）
         let penRight = box.minimized ? box.corner == .bottomTrailing : box.dock == .trailing
-        mapHUD.frame = CGRect(x: bounds.width - 16 - 52 - (penRight ? 76 : 0), y: y, width: 52, height: 48)
+        mapHUD.frame = clearOfPens(CGRect(x: bounds.width - 16 - 52 - (penRight ? 76 : 0), y: y, width: 52, height: 48))
         mapButton.frame = mapHUD.bounds
         bringSubviewToFront(hud)
         bringSubviewToFront(mapHUD)

@@ -266,6 +266,20 @@ enum PenInkSelfTest {
         }
     }
 
+    /// 左下角的百分比沒有被筆盒、整排顏色蓋住
+    private static func corners(_ name: String, _ window: UIWindow) {
+        let box = PenBoxModel.shared
+        let r = InkButton.trayOnScreen
+        let known = box.inkCover.rect
+        say(!box.showsInkTray || hypot(r.midX - known.midX, r.midY - known.midY) < 2, "\(name)：算的位置跟畫面上一樣（\(Int(known.minX)),\(Int(known.minY))）")
+        let covers = [box.boxCover.rect, box.showsInkTray ? r : .zero].filter { !$0.isEmpty }
+        for v in NotebookView.openViews.allObjects where v.window != nil {
+            for c in v.cornerFrames {
+                say(window.bounds.contains(c) && !covers.contains { $0.intersects(c) }, "\(name)：角落那一顆沒有被蓋住（\(Int(c.minX)),\(Int(c.minY))）")
+            }
+        }
+    }
+
     // MARK: 樣子
 
     private static func docks(_ window: UIWindow) async {
@@ -284,6 +298,7 @@ enum PenInkSelfTest {
             shots.append(shot(window, window.bounds, 0.32))
             let r = InkButton.trayOnScreen
             say(window.bounds.insetBy(dx: 2, dy: 2).contains(r) && !r.intersects(InkButton.onScreen), "停在 \(dock.rawValue)、\(list.count) 個：整排在 \(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))×\(Int(r.height))")
+            corners("停在 \(dock.rawValue)、\(list.count) 個", window)
         }
         box.reversed = false
         box.dock = .trailing
@@ -342,6 +357,21 @@ enum PenInkSelfTest {
         let b = InkButton.onScreen, r = InkButton.trayOnScreen
         say(window.bounds.width > window.bounds.height, "橫放 \(window.bounds.size)")
         say(window.bounds.contains(r), "整排在 \(r)，顏色鈕在 \(b)")
+        corners("停在右邊", window)
+        // 停在左邊、下面：左下角的百分比要讓開；收回去再看一次
+        box.setInks(pen, [mix, PenInk(PenPreset.blue3F53D9, dark: PenPreset.white)] + PenSettingsView.swatches.prefix(10).map { PenInk($0) })
+        for dock in [PenDock.leading, .bottom] {
+            box.dock = dock
+            box.setInkTray(true)
+            await wait(1.2)
+            corners("停在 \(dock.rawValue)、整排拿出來", window)
+            box.setInkTray(false)
+            await wait(1)
+            corners("停在 \(dock.rawValue)、收回去", window)
+        }
+        box.dock = .leading
+        box.setInkTray(true)
+        await wait(1.2)
         print(lines.joined(separator: "\n"))
         print("[場景結果]")
     }

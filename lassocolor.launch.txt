@@ -1,0 +1,75 @@
+結束圖片選取：筆跡復原紀錄 沒有
+對：套索圈到三筆（[0, 1, 2]）
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+對：按顏色鈕：跳出面板 274×279
+對：點橘色：三筆、兩個方塊都換，螢光筆還是半透明，圈外的沒變（[[100, 62, 25, 100], [100, 62, 25, 50], [100, 62, 25, 100], [45, 72, 100, 100]]、[[100, 62, 25, 100], [100, 62, 25, 100]]）
+對：再點 3F53D9：又換一次，面板還開著
+對：選取框也還在
+對：自訂顏色還在拖：先不換
+對：停下來：換成最後那個（[20, 90, 60, 100]）
+objc[18002]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x157e34398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x168d9c310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+不對：點旁邊：面板收起來，選取框還在
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：上一步：回到 3F53D9（筆跡、方塊一起）
+對：上一步之後選取框叫回來了（[0, 1, 2]）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：再上一步：回到橘色
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：再上一步：全部回到原本的顏色
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：重做：橘色
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：再上一步：還是原本的顏色
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：只圈兩個文字方塊：換成黃色，筆跡沒動（[[100, 85, 20, 100], [100, 85, 20, 100]]）
+結束圖片選取：筆跡復原紀錄 沒有
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+對：選取中換這個方塊的顏色：[100, 42, 42, 100]，另一個沒動
+對：點旁邊：面板收起來
+2026-12-31 17:09:13.822 NoteApp[18002:52674] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-31 17:09:13.823 NoteApp[18002:52674] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+對：打字中換這個方塊的顏色：[45, 72, 100, 100]，另一個沒動
+對：打字中換顏色：游標還在
+對：點旁邊：面板收起來
+對：一直往右打字：游標從 701 開始，最遠到 820（畫面寬 820），白板跟著捲了 552
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：停在 trailing、東西在旁邊：套索的工具列 414…750，筆盒 758…810
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：停在 trailing、圖片在旁邊：工具列 300…750、上下 621…665
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：停在 leading、東西在旁邊：套索的工具列 70…406，筆盒 10…62
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：停在 leading、圖片在旁邊：工具列 70…520、上下 621…665
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：停在 bottom、東西在旁邊：套索的工具列 263…599，筆盒 170…807
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：停在 bottom、圖片在旁邊：工具列 185…635、上下 1011…1055
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：停在 top、東西在旁邊：套索的工具列 263…599，筆盒 91…728
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：停在 top、圖片在旁邊：工具列 185…635、上下 291…335
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：只圈到兩張圖：工具列沒有顏色鈕
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+套索、文字換顏色（v12.17.87）：30 項，不對的 1 項
+不對：點旁邊：面板收起來，選取框還在
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+com.yuan.noteapp: 18002

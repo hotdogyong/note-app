@@ -1,0 +1,57 @@
+Processes: 661 total, 60 running, 59 stuck, 542 sleeping, 2289 threads 
+2026/12/31 05:04:43
+Load Avg: 230.67, 283.66, 164.96 
+CPU usage: 42.15% user, 57.84% sys, 0.0% idle 
+SharedLibs: 188M resident, 53M data, 53M linkedit.
+MemRegions: 58646 total, 809M resident, 256M private, 561M shared.
+PhysMem: 7075M used (1641M wired, 861M compressor), 82M unused.
+VM: 299T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 384112/524M in, 36662/7200K out.
+Disks: 620322/16G read, 160777/6234M written.
+
+PID    COMMAND          %CPU MEM 
+12930  SimMetalHost     0.0  155M
+12883  SimRenderServer  0.0  141M
+1065   Runner.Worker    0.0  95M 
+1054   Runner.Listener  0.0  78M 
+12995  SpringBoard      0.0  77M 
+166    WindowServer     0.0  64M 
+6259   Siri AI          0.0  52M 
+1414   diskimagesiod    0.0  48M 
+221    syspolicyd       0.0  32M 
+123    mds              0.0  32M 
+382    ControlCenter    0.0  28M 
+384    Finder           0.0  27M 
+13107  Spotlight        0.0  24M 
+13256  NewsToday2       0.0  24M 
+13094  WidgetRenderer_D 0.0  24M 
+276    softwareupdated  0.0  23M 
+13104  MercuryPosterExt 0.0  22M 
+1408   diskimagesiod    0.0  22M 
+1434   diskimagesiod    0.0  22M 
+1422   diskimagesiod    0.0  22M 
+1      launchd          0.0  21M 
+381    Dock             0.0  21M 
+13061  PosterBoard      0.0  20M 
+164    loginwindow      0.0  20M 
+13258  GeneralMapsWidge 0.0  19M 
+13131  CalendarWidgetEx 0.0  19M 
+396    com.apple.dock.e 0.0  18M 
+13053  chronod          0.0  18M 
+1047   provjobd35098525 0.0  17M 
+13000  backboardd       0.0  17M 
+94     logd             0.0  16M 
+12937  SimMetalHost     0.0  16M 
+13093  DockFolderViewSe 0.0  16M 
+455    TextInputMenuAge 0.0  16M 
+1546   DeviceFS         0.0  15M 
+349    MenuBarAgent     0.0  15M 
+372    chronod          0.0  15M 
+13055  callservicesd    0.0  15M 
+414    AccessibilityUIS 0.0  14M 
+340    WindowManager    0.0  14M 
+588    siriactionsd     0.0  14M 
+1535   CoreDeviceServic 0.0  14M 
+13167  EmojiPosterExten 0.0  14M 
+13054  InputUI          0.0  14M 
+406    callservicesd    0.0  13M 

@@ -405,6 +405,11 @@ enum Store {
         if first { saveQueue.asyncAfter(deadline: .now() + notebookDelay(id)) { writePendingNotebook(id) } }
     }
 
+    /// 現在就排進去寫（v12.19.0）：接下來要存的筆跡排在它後面。收起來的時候小標籤一定比「筆跡拿掉」先存好
+    static func writeNotebookFirst(_ id: UUID) {
+        saveQueue.async { writePendingNotebook(id) }
+    }
+
     /// 改了多久之後寫檔：平常 0.3 秒；存一次要很久的大白板等久一點、最多 2 秒（v12.17.85：以前打字、拖方塊時不管多大都每 0.3 秒整本重寫一次）
     private static func notebookDelay(_ id: UUID) -> Double {
         min(2, max(0.3, (notebookCost[id] ?? 0) * 20))
@@ -1321,15 +1326,17 @@ enum Store {
                 pageOwner[new] = target                          // 先登記，筆跡、圖片才會放進目的地的資料夾
                 // 跳到同一本的捷徑（v12.17.85）：一起過去的改指到新的那一頁，沒有一起過去的記下是哪一本，不然到了別本會找不到
                 let home = pageOwner[old]
-                for t in (row.pages[p].texts ?? []).indices {
-                    guard var jump = row.pages[p].texts?[t].jump, jump.notebook == nil || jump.notebook == home else { continue }
+                func redirect(_ t: inout TextBox) {
+                    guard var jump = t.jump, jump.notebook == nil || jump.notebook == home else { return }
                     if let moved = ids[jump.page] {
                         jump = PageJump(notebook: nil, page: moved, pin: jump.pin, frame: jump.frame)
                     } else if home != target {
                         jump.notebook = home
                     }
-                    row.pages[p].texts?[t].jump = jump
+                    t.jump = jump
                 }
+                for t in (row.pages[p].texts ?? []).indices { redirect(&row.pages[p].texts![t]) }
+                for i in (row.pages[p].images ?? []).indices { row.pages[p].images![i].eachPacked(text: redirect) }
                 if let pdf = row.pages[p].pdf, let m = pdfMap[pdf.file], let ni = m.index[pdf.index] {
                     row.pages[p].pdf = PDFRef(file: m.file, index: ni)
                 }
@@ -1344,7 +1351,7 @@ enum Store {
                 } else if !copyDrawingFiles(from: old, to: new) {
                     return giveUp(CocoaError(.fileWriteUnknown))
                 }
-                for image in row.pages[p].images ?? [] {
+                for image in ImageBox.everything(row.pages[p].images ?? []) {        // 收在小標籤裡的也要（v12.19.0）
                     let src = imagesDir(old).appendingPathComponent(image.file)
                     let folder = imagesDir(new)
                     ensureDir(folder)
@@ -1363,7 +1370,7 @@ enum Store {
         finishPendingSaves()
         let notebook = loadNotebook(id)
         let folder = notebookDir(id).path + "/"
-        let cards = Set(notebook.rows.flatMap(\.pages).flatMap { $0.images ?? [] }.compactMap { HTMLCard.parse($0.url)?.id })
+        let cards = Set(notebook.rows.flatMap(\.pages).flatMap { ImageBox.everything($0.images ?? []) }.compactMap { HTMLCard.parse($0.url)?.id })
         if !cards.isEmpty { Task { @MainActor in HTMLSweep.dropped(cards); HTMLSweep.soon() } }     // HTML 卡片的原始碼：別的地方沒在用就清掉（v12.17.81）
         saveLock.lock()
         pendingNotebooks[id] = nil

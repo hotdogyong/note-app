@@ -715,6 +715,11 @@ enum RemoteAPI {
                         if let c = b.caption { x["caption"] = c }
                         if let i = b.strip { x["color"] = HTMLCard.tint(i).name }
                         if b.link != nil { x["card"] = true }
+                        if let p = b.pack {                      // 收起來的（v12.19.0）：裡面有什麼、打的字
+                            x["packed"] = true
+                            x["packedTexts"] = p.texts.map(\.text)
+                            x["packedImages"] = p.images.count
+                        }
                         if let g = b.groupID { x["group"] = g.uuidString }
                         if let u = b.url { x["url"] = u }
                         if b.isLocked { x["locked"] = true }

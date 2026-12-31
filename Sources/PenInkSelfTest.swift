@@ -395,7 +395,12 @@ enum PenInkSelfTest {
             shots.append(shot(window, window.bounds, 0.33))
             // 往上滑
             _ = await FakePencil.finger([(cell(4), 0), (CGPoint(x: cell(4).x, y: cell(4).y - 120), 0.25)], in: window)
-            await wait(1)
+            var last = -1.0, calm = 0                            // 等它自己停下來（雲端機器慢的時候一秒還在滑）
+            for _ in 0 ..< 50 where calm < 4 {
+                await wait(0.1)
+                calm = s.contentOffset.y == last ? calm + 1 : 0
+                last = s.contentOffset.y
+            }
             let first = Int((s.contentOffset.y / step).rounded())
             say(first > 0 && abs(s.contentOffset.y - CGFloat(first) * step) < 1.5, "\(name)：在筆上面往上滑：捲到第 \(first + 1) 支，停在整格（\(s.contentOffset.y)）")
             say(box.selection == .preset(box.presets[0].id) && still(), "\(name)：滑的時候沒有選到別支、沒有打開設定")

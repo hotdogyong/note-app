@@ -1403,13 +1403,17 @@ final class NotebookModel: ObservableObject {
             ActivityLog.touch(pageID: pageID)                  // 修改紀錄（v12.9.5）
             if isBoard {
                 // 從筆記本剪過來的圖刪掉／拿回來：告訴筆記本那邊的框（v12.15.3）
-                let before = Set(previous.filter { $0.sourceNotebook != nil }.map(\.id))
-                let after = Set(images.filter { $0.sourceNotebook != nil }.map(\.id))
+                // 收在小標籤裡的還在（v12.19.0），不算刪掉
+                let before = Set(ImageBox.everything(previous).filter { $0.sourceNotebook != nil }.map(\.id))
+                let after = Set(ImageBox.everything(images).filter { $0.sourceNotebook != nil }.map(\.id))
                 ClipSync.update(removed: before.subtracting(after), added: after.subtracting(before))
             }
         }
         notebook.rows[loc.row].pages[loc.page].images = images
         save()
+        // 剛收起來（或重做、復原攤開）：內容先寫進檔案，外面的筆跡之後才拿掉（v12.19.0；BoardPack.swift）
+        let packs = Set(images.filter { $0.pack != nil }.map(\.id))
+        if !packs.isEmpty, !packs.isSubset(of: previous.filter { $0.pack != nil }.map(\.id)) { Store.writeNotebookFirst(meta.id) }
     }
 
     func tapes(of pageID: UUID) -> [TapeBox] {

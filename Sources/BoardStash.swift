@@ -45,8 +45,8 @@ struct StashContent: @unchecked Sendable {
 
     /// 用到的圖檔（收合的區塊裡面的也算）
     var files: Set<String> {
-        func inside(_ frames: [BoardFrame]) -> [String] { frames.compactMap(\.stash).flatMap { $0.images.map(\.file) + inside($0.frames) } }
-        return Set(images.map(\.file) + inside(frames))
+        func inside(_ frames: [BoardFrame]) -> [String] { frames.compactMap(\.stash).flatMap { ImageBox.everything($0.images).map(\.file) + inside($0.frames) } }
+        return Set(ImageBox.everything(images).map(\.file) + inside(frames))         // 收在小標籤裡的也算（v12.19.0）
     }
 }
 
@@ -401,48 +401,23 @@ extension NotebookView {
         // 還是剛剛那些嗎（這段時間擋著觸控，但 Claude 連線、工具列的上一步還是可能改到）
         let all = pv.canvas.drawing.strokes
         guard zip(content.indices, content.strokes).allSatisfy({ all.indices.contains($0) && StrokeKey(all[$0]) == StrokeKey($1) }) else { return false }
-        let images = model.images(of: id), texts = model.texts(of: id), links = model.links(of: id)
+        let images = model.images(of: id), texts = model.texts(of: id)
         guard content.images.allSatisfy(images.contains), content.texts.allSatisfy({ t in texts.contains { $0.id == t.id && $0.text == t.text && $0.x == t.x && $0.y == t.y } }),
               content.frames.allSatisfy(boardFrames.contains), content.pins.allSatisfy(boardPins.contains) else { return false }
 
         lap("核對")
         // 小標籤：高 1.8 格；縮得很小的時候放大一點，不然收完看不到在哪裡（最多三倍）
-        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
         let look = CardCover.tag(meta.title)
         guard let file = Store.saveImage(look, pageID: id) else { return false }
-        var tag = ImageBox(file: file)
-        tag.height = min(max(CardCover.tagHeight, 24 / s), CardCover.tagHeight * 3)
-        tag.width = tag.height * look.size.width / look.size.height
+        var tag = labelBox(file: file, size: look.size, at: content.bounds, on: pv)
         tag.link = meta.id
         tag.caption = meta.title
         tag.slim = true
-        tag.x = min(max(content.bounds.midX - tag.width / 2, 0), max(pv.page.spec.width - tag.width, 0))
-        tag.y = min(max(content.bounds.midY - tag.height / 2, 0), max(pv.page.spec.height - tag.height, 0))
         let spot = CGRect(x: tag.x, y: tag.y, width: tag.width, height: tag.height)
 
         lap("小標籤")
-        // 一頭在裡面、一頭在外面的連線：改接到小標籤。外面那一頭不動；同一個方塊接進來好幾條的併成一條
         let inside = content.boxes
-        var rest: [BoxLink] = []
-        var joined: [String: Int] = [:]
-        for l in links {
-            let a = inside.contains(l.from), b = inside.contains(l.to)
-            if a && b { continue }
-            guard a || b else { rest.append(l); continue }
-            let other = a ? l.to : l.from
-            guard let r = pv.linkEndRect(other) else { continue }
-            let key = (a ? "出" : "進") + other.uuidString
-            if let i = joined[key] {
-                if rest[i].label == nil { rest[i].label = l.label }
-                if rest[i].trunkLabel == nil { rest[i].trunkLabel = l.trunkLabel }
-                continue
-            }
-            var n = l
-            let side = BoxLinkPath.facingSides(spot, r).0
-            if a { n.from = tag.id; n.fromSide = side } else { n.to = tag.id; n.toSide = side }
-            joined[key] = rest.count
-            rest.append(n)
-        }
+        let rest = linksOntoLabel(tag.id, spot, inside: inside, on: pv).links
         let pinIDs = Set(content.pins.map(\.id)), frameIDs = Set(content.frames.map(\.id))
         let ghostView = stashGhost(content, ink: ghost, on: pv)
         lap("拍照")
@@ -542,7 +517,46 @@ extension NotebookView {
 
     // MARK: 小標籤
 
+    /// 放在那一坨中間的小標籤：高 1.8 格；縮得很小的時候放大一點，不然收完看不到在哪裡（最多三倍）
+    func labelBox(file: String, size: CGSize, at r: CGRect, on pv: NotePageView) -> ImageBox {
+        let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
+        var tag = ImageBox(file: file)
+        tag.height = min(max(CardCover.tagHeight, 24 / s), CardCover.tagHeight * 3)
+        tag.width = tag.height * size.width / size.height
+        tag.x = min(max(r.midX - tag.width / 2, 0), max(pv.page.spec.width - tag.width, 0))
+        tag.y = min(max(r.midY - tag.height / 2, 0), max(pv.page.spec.height - tag.height, 0))
+        return tag
+    }
+
+    /// 一頭在裡面、一頭在外面的連線：改接到小標籤。外面那一頭不動；同一個方塊接進來好幾條的併成一條。
+    /// crossing：改接的那幾條原本的樣子
+    func linksOntoLabel(_ tag: UUID, _ spot: CGRect, inside: Set<UUID>, on pv: NotePageView) -> (links: [BoxLink], crossing: [BoxLink]) {
+        var rest: [BoxLink] = [], crossing: [BoxLink] = []
+        var joined: [String: Int] = [:]
+        for l in model.links(of: pv.page.id) {
+            let a = inside.contains(l.from), b = inside.contains(l.to)
+            if a && b { continue }
+            guard a || b else { rest.append(l); continue }
+            let other = a ? l.to : l.from
+            guard let r = pv.linkEndRect(other) else { continue }
+            crossing.append(l)
+            let key = (a ? "出" : "進") + other.uuidString
+            if let i = joined[key] {
+                if rest[i].label == nil { rest[i].label = l.label }
+                if rest[i].trunkLabel == nil { rest[i].trunkLabel = l.trunkLabel }
+                continue
+            }
+            var n = l
+            let side = BoxLinkPath.facingSides(spot, r).0
+            if a { n.from = tag; n.fromSide = side } else { n.to = tag; n.toSide = side }
+            joined[key] = rest.count
+            rest.append(n)
+        }
+        return (rest, crossing)
+    }
+
     func openTag(_ box: ImageBox) {
+        if box.pack != nil { return peek(box.id) }               // 收起來的（v12.19.0）：原地看
         guard let link = box.link else { return }
         flushAll()
         model.openCard(link)
@@ -587,7 +601,7 @@ extension NotebookView {
     // MARK: 縮進小標籤的動畫
 
     /// 那一坨現在的樣子，蓋在原本的位置上面（底下真的那些已經拿掉了）
-    private func stashGhost(_ content: StashContent, ink: UIImage?, on pv: NotePageView) -> UIView {
+    func stashGhost(_ content: StashContent, ink: UIImage?, on pv: NotePageView) -> UIView {
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         let r = content.bounds
         let box = UIView(frame: pv.convert(CGRect(x: r.minX * s, y: r.minY * s, width: r.width * s, height: r.height * s), to: self))
@@ -634,7 +648,7 @@ extension NotebookView {
     }
 
     /// 整坨縮進小標籤，標籤接著浮出來
-    private func shrink(_ ghost: UIView, to tag: ImageBox, on pv: NotePageView) {
+    func shrink(_ ghost: UIView, to tag: ImageBox, on pv: NotePageView) {
         guard let label = pv.imageViews[tag.id] else { ghost.removeFromSuperview(); return }
         let target = label.convert(label.bounds, to: self)
         let k = max(min(target.width / max(ghost.bounds.width, 1), target.height / max(ghost.bounds.height, 1)), 0.02)

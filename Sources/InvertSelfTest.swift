@@ -61,7 +61,10 @@ enum InvertSelfTest {
                 return SelfTest.show("不對：筆記本沒有打開")
             }
             await steps(v, window, pv)
-            SelfTest.show(lines.joined(separator: "\n"))
+            // 清單開著給截圖看：結果只印出來，不蓋在畫面上
+            print("反相：不對的 \(lines.filter { $0.hasPrefix("不對") }.count) 項")
+            print(StackGauge.text)
+            print("[場景結果]")
         }
     }
 

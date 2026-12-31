@@ -35,18 +35,19 @@ struct Renumber: Sendable {
                 var page = data.rows[r].pages[p]
                 page.id = pages[page.id] ?? page.id
                 if let f = page.pdf?.file { page.pdf?.file = pdfs[f] ?? f }
-                for t in (page.texts ?? []).indices {
-                    guard let jump = page.texts?[t].jump, let new = pages[jump.page] else { continue }
+                func redirect(_ t: inout TextBox) {
+                    guard let jump = t.jump, let new = pages[jump.page] else { return }
                     if jump.notebook == nil || jump.notebook == own {
-                        page.texts?[t].jump?.notebook = nil
+                        t.jump?.notebook = nil
                     } else if let other = jump.notebook, let book = books[other] {
-                        page.texts?[t].jump?.notebook = book
-                    } else { continue }
-                    page.texts?[t].jump?.page = new
+                        t.jump?.notebook = book
+                    } else { return }
+                    t.jump?.page = new
                 }
+                for t in (page.texts ?? []).indices { redirect(&page.texts![t]) }
                 // 白板上的卡片、從那一本剪來的圖：那一本也一起換新的才改
-                page.images = page.images?.map { (old: ImageBox) -> ImageBox in
-                    var image = old
+                func relink(_ image: inout ImageBox) {
+                    let old = image
                     if let link = old.link, let book = books[link] {
                         image.link = book
                         if var c = old.chapter {
@@ -60,7 +61,10 @@ struct Renumber: Sendable {
                         image.sourceNotebook = book
                         image.sourcePage = old.sourcePage.map { pages[$0] ?? $0 }
                     }
-                    return image
+                }
+                for i in (page.images ?? []).indices {
+                    relink(&page.images![i])
+                    page.images![i].eachPacked(text: redirect, image: relink)      // 收在小標籤裡的（v12.19.0）
                 }
                 data.rows[r].pages[p] = page
             }
@@ -322,7 +326,7 @@ final class BackupReader: @unchecked Sendable {
                         let to = dir.appendingPathComponent(n)
                         if !FileManager.default.fileExists(atPath: to.path) { try zip.extract(e, to: to) }
                     }
-                    for image in page.images ?? [] {
+                    for image in ImageBox.everything(page.images ?? []) {
                         if let movie = Movies.parse(image.url)?.id {      // 影片的名稱、長度；檔案點卡片時再去拿（v12.17.80）
                             try extra("影片/\(movie).json", as: "影片/\(movie).json", work, &extras)
                             continue

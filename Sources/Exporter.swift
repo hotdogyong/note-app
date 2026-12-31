@@ -183,7 +183,7 @@ enum Exporter {
         }
     }
 
-    nonisolated private static func picture(_ drawing: PKDrawing, _ area: CGRect, px: CGFloat) -> UIImage {
+    nonisolated static func picture(_ drawing: PKDrawing, _ area: CGRect, px: CGFloat) -> UIImage {
         let size = CGSize(width: max(1, (area.width * px).rounded()), height: max(1, (area.height * px).rounded()))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

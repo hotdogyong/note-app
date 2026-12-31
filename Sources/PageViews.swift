@@ -629,7 +629,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     private func ensureTextOverlay(_ box: ImageBox, view: UIImageView) {
-        guard textOverlays[box.id] == nil, !box.isMini, box.link == nil, box.url == nil else { return }
+        guard textOverlays[box.id] == nil, !box.isMini, box.isPlain else { return }
         let o = ImageTextOverlay()
         o.file = box.file
         textOverlays[box.id] = o
@@ -662,7 +662,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             let have = decodedSize[id] ?? 0
             let parked = isParked(id)
             if !parked, view.frame.intersects(seen) {
-                if !adaptive, !box.isMini, box.link == nil, box.url == nil {
+                if !adaptive, !box.isMini, box.isPlain {
                     ImageGlyphCache.read(file: box.file, url: Store.imagesDir(page.id).appendingPathComponent(box.file))
                 }
                 let size = ImageDisplay.pixelSize(box, factor: f)
@@ -741,7 +741,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             placeImage(view, box)
             view.isHidden = foldHidden.contains(box.id)      // 心智圖收起來的分支（v12.16.0）
             if let o = textOverlays[box.id] {
-                if o.file != box.file || box.isMini || box.link != nil {
+                if o.file != box.file || box.isMini || !box.isPlain {
                     o.removeFromSuperview()
                     textOverlays[box.id] = nil
                 } else {

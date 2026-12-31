@@ -822,6 +822,8 @@ enum SelfTest {
                 InkProbe.back(library)                        // 上一步、刪掉、搬走、取消之後馬上再寫一筆（v12.17.85）
             case "copypage":
                 PageCopySelfTest.run(library)                 // 縮略圖 ⋯ 的拷貝這頁、貼上（v12.17.85）
+            case let s where PackSelfTest.scenes.contains(s):
+                PackSelfTest.run(library)                     // 收起來、換白板時角落的圖示（v12.19.0）
             case let s where StashSelfTest.scenes.contains(s):
                 StashSelfTest.run(library)                    // 收進子白板、互相剪貼、虛線（v12.18.0）
             case "lassocolor":

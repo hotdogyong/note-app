@@ -19,7 +19,7 @@ enum StashSelfTest {
         lines.append((ok ? "對：" : "不對：") + text)
         print(lines.last ?? "")
     }
-    private static func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+    static func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
 
     static func run(_ library: LibraryModel) {
         Task { @MainActor in
@@ -47,11 +47,11 @@ enum StashSelfTest {
 
     // MARK: 共用
 
-    private static func view(_ id: UUID) -> NotebookView? {
+    static func view(_ id: UUID) -> NotebookView? {
         NotebookView.openViews.allObjects.first { $0.window != nil && $0.model.meta.id == id && !$0.isReplaced }
     }
 
-    private static func line(_ a: CGPoint, _ b: CGPoint, _ ink: PKInk, _ w: CGFloat, wave: CGFloat = 0) -> PKStroke {
+    static func line(_ a: CGPoint, _ b: CGPoint, _ ink: PKInk, _ w: CGFloat, wave: CGFloat = 0) -> PKStroke {
         let pts = (0 ... 24).map { i -> PKStrokePoint in
             let t = CGFloat(i) / 24
             return PKStrokePoint(location: CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + sin(t * 18) * wave), timeOffset: TimeInterval(i) * 0.01,
@@ -62,7 +62,7 @@ enum StashSelfTest {
     }
     private static var clock: TimeInterval = 0
 
-    private static func box(_ text: String, _ p: CGPoint, size: CGFloat = 20, frame: Bool = true) -> TextBox {
+    static func box(_ text: String, _ p: CGPoint, size: CGFloat = 20, frame: Bool = true) -> TextBox {
         var t = TextBox()
         t.text = text
         t.x = p.x
@@ -74,10 +74,10 @@ enum StashSelfTest {
     }
 
     /// 白板現在有什麼（方塊的寬度是自己量的，不比）
-    private struct Board: Equatable {
+    struct Board: Equatable {
         var ink: [StrokeKey], images: [ImageBox], texts: [TextBox], links: Set<BoxLink>, frames: [BoardFrame], pins: [BoardPin]
     }
-    private static func now(_ v: NotebookView) -> Board? {
+    static func now(_ v: NotebookView) -> Board? {
         guard let pv = v.boardPV else { return nil }
         let id = pv.page.id
         return Board(ink: pv.canvas.drawing.strokes.map { StrokeKey($0) }, images: v.model.images(of: id),
@@ -85,20 +85,27 @@ enum StashSelfTest {
                      frames: v.boardFrames, pins: v.boardPins)
     }
 
-    private static func button(_ label: String, in v: UIView) -> UIButton? {
+    static func button(_ label: String, in v: UIView) -> UIButton? {
         if let b = v as? UIButton, b.accessibilityLabel == label { return b }
         for s in v.subviews { if let b = button(label, in: s) { return b } }
         return nil
     }
 
-    private static func tap(_ p: CGPoint, _ window: UIWindow) async {
+    /// 套索工具列最後一顆是選單（v12.19.0）：選「收起來」或「收進子白板」
+    static func choose(_ title: String, _ b: UIButton) -> Bool {
+        guard let action = b.menu?.children.compactMap({ $0 as? UIAction }).first(where: { $0.title == title }) else { return false }
+        action.performWithSender(b, target: nil)
+        return true
+    }
+
+    static func tap(_ p: CGPoint, _ window: UIWindow) async {
         _ = await FakePencil.finger([(p, 0)], in: window)
         await wait(0.5)
     }
-    private static func middle(_ v: UIView) -> CGPoint { v.convert(CGPoint(x: v.bounds.midX, y: v.bounds.midY), to: nil) }
+    static func middle(_ v: UIView) -> CGPoint { v.convert(CGPoint(x: v.bounds.midX, y: v.bounds.midY), to: nil) }
 
     /// 問名稱的小視窗：看它先填了什麼，打上名稱按確定（name 是 nil：直接確定；cancel：按取消）
-    private static func answer(_ window: UIWindow, _ name: String?, cancel: Bool = false) async -> String? {
+    static func answer(_ window: UIWindow, _ name: String?, cancel: Bool = false) async -> String? {
         for _ in 0 ..< 30 {
             await wait(0.1)
             var top = window.rootViewController
@@ -116,18 +123,18 @@ enum StashSelfTest {
         return nil
     }
 
-    private static func settled(_ v: NotebookView) async {
+    static func settled(_ v: NotebookView) async {
         for _ in 0 ..< 600 where v.stashShield != nil { await wait(0.05) }
         await wait(0.7)
     }
 
     // MARK: 內容
 
-    private struct Made { var ring: CGRect; var insideInk: Int; var outInk: Int; var out1: UUID; var a: UUID; var tagRing: CGRect; var ids: [String: UUID] }
+    struct Made { var ring: CGRect; var insideInk: Int; var outInk: Int; var out1: UUID; var a: UUID; var tagRing: CGRect; var ids: [String: UUID] }
 
     /// 圈裡面：60 筆＋4 筆螢光筆、兩張圖（一張是從筆記本剪過來的）、五個方塊（一個收起來的分支）、一個區塊、一個收合的區塊、一個圖釘；
     /// 圈裡面但固定住的：一個方塊、一個鎖住的區塊。圈外面：10 筆、兩個方塊、一個圖釘
-    private static func fill(_ v: NotebookView, _ pv: NotePageView) async -> Made {
+    static func fill(_ v: NotebookView, _ pv: NotePageView) async -> Made {
         guard let seen = v.boardVisibleRect() else { fatalError() }
         let id = pv.page.id, s = pv.bounds.width / max(pv.page.spec.width, 1)
         func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: seen.minX + x / s, y: seen.minY + y / s) }
@@ -201,12 +208,12 @@ enum StashSelfTest {
         // 1. 套索 → 工具列的按鈕 → 取消：什麼都不變
         v.selfTestLasso(m.ring)
         await wait(0.4)
-        guard let editor = v.shapeEditor, let b = button("收進子白板", in: window) else { return say(false, "套索工具列沒有「收進子白板」") }
-        say(window.bounds.contains(b.convert(b.bounds, to: nil)), "工具列有「收進子白板」，在畫面裡（\(Int(middle(b).x)),\(Int(middle(b).y))）")
+        guard let editor = v.shapeEditor, let b = button("收起來", in: window) else { return say(false, "套索工具列沒有「收起來」") }
+        say(window.bounds.contains(b.convert(b.bounds, to: nil)), "工具列最後一顆（\(b.menu?.children.map(\.title).joined(separator: "／") ?? "沒有選單")），在畫面裡（\(Int(middle(b).x)),\(Int(middle(b).y))）")
         let c = v.stashContent(editor.picked, on: pv)
         say(c.strokes.count == 64 && c.images.count == 2 && c.texts.count == 5 && c.links.count == 2 && c.pins.count == 1 && Set(c.frames.map(\.name)) == ["草稿區", "收合的"],
             "圈到的：\(c.summary)、\(c.links.count) 條連線（收起來的分支也在，固定住的方塊、鎖住的區塊不在）")
-        await tap(middle(b), window)
+        say(choose("收進子白板", b), "選單裡選「收進子白板」")
         let filled = await answer(window, nil, cancel: true)
         await wait(0.5)
         say(filled == "草稿區", "問名稱，先填好「\(filled ?? "沒有跳出來")」")
@@ -220,7 +227,7 @@ enum StashSelfTest {
         // 2. 存不進去：外面不變、沒有留下做到一半的白板
         let count = library.library.notebooks.count
         StashTest.fail("假裝空間不夠")
-        await tap(middle(b), window)
+        say(choose("收進子白板", b), "選單裡選「收進子白板」")
         _ = await answer(window, "存不進去")
         await settled(v)
         StashTest.fail(nil)
@@ -228,8 +235,8 @@ enum StashSelfTest {
 
         // 3. 真的收
         if v.shapeEditor == nil { v.selfTestLasso(m.ring); await wait(0.4) }
-        guard let again = button("收進子白板", in: window) else { return say(false, "失敗之後選取框不見了") }
-        await tap(middle(again), window)
+        guard let again = button("收起來", in: window) else { return say(false, "失敗之後選取框不見了") }
+        _ = choose("收進子白板", again)
         _ = await answer(window, "推導草稿")
         await settled(v)
         guard let sub = library.library.notebooks.first(where: { $0.title == "推導草稿" }), let after = now(v) else { return say(false, "沒有新的白板：\(StashTest.why)") }
@@ -384,9 +391,9 @@ enum StashSelfTest {
         PenBoxModel.shared.select(.lasso)
         v.selfTestLasso(m.ring)
         await wait(0.5)
-        guard let e = v.shapeEditor, let b = button("收進子白板", in: window) else { return say(false, "套索沒有選到") }
+        guard let e = v.shapeEditor, let b = button("收起來", in: window) else { return say(false, "套索沒有選到") }
         if SelfTest.scene == "stashask" {
-            await tap(middle(b), window)
+            say(choose("收進子白板", b), "選單裡選「收進子白板」")
             return await wait(1.5)
         }
         v.stash(e.picked, name: "邊界條件推導")
@@ -400,7 +407,7 @@ enum StashSelfTest {
     // MARK: stashmany
 
     /// 主執行緒最久停多久：畫面每一格來一次，隔最久的那一次
-    private final class Gap: NSObject {
+    final class Gap: NSObject {
         private var link: CADisplayLink?
         private var last: CFTimeInterval = 0
         private(set) var worst: Double = 0

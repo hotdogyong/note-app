@@ -19,7 +19,7 @@ enum HTMLSweep {
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 
-    static func ids(_ images: [ImageBox]) -> Set<String> { Set(images.compactMap { HTMLCard.parse($0.url)?.id }) }
+    static func ids(_ images: [ImageBox]) -> Set<String> { Set(ImageBox.everything(images).compactMap { HTMLCard.parse($0.url)?.id }) }
 
     // MARK: 圖檔
 
@@ -38,7 +38,7 @@ enum HTMLSweep {
 
     /// HTML 卡片的圖檔
     static func files(_ images: [ImageBox]) -> Set<String> {
-        Set(images.filter { HTMLCard.parse($0.url) != nil }.map(\.file).filter(isFile))
+        Set(ImageBox.everything(images).filter { HTMLCard.parse($0.url) != nil }.map(\.file).filter(isFile))
     }
 
     static func droppedFiles(_ files: Set<String>, notebook: UUID) {
@@ -51,7 +51,7 @@ enum HTMLSweep {
     /// 頁面上的圖從 old 變成 new：少掉的卡片、圖檔記下來，回傳少了哪些
     @discardableResult
     static func changed(from old: [ImageBox], to new: [ImageBox], notebook: UUID) -> (ids: Set<String>, files: Set<String>) {
-        let ids = ids(old).subtracting(ids(new)), files = files(old).subtracting(new.map(\.file))
+        let ids = ids(old).subtracting(ids(new)), files = files(old).subtracting(ImageBox.everything(new).map(\.file))
         dropped(ids)
         droppedFiles(files, notebook: notebook)
         return (ids, files)
@@ -75,16 +75,16 @@ enum HTMLSweep {
 
     /// 剪貼簿、還活著的畫面在用的（編號和檔名）
     private static func held() -> Set<String> {
-        var out = ids(NotebookView.clipImages.map(\.box)).union(NotebookView.clipImages.map(\.box.file))
+        var out = ids(NotebookView.clipImages.map(\.box)).union(ImageBox.everything(NotebookView.clipImages.map(\.box)).map(\.file))
         for page in PageClipboard.shared.copied?.row.pages ?? [] {          // 拷貝著、還沒貼上的頁（v12.17.85）
             out.formUnion(ids(page.images ?? []))
-            out.formUnion((page.images ?? []).map(\.file))
+            out.formUnion(ImageBox.everything(page.images ?? []).map(\.file))
         }
         for view in NotebookView.openViews.allObjects {
             out.formUnion(view.model.droppedHTML)
             for page in view.model.notebook.rows.flatMap(\.pages) {
                 out.formUnion(ids(page.images ?? []))
-                out.formUnion((page.images ?? []).map(\.file))
+                out.formUnion(ImageBox.everything(page.images ?? []).map(\.file))
             }
         }
         return out

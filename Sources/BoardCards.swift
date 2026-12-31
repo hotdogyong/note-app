@@ -85,7 +85,9 @@ enum CardCover {
 
     /// 子白板的小標籤（v12.18.0，使用者選的樣子：只有一條名稱）：圖示＋名稱＋↗。寬度照名稱長短，太長的後面「…」
     static let tagHeight: CGFloat = 36
-    static func tag(_ caption: String) -> UIImage {
+    /// folded：收起來的那一種（v12.19.0；BoardPack.swift）：橘黃色、右邊是向下的箭頭（在原地打開）
+    static func tag(_ caption: String, folded: Bool = false) -> UIImage {
+        let tint = folded ? PackPeek.tint : UIColor(red: 0.45, green: 0.72, blue: 1, alpha: 1)
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
         let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 17, weight: .semibold),
@@ -101,16 +103,16 @@ enum CardCover {
             UIColor(white: 0.22, alpha: 1).setFill()
             edge.fill()
             edge.lineWidth = 1.6
-            UIColor(red: 0.45, green: 0.72, blue: 1, alpha: 1).setStroke()
+            tint.setStroke()
             edge.stroke()
             func symbol(_ name: String, _ points: CGFloat, _ color: UIColor, centerX: CGFloat) {
                 guard let image = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: points, weight: .semibold))?
                     .withTintColor(color, renderingMode: .alwaysOriginal) else { return }
                 image.draw(at: CGPoint(x: centerX - image.size.width / 2, y: (size.height - image.size.height) / 2))
             }
-            symbol("rectangle.on.rectangle", 15, UIColor(red: 0.45, green: 0.72, blue: 1, alpha: 1), centerX: 12 + 11.5)
+            symbol(folded ? "tray.full" : "rectangle.on.rectangle", 15, tint, centerX: 12 + 11.5)
             (caption as NSString).draw(in: CGRect(x: 43, y: (size.height - words.height) / 2, width: textWidth, height: words.height), withAttributes: attrs)
-            symbol("arrow.up.right", 11, UIColor(white: 0.68, alpha: 1), centerX: size.width - 12 - 6.5)
+            symbol(folded ? "chevron.down" : "arrow.up.right", 11, UIColor(white: 0.68, alpha: 1), centerX: size.width - 12 - 6.5)
         }
     }
 

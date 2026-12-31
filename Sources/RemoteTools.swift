@@ -403,6 +403,12 @@ extension RemoteAPI {
                                                   "box": b.id.uuidString, "x": round1(b.x), "y": round1(b.y),
                                                   "text": snippet(b.text)]) { a, _ in a })
                     }
+                    for b in p.images ?? [] {                    // 收起來的（v12.19.0）：位置寫小標籤的
+                        guard let words = b.pack?.words, words.localizedCaseInsensitiveContains(q) else { continue }
+                        if hits.count >= limit { more = true; break outer }
+                        hits.append(base.merging(["kind": "收起來的「\(b.caption ?? "")」", "page": r + 1, "pageID": p.id.uuidString,
+                                                  "x": round1(b.x), "y": round1(b.y), "text": snippet(words)]) { a, _ in a })
+                    }
                 }
             }
             for o in data.outline ?? [] where o.title.localizedCaseInsensitiveContains(q) {

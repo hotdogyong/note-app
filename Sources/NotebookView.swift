@@ -26,6 +26,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private var rowViews: [UUID: PageRowView] = [:]
     private(set) var pageViews: [UUID: NotePageView] = [:]
     private(set) var shapeEditor: SelectionEditorView?
+    var packPeek: PackPeek?                            // 收起來的東西正在原地看（v12.19.0；BoardPack.swift）
     var stashShield: UIView?                           // 正在收進子白板：這段時間擋著觸控（v12.18.0；BoardStash.swift）
     let history = UndoManager()                         // 這本筆記本的復原紀錄（雙指、三指點、工具列都用它）
     static var clipboard: [PKStroke] = []               // 剪貼簿：所有筆記本共用
@@ -34,6 +35,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // 套索一起拷貝的圖片、文字方塊（v12.9.2）：跟 clipboard 的筆跡一起貼上
     static var clipImages: [(box: ImageBox, image: UIImage)] = []
     static var clipTexts: [TextBox] = []
+    static var clipPage: UUID?                          // 從哪一頁拷貝的：收起來的小標籤，裡面的圖檔要去那裡拿（v12.19.0）
     static var clipLinks: [BoxLink] = []                // 兩頭都拷貝到的連線（v12.18.0；以前貼上之後線就不見了）
     static var hasClipboard: Bool {
         !clipboard.isEmpty || textClipboard != nil || imageClipboard != nil || !clipImages.isEmpty || !clipTexts.isEmpty
@@ -665,11 +667,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         if let pin = jump.pin {                                // 白板上的圖釘、區塊（v12.15.12）
-            if boardPins.contains(where: { $0.id == pin }) { jumpToPin(pin) } else { showMessage("questionmark.circle", "找不到那個圖釘（可能被刪掉了）") }
+            if boardPins.contains(where: { $0.id == pin }) || packHolding(pin) != nil { jumpToPin(pin) } else { showMessage("questionmark.circle", "找不到那個圖釘（可能被刪掉了）") }
             return
         }
         if let frame = jump.frame {
-            if boardFrames.contains(where: { $0.id == frame }) { jumpToFrame(frame) } else { showMessage("questionmark.circle", "找不到那個區塊（可能被刪掉了）") }
+            if boardFrames.contains(where: { $0.id == frame }) || packHolding(frame) != nil { jumpToFrame(frame) } else { showMessage("questionmark.circle", "找不到那個區塊（可能被刪掉了）") }
             return
         }
         guard model.page(jump.page) != nil else {
@@ -1490,6 +1492,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func revealBoardImage(_ id: UUID, avoiding windowOnScreen: CGRect) {
         let window = convert(windowOnScreen, from: nil)          // 螢幕座標 → 白板畫面座標（v12.15.3）
         guard isBoard, let pv = boardPV, let box = model.images(of: pv.page.id).first(where: { $0.id == id }) else {
+            if let tag = packHolding(id) { return showPacked(tag) }     // 收在小標籤裡（v12.19.0）
             if isBoard, let there = stashedPlace(of: id) {               // 收進子白板了（v12.18.0）：打開那一張
                 model.openCard(there.board, jumpTo: (there.page, there.rect))
                 return
@@ -1584,9 +1587,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         CoverStore.saveView(image, id: model.meta.id)
     }
 
+    private var shownAt: CFTimeInterval = 0                  // 什麼時候放到畫面上的（v12.19.0）
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil {
+            shownAt = CACurrentMediaTime()
             refocus()
             if !waitingPages.isEmpty { startPageBuilder() }
         }
@@ -1690,9 +1696,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if isPalm(touch, for: gestureRecognizer) { return false }   // 手掌（v12.16.2）
+        if let peek = packPeek, let v = touch.view, v.isDescendant(of: peek.panel) { return false }     // 正在原地看的那一塊：自己捲、自己放大（v12.19.0）
         if gestureRecognizer === pinchGesture { return true }   // 縮放：手指按在哪都算
         if gestureRecognizer === textTap || gestureRecognizer === dismissTap || gestureRecognizer === reelTap || gestureRecognizer === selectPress,
            onButton(touch) { return false }
+        // 小標籤（v12.19.0）：點一下就打開，不用等「是不是要點第二下」的三分之一秒
+        if gestureRecognizer === textTap, let hit = labelHit(at: touch.location(in: self)), imageEditor?.box.id != hit.id { return false }
         // 正在滑的方塊裡面（v12.17.77）：還在動的時候按下去是要讓它停，不算點
         if gestureRecognizer === dismissTap || gestureRecognizer === textTap {
             if let r = touch.view as? BoxReel {
@@ -1712,6 +1721,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let v = touch.view, v.isDescendant(of: pasteButton) { return false }
         if let pill = imageTextPill, let v = touch.view, v.isDescendant(of: pill) { return false }   // 圖上選字的拷貝鈕
         if let viewer = imageViewer, let v = touch.view, v.isDescendant(of: viewer) { return false }   // 彈出的大圖
+        if let peek = packPeek, let v = touch.view, v.isDescendant(of: peek) { return false }           // 收起來的東西正在看
         if let menu = radialMenu, let v = touch.view, v.isDescendant(of: menu) { return false }   // 長按跳出的一圈按鈕
         if let v = touch.view, v.isDescendant(of: cropBar) { return false }      // 截圖選單上的按鈕
         if let v = touch.view, v.isDescendant(of: tapeDeleteButton) { return false }
@@ -2153,10 +2163,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         // 子白板的小標籤（v12.18.0）：點一下就打開，在區塊裡也一樣；要移動、改名用長按選取
-        if !readOnly, textBox(at: p) == nil, let hit = imageHit(at: p), hit.1.isTag, imageEditor?.box.id != hit.1.id {
+        if !readOnly, let tag = labelHit(at: p), imageEditor?.box.id != tag.id {
             endTextSelection()
             endImageSelection()
-            openTag(hit.1)
+            openTag(tag)
             return
         }
         // v12.17.63（使用者選：區塊設好之後裡面的東西通常不動）：點區塊裡任何地方（包括裡面的字、圖）＝選取整個區塊（再點一次取消）；
@@ -5116,7 +5126,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         // 長按白板上的筆記本卡片（v12.12.0）：選取它（跟圖片一樣可以搬、拉大小、刪除）；點一下也是選取（v12.12.3）
-        if let hit = imageHit(at: p), hit.1.link != nil || hit.1.url != nil {
+        if let hit = imageHit(at: p), !hit.1.isPlain {
             hidePasteButton()
             endTextSelection()
             dismissShapeEditor()
@@ -6677,6 +6687,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 選取中的卡片：改卡片下面顯示的名稱（不會改到筆記本的檔名）
     func editCardCaption() {
+        if let box = imageEditor?.box, box.pack != nil {          // 收起來的小標籤（v12.19.0）
+            TextPrompt.show(title: "改名稱", initial: box.caption ?? "") { [weak self] text in self?.renamePack(box.id, to: text) }
+            return
+        }
         guard let box = imageEditor?.box, let link = box.link,
               let meta = Store.libraryCache.notebooks.first(where: { $0.id == link }) else { return }
         if box.isTag {
@@ -6880,16 +6894,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 if let image = Store.loadImage(box.file, pageID: page.id) { Self.clipImages.append((box: box, image: image)) }
             }
         }
+        Self.clipPage = page?.id
         Self.clipTexts = texts
         let ends = Set(images.map(\.id)).union(texts.map(\.id))
         Self.clipLinks = page.map { model.links(of: $0.id).filter { ends.contains($0.from) && ends.contains($0.to) } } ?? []
         Self.textClipboard = nil
         Self.imageClipboard = nil
         // v12.17.18（使用者：要能拷貝純文字貼給 Claude）：套索選到的文字方塊也放一份純文字（由上而下、由左而右，空一行隔開）
-        if !texts.isEmpty {
-            let ordered = texts.sorted { abs($0.y - $1.y) > 8 ? $0.y < $1.y : $0.x < $1.x }
-            UIPasteboard.general.string = ordered.map { $0.text }.joined(separator: "\n\n")
-        }
+        let words = texts.sorted { abs($0.y - $1.y) > 8 ? $0.y < $1.y : $0.x < $1.x }.map(\.text) + images.compactMap(\.pack?.words).filter { !$0.isEmpty }
+        if !words.isEmpty { UIPasteboard.general.string = words.joined(separator: "\n\n") }
         Self.ownPasteboardChange = UIPasteboard.general.changeCount
         Self.clipboardScale = page.map { pageScaleFactor($0.spec) } ?? 1
         model.canPaste = Self.hasClipboard
@@ -6925,8 +6938,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         guard !Self.clipboard.isEmpty || !Self.clipImages.isEmpty || !Self.clipTexts.isEmpty else { return }
-        if !isBoard, Self.clipboard.isEmpty, Self.clipTexts.isEmpty, Self.clipImages.allSatisfy({ $0.box.link != nil }) {
-            showMessage("rectangle.on.rectangle.slash", "書本卡片只能貼在白板上")
+        if !isBoard, Self.clipboard.isEmpty, Self.clipTexts.isEmpty, Self.clipImages.allSatisfy({ $0.box.link != nil || $0.box.pack != nil }) {
+            showMessage("rectangle.on.rectangle.slash", Self.clipImages.contains { $0.box.pack != nil } ? "收起來的東西只能貼在白板上" : "書本卡片只能貼在白板上")
             return
         }
         var target: NotePageView?
@@ -6968,13 +6981,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var regroup: [UUID: UUID] = [:]                       // 一組貼上去是新的一組（不會跟原本那組連在一起）
         var fresh: [UUID: UUID] = [:]                         // 原本的編號 → 新的（連線要接到貼上的這一份）
         for item in Self.clipImages {
-            if item.box.link != nil, !isBoard { continue }          // 書本卡片只放白板（v12.17.38）
+            if item.box.link != nil || item.box.pack != nil, !isBoard { continue }          // 書本卡片只放白板（v12.17.38）
             guard let file = Store.saveImage(item.image, pageID: pv.page.id) else { continue }
             var b = item.box
             let c = CGPoint(x: b.x + b.width / 2, y: b.y + b.height / 2).applying(move)
             b.id = UUID()
             fresh[item.box.id] = b.id
             b.file = file
+            Self.copyPackFiles(b, from: Self.clipPage, to: pv.page.id)
             if let g = b.groupID {
                 if regroup[g] == nil { regroup[g] = UUID() }
                 b.groupID = regroup[g]
@@ -7017,6 +7031,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if anchor == nil {                                  // 從選單連續貼上會一直往右下錯開
             Self.clipboard = copies
             Self.clipImages = keptImages
+            Self.clipPage = pv.page.id
             Self.clipTexts = newTexts
             Self.clipLinks = newLinks
             Self.clipboardScale = dstScale
@@ -7080,6 +7095,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private var imageSnapshot: (pageID: UUID, images: [ImageBox])?    // 選取前的樣子（結束時合成一步復原）
 
     /// 點到哪一張圖片（上層的先）
+    /// 這裡有沒有小標籤（子白板的、收起來的；上面蓋著方塊的不算）
+    func labelHit(at p: CGPoint) -> ImageBox? {
+        guard isBoard, let hit = imageHit(at: p), hit.1.isLabel, textBox(at: p) == nil else { return nil }
+        return hit.1
+    }
+
     private func imageHit(at p: CGPoint) -> (NotePageView, ImageBox)? {
         var below: (NotePageView, ImageBox)?
         for pv in pageViews.values {
@@ -7222,7 +7243,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 整組縮成一張小圖（v12.17.85，使用者：一組照片的不能縮小嗎）：每一張排成小圖裡的一塊，點一下彈出整組的大圖
     func miniWholeGroup() {
         guard let (pv, images, members) = groupMembers() else { return }
-        guard !members.contains(where: { $0.link != nil }) else {      // 筆記本卡片縮成小圖，打開白板時會自己放回來，整組就散了
+        guard !members.contains(where: { $0.link != nil || $0.pack != nil }) else {      // 筆記本卡片縮成小圖，打開白板時會自己放回來，整組就散了
             showMessage("exclamationmark.circle", "這一組裡有筆記本卡片，先把卡片拆開才能縮成小圖")
             return
         }
@@ -7364,8 +7385,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let others = candidates.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
         let m = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
         // 拖的是一組（還有別張跟著動）：只對齊，不接（接上會縮放，整組對不起來）
-        let dragsGroup = !groupStart.isEmpty
-        if !dragsGroup, let hit = ImageSnap.attach(m, others: others, threshold: 40 * k, gap: ImageSnap.gap * pageScaleFactor(pv.page.spec)) {
+        // 小標籤也只對齊，不跟圖接在一起（v12.19.0）
+        let dragsGroup = !groupStart.isEmpty || box.isLabel
+        let joinable = candidates.filter { !$0.isLabel }.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+        if !dragsGroup, let hit = ImageSnap.attach(m, others: joinable, threshold: 40 * k, gap: ImageSnap.gap * pageScaleFactor(pv.page.spec)) {
             pendingSnap = hit.rect
             pendingSnapTarget = candidates.first { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) == hit.target }?.id
             CATransaction.begin()
@@ -8300,7 +8323,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private func beginImageTextSelection(_ hit: (NotePageView, ImageBox), at p: CGPoint) {
         clearImageTextSelection()
         let (pv, box) = hit
-        guard !box.isMini, box.link == nil, box.url == nil, let view = pv.imageViews[box.id] else { return }
+        guard !box.isMini, box.isPlain, let view = pv.imageViews[box.id] else { return }
         endImageSelection()
         dismissShapeEditor()
         imageTextPressing = true
@@ -8498,7 +8521,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 開始拖（或縮放）圖片：記下大部分畫在圖上的筆跡（至少六成在圖裡面）
     func inkOnImageBegin(_ box: ImageBox) {
         inkOnImageCancel()
-        guard let pv = imageEditor?.pageView, !box.isMini, box.link == nil else { return }
+        guard let pv = imageEditor?.pageView, !box.isMini, box.link == nil, box.pack == nil else { return }
         inkFollowBegin(box, on: pv)
     }
 
@@ -8640,6 +8663,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         imageSnapshot = nil
         let current = model.images(of: pageID)
+        // 收起來的小標籤要不見了（上一步、重做攤開）：剛放回外面的筆跡先排去存（v12.19.0）
+        if current.contains(where: { $0.pack != nil }) || images.contains(where: { $0.pack != nil }) {
+            closePeek(animated: false)
+            pageViews[pageID]?.flush()
+        }
         model.setImages(images, pageID: pageID)
         pageViews[pageID]?.syncImages(images)
         history.registerUndo(withTarget: self) { notebook in
@@ -8753,9 +8781,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func copyImage(cut: Bool) {
         guard let editor = imageEditor, let pv = editor.pageView,
               let image = Store.loadImage(editor.box.file, pageID: pv.page.id) else { return }
-        if editor.box.link != nil || editor.box.url != nil {
+        if !editor.box.isPlain {
             // v12.17.66：影片、HTML 卡片也整張拷貝（以前只剩一張圖，點了打不開）；圖另外放系統剪貼簿，可以貼到別的 App
-            if editor.box.link == nil { UIPasteboard.general.image = image }
+            if let pack = editor.box.pack {                          // 收起來的（v12.19.0）：打的字可以直接貼到別的 App
+                if !pack.words.isEmpty { UIPasteboard.general.string = pack.words }
+            } else if editor.box.link == nil {
+                UIPasteboard.general.image = image
+            }
             // 白板上的書（卡片，v12.17.38）：剪貼簿放整張卡片，長按白板 →「貼上」還是同一張卡片
             Self.clipboard = []
             Self.textClipboard = nil
@@ -8763,10 +8795,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             Self.clipTexts = []
             Self.clipLinks = []
             Self.clipImages = [(editor.box, image)]
+            Self.clipPage = pv.page.id
             Self.clipboardScale = pageScaleFactor(pv.page.spec)
             Self.ownPasteboardChange = UIPasteboard.general.changeCount   // 系統剪貼簿裡舊的東西不要搶先貼
             model.canPaste = true
-            showMessage(cut ? "scissors" : "doc.on.doc", (cut ? "已剪下卡片" : "已拷貝卡片") + (editor.box.link != nil ? "。到白板上長按 →「貼上」" : "。長按空白處 →「貼上」"))
+            showMessage(cut ? "scissors" : "doc.on.doc", (cut ? "已剪下" : "已拷貝") + (editor.box.pack != nil ? "「\(editor.box.caption ?? "")」" : "卡片") + (editor.box.link != nil || editor.box.pack != nil ? "。到白板上長按 →「貼上」" : "。長按空白處 →「貼上」"))
             if cut { deleteImage(withInk: false, quiet: true) } else { endImageSelection() }
             return
         }
@@ -9028,7 +9061,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let wasCard = editor.box.link != nil
         let wasTag = editor.box.isTag
         let b = editor.box
-        if withInk, !wasCard, !b.isMini, inkUndo == nil || inkUndo?.pageID == pv.page.id {
+        if withInk, !wasCard, b.pack == nil, !b.isMini, inkUndo == nil || inkUndo?.pageID == pv.page.id {
             inkOnImageCancel()
             if let old = removeInk(in: CGRect(x: b.x, y: b.y, width: b.width, height: b.height), on: pv), inkUndo == nil {
                 inkUndo = (pv.page.id, old)
@@ -9039,6 +9072,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         model.setImages(images, pageID: pv.page.id)
         pv.syncImages(images)
         endImageSelection()
+        if b.pack != nil, !quiet {
+            showMessage("trash", "「\(b.caption ?? "")」連裡面的東西一起刪掉了。按復原 ↶ 放回來")
+        }
         if wasCard, !quiet {                                   // 卡片（v12.13.0）：只是拿掉卡片，筆記本沒有刪
             showMessage("trash", wasTag ? "名稱拿掉了，子白板還在（首頁長按這張白板 →「白板裡的檔案」）。按復原 ↶ 放回來"
                                         : "卡片拿掉了，筆記本還在。按復原 ↶ 放回來；或長按白板 →「匯入現有的」再放一張")
@@ -9050,10 +9086,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     override func layoutSubviews() {
         super.layoutSubviews()
         outer.frame = bounds
-        layoutBoardHUD()
+        // 剛打開、換到這一張：左下、右下那幾顆直接放好，不要跟著換頁的動畫滑過來（v12.19.0）
+        if CACurrentMediaTime() - shownAt < 0.6 { UIView.performWithoutAnimation { layoutBoardHUD() } } else { layoutBoardHUD() }
         guard bounds.width > 0, abs(bounds.width - lastWidth) > 0.5 else { return }
         let first = lastWidth == 0
         lastWidth = bounds.width
+        closePeek(animated: false)
         // v12.10：寬度變了（轉向、分割畫面、滑去別的 App 時系統用別的大小拍縮圖）會整份重排。
         // 以前重排後捲動位置的數字不變，但每一頁的高度變了，回來就停在別頁（使用者：滑去別的 App 再回來，從第三頁跳回第二頁）。
         // 現在先記住「畫面最上面是哪一列的幾分之幾」，重排後回到同一個地方
@@ -9609,6 +9647,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if activeText != nil, textBar.superview === self { bringSubviewToFront(textBar) }
         if selectedLink != nil, linkBar.superview === self { bringSubviewToFront(linkBar) }
         for bar in [pinBar, frameBar] where bar.superview === self && !bar.isHidden { bringSubviewToFront(bar) }
+        if let peek = packPeek { bringSubviewToFront(peek) }
     }
 
     /// 自動測試用：左下角、右下角那幾顆在螢幕的哪裡；文字工具列有沒有被它們蓋住
@@ -10373,7 +10412,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 跳到圖釘：回到放的時候的縮放，圖釘在畫面中間
     func jumpToPin(_ id: UUID) {
-        guard let pin = boardPins.first(where: { $0.id == id }) else { return }
+        guard let pin = boardPins.first(where: { $0.id == id }) else {
+            if let tag = packHolding(id) { showPacked(tag) }         // 收在小標籤裡（v12.19.0）
+            return
+        }
         rememberPlace(before: isBoard ? nil : pin.pageID)            // 跳回記號（v12.16.1：白板也記）
         if let page = isBoard ? model.notebook.rows.first?.pages.first?.id : pin.pageID {
             dropPlaceMarks(at: Place(page: page, x: isBoard ? pin.x : nil, y: pin.y, zoom: nil))
@@ -11144,7 +11186,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 點區塊清單：整個區塊放進畫面
     func jumpToFrame(_ id: UUID) {
-        guard let f = boardFrames.first(where: { $0.id == id }), bounds.width > 0 else { return }
+        guard let f = boardFrames.first(where: { $0.id == id }), bounds.width > 0 else {
+            if let tag = packHolding(id) { showPacked(tag) }
+            return
+        }
         rememberPlace(before: nil)                                   // 跳回記號（v12.16.1）
         let s = min((bounds.width * 0.9) / max(f.width, 1), (bounds.height * 0.8) / max(f.height, 1))
         boardShow(center: CGPoint(x: f.rect.midX, y: f.rect.midY), zoom: s / max(baseScale, 0.0001))

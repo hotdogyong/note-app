@@ -987,9 +987,20 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             makeButton("rectangle.dashed").addTarget(self, action: #selector(frameTapped), for: .touchUpInside)
             // 收進子白板（v12.18.0）：整坨搬進一張新的子白板，原位留一個點得進去的小標籤
             if host?.isBoard == true {
+                // 收起來（v12.19.0；BoardPack.swift）：內容留在這張白板，縮成一個名稱，點一下原地看。兩種圖示分不出來，用選單寫清楚
                 let stash = makeButton("tray.and.arrow.down", tint: .systemTeal)
-                stash.accessibilityLabel = "收進子白板"
-                stash.addTarget(self, action: #selector(stashTapped), for: .touchUpInside)
+                stash.accessibilityLabel = "收起來"
+                stash.showsMenuAsPrimaryAction = true
+                stash.menu = UIMenu(children: [
+                    UIAction(title: "收起來", subtitle: "縮成一個名稱，點一下在原地看", image: UIImage(systemName: "tray.full")) { [weak self] _ in
+                        guard let self else { return }
+                        self.host?.askPack(self)
+                    },
+                    UIAction(title: "收進子白板", subtitle: "另外開一張白板，可以繼續寫", image: UIImage(systemName: "rectangle.on.rectangle")) { [weak self] _ in
+                        guard let self else { return }
+                        self.host?.askStash(self)
+                    }
+                ])
             }
         }
 
@@ -1077,9 +1088,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         apply(commit: true)
     }
 
-    // MARK: 收進子白板（v12.18.0；BoardStash.swift）
-
-    @objc private func stashTapped() { host?.askStash(self) }
+    // MARK: 收進子白板（v12.18.0；BoardStash.swift）、收起來（v12.19.0；BoardPack.swift）
 
     /// 選到了什麼。選取之後移動、縮放過的話，套索圈的範圍就不算數了
     var picked: StashPick {

@@ -206,10 +206,14 @@ final class DraftDrawerState: ObservableObject {
 /// ・抓左邊那一條：左右拖改寬度；往右拖到底（或往右甩）就收回去，一路跟著手指
 /// ・上面只留一排（收起、全螢幕、頁數；上一步、下一步、＋、放進筆記本）
 /// 右邊緣的小把手放哪裡：靠近右下角。筆盒停在右邊、排到這裡來的時候再往下讓一點（v12.17.86；以前會蓋到一角）
-private struct BesidePens: ViewModifier {
+struct BesidePens: ViewModifier {
     @ObservedObject private var spot = PenSpot.shared
     let size: CGSize
     let top: CGFloat                             // 這一層的上緣在螢幕的哪裡
+    // 剛打開、換到另一張白板、轉向的時候，直接出現在該在的地方（v12.19.0，使用者：都從中間往右下跑）：
+    // 這一層剛出來時大小還會變，以前會從那裡一路滑過來。大小定下來之後筆盒換地方，才慢慢讓開
+    @State private var settled: CGSize?
+    static var glides = false                    // 自動測試：以前的做法
 
     func body(content: Content) -> some View {
         var y = max(size.height * 0.6, size.height - 150)
@@ -219,7 +223,12 @@ private struct BesidePens: ViewModifier {
         }
         return content
             .position(x: size.width - 13, y: y)
-            .animation(.easeInOut(duration: 0.25), value: y)
+            .animation(Self.glides || settled == size ? .easeInOut(duration: 0.25 * WindowTuck.slow) : nil, value: y)
+            .transaction { if !Self.glides, settled != size { $0.animation = nil } }
+            .task(id: size) {
+                try? await Task.sleep(for: .seconds(0.6))
+                if !Task.isCancelled { settled = size }
+            }
     }
 }
 

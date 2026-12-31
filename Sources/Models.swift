@@ -283,6 +283,7 @@ struct ImageBox: Codable, Hashable, Identifiable {
     var chapter: ChapterRef? = nil  // 章節分冊的卡片（v12.17.36；Chapters.swift）：只開大本的這一段
     var strip: Int? = nil           // HTML 卡片下面的名片是第幾個顏色（v12.17.81；HTMLStrip.swift）；nil：沒有名片
     var slim: Bool? = nil           // 只有名稱的小標籤（v12.18.0，收進子白板；BoardStash.swift）：點一下就打開，名稱跟著那張白板
+    var pack: BoardPack? = nil      // 收起來的一坨（v12.19.0；BoardPack.swift）：內容整個放在這個小標籤裡，點一下在原地看
     var miniPart: MiniPart? = nil   // 整組縮成一張小圖（v12.17.85）：這一張在小圖裡佔哪一塊；nil：自己縮成一張
     var url: String? = nil          // 影片卡片（v12.17.11）：YouTube 網址；點一下浮動播放（Video.swift）
 
@@ -479,7 +480,13 @@ struct PageJump: Codable, Hashable {
         guard pin != nil || frame != nil else { return .null }
         let data = Store.peekNotebook(board)
         if let p = data.pins?.first(where: { $0.id == pin }) { return CGRect(x: p.x - 60, y: p.y - 60, width: 120, height: 90) }
-        return data.frames?.first(where: { $0.id == frame })?.rect ?? .null
+        if let f = data.frames?.first(where: { $0.id == frame }) { return f.rect }
+        // 收在小標籤裡（v12.19.0）：看小標籤那裡
+        let tag = data.rows.first?.pages.first?.images?.first { b in
+            guard let ids = b.pack?.ids else { return false }
+            return pin.map(ids.contains) ?? frame.map(ids.contains) ?? false
+        }
+        return tag.map { CGRect(x: $0.x - 60, y: $0.y - 60, width: $0.width + 120, height: $0.height + 120) } ?? .null
     }
 }
 

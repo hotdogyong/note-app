@@ -91,7 +91,7 @@ final class ImageEditorView: UIView, EdgeDragging {
     private var isHTML: Bool { HTMLCard.parse(box.url) != nil }
 
     private var hasToolPill: Bool {
-        !isGroupProxy && !isHTML && box.link == nil && !box.isLocked && !cropping && box.width * scale > 150 && box.height * scale > 80
+        !isGroupProxy && !isHTML && box.link == nil && box.pack == nil && !box.isLocked && !cropping && box.width * scale > 150 && box.height * scale > 80
     }
 
     /// 右下角那一塊的中心（頁面座標）
@@ -304,6 +304,16 @@ final class ImageEditorView: UIView, EdgeDragging {
             // 接起來的一組（v12.17.12）：拆開＝這張離開這一組
             all.insert(("rectangle.badge.minus", .systemTeal, { [weak self] in self?.host?.ungroupImage() }), at: 0)
         }
+        if box.pack != nil {
+            // 收起來的（v12.19.0）：打開、改名、攤回白板；不能縮成小圖
+            all.remove(at: all.count - 2)
+            all.insert(("eye", .systemYellow, { [weak self] in self?.openTag() }), at: 0)
+            all.insert(("rectangle.expand.vertical", .systemYellow, { [weak self] in
+                guard let self else { return }
+                self.host?.unpack(self.box.id)
+            }), at: 1)
+            all.insert(("pencil", .white, { [weak self] in self?.host?.editCardCaption() }), at: 2)
+        }
         if box.link != nil {
             // 卡片（v12.12.4）：拿掉「縮成小圖」。那顆的圖示看起來像「打開」，使用者按了之後卡片縮成一小塊、
             // 再點只會彈出封面的大圖，以為卡片不見、視窗打不開
@@ -320,7 +330,7 @@ final class ImageEditorView: UIView, EdgeDragging {
             }
         }
         if isHTML { all.remove(at: all.count - 2) }                  // 「縮成小圖」：圖示像「打開」，也不需要
-        if box.link == nil, !isHTML {
+        if box.link == nil, box.pack == nil, !isHTML {
             // 圖片上的字（v12.17.21）：選字（原況文字）、變成文字方塊
             let b = UIButton(type: .system)
             b.setImage(UIImage(systemName: "text.viewfinder"), for: .normal)
@@ -779,7 +789,7 @@ final class ImageEditorView: UIView, EdgeDragging {
                 return
             }
             // 選取中的小標籤：再點一下＝打開（v12.18.0）
-            if box.isTag, pressed == .move, g.state == .ended, hypot(p.x - startPoint.x, p.y - startPoint.y) * s < 8 {
+            if box.isLabel, pressed == .move, g.state == .ended, hypot(p.x - startPoint.x, p.y - startPoint.y) * s < 8 {
                 if box != startBox { host?.imageEdited(box, commit: true) }
                 openTag()
                 return

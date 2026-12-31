@@ -1,0 +1,57 @@
+Processes: 569 total, 67 running, 49 stuck, 453 sleeping, 1957 threads 
+2026/12/31 13:55:10
+Load Avg: 237.78, 248.07, 154.71 
+CPU usage: 49.17% user, 50.82% sys, 0.0% idle 
+SharedLibs: 104M resident, 17M data, 16M linkedit.
+MemRegions: 54633 total, 328M resident, 80M private, 463M shared.
+PhysMem: 4685M used (2107M wired, 625M compressor), 2473M unused.
+VM: 257T vsize, 57G framework vsize, 834(0) swapins, 25004(0) swapouts.
+Networks: packets: 360985/495M in, 30872/6113K out.
+Disks: 551831/19G read, 190119/6199M written.
+
+PID   COMMAND          %CPU MEM 
+8727  SimRenderServer  0.0  363M
+8818  SimMetalHost     0.0  238M
+1488  mediaanalysisd   0.0  212M
+1072  Runner.Worker    0.0  89M 
+8858  SpringBoard      0.0  78M 
+1058  Runner.Listener  0.0  77M 
+165   WindowServer     0.0  57M 
+9920  MercuryPosterExt 0.0  49M 
+9928  MercuryPosterExt 0.0  49M 
+1296  diskimagesiod    0.0  48M 
+1485  Siri AI          0.0  47M 
+8819  SimMetalHost     0.0  44M 
+222   syspolicyd       0.0  32M 
+510   amsengagementd   0.0  30M 
+9035  NewsToday2       0.0  30M 
+372   Finder           0.0  27M 
+123   mds              0.0  26M 
+368   ControlCenter    0.0  26M 
+9009  Spotlight        0.0  24M 
+8970  PosterBoard      0.0  23M 
+282   softwareupdated  0.0  23M 
+8998  WidgetRenderer_D 0.0  23M 
+1291  diskimagesiod    0.0  22M 
+9001  MercuryPosterExt 0.0  22M 
+1316  diskimagesiod    0.0  22M 
+1305  diskimagesiod    0.0  22M 
+9108  CalendarWidgetEx 0.0  21M 
+366   Dock             0.0  21M 
+1     launchd          0.0  20M 
+8863  backboardd       0.0  20M 
+9930  MercuryPosterExt 0.0  19M 
+9098  RemindersWidgetE 0.0  19M 
+8962  chronod          0.0  19M 
+164   loginwindow      0.0  18M 
+391   com.apple.dock.e 0.0  18M 
+9163  GeneralMapsWidge 0.0  18M 
+1050  provjobd91367164 0.0  16M 
+8997  DockFolderViewSe 0.0  16M 
+370   MenuBarAgent     0.0  15M 
+8965  callservicesd    0.0  15M 
+8964  InputUI          0.0  15M 
+442   TextInputMenuAge 0.0  15M 
+8860  runningboardd    0.0  15M 
+94    logd             0.0  14M 
+1490  corespotlightd   0.0  14M 

@@ -1,0 +1,57 @@
+Processes: 643 total, 65 running, 56 stuck, 522 sleeping, 2215 threads 
+2026/12/31 13:29:34
+Load Avg: 239.03, 245.26, 164.69 
+CPU usage: 52.64% user, 47.35% sys, 0.0% idle 
+SharedLibs: 68M resident, 15M data, 16M linkedit.
+MemRegions: 60860 total, 281M resident, 64M private, 330M shared.
+PhysMem: 6770M used (2563M wired, 1758M compressor), 387M unused.
+VM: 291T vsize, 57G framework vsize, 946(0) swapins, 39540(0) swapouts.
+Networks: packets: 420669/572M in, 37503/7970K out.
+Disks: 650049/21G read, 217023/7389M written.
+
+PID   COMMAND          %CPU MEM  
+9234  SimRenderServer  0.0  4358M
+9264  SimMetalHost     0.0  142M 
+1090  Runner.Worker    0.0  97M  
+9423  SpringBoard      0.0  78M  
+1075  Runner.Listener  0.0  77M  
+175   WindowServer     0.0  58M  
+1297  diskimagesiod    0.0  48M  
+3029  Siri AI          0.0  47M  
+9265  SimMetalHost     0.0  44M  
+244   syspolicyd       0.0  31M  
+9617  NewsToday2       0.0  30M  
+123   mds              0.0  28M  
+374   Finder           0.0  27M  
+372   ControlCenter    0.0  26M  
+279   softwareupdated  0.0  24M  
+9527  WidgetRenderer_D 0.0  24M  
+9502  PosterBoard      0.0  23M  
+9537  Spotlight        0.0  22M  
+1292  diskimagesiod    0.0  22M  
+9534  MercuryPosterExt 0.0  22M  
+1317  diskimagesiod    0.0  22M  
+1306  diskimagesiod    0.0  22M  
+1     launchd          0.0  21M  
+368   Dock             0.0  20M  
+9430  backboardd       0.0  20M  
+9611  RemindersWidgetE 0.0  19M  
+9493  chronod          0.0  18M  
+164   loginwindow      0.0  18M  
+9566  CalendarWidgetEx 0.0  18M  
+389   com.apple.dock.e 0.0  17M  
+4198  homed            0.0  17M  
+94    logd             0.0  17M  
+9729  SafariWidgetExte 0.0  16M  
+475   chronod          0.0  16M  
+9883  ShortcutsWidgetE 0.0  16M  
+1066  provjobd86734140 0.0  15M  
+9793  PassbookLockedWi 0.0  15M  
+9525  DockFolderViewSe 0.0  15M  
+4196  assistantd       0.0  15M  
+9492  InputUI          0.0  15M  
+360   MenuBarAgent     0.0  15M  
+9494  callservicesd    0.0  15M  
+429   TextInputMenuAge 0.0  14M  
+9427  runningboardd    0.0  14M  
+504   siriactionsd     0.0  14M  

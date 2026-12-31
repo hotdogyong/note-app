@@ -1,0 +1,29 @@
+objc[20790]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x120268398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x12035c310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+心跳 1：正常
+htmldrop：拖一段選取的字：HTML 卡片還是 0 張（應該 2），多了 1 張筆記本卡片（應該 1）
+貼整則回覆：開始拍 HTML
+心跳 2：正常
+心跳 3：正常
+心跳 4：正常
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+貼整則回覆：拍完 ["載入好 4.8 秒", "假裝逾時 4.8 秒", "再試一次", "載入好 5.8 秒", "量好 900×342 7.1 秒", "拍好 7.4 秒"]，排數學式
+心跳 5：正常
+心跳 6：正常
+貼整則回覆：數學式排完，放上去
+結束圖片選取：筆跡復原紀錄 沒有
+htmldrop：貼整則回覆：有拆；多 2 個方塊（應該 2）、共 1 張卡片（應該 1）
+htmldrop：上一步一次：多 0 個方塊（應該 0）、共 0 張卡片（應該 0）
+htmldrop：沒有 HTML 的回覆不拆：對
+拖一段選取的字：HTML 卡片還是 0 張（應該 2），多了 1 張筆記本卡片（應該 1）
+貼整則回覆：有拆；多 2 個方塊（應該 2）、共 1 張卡片（應該 1）
+上一步一次：多 0 個方塊（應該 0）、共 0 張卡片（應該 0）
+沒有 HTML 的回覆不拆：對
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+心跳 7：正常
+心跳 8：正常
+心跳 9：正常
+com.yuan.noteapp: 20790

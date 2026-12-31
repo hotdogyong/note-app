@@ -1,0 +1,26 @@
+Processes: 715 total, 36 running, 6 stuck, 673 sleeping, 2381 threads 
+2026/12/31 04:50:27
+Load Avg: 67.82, 170.60, 150.08 
+CPU usage: 46.15% user, 53.84% sys, 0.0% idle 
+SharedLibs: 417M resident, 121M data, 281M linkedit.
+MemRegions: 79033 total, 1008M resident, 276M private, 643M shared.
+PhysMem: 6979M used (1733M wired, 768M compressor), 178M unused.
+VM: 323T vsize, 57G framework vsize, 20519(0) swapins, 41940(0) swapouts.
+Networks: packets: 403710/537M in, 51149/11M out.
+Disks: 912572/26G read, 238261/8336M written.
+
+PID    COMMAND          %CPU MEM 
+12501  SimRenderServer  0.0  176M
+12584  SimMetalHost     0.0  140M
+12628  SpringBoard      0.0  111M
+1091   Runner.Worker    0.0  88M 
+1081   Runner.Listener  0.0  81M 
+20790  NoteApp          0.0  72M 
+12586  SimMetalHost     0.0  61M 
+172    WindowServer     0.0  59M 
+6013   Siri AI          0.0  49M 
+12633  backboardd       0.0  48M 
+1407   diskimagesiod    0.0  48M 
+12713  WidgetRenderer_D 0.0  32M 
+225    syspolicyd       0.0  32M 
+12795  NewsToday2       0.0  30M 

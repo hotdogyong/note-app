@@ -1,0 +1,11 @@
+objc[18823]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x11cf1c398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x11dea4310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+2026-12-31 04:49:34.636 NoteApp[18823:55072] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-31 04:49:34.637 NoteApp[18823:55072] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+輸入中字跑到框外（v12.17.52）
+固定寬度 300：字右邊 386、框右邊 400；字下緣 153、框下緣 157（字都應該 ≤ 框）；最後一個字點得到：是
+自動寬度：字右邊 679、框右邊 751；字下緣 103、框下緣 108（字都應該 ≤ 框）；最後一個字點得到：是
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 18823

@@ -1,0 +1,57 @@
+Processes: 685 total, 64 running, 147 stuck, 474 sleeping, 2398 threads 
+2026/12/31 02:08:35
+Load Avg: 246.08, 212.01, 126.54 
+CPU usage: 3.21% user, 96.78% sys, 0.0% idle 
+SharedLibs: 48M resident, 11M data, 9408K linkedit.
+MemRegions: 74201 total, 134M resident, 33M private, 240M shared.
+PhysMem: 7077M used (5630M wired, 756M compressor), 79M unused.
+VM: 309T vsize, 57G framework vsize, 12565(0) swapins, 78424(0) swapouts.
+Networks: packets: 528294/741M in, 30150/5196K out.
+Disks: 939407/28G read, 256725/9566M written.
+
+PID    COMMAND          %CPU MEM  
+24869  SimRenderServer  0.0  4809M
+25056  SimMetalHost     0.0  143M 
+1067   Runner.Worker    0.0  90M  
+1059   Runner.Listener  0.0  83M  
+25064  SpringBoard      0.0  79M  
+166    WindowServer     0.0  65M  
+230    syspolicyd       0.0  53M  
+1382   diskimagesiod    0.0  48M  
+16432  Siri AI          0.0  47M  
+25058  SimMetalHost     0.0  30M  
+123    mds              0.0  28M  
+374    Finder           0.0  27M  
+25387  MercuryPosterExt 0.0  26M  
+25385  MercuryPosterExt 0.0  26M  
+25799  PridePosterExten 0.0  26M  
+25622  WeatherPoster    0.0  26M  
+25792  PridePosterExten 0.0  26M  
+371    ControlCenter    0.0  26M  
+25510  RhizomePoster    0.0  25M  
+25595  RhizomePoster    0.0  25M  
+267    softwareupdated  0.0  25M  
+25439  AegirPoster      0.0  24M  
+25127  PosterBoard      0.0  24M  
+25598  Unity2025Poster  0.0  23M  
+25512  Unity2025Poster  0.0  23M  
+1      launchd          0.0  23M  
+25361  GradientPosterEx 0.0  23M  
+25269  MercuryPosterExt 0.0  23M  
+25163  WidgetRenderer_D 0.0  23M  
+25433  AegirPoster      0.0  22M  
+1376   diskimagesiod    0.0  22M  
+25800  WeatherPoster    0.0  22M  
+25364  GradientPosterEx 0.0  22M  
+1402   diskimagesiod    0.0  22M  
+1391   diskimagesiod    0.0  22M  
+25357  EmojiPosterExten 0.0  21M  
+25358  EmojiPosterExten 0.0  21M  
+25167  Spotlight        0.0  21M  
+25071  backboardd       0.0  21M  
+369    Dock             0.0  20M  
+94     logd             0.0  20M  
+25462  PhotosPosterProv 0.0  20M  
+25475  PhotosPosterProv 0.0  20M  
+25497  ExtragalacticPos 0.0  19M  
+25488  KaleidoscopePost 0.0  19M  

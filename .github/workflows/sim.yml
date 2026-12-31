@@ -38,9 +38,11 @@ env:
   CONFIG: ${{ inputs.config || 'Debug' }}
 
 jobs:
-  sim:
+  # 2026-12-31：編譯和跑場景分在兩台機器。同一台編完正式版（Release）記憶體就塞滿了，
+  # 接著開模擬器整台停住（那天六台正式版全部停住，除錯版十台停兩台）→ 跑場景的那台是全新的
+  build:
     runs-on: xcode-27
-    timeout-minutes: 58
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +50,47 @@ jobs:
         run: |
           if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
           xcodegen generate
+
+      - name: Build for simulator
+        run: |
+          set +e
+          # 正式版預設兩種處理器都編（等於編兩次）：模擬器只用得到 arm64
+          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration "$CONFIG" -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath simbuild \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build > simbuild.log 2>&1
+          code=$?
+          echo "xcodebuild exit status: $code"
+          grep -E "error:" simbuild.log | head -n 40
+          tail -n 60 simbuild.log > simbuild-tail.txt; tail -n 5 simbuild.log
+          [ $code -eq 0 ] || exit $code
+          tar -cf simapp.tar -C "simbuild/Build/Products/$CONFIG-iphonesimulator" NoteApp.app
+          ls -la simapp.tar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simapp
+          path: |
+            simapp.tar
+            simbuild-tail.txt
+          retention-days: 1
+          compression-level: 1
+
+  sim:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: simapp
+
+      - name: Unpack the app
+        run: |
+          D="simbuild/Build/Products/$CONFIG-iphonesimulator"
+          mkdir -p "$D" && tar -xf simapp.tar -C "$D" && rm -f simapp.tar
+          ls "$D/NoteApp.app" | head -n 5; ls "$D/NoteApp.app/Frameworks"
 
       - name: Pick an iPad simulator
         id: pick
@@ -58,16 +101,6 @@ jobs:
           UDID=$(grep -F "${DEVICE:-iPad}" devices.txt | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}" | head -n 1)
           echo "picked: $UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-
-      - name: Build for simulator
-        run: |
-          set +e
-          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration "$CONFIG" -sdk iphonesimulator \
-            -destination "id=${{ steps.pick.outputs.udid }}" -derivedDataPath simbuild \
-            CODE_SIGNING_ALLOWED=NO build > simbuild.log 2>&1
-          echo "xcodebuild exit status: $?"
-          grep -E "error:" simbuild.log | head -n 40
-          tail -n 5 simbuild.log
 
       - name: Voice model for scene voicefile
         if: contains(inputs.scenes, 'voicefile') || contains(inputs.scenes, 'voicestop')
@@ -230,7 +263,7 @@ jobs:
           mkdir -p /tmp/shots
           cp shots/* /tmp/shots/ 2>/dev/null || true
           cp devices.txt /tmp/shots/ 2>/dev/null || true
-          tail -n 60 simbuild.log > /tmp/shots/simbuild-tail.txt 2>/dev/null || true
+          cp simbuild-tail.txt /tmp/shots/simbuild-tail.txt 2>/dev/null || true
           echo "commit=$GITHUB_SHA run=$GITHUB_RUN_ID time=$(date -u +%FT%TZ)" > /tmp/shots/status.txt
           cd /tmp/shots
           SB="ci-shots${BATCH:+-$BATCH}"

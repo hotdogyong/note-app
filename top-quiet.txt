@@ -1,0 +1,57 @@
+Processes: 551 total, 42 running, 21 stuck, 488 sleeping, 1899 threads 
+2026/12/31 16:47:20
+Load Avg: 241.76, 249.90, 153.20 
+CPU usage: 30.50% user, 69.49% sys, 0.0% idle 
+SharedLibs: 145M resident, 27M data, 29M linkedit.
+MemRegions: 53118 total, 363M resident, 101M private, 382M shared.
+PhysMem: 6440M used (2719M wired, 1973M compressor), 717M unused.
+VM: 249T vsize, 57G framework vsize, 2540(0) swapins, 37120(0) swapouts.
+Networks: packets: 361301/491M in, 36520/7250K out.
+Disks: 597488/20G read, 195249/6358M written.
+
+PID   COMMAND          %CPU MEM  
+7442  SimRenderServer  0.0  4395M
+7445  SimMetalHost     0.0  145M 
+1092  Runner.Worker    0.0  95M  
+7446  SimMetalHost     0.0  80M  
+1086  Runner.Listener  0.0  79M  
+7454  SpringBoard      0.0  78M  
+166   WindowServer     0.0  58M  
+1816  Siri AI          0.0  49M  
+1299  diskimagesiod    0.0  48M  
+227   syspolicyd       0.0  31M  
+123   mds              0.0  31M  
+7606  NewsToday2       0.0  30M  
+369   Finder           0.0  26M  
+365   ControlCenter    0.0  26M  
+7583  Spotlight        0.0  24M  
+7549  PosterBoard      0.0  24M  
+273   softwareupdated  0.0  24M  
+7579  WidgetRenderer_D 0.0  23M  
+1294  diskimagesiod    0.0  22M  
+7580  MercuryPosterExt 0.0  22M  
+1319  diskimagesiod    0.0  22M  
+7671  CalendarWidgetEx 0.0  22M  
+1307  diskimagesiod    0.0  22M  
+363   Dock             0.0  20M  
+1     launchd          0.0  20M  
+7459  backboardd       0.0  20M  
+385   com.apple.dock.e 0.0  20M  
+7679  RemindersWidgetE 0.0  19M  
+747   StocksWidget     0.0  18M  
+7533  chronod          0.0  18M  
+164   loginwindow      0.0  18M  
+741   NewsTag          0.0  17M  
+740   NewsToday2       0.0  17M  
+467   chronod          0.0  16M  
+7578  DockFolderViewSe 0.0  16M  
+745   HomeEnergyWidget 0.0  16M  
+1079  provjobd14908428 0.0  16M  
+94    logd             0.0  15M  
+7545  callservicesd    0.0  15M  
+444   TextInputMenuAge 0.0  15M  
+366   MenuBarAgent     0.0  15M  
+7544  InputUI          0.0  14M  
+738   PodcastsWidget   0.0  14M  
+7638  EmojiPosterExten 0.0  14M  
+563   siriactionsd     0.0  13M  

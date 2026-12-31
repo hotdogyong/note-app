@@ -1,0 +1,57 @@
+Processes: 638 total, 41 running, 102 stuck, 495 sleeping, 2201 threads 
+2026/12/31 05:07:23
+Load Avg: 318.18, 290.47, 186.37 
+CPU usage: 39.55% user, 60.44% sys, 0.0% idle 
+SharedLibs: 32M resident, 8704K data, 8944K linkedit.
+MemRegions: 58873 total, 182M resident, 31M private, 321M shared.
+PhysMem: 7063M used (5773M wired, 598M compressor), 94M unused.
+VM: 288T vsize, 57G framework vsize, 2736(0) swapins, 50044(0) swapouts.
+Networks: packets: 387588/526M in, 39797/7906K out.
+Disks: 720849/21G read, 226996/7596M written.
+
+PID    COMMAND          %CPU MEM  
+12883  SimRenderServer  0.0  4294M
+12930  SimMetalHost     0.0  465M 
+1065   Runner.Worker    0.0  90M  
+12995  SpringBoard      0.0  79M  
+1054   Runner.Listener  0.0  78M  
+12937  SimMetalHost     0.0  67M  
+166    WindowServer     0.0  64M  
+14278  MercuryPosterExt 0.0  52M  
+14276  MercuryPosterExt 0.0  52M  
+14274  MercuryPosterExt 0.0  51M  
+1414   diskimagesiod    0.0  48M  
+6259   Siri AI          0.0  47M  
+221    syspolicyd       0.0  32M  
+13256  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+384    Finder           0.0  27M  
+382    ControlCenter    0.0  26M  
+13061  PosterBoard      0.0  24M  
+13107  Spotlight        0.0  24M  
+13094  WidgetRenderer_D 0.0  24M  
+276    softwareupdated  0.0  24M  
+1408   diskimagesiod    0.0  22M  
+13104  MercuryPosterExt 0.0  22M  
+1434   diskimagesiod    0.0  22M  
+1422   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+13000  backboardd       0.0  21M  
+381    Dock             0.0  20M  
+164    loginwindow      0.0  19M  
+13131  CalendarWidgetEx 0.0  18M  
+13053  chronod          0.0  18M  
+396    com.apple.dock.e 0.0  18M  
+1047   provjobd35098525 0.0  17M  
+94     logd             0.0  17M  
+13093  DockFolderViewSe 0.0  16M  
+1546   DeviceFS         0.0  15M  
+13054  InputUI          0.0  15M  
+372    chronod          0.0  15M  
+13055  callservicesd    0.0  15M  
+349    MenuBarAgent     0.0  15M  
+13260  PhotosReliveWidg 0.0  14M  
+455    TextInputMenuAge 0.0  14M  
+414    AccessibilityUIS 0.0  14M  
+1535   CoreDeviceServic 0.0  14M  
+588    siriactionsd     0.0  14M  

@@ -1,0 +1,57 @@
+Processes: 595 total, 98 running, 56 stuck, 441 sleeping, 2078 threads 
+2026/12/31 16:41:35
+Load Avg: 233.87, 251.57, 170.24 
+CPU usage: 65.95% user, 33.98% sys, 0.5% idle 
+SharedLibs: 88M resident, 23M data, 15M linkedit.
+MemRegions: 62765 total, 397M resident, 97M private, 359M shared.
+PhysMem: 7036M used (3052M wired, 1803M compressor), 122M unused.
+VM: 268T vsize, 57G framework vsize, 2346(0) swapins, 44336(0) swapouts.
+Networks: packets: 414223/562M in, 38344/8104K out.
+Disks: 605451/20G read, 203589/7272M written.
+
+PID    COMMAND          %CPU MEM  
+8426   SimRenderServer  0.0  4794M
+1311   visualintelligen 0.0  155M 
+8526   SimMetalHost     0.0  143M 
+1099   Runner.Worker    0.0  96M  
+8537   SpringBoard      0.0  95M  
+1090   Runner.Listener  0.0  77M  
+8527   SimMetalHost     0.0  71M  
+167    WindowServer     0.0  57M  
+1433   Siri AI          0.0  49M  
+1300   diskimagesiod    0.0  48M  
+223    syspolicyd       0.0  31M  
+8663   NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+430    Finder           0.0  27M  
+428    ControlCenter    0.0  26M  
+10156  RhizomePoster    0.0  25M  
+10187  RhizomePoster    0.0  24M  
+1324   diskimagesiod    0.0  24M  
+10166  Unity2025Poster  0.0  24M  
+8610   PosterBoard      0.0  24M  
+8644   Spotlight        0.0  24M  
+10100  Unity2025Poster  0.0  23M  
+10095  Unity2025Poster  0.0  23M  
+8640   WidgetRenderer_D 0.0  23M  
+268    softwareupdated  0.0  23M  
+1295   diskimagesiod    0.0  22M  
+8643   MercuryPosterExt 0.0  22M  
+1310   diskimagesiod    0.0  22M  
+8711   CalendarWidgetEx 0.0  22M  
+9896   GradientPosterEx 0.0  21M  
+10163  EmojiPosterExten 0.0  21M  
+10078  EmojiPosterExten 0.0  21M  
+9887   GradientPosterEx 0.0  21M  
+1      launchd          0.0  21M  
+9881   GradientPosterEx 0.0  21M  
+8542   backboardd       0.0  20M  
+427    Dock             0.0  20M  
+10077  PhotosPosterProv 0.0  20M  
+9879   ExtragalacticPos 0.0  19M  
+8658   RemindersWidgetE 0.0  19M  
+8604   chronod          0.0  19M  
+164    loginwindow      0.0  18M  
+1082   provjobd33766102 0.0  17M  
+442    com.apple.dock.e 0.0  17M  
+373    chronod          0.0  16M  

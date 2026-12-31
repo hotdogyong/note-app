@@ -1,0 +1,57 @@
+Processes: 614 total, 336 running, 1 stuck, 277 sleeping, 2293 threads 
+2026/12/31 16:38:43
+Load Avg: 283.34, 282.16, 161.88 
+CPU usage: 50.74% user, 49.25% sys, 0.0% idle 
+SharedLibs: 192M resident, 51M data, 54M linkedit.
+MemRegions: 55780 total, 859M resident, 297M private, 545M shared.
+PhysMem: 7061M used (1549M wired, 803M compressor), 96M unused.
+VM: 277T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 409847/560M in, 34380/7192K out.
+Disks: 492356/15G read, 134711/5939M written.
+
+PID   COMMAND          %CPU MEM 
+8426  SimRenderServer  0.0  158M
+1311  visualintelligen 0.0  155M
+8526  SimMetalHost     0.0  142M
+1099  Runner.Worker    0.0  98M 
+1090  Runner.Listener  0.0  77M 
+8537  SpringBoard      0.0  77M 
+167   WindowServer     0.0  65M 
+1433  Siri AI          0.0  53M 
+1300  diskimagesiod    0.0  48M 
+123   mds              0.0  31M 
+223   syspolicyd       0.0  31M 
+428   ControlCenter    0.0  28M 
+430   Finder           0.0  27M 
+1324  diskimagesiod    0.0  24M 
+268   softwareupdated  0.0  23M 
+8663  NewsToday2       0.0  23M 
+8640  WidgetRenderer_D 0.0  23M 
+1295  diskimagesiod    0.0  22M 
+8643  MercuryPosterExt 0.0  22M 
+1310  diskimagesiod    0.0  22M 
+427   Dock             0.0  21M 
+8644  Spotlight        0.0  21M 
+1     launchd          0.0  21M 
+164   loginwindow      0.0  20M 
+8610  PosterBoard      0.0  20M 
+8604  chronod          0.0  18M 
+8542  backboardd       0.0  17M 
+8711  CalendarWidgetEx 0.0  17M 
+1082  provjobd33766102 0.0  17M 
+442   com.apple.dock.e 0.0  17M 
+8658  RemindersWidgetE 0.0  16M 
+8527  SimMetalHost     0.0  16M 
+470   TextInputMenuAge 0.0  16M 
+373   chronod          0.0  16M 
+8637  DockFolderViewSe 0.0  16M 
+8806  GeneralMapsWidge 0.0  15M 
+342   MenuBarAgent     0.0  15M 
+8605  callservicesd    0.0  15M 
+94    logd             0.0  15M 
+331   WindowManager    0.0  14M 
+8686  EmojiPosterExten 0.0  14M 
+8601  InputUI          0.0  14M 
+394   AccessibilityUIS 0.0  14M 
+364   callservicesd    0.0  13M 
+663   NewsToday2       0.0  13M 

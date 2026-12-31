@@ -1,0 +1,46 @@
+{ 588.21 489.89 382.13 }
+%CPU RSS  %CPU    RSS COMM
+75.9 42240 diskimagesiod
+68.3 400032 BackgroundShortcutRunner
+55.5 18992 diagnosticd
+35.3 35584 apsd
+25.6 144864 SpringBoard
+24.9 2976 diagnosticd
+17.1 11280 dasd
+6.9 154256 amsengagementd
+6.9 26864 triald
+6.0 14576 ControlCenter
+4.5 9728   4.5   9728 (HealthCycleTrack)
+4.1 16272   4.1  16272 (GeneralMapsWidge)
+4.0 15328 CalendarWidgetExtension
+3.8 29776 trustd
+3.0 15504 provjobd578654742
+2.9 23696 securityd
+2.0 2736 filecoordinationd
+2.0 9024 cfprefsd
+1.5 3232 contextstored
+1.3 10608 Finder
+0.9 10304 launchd
+0.9 1600 bash
+0.9 15168 WindowServer
+0.9 15024 logd
+0.7 40624 locationd
+0.7 3536 backgroundtaskmanagementd
+0.7 2368 sysmond
+0.6 6800 trustd
+0.6 6592 opendirectoryd
+0.5 4928 notifyd
+0.5 13520 chronod
+0.5 12800 identityservicesd
+0.5 2736 configd_sim
+0.5 7296 logd
+0.3 1888 searchpartyd
+0.3 7680 runningboardd
+0.3 5920 mDNSResponder
+0.3 13904   0.3  13904 launchd_sim
+0.3 2592 notifyd
+0.3 19072 corespeechd
+0.2 17360 ind
+0.2 4832 com.apple.CoreSimulator.CoreSimulatorService
+0.2 39232 financed
+0.2 20976 sharingd

@@ -1,0 +1,57 @@
+Processes: 731 total, 191 running, 35 stuck, 505 sleeping, 2786 threads 
+2026/12/31 02:13:22
+Load Avg: 367.68, 427.14, 294.88 
+CPU usage: 53.57% user, 46.42% sys, 0.0% idle 
+SharedLibs: 125M resident, 32M data, 44M linkedit.
+MemRegions: 66669 total, 567M resident, 156M private, 439M shared.
+PhysMem: 7073M used (2404M wired, 1495M compressor), 84M unused.
+VM: 328T vsize, 57G framework vsize, 36490(0) swapins, 88692(0) swapouts.
+Networks: packets: 390768/535M in, 33053/6895K out.
+Disks: 1119665/41G read, 237475/7837M written.
+
+PID    COMMAND          %CPU MEM  
+0      kernel_task      0.0  2163M
+20970  SimRenderServer  0.0  198M 
+21134  SimMetalHost     0.0  125M 
+1063   Runner.Worker    0.0  91M  
+1051   Runner.Listener  0.0  81M  
+21140  SpringBoard      0.0  77M  
+166    WindowServer     0.0  58M  
+241    syspolicyd       0.0  54M  
+1502   diskimagesiod    0.0  48M  
+17982  Siri AI          0.0  46M  
+123    mds              0.0  28M  
+426    Finder           0.0  27M  
+424    ControlCenter    0.0  26M  
+275    softwareupdated  0.0  25M  
+1      launchd          0.0  22M  
+21299  MercuryPosterExt 0.0  22M  
+21272  homed            0.0  22M  
+1497   diskimagesiod    0.0  22M  
+21300  Spotlight        0.0  22M  
+1523   diskimagesiod    0.0  22M  
+1512   diskimagesiod    0.0  22M  
+21141  logd             0.0  21M  
+423    Dock             0.0  20M  
+21242  PosterBoard      0.0  20M  
+94     logd             0.0  20M  
+21298  WidgetRenderer_D 0.0  19M  
+21137  launchd_sim      0.0  19M  
+636    hybridsearchd    0.0  18M  
+21161  backboardd       0.0  18M  
+21504  GeneralMapsWidge 0.0  18M  
+1045   provjobd57865474 0.0  18M  
+21231  chronod          0.0  18M  
+439    iconservicesagen 0.0  18M  
+436    com.apple.dock.e 0.0  17M  
+164    loginwindow      0.0  17M  
+21135  SimMetalHost     0.0  16M  
+21296  DockFolderViewSe 0.0  15M  
+1765   DeviceFS         0.0  15M  
+21234  callservicesd    0.0  15M  
+21142  assistantd       0.0  15M  
+460    AccessibilityUIS 0.0  15M  
+376    chronod          0.0  15M  
+358    MenuBarAgent     0.0  15M  
+21401  financed         0.0  15M  
+482    TextInputMenuAge 0.0  14M  

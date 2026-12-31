@@ -1,0 +1,26 @@
+05:33:20 先開一次，登記 149 個不要開的服務
+05:42:37 太久了，不等它：bash -c xargs -P 8 -I{} xcrun simctl spawn "$0" launchctl disable "system/{}" < shots/quiet-list.txt
+05:42:40 登記好了，關機
+05:43:27 boot
+05:44:26 bootstatus
+05:45:08 開好了：負載 { 271.04 417.98 273.15 }
+05:45:35 正在跑的服務 132 個，其中該關沒關掉的 84 個
+05:47:11 負載 333
+05:47:44 install
+05:48:30 主執行緒的堆疊上限 1032192 bytes（iPad 是 1032192）
+05:48:30 scene board
+05:49:24 截圖 board
+05:49:31 scene notebook
+05:49:58 截圖 notebook
+05:50:05 scene plain
+05:50:51 App 還開著：對
+05:50:51 scene winsplit
+05:52:23 逾時 30 秒：xcrun simctl terminate
+05:57:06 截圖 winsplit
+05:57:16 scene plain2
+05:57:56 App 還開著：對
+05:57:56 scene plaindie
+05:58:18 假裝閃退，App 不見了：對
+05:58:18 scene plainhome
+05:58:39 App 還開著：對
+05:58:39 done

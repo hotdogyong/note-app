@@ -1,0 +1,46 @@
+{ 17.49 113.90 124.11 }
+%CPU RSS  %CPU    RSS COMM
+51.3 499888 NoteApp
+36.4 95392 backboardd
+32.9 14144  32.9  14144 launchd_sim
+22.4 34784 apsd
+11.0 33056 SimRenderServer
+10.7 44992 SimMetalHost
+8.9 18464 SimMetalHost
+8.5 21712 logd
+6.6 12432   6.6  12432 (diskutil)
+4.5 22928 provjobd3737318946
+3.4 18816 launchd
+3.3 3968 diskarbitrationd
+3.1 42400 trustd
+1.8 32768 securityd
+1.8 5984 authd
+1.5 13536 cfprefsd
+1.0 1504   1.0   1504 (bash)
+1.0 1520   1.0   1520 (sed)
+1.0 1504   1.0   1504 (grep)
+0.9 1600 bash
+0.9 1504   0.9   1504 (sed)
+0.7 3264 notifyd
+0.7 12752 com.apple.CoreSimulator.CoreSimulatorService
+0.6 2128 bash
+0.6 6720 mDNSResponder
+0.5 11392 storagekitd
+0.5 4816 cfprefsd
+0.5 3808 parentalcontrolsd
+0.5 5600 backgroundtaskmanagementd
+0.5 20640 logd
+0.4 11552 trustd
+0.3 10896 configd_sim
+0.3 4800 notifyd
+0.3 319952 SpringBoard
+0.3 8544 opendirectoryd
+0.3 1648 bash
+0.2 35280 Runner.Worker
+0.1 33008 fileproviderd
+0.1 4848 syspolicyd
+0.1 9232 analyticsd
+0.1 5568 fseventsd
+0.1 10912 mds
+0.0 34144 tipsd
+0.0 22224 facetimemessagestored

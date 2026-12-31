@@ -1,0 +1,57 @@
+Processes: 586 total, 95 running, 1 stuck, 490 sleeping, 2075 threads 
+2026/12/31 15:37:01
+Load Avg: 241.38, 251.70, 161.37 
+CPU usage: 46.36% user, 53.63% sys, 0.0% idle 
+SharedLibs: 177M resident, 31M data, 43M linkedit.
+MemRegions: 55582 total, 409M resident, 103M private, 331M shared.
+PhysMem: 6472M used (2952M wired, 1667M compressor), 686M unused.
+VM: 265T vsize, 57G framework vsize, 1537(0) swapins, 32572(0) swapouts.
+Networks: packets: 358528/492M in, 31323/6213K out.
+Disks: 545615/17G read, 194146/6517M written.
+
+PID    COMMAND          %CPU MEM  
+8837   SimRenderServer  0.0  3605M
+8916   SimMetalHost     0.0  143M 
+1092   Runner.Worker    0.0  95M  
+1083   Runner.Listener  0.0  78M  
+8948   SpringBoard      0.0  78M  
+166    WindowServer     0.0  58M  
+1497   Siri AI          0.0  49M  
+1325   diskimagesiod    0.0  48M  
+223    syspolicyd       0.0  31M  
+9143   NewsToday2       0.0  30M  
+358    Finder           0.0  27M  
+123    mds              0.0  26M  
+353    ControlCenter    0.0  26M  
+9068   Spotlight        0.0  24M  
+9061   WidgetRenderer_D 0.0  24M  
+9038   PosterBoard      0.0  23M  
+266    softwareupdated  0.0  23M  
+1318   diskimagesiod    0.0  22M  
+1347   diskimagesiod    0.0  22M  
+9065   MercuryPosterExt 0.0  22M  
+1335   diskimagesiod    0.0  22M  
+1      launchd          0.0  21M  
+351    Dock             0.0  21M  
+8953   backboardd       0.0  20M  
+10630  com.apple.MapKit 0.0  19M  
+9123   RemindersWidgetE 0.0  19M  
+9205   GeneralMapsWidge 0.0  19M  
+686    StocksWidget     0.0  18M  
+9087   CalendarWidgetEx 0.0  18M  
+383    com.apple.dock.e 0.0  18M  
+9026   chronod          0.0  18M  
+603    NewsTag          0.0  17M  
+585    NewsToday2       0.0  17M  
+163    loginwindow      0.0  17M  
+1077   provjobd37373189 0.0  17M  
+475    chronod          0.0  16M  
+586    HomeEnergyWidget 0.0  16M  
+9060   DockFolderViewSe 0.0  16M  
+94     logd             0.0  15M  
+8917   SimMetalHost     0.0  15M  
+354    MenuBarAgent     0.0  15M  
+9030   callservicesd    0.0  14M  
+9028   InputUI          0.0  14M  
+434    TextInputMenuAge 0.0  14M  
+8950   runningboardd    0.0  14M  

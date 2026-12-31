@@ -1,0 +1,57 @@
+Processes: 604 total, 63 running, 27 stuck, 514 sleeping, 2073 threads 
+2026/12/31 09:59:22
+Load Avg: 200.17, 260.72, 162.10 
+CPU usage: 65.71% user, 34.28% sys, 0.0% idle 
+SharedLibs: 220M resident, 56M data, 63M linkedit.
+MemRegions: 53356 total, 679M resident, 216M private, 529M shared.
+PhysMem: 7031M used (1516M wired, 729M compressor), 126M unused.
+VM: 273T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 380294/500M in, 49072/10M out.
+Disks: 530359/15G read, 149687/5804M written.
+
+PID   COMMAND          %CPU MEM 
+8924  SimRenderServer  0.0  154M
+8983  SimMetalHost     0.0  144M
+1091  Runner.Worker    0.0  98M 
+1083  Runner.Listener  0.0  81M 
+9002  SpringBoard      0.0  72M 
+165   WindowServer     0.0  64M 
+2695  Siri AI          0.0  54M 
+1298  diskimagesiod    0.0  48M 
+219   syspolicyd       0.0  31M 
+415   ControlCenter    0.0  28M 
+123   mds              0.0  27M 
+417   Finder           0.0  27M 
+1319  diskimagesiod    0.0  24M 
+290   softwareupdated  0.0  24M 
+1292  diskimagesiod    0.0  22M 
+1308  diskimagesiod    0.0  22M 
+9116  WidgetRenderer_D 0.0  21M 
+9125  Spotlight        0.0  21M 
+414   Dock             0.0  21M 
+1     launchd          0.0  21M 
+9086  PosterBoard      0.0  20M 
+163   loginwindow      0.0  20M 
+9120  MercuryPosterExt 0.0  20M 
+9007  backboardd       0.0  17M 
+8984  SimMetalHost     0.0  17M 
+2703  corespotlightd   0.0  16M 
+432   com.apple.dock.e 0.0  16M 
+9078  chronod          0.0  16M 
+1076  provjobd28983406 0.0  16M 
+471   TextInputMenuAge 0.0  16M 
+94    logd             0.0  16M 
+9115  DockFolderViewSe 0.0  15M 
+356   MenuBarAgent     0.0  15M 
+389   chronod          0.0  14M 
+342   WindowManager    0.0  14M 
+9080  callservicesd    0.0  14M 
+436   siriactionsd     0.0  14M 
+9077  InputUI          0.0  14M 
+429   AccessibilityUIS 0.0  13M 
+366   callservicesd    0.0  13M 
+355   WallpaperAgent   0.0  13M 
+9216  EmojiPosterExten 0.0  13M 
+396   routined         0.0  13M 
+386   sharingd         0.0  13M 
+9009  locationd        0.0  12M 

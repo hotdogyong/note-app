@@ -1,0 +1,57 @@
+Processes: 602 total, 93 running, 42 stuck, 467 sleeping, 2060 threads 
+2026/12/31 10:01:53
+Load Avg: 232.37, 249.53, 172.95 
+CPU usage: 35.24% user, 64.75% sys, 0.0% idle 
+SharedLibs: 112M resident, 23M data, 33M linkedit.
+MemRegions: 56400 total, 297M resident, 70M private, 306M shared.
+PhysMem: 4268M used (1936M wired, 428M compressor), 2890M unused.
+VM: 272T vsize, 57G framework vsize, 2935(0) swapins, 38804(0) swapouts.
+Networks: packets: 385334/502M in, 53478/11M out.
+Disks: 653377/21G read, 212727/7088M written.
+
+PID   COMMAND          %CPU MEM 
+8924  SimRenderServer  0.0  617M
+8983  SimMetalHost     0.0  142M
+1091  Runner.Worker    0.0  95M 
+9002  SpringBoard      0.0  78M 
+1083  Runner.Listener  0.0  76M 
+165   WindowServer     0.0  57M 
+2695  Siri AI          0.0  49M 
+1298  diskimagesiod    0.0  48M 
+219   syspolicyd       0.0  31M 
+9445  NewsToday2       0.0  30M 
+8984  SimMetalHost     0.0  29M 
+123   mds              0.0  27M 
+417   Finder           0.0  27M 
+415   ControlCenter    0.0  26M 
+1319  diskimagesiod    0.0  24M 
+9125  Spotlight        0.0  24M 
+290   softwareupdated  0.0  24M 
+9086  PosterBoard      0.0  23M 
+9116  WidgetRenderer_D 0.0  23M 
+1292  diskimagesiod    0.0  22M 
+9120  MercuryPosterExt 0.0  22M 
+1308  diskimagesiod    0.0  22M 
+9441  CalendarWidgetEx 0.0  21M 
+414   Dock             0.0  20M 
+1     launchd          0.0  20M 
+9007  backboardd       0.0  20M 
+9464  GeneralMapsWidge 0.0  19M 
+9078  chronod          0.0  18M 
+163   loginwindow      0.0  18M 
+432   com.apple.dock.e 0.0  16M 
+1076  provjobd28983406 0.0  16M 
+94    logd             0.0  16M 
+9639  ShortcutsWidgetE 0.0  16M 
+9115  DockFolderViewSe 0.0  16M 
+356   MenuBarAgent     0.0  15M 
+507   spindump         0.0  15M 
+9077  InputUI          0.0  15M 
+471   TextInputMenuAge 0.0  15M 
+9080  callservicesd    0.0  15M 
+9004  runningboardd    0.0  15M 
+9231  PhotosReliveWidg 0.0  14M 
+389   chronod          0.0  14M 
+436   siriactionsd     0.0  14M 
+9216  EmojiPosterExten 0.0  14M 
+366   callservicesd    0.0  13M 

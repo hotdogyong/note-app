@@ -357,17 +357,11 @@ enum SelfTest {
                 let a = library.addNotebook(in: nil, title: "電磁學 Griffiths 筆記")
                 if scene == "draftend" { otherNotebook = library.addNotebook(in: nil, title: "工數習題") }
                 library.openNotebook = a
-            case "placemarks", "invert":
-                // v12.16.0：跳回記號；反相的新顏色（反相用白紙，像課本 PDF）
-                let meta = library.addNotebook(in: nil, title: scene == "invert" ? "反相測試" : "記號測試")
-                if scene == "invert" {
-                    var data = Store.loadNotebook(meta.id)
-                    if !data.rows.isEmpty, !data.rows[0].pages.isEmpty {
-                        data.rows[0].pages[0].paper = PaperStyle(pattern: 4, color: 1)
-                        Store.saveNotebook(data, id: meta.id)
-                    }
-                }
-                library.openNotebook = meta
+            case "invert":
+                InvertSelfTest.run(library)                          // v12.19.0：反相有好幾種
+            case "placemarks":
+                // v12.16.0：跳回記號
+                library.openNotebook = library.addNotebook(in: nil, title: "記號測試")
             case "winsplit", "winfull", "clip", "tidytree", "pills", "wintuck", "windock", "winover", "winovertabs":
                 // v12.15.0：分屏、全屏的浮動視窗；視窗裡剪一塊貼到白板；四層的一鍵整理
                 if scene == "winsplit" || scene == "pills" || scene == "wintuck" { windowMode = .split }
@@ -1589,15 +1583,9 @@ enum SelfTest {
             }
             return
         }
-        if scene == "placemarks" || scene == "invert", !view.model.isBoard, !view.model.embedded {
-            let invert = scene == "invert"
+        if scene == "placemarks", !view.model.isBoard, !view.model.embedded {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak view] in
-                guard let view = view else { return }
-                if invert {
-                    show(view.selfTestInvert())
-                } else {
-                    view.selfTestPlaceMarks { show($0) }
-                }
+                view?.selfTestPlaceMarks { show($0) }
             }
             return
         }

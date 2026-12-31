@@ -1088,7 +1088,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     func setPagesInverted(_ on: Bool) {
         pagesInverted = on && !isBoard
-        for pv in pageViews.values { pv.setInverted(pagesInverted) }
+        let look = pagesInverted ? InvertLook.saved : nil
+        for pv in pageViews.values { pv.setInverted(look) }
     }
 
     /// 白板（v12.3）：一本只有一張大頁面的筆記本。不能加頁；左右、上下可以同時捲；縮放範圍照白板的大小算
@@ -1671,9 +1672,27 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return false
     }
 
+    /// 自動測試用：照以前那樣，按鈕也等第二下（比較快了多少）
+    static var buttonsWait = false
+
+    /// 按在按鈕上（v12.19.0，使用者：左下角收起視窗按完停太久）：左下角、右下角那幾顆，還有選取框、線這些跟著東西走的工具列。
+    /// 「點兩下新增方塊」也收到這根手指的話，系統會先等約三分之一秒看是不是要點第二下，才告訴按鈕手指放開了；
+    /// 而且很快按兩次會在按鈕底下多一個方塊，按久一點會跳出一圈按鈕
+    private func onButton(_ touch: UITouch) -> Bool {
+        guard !Self.buttonsWait, let v = touch.view else { return false }
+        var up: UIView? = v
+        while let x = up, x !== self {
+            if x is UIControl || x === minimap || cornerHUDs.contains(where: { $0 === x }) { return true }
+            up = x.superview
+        }
+        return false
+    }
+
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if isPalm(touch, for: gestureRecognizer) { return false }   // 手掌（v12.16.2）
         if gestureRecognizer === pinchGesture { return true }   // 縮放：手指按在哪都算
+        if gestureRecognizer === textTap || gestureRecognizer === dismissTap || gestureRecognizer === reelTap || gestureRecognizer === selectPress,
+           onButton(touch) { return false }
         // 正在滑的方塊裡面（v12.17.77）：還在動的時候按下去是要讓它停，不算點
         if gestureRecognizer === dismissTap || gestureRecognizer === textTap {
             if let r = touch.view as? BoxReel {
@@ -6153,29 +6172,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
-    /// 自動測試（invert，v12.16.0）：一頁寫幾筆、打一行字，打開反相
-    func selfTestInvert() -> String {
-        guard let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id] else { return "沒有頁面" }
-        var box = TextBox()
-        box.text = "反相：深灰底、米白字（紅筆會變青色）"
-        box.fontSize = 24
-        box.rgba = [0, 0, 0, 1]
-        box.x = 60
-        box.y = 90
-        box.width = 460
-        var red = TextBox()
-        red.text = "這行是紅字"
-        red.fontSize = 24
-        red.rgba = [0.85, 0.15, 0.15, 1]
-        red.x = 60
-        red.y = 140
-        red.width = 200
-        model.setTexts([box, red], pageID: page.id)
-        pv.syncTexts(model.texts(of: page.id))
-        model.inverted = true
-        return "反相開了（白紙＋黑字＋紅字：應該變成深灰底、米白字、青色字）"
-    }
-
     /// 自動測試（placemarks，v12.16.0）：六頁；從第 1 頁用大綱跳到第 5 頁（自動記號），按 ↩︎ 回第 1 頁，
     /// 再跳到第 3 頁、放一個記號
     func selfTestPlaceMarks(_ done: @escaping (String) -> Void) {
@@ -9369,7 +9365,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 左下角那一排換位置、變長變短：跟視窗一起動（v12.17.85）
     func moveBoardHUD(animated: Bool, _ change: @escaping () -> Void) {
         guard animated, window != nil else { return change() }
-        UIView.animate(withDuration: 0.42 * WindowTuck.slow, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
+        UIView.animate(withDuration: 0.36 * WindowTuck.slow, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
                        options: [.beginFromCurrentState, .allowUserInteraction], animations: change)
     }
 
@@ -9378,7 +9374,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         windowsTuckTurn += 1
         guard animated, on != boardWindowsTucked else { boardWindowsTucked = on; return }
         let mine = windowsTuckTurn
-        DispatchQueue.main.asyncAfter(deadline: .now() + (on ? 0.22 : 0) * WindowTuck.slow) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (on ? 0.16 : 0) * WindowTuck.slow) { [weak self] in
             guard let self, self.windowsTuckTurn == mine else { return }     // 這中間又按了一次
             UIView.transition(with: self.windowsButton, duration: 0.16 * WindowTuck.slow, options: [.transitionCrossDissolve, .allowUserInteraction]) {
                 self.boardWindowsTucked = on
@@ -9387,7 +9383,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             pop.values = [1, on ? 1.22 : 0.86, 1]
             pop.keyTimes = [0, 0.4, 1]
             pop.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
-            pop.duration = 0.3 * WindowTuck.slow
+            pop.duration = 0.26 * WindowTuck.slow
             self.windowsButton.layer.add(pop, forKey: "pop")
         }
     }
@@ -9736,7 +9732,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         didSet {
             guard boardLeftInset != oldValue else { return }
             // v12.16.0：跟著視窗收起／分屏一起滑過去，不要一下子跳
-            UIView.animate(withDuration: 0.3 * WindowTuck.slow, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) { self.layoutBoardHUD() }
+            UIView.animate(withDuration: 0.25 * WindowTuck.slow, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) { self.layoutBoardHUD() }
         }
     }
 
@@ -11494,7 +11490,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         rv.addSubview(pv)
         pv.applyTool(scaledTool(lastTool, for: page))
         pv.canvas.drawingGestureRecognizer.isEnabled = canvasDrawingAllowed && !readOnly
-        if pagesInverted { pv.setInverted(true) }
+        if pagesInverted { pv.setInverted(InvertLook.saved) }
         if textSelectMode { attachTextLayer(pv) }
         pv.syncStickyInk()
         if isBoard {                                           // 白板：區塊、圖釘（v12.7）

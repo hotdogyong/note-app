@@ -287,9 +287,10 @@ final class WindowTuck: ObservableObject {
     private var turn = 0
 
     static var slow: Double = 1                     // 自動測試：放慢幾倍，才拍得到中間幾格
-    static var into: Animation { .spring(response: 0.36 * slow, dampingFraction: 1) }
-    static var outOf: Animation { .spring(response: 0.4 * slow, dampingFraction: 0.86) }
-    static var fadeOut: Animation { .easeIn(duration: 0.12 * slow).delay(0.18 * slow) }
+    // v12.19.0：短一點（以前 0.36、0.4）
+    static var into: Animation { .spring(response: 0.29 * slow, dampingFraction: 1) }
+    static var outOf: Animation { .spring(response: 0.33 * slow, dampingFraction: 0.88) }
+    static var fadeOut: Animation { .easeIn(duration: 0.1 * slow).delay(0.14 * slow) }
     static var fadeIn: Animation { .easeOut(duration: 0.1 * slow) }
 
     func set(_ on: Bool, windows: [UUID], at point: CGPoint, animated: Bool) {
@@ -306,7 +307,7 @@ final class WindowTuck: ObservableObject {
         } else if on {
             look = Look(ids: Set(windows), small: true, faded: true, moves: true)
             // 縮好、看不到之後把大小放回來：收著的筆記本照樣用實際大小算圖片要多清楚、看得到哪裡
-            after(0.6) { [self] in look = Look(ids: look.ids, faded: true) }
+            after(0.5) { [self] in look = Look(ids: look.ids, faded: true) }
         } else if look.small {
             grow()                                  // 還在往裡面縮就按了：從現在的樣子回頭
         } else {
@@ -317,7 +318,7 @@ final class WindowTuck: ObservableObject {
 
     private func grow() {
         look = Look(ids: look.ids, moves: true)
-        after(0.9) { [self] in look = Look() }
+        after(0.75) { [self] in look = Look() }
     }
 
     /// 過一下再做；這中間又按了就不做

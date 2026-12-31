@@ -99,6 +99,80 @@ enum WindowSelfTest {
         return library.notebook(made.id) ?? made
     }
 
+    /// 真的用手指點（v12.19.0，使用者：收起視窗按完停太久）：手指放開到按鈕收到，等了幾毫秒。前面照以前那樣，後面是現在。
+    /// 以前的測試直接叫按鈕要做的事，沒發現「點兩下新增方塊」讓每一顆都慢半拍
+    private static func touch(_ view: NotebookView, _ window: UIWindow) async {
+        func delay(_ b: UIButton) async -> Int? {
+            var at: CFTimeInterval?
+            let mark = UIAction { _ in at = CACurrentMediaTime() }
+            b.addAction(mark, for: .touchUpInside)
+            defer { b.removeAction(mark, for: .touchUpInside) }
+            guard await FakePencil.finger([(b.convert(CGPoint(x: b.bounds.midX, y: b.bounds.midY), to: nil), 0)], in: window) else { return nil }
+            let up = CACurrentMediaTime()
+            await wait(1)
+            return at.map { max(0, Int(($0 - up) * 1000)) }
+        }
+        func button(_ p: CGPoint) -> UIButton? {
+            var v = window.hitTest(p, with: nil)
+            while let x = v { if let b = x as? UIButton { return b }; v = x.superview }
+            return nil
+        }
+        func all(_ v: UIView) -> [UIButton] { v.subviews.flatMap { ($0 as? UIButton).map { [$0] } ?? all($0) } }
+
+        let p = view.windowsTuckPoint
+        var found: [(String, UIButton)] = []
+        for (name, dx) in [("收起視窗", CGFloat(0)), ("百分比", 66), ("鎖頭", 134)] { if let b = button(CGPoint(x: p.x + dx, y: p.y)) { found.append((name, b)) } }
+        say(Set(found.map { ObjectIdentifier($0.1) }).count == 3, "找得到左下角三顆")
+        func texts() -> Int { view.model.notebook.rows.first?.pages.first?.texts?.count ?? 0 }
+        let before = texts()
+        for (name, b) in found {
+            var took: [[Int]] = [[], []]
+            for (k, old) in [true, false, true, false].enumerated() {
+                NotebookView.buttonsWait = old
+                took[k % 2].append(await delay(b) ?? 9999)
+            }
+            NotebookView.buttonsWait = false
+            say(took[1].allSatisfy { $0 < 60 }, "\(name)：手指放開到按鈕收到，以前 \(took[0].map(String.init).joined(separator: "、")) → 現在 \(took[1].map(String.init).joined(separator: "、")) 毫秒")
+        }
+        // 很快按兩次：不可以在按鈕底下多一個方塊
+        if let b = found.first?.1 {
+            let c = b.convert(CGPoint(x: b.bounds.midX, y: b.bounds.midY), to: nil)
+            for _ in 0 ..< 2 { _ = await FakePencil.finger([(c, 0)], in: window, holding: 0.03); await wait(0.06) }
+            await wait(1.2)
+            say(texts() == before && !view.boardWindowsTucked && inner.allSatisfy { opacity($0) > 0.99 }, "很快按兩次：收起又回來，沒有多出方塊")
+        }
+        // 套索選取框的工具列
+        view.onToggleWindows?()
+        await wait(1)
+        if let pv = view.pageViews.values.first, let seen = view.boardVisibleRect() {
+            let s = pv.bounds.width / max(pv.page.spec.width, 1)
+            let pts = (0 ... 20).map { i in
+                PKStrokePoint(location: CGPoint(x: seen.minX + (300 + CGFloat(i) * 6) / s, y: seen.minY + (360 + sin(CGFloat(i)) * 20) / s), timeOffset: Double(i) * 0.01,
+                              size: CGSize(width: 4, height: 4), opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
+            }
+            pv.replaceSilently(pv.canvas.drawing.withStrokes([PKStroke(ink: PKInk(.pen, color: .systemRed), path: PKStrokePath(controlPoints: pts, creationDate: Date()))]), updateBaseline: true)
+            var took: [Int] = []
+            for old in [true, false] {
+                NotebookView.buttonsWait = old
+                view.showSelection(on: pv, indices: [0])
+                await wait(0.6)
+                let tool = view.shapeEditor.map(all)?.first { b in
+                    b.allTargets.contains { b.actions(forTarget: $0, forControlEvent: .touchUpInside)?.contains("copyTapped") == true }
+                        && button(b.convert(CGPoint(x: b.bounds.midX, y: b.bounds.midY), to: nil)) === b
+                }
+                took.append(await { if let tool { return await delay(tool) ?? 9999 } else { return 9999 } }())
+                view.dismissShapeEditor()
+                await wait(0.3)
+            }
+            NotebookView.buttonsWait = false
+            say(took[1] < 60, "套索工具列的「拷貝」：以前 \(took[0]) → 現在 \(took[1]) 毫秒")
+            pv.replaceSilently(pv.canvas.drawing.withStrokes([]), updateBaseline: true)
+            view.clearHistory()
+        }
+        view.onToggleWindows?()
+        await wait(1.2)
+    }
+
     static func run(_ view: NotebookView, _ library: LibraryModel, _ first: NotebookMeta, split: Bool) async {
         guard let window = view.window else { return }
         lines = []
@@ -158,6 +232,7 @@ enum WindowSelfTest {
             say(abs((inner.first?.pageViews.values.first?.screenPixelFactor() ?? 0) - clear) < 0.01, "\(name)之後圖片照一樣的清楚度算")
             lines.append("　　\(name)：\(gaps.count) 格，最久 \(gaps.max() ?? 0) ms；主執行緒 \(Int(used.main * 1000)) ms")
         }
+        if !split { await touch(view, window) }
         await press("收起", shown: false)
         await press("拿出來", shown: true)
         await press("再收起", shown: false)

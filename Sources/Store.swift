@@ -124,7 +124,7 @@ enum Store {
                                    "lastSideExport.",                                                              // v12.9.2
                                    // v12.17.69：後來加的設定以前都沒備份到（語音詞庫、圖片吸附、隨手記寬度…）
                                    "voice", "imageSnap", "linkLabelRecent", "draftOpenFull", "draftWidth", "placeFlagsShown",
-                                   "splitAutoLink", "videoTime.", "pageInverted.", "boardRightToolsHidden", "boardLeftToolsHidden",
+                                   "splitAutoLink", "videoTime.", "pageInvert", "boardRightToolsHidden", "boardLeftToolsHidden",
                                    "removedClipImages",
                                    // v12.17.85：這幾個也沒備份到（選檔案的看法、匯出的設定、日誌的看法…）
                                    "browser", "chapterStyle", "exportStyle", "htmlStripTint", "logbookMode", "movieSpeed", "restoreStyle",

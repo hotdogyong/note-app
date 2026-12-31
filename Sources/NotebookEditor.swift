@@ -1938,13 +1938,7 @@ struct NotebookEditorView: View {
             BoardToolbarButtons(model: model, showPins: $showPins, showFrames: $showFrames)
             expandTabsButton
         } else {
-            // 頁面反相（v12.15.11，使用者：黑轉白，隨時可以切換）
-            Button {
-                model.inverted.toggle()
-                model.documentView?.showMessage("circle.lefthalf.filled", model.inverted ? "頁面反相：黑底白字" : "頁面回到原本的顏色")
-            } label: {
-                Image(systemName: model.inverted ? "circle.lefthalf.filled.inverse" : "circle.lefthalf.filled")
-            }
+            InvertButton(model: model)                         // 頁面反相（v12.15.11）；長按選哪一種（v12.19.0，PageInvert.swift）
             Button {
                 model.toggleBookmark()
             } label: {

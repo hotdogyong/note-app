@@ -1362,37 +1362,24 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     // 頁面最上面蓋一層白色、用「差值」混合：底下的課本、筆跡、文字、圖片全部反相（白底黑字 → 黑底白字）。
     // 只是顯示，存檔、匯出、縮圖都不變。選取框、按鈕放在這一層上面，不跟著反相
     // v12.16.0（使用者：反相要比較好看的顏色）：純黑底配純白字太刺眼，改成深灰底、柔和的米白字。
-    // 疊三層：① 白色「差值」＝反相；② 灰色「濾色」把黑抬成深灰；③ 米白「色彩增值」把白壓暗一點、帶一點暖色。
-    // 底色約 #1F1F21、字約 #E6E1D8（像閱讀 App 的夜間模式）
+    // v12.19.0：有好幾種可以選，顏色和怎麼疊在 PageInvert.swift
     private var invertViews: [UIView] = []
     private var invertView: UIView? { invertViews.first }
+    private(set) var invertLook: InvertLook?
 
-    func setInverted(_ on: Bool) {
-        if on, invertViews.isEmpty {
-            let layers: [(UIColor, String)] = [
-                (.white, "differenceBlendMode"),
-                (UIColor(red: 0.125, green: 0.125, blue: 0.135, alpha: 1), "screenBlendMode"),
-                (UIColor(red: 0.90, green: 0.88, blue: 0.84, alpha: 1), "multiplyBlendMode"),
-            ]
-            for (color, filter) in layers {
-                let v = UIView(frame: bounds)
-                v.backgroundColor = color
-                v.isUserInteractionEnabled = false
-                v.layer.compositingFilter = filter
-                addSubview(v)
-                invertViews.append(v)
-            }
-            keepInvertOnTop()
-        } else if !on, !invertViews.isEmpty {
-            for v in invertViews { v.removeFromSuperview() }
-            invertViews = []
-        }
+    func setInverted(_ look: InvertLook?) {
+        guard look != invertLook else { return }
+        invertLook = look
+        for v in invertViews { v.removeFromSuperview() }
+        invertViews = look?.layers(bounds) ?? []
+        for v in invertViews { addSubview(v) }
+        keepInvertOnTop()
     }
 
     /// 反相那一層放在內容上面、選取框和按鈕下面
     func keepInvertOnTop() {
         guard !invertViews.isEmpty else { return }
-        for v in invertViews {                               // 照順序：反相 → 抬黑 → 壓白
+        for v in invertViews {                               // 照順序疊
             v.frame = bounds
             bringSubviewToFront(v)
         }

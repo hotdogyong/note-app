@@ -1,9 +1,1 @@
-board
-notebook
-plain
-winsplit
-plain2
-plaindie
-plainhome
-stash
-inkdash
+board notebook plain winsplit plain2 plaindie plainhome invert windock

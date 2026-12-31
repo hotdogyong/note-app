@@ -81,8 +81,11 @@ enum PackSelfTest {
             }
             if p.count != q.count || !bad.isEmpty { out.append("\(name) \(p.count)／\(q.count)，不一樣的 \(bad.count)") }
         }
-        moved("圖", a.images, b.images, { $0.id }, { CGPoint(x: $0.x, y: $0.y) }, { var n = $0; n.x = $1.x; n.y = $1.y; return n })
-        moved("方塊", a.texts, b.texts, { $0.id }, { CGPoint(x: $0.x, y: $0.y) }, { var n = $0; n.x = $1.x; n.y = $1.y; return n })
+        // 哪些筆跡是它的（tie）：收起來、攤回會重新記，另外在 inktiecopy 測（v12.20.0）
+        func plain(_ s: [ImageBox]) -> [ImageBox] { s.map { var n = $0; n.tie = nil; return n } }
+        func plain(_ s: [TextBox]) -> [TextBox] { s.map { var n = $0; n.tie = nil; return n } }
+        moved("圖", plain(a.images), plain(b.images), { $0.id }, { CGPoint(x: $0.x, y: $0.y) }, { var n = $0; n.x = $1.x; n.y = $1.y; return n })
+        moved("方塊", plain(a.texts), plain(b.texts), { $0.id }, { CGPoint(x: $0.x, y: $0.y) }, { var n = $0; n.x = $1.x; n.y = $1.y; return n })
         moved("區塊", a.frames, b.frames, { $0.id }, { CGPoint(x: $0.x, y: $0.y) }, { var n = $0; n.x = $1.x; n.y = $1.y; return n })
         moved("圖釘", a.pins, b.pins, { $0.id }, { CGPoint(x: $0.x, y: $0.y) }, { var n = $0; n.x = $1.x; n.y = $1.y; return n })
         if a.links != b.links { out.append("連線 \(a.links.count)／\(b.links.count)") }

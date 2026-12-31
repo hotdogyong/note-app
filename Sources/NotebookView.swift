@@ -2735,7 +2735,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         tv.update(box)
     }
 
-    private func updateActive(_ change: (inout TextBox) -> Void) {
+    func updateActive(_ change: (inout TextBox) -> Void) {
         guard let tv = activeText else { return }
         var box = tv.box
         change(&box)
@@ -7763,6 +7763,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private var inkPreviewRect = CGRect.zero
     private var inkGlowView: UIImageView?
     private var inkGlowRect = CGRect.zero
+    /// 自動測試：亮起來的圖、對齊線、連線的工具列
+    var testGlow: (UIImage?, CGFloat)? { inkGlowView.map { ($0.image, $0.alpha) } }
+    var testGuide: CGPath? { guideLayer.path }
+    var testLinkBar: LinkBar { linkBar }
 
     private func fadeInkGlow() {
         guard let glow = inkGlowView else { return }

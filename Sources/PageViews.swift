@@ -1976,6 +1976,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     private var spare: NoteCanvas?                               // 在底下準備的那一張（看不到、摸不到）
     private var spareTask: Task<Void, Never>?
+    /// 自動測試：這條線畫成什麼顏色
+    func testLinkColor(_ id: UUID) -> CGColor? { linkLayers[id]?.strokeColor }
     private(set) var inkMoves = 0                                // 筆跡動過幾次（換上去之前看有沒有變）
     /// 有幾筆（數過就記著，不用把整頁再轉一遍）
     var inkCount: Int {

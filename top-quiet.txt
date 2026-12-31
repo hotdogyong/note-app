@@ -1,0 +1,57 @@
+Processes: 603 total, 4 running, 102 stuck, 497 sleeping, 2051 threads 
+2026/12/31 13:27:41
+Load Avg: 208.42, 218.67, 137.70 
+CPU usage: 36.61% user, 63.38% sys, 0.0% idle 
+SharedLibs: 62M resident, 15M data, 13M linkedit.
+MemRegions: 57588 total, 242M resident, 49M private, 386M shared.
+PhysMem: 6979M used (4871M wired, 621M compressor), 178M unused.
+VM: 272T vsize, 57G framework vsize, 9149(0) swapins, 103148(0) swapouts.
+Networks: packets: 364762/500M in, 32590/6269K out.
+Disks: 594400/19G read, 220885/8025M written.
+
+PID    COMMAND          %CPU MEM  
+8547   SimRenderServer  0.0  3995M
+8566   SimMetalHost     0.0  472M 
+1075   Runner.Worker    0.0  86M  
+8607   SpringBoard      0.0  78M  
+1049   Runner.Listener  0.0  76M  
+177    WindowServer     0.0  56M  
+10065  MercuryPosterExt 0.0  52M  
+10062  MercuryPosterExt 0.0  52M  
+10064  MercuryPosterExt 0.0  52M  
+1305   diskimagesiod    0.0  48M  
+1379   Siri AI          0.0  48M  
+8569   SimMetalHost     0.0  35M  
+244    syspolicyd       0.0  31M  
+8777   NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+442    Finder           0.0  26M  
+440    ControlCenter    0.0  26M  
+8814   NewsTag          0.0  25M  
+8714   Spotlight        0.0  24M  
+286    softwareupdated  0.0  24M  
+8712   WidgetRenderer_D 0.0  23M  
+8674   PosterBoard      0.0  23M  
+1299   diskimagesiod    0.0  22M  
+8713   MercuryPosterExt 0.0  22M  
+1324   diskimagesiod    0.0  22M  
+1313   diskimagesiod    0.0  22M  
+8731   CalendarWidgetEx 0.0  21M  
+8612   backboardd       0.0  21M  
+1      launchd          0.0  20M  
+439    Dock             0.0  20M  
+8771   RemindersWidgetE 0.0  19M  
+8669   chronod          0.0  19M  
+1042   provjobd38845985 0.0  18M  
+2076   sirittsd         0.0  17M  
+9049   SleepWidgetExten 0.0  17M  
+2075   homed            0.0  17M  
+165    loginwindow      0.0  17M  
+450    com.apple.dock.e 0.0  17M  
+8830   ScreenTimeWidget 0.0  17M  
+8711   DockFolderViewSe 0.0  16M  
+9253   HealthMedication 0.0  16M  
+9248   ShortcutsWidgetE 0.0  16M  
+9247   HealthCycleTrack 0.0  16M  
+9256   PeopleWidget_iOS 0.0  15M  
+9082   PassbookLockedWi 0.0  15M  

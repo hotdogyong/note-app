@@ -1,0 +1,10 @@
+objc[18411]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x11f0f8398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x11f1ec310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+結束圖片選取：筆跡復原紀錄 沒有
+對：選單打開
+====== 結果：1 項，不對的 0 項
+
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 18411

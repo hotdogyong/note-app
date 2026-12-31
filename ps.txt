@@ -1,0 +1,46 @@
+{ 15.10 96.05 104.65 }
+%CPU RSS  %CPU    RSS COMM
+88.0 13840  88.0  13840 launchd_sim
+45.6 18016 logd
+33.4 221472 GeneralMapsWidget
+21.0 477872 NoteApp
+20.7 131248 com.apple.MapKit.SnapshotService
+11.0 32432 apsd
+3.0 36336 SimMetalHost
+2.8 110032 backboardd
+1.8 40544 trustd
+1.6 29024 provjobd3884598530
+1.3 1632 bash
+1.2 4768 cfprefsd
+1.0 41488 diskimagesiod
+0.9 5184 notifyd
+0.7 34336 securityd
+0.5 12192 mds
+0.4 6288 fseventsd
+0.4 13264 com.apple.CoreSimulator.CoreSimulatorService
+0.4 3472 coreservicesd
+0.4 466144 SpringBoard
+0.4 9840 cfprefsd
+0.3 6960 mDNSResponder
+0.3 1456   0.3   1456 sleep
+0.3 4592 cfprefsd
+0.3 9248 loginwindow
+0.2 34176 SimRenderServer
+0.2 6608 talagentd
+0.2 1584 bash
+0.2 90208 callservicesd
+0.2 6464 WallpaperAgent
+0.2 37232 fileproviderd
+0.2 1584 bash
+0.1 219408 DockFolderViewService
+0.1 7472 CoreServicesUIAgent
+0.1 49904 Runner.Worker
+0.1 6752 configd_sim
+0.1 13904 logd
+0.1 6384 AppSSOAgent
+0.0 62288 passwordbreachd
+0.0 51664 eligibilityd
+0.0 43568 SelectPerson_iOS
+0.0 43904 AdaptiveMusicWidget
+0.0 39280 ScreenTimeWidgetIntentsExtension
+0.0 38256 AdaptiveMusicControl

@@ -1,0 +1,57 @@
+Processes: 616 total, 99 running, 7 stuck, 510 sleeping, 2173 threads 
+2026/12/31 13:25:27
+Load Avg: 214.06, 228.13, 127.57 
+CPU usage: 81.95% user, 18.4% sys, 0.0% idle 
+SharedLibs: 242M resident, 55M data, 57M linkedit.
+MemRegions: 56343 total, 825M resident, 294M private, 559M shared.
+PhysMem: 7038M used (1543M wired, 749M compressor), 120M unused.
+VM: 278T vsize, 57G framework vsize, 0(0) swapins, 56(0) swapouts.
+Networks: packets: 360892/498M in, 29117/5466K out.
+Disks: 497682/15G read, 132007/5701M written.
+
+PID   COMMAND          %CPU MEM 
+8547  SimRenderServer  0.0  156M
+8566  SimMetalHost     0.0  154M
+1075  Runner.Worker    0.0  95M 
+1049  Runner.Listener  0.0  79M 
+8607  SpringBoard      0.0  76M 
+177   WindowServer     0.0  64M 
+1379  Siri AI          0.0  52M 
+1305  diskimagesiod    0.0  48M 
+244   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+440   ControlCenter    0.0  29M 
+442   Finder           0.0  27M 
+8777  NewsToday2       0.0  24M 
+286   softwareupdated  0.0  24M 
+8712  WidgetRenderer_D 0.0  23M 
+8713  MercuryPosterExt 0.0  22M 
+1299  diskimagesiod    0.0  22M 
+1381  corespotlightd   0.0  22M 
+1324  diskimagesiod    0.0  22M 
+1313  diskimagesiod    0.0  22M 
+8814  NewsTag          0.0  21M 
+8731  CalendarWidgetEx 0.0  21M 
+439   Dock             0.0  21M 
+8714  Spotlight        0.0  21M 
+1     launchd          0.0  20M 
+8674  PosterBoard      0.0  20M 
+165   loginwindow      0.0  19M 
+8669  chronod          0.0  19M 
+8612  backboardd       0.0  18M 
+1042  provjobd38845985 0.0  18M 
+8771  RemindersWidgetE 0.0  17M 
+2075  homed            0.0  17M 
+450   com.apple.dock.e 0.0  17M 
+8569  SimMetalHost     0.0  17M 
+8711  DockFolderViewSe 0.0  16M 
+477   TextInputMenuAge 0.0  16M 
+9049  SleepWidgetExten 0.0  15M 
+2072  assistantd       0.0  15M 
+326   MenuBarAgent     0.0  15M 
+8670  callservicesd    0.0  15M 
+94    logd             0.0  15M 
+319   WindowManager    0.0  14M 
+352   chronod          0.0  14M 
+9082  PassbookLockedWi 0.0  14M 
+8668  InputUI          0.0  14M 

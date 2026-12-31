@@ -52,8 +52,18 @@ struct StashContent: @unchecked Sendable {
 
 /// 子白板裡有什麼：拿來比「收進去之後有沒有改過」。兩邊都是從磁碟讀回來的，不會因為小數誤差看起來不一樣
 struct StashPrint: @unchecked Sendable {
-    private struct Mark { let rect: CGRect; let ink: PKInk; let holes: Int }
-    private struct Key: Hashable { let time: Double; let points: Int }
+    private struct Mark {
+        let rect: CGRect
+        let ink: String
+        let color: [CGFloat]
+        let holes: Int
+        func same(as o: Mark) -> Bool {
+            holes == o.holes && ink == o.ink && zip(color, o.color).allSatisfy { abs($0 - $1) < 0.02 }
+                && abs(rect.minX - o.rect.minX) < 1 && abs(rect.minY - o.rect.minY) < 1
+                && abs(rect.maxX - o.rect.maxX) < 1 && abs(rect.maxY - o.rect.maxY) < 1
+        }
+    }
+    private struct Key: Hashable { let time: Int; let points: Int }        // 幾點幾分寫的（毫秒）、幾個點
     private var strokes: [Key: [Mark]] = [:]
     private var texts: [UUID: TextBox] = [:]
     private var images: [UUID: ImageBox] = [:]
@@ -62,14 +72,18 @@ struct StashPrint: @unchecked Sendable {
     private var pins: [UUID: BoardPin] = [:]
     private var tapes = 0
     private(set) var strokeCount = 0
+    private static let light = UITraitCollection(userInterfaceStyle: .light)
 
     init(_ notebook: NotebookData, ink: PKDrawing) {
         for stroke in ink.strokes {
             strokeCount += 1
             var holes = 0                                            // 橡皮擦擦掉一部分：遮罩的點數會變
             stroke.mask?.cgPath.applyWithBlock { _ in holes += 1 }
-            strokes[Key(time: stroke.path.creationDate.timeIntervalSinceReferenceDate, points: stroke.path.count), default: []]
-                .append(Mark(rect: stroke.renderBounds, ink: stroke.ink, holes: holes))
+            // 顏色比 RGB 差多少：系統色、廣色域的顏色存檔讀回來就不是同一個物件，用 == 比會說不一樣
+            var c: [CGFloat] = [0, 0, 0, 0]
+            stroke.ink.color.resolvedColor(with: Self.light).getRed(&c[0], green: &c[1], blue: &c[2], alpha: &c[3])
+            strokes[Key(time: Int((stroke.path.creationDate.timeIntervalSinceReferenceDate * 1000).rounded()), points: stroke.path.count), default: []]
+                .append(Mark(rect: stroke.renderBounds, ink: stroke.ink.inkType.rawValue, color: c, holes: holes))
         }
         let page = notebook.rows.first?.pages.first
         for var t in page?.texts ?? [] {
@@ -89,23 +103,30 @@ struct StashPrint: @unchecked Sendable {
     }
 
     /// other 裡有的，這裡全部都有、而且一樣
-    func covers(_ other: StashPrint) -> Bool {
-        guard strokeCount >= other.strokeCount, tapes >= other.tapes,
-              other.texts.allSatisfy({ texts[$0.key] == $0.value }), other.images.allSatisfy({ images[$0.key] == $0.value }),
-              other.links.allSatisfy({ links[$0.key] == $0.value }), other.frames.allSatisfy({ frames[$0.key] == $0.value }),
-              other.pins.allSatisfy({ pins[$0.key] == $0.value }) else { return false }
+    func covers(_ other: StashPrint) -> Bool { missing(other) == nil }
+
+    /// other 裡有、這裡沒有（或不一樣）的第一樣東西；都有就是 nil
+    func missing(_ other: StashPrint) -> String? {
+        if strokeCount < other.strokeCount { return "筆跡 \(other.strokeCount) 筆變 \(strokeCount) 筆" }
+        if tapes < other.tapes { return "紙膠帶" }
+        if let t = other.texts.first(where: { texts[$0.key] != $0.value }) { return "方塊「\(t.value.text.prefix(12))」" }
+        if other.images.contains(where: { images[$0.key] != $0.value }) { return "圖" }
+        if other.links.contains(where: { links[$0.key] != $0.value }) { return "連線" }
+        if let f = other.frames.first(where: { frames[$0.key] != $0.value }) { return "區塊「\(f.value.name)」" }
+        if let p = other.pins.first(where: { pins[$0.key] != $0.value }) { return "圖釘「\(p.value.name)」" }
         for (key, wanted) in other.strokes {
-            guard var here = strokes[key] else { return false }
+            guard var here = strokes[key] else { return "一筆筆跡不見了" }
             for w in wanted {
-                guard let i = here.firstIndex(where: {
-                    $0.holes == w.holes && $0.ink.inkType == w.ink.inkType && $0.ink.color == w.ink.color
-                        && abs($0.rect.minX - w.rect.minX) < 1 && abs($0.rect.minY - w.rect.minY) < 1
-                        && abs($0.rect.maxX - w.rect.maxX) < 1 && abs($0.rect.maxY - w.rect.maxY) < 1
-                }) else { return false }
+                guard let i = here.firstIndex(where: { $0.same(as: w) }) else {
+                    #if targetEnvironment(simulator)
+                    print("　　核對：要 \(w)，有 \(here.first.map { "\($0)" } ?? "沒有")")
+                    #endif
+                    return "一筆筆跡不一樣"
+                }
                 here.remove(at: i)
             }
         }
-        return true
+        return nil
     }
 
     func same(as other: StashPrint) -> Bool { covers(other) && other.covers(self) }
@@ -175,9 +196,8 @@ private struct StashJob: @unchecked Sendable {
         guard let saved = try? Data(contentsOf: Store.notebookURL(board)), let back = try? JSONDecoder().decode(NotebookData.self, from: saved),
               let there = back.rows.first?.pages.first, there.id == page else { return .failure(StashFailure("子白板存不進去")) }
         let now = StashPrint(back, ink: Store.loadDrawing(page))
-        guard now.strokeCount == strokes.count, now.covers(StashPrint(data, ink: ink)) else {
-            return .failure(StashFailure("子白板存好之後核對不過"))
-        }
+        if now.strokeCount != strokes.count { return .failure(StashFailure("子白板存好之後少了筆跡")) }
+        if let lost = now.missing(StashPrint(data, ink: ink)) { return .failure(StashFailure("存好之後核對不過（\(lost)）")) }
         return .success(now)
     }
 
@@ -192,6 +212,7 @@ private struct StashFailure: Error {
 /// 自動測試：讓「收進去」那一步假裝失敗
 enum StashTest {
     static func fail(_ why: String?) { StashJob.breakForTest = why }
+    @MainActor static var why = ""                                   // 上一次沒有收進去的原因
     @MainActor static var commitMs: Double = 0                       // 主執行緒：從外面拿掉那一下花多久
     @MainActor static var prepareMs: Double = 0                      // 主執行緒：按確定到開始背景寫檔
     @MainActor static var totalMs: Double = 0                        // 從按確定到收好
@@ -330,6 +351,7 @@ extension NotebookView {
         let job = StashJob(from: from, board: meta.id, page: page.id, strokes: content.strokes, move: move, files: content.files, data: data)
         let pageID = page.id
         StashTest.prepareMs = (CFAbsoluteTimeGetCurrent() - started) * 1000
+        StashTest.why = ""
         Task { @MainActor [weak self] in
             let (result, ghost) = await Task.detached(priority: .userInitiated) { () -> (Result<StashPrint, StashFailure>, UIImage?) in
                 let done = job.write()
@@ -355,6 +377,7 @@ extension NotebookView {
                 library.deleteNotebook(meta.id)
                 UserDefaults.standard.removeObject(forKey: "boardView." + meta.id.uuidString)
                 self?.showMessage("exclamationmark.triangle", "沒有收進去，外面的都還在：\(why)")
+                StashTest.why = why
             }
             self?.stashShield?.removeFromSuperview()
             self?.stashShield = nil

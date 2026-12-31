@@ -175,7 +175,7 @@ enum StashSelfTest {
         var cross = BoxLink(from: out1.id, fromSide: 3, to: a.id, toSide: 1)
         cross.label = "代入"
         let links = [BoxLink(from: a.id, fromSide: 1, to: b.id, toSide: 3), BoxLink(from: b.id, fromSide: 2, to: c.id, toSide: 0), cross,
-                     BoxLink(from: out1.id, fromSide: 3, to: b.id, toSide: 1), BoxLink(from: b.id, fromSide: 1, to: out2.id, toSide: 0),
+                     BoxLink(from: out1.id, fromSide: 3, to: b.id, toSide: 1), BoxLink(from: a.id, fromSide: 2, to: out2.id, toSide: 3),
                      BoxLink(from: out1.id, fromSide: 2, to: out2.id, toSide: 0)]
         v.model.setLinks(links, pageID: id)
         pv.syncLinks(links)
@@ -194,6 +194,7 @@ enum StashSelfTest {
         let id = pv.page.id, m = await fill(v, pv)
         PenBoxModel.shared.select(.lasso)
         guard let before = now(v) else { return }
+        let was = pv.canvas.drawing.strokes.prefix(64).map(\.renderBounds)
 
         // 1. 套索 → 工具列的按鈕 → 取消：什麼都不變
         v.selfTestLasso(m.ring)
@@ -229,7 +230,7 @@ enum StashSelfTest {
         await tap(middle(again), window)
         _ = await answer(window, "推導草稿")
         await settled(v)
-        guard let sub = library.library.notebooks.first(where: { $0.title == "推導草稿" }), let after = now(v) else { return say(false, "沒有新的白板") }
+        guard let sub = library.library.notebooks.first(where: { $0.title == "推導草稿" }), let after = now(v) else { return say(false, "沒有新的白板：\(StashTest.why)") }
         say(sub.isBoard == true && sub.boardID == v.model.meta.id && !library.items(in: nil).contains(ItemRef.notebook(sub.id)), "新的白板放在這張白板裡，首頁不列")
         print("　　主執行緒：開始 \(Int(StashTest.prepareMs)) 毫秒、拿掉 \(Int(StashTest.commitMs)) 毫秒，全部 \(Int(StashTest.totalMs)) 毫秒")
         let tags = after.images.filter(\.isTag)
@@ -253,7 +254,9 @@ enum StashSelfTest {
         let dx = (page.texts?.first { $0.id == m.a }?.x ?? 0) - (before.texts.first { $0.id == m.a }?.x ?? 0)
         let dy = (page.texts?.first { $0.id == m.a }?.y ?? 0) - (before.texts.first { $0.id == m.a }?.y ?? 0)
         let g = PaperRenderer.gridUnit
-        say(ink.count == 64 && zip(ink, before.ink).allSatisfy { abs($0.renderBounds.minX - dx - $1.rect.x) < 0.5 && abs($0.renderBounds.minY - dy - $1.rect.y) < 0.5 },
+        // 螢光筆存檔讀回來會排到最下面：照寫的時間排好再比
+        let saved = ink.sorted { $0.path.creationDate < $1.path.creationDate }
+        say(saved.count == 64 && zip(saved, was).allSatisfy { abs($0.renderBounds.minX - dx - $1.minX) < 0.5 && abs($0.renderBounds.minY - dy - $1.minY) < 0.5 },
             "子白板 \(ink.count) 筆，相對位置一樣")
         say(abs((dx / g).rounded() - dx / g) < 0.001 && abs((dy / g).rounded() - dy / g) < 0.001, "移了整格（\(Int((dx / g).rounded())),\(Int((dy / g).rounded()))），格線對得上")
         say(Set((page.texts ?? []).map(\.id)) == Set(c.texts.map(\.id)) && Set((page.links ?? []).map(\.id)) == Set(c.links.map(\.id)), "子白板 \(page.texts?.count ?? 0) 個方塊、\(page.links?.count ?? 0) 條連線")
@@ -355,7 +358,7 @@ enum StashSelfTest {
         for _ in 0 ..< 11 { shoot(); await wait(0.62) }
         StashTest.slow = 1
         shoot()
-        guard let tag = v.model.images(of: pv.page.id).first(where: \.isTag), let link = tag.link else { return say(false, "沒有收進去") }
+        guard let tag = v.model.images(of: pv.page.id).first(where: \.isTag), let link = tag.link else { return say(false, "沒有收進去：\(StashTest.why)") }
         SelfTest.windowFrame = CGRect(x: 30, y: 640, width: 520, height: 420)
         v.openTag(tag)
         await wait(3.5)
@@ -415,7 +418,7 @@ enum StashSelfTest {
             await settled(v)
             let worst = gap.stop()
             guard let link = v.model.images(of: pv.page.id).first(where: \.isTag)?.link, let page = Store.peekNotebook(link).rows.first?.pages.first else {
-                say(false, "\(n) 筆：沒有收進去")
+                say(false, "\(n) 筆：沒有收進去：\(StashTest.why)")
                 continue
             }
             let left = pv.canvas.drawing.strokes.count, there = Store.loadDrawing(page.id).strokes.count
@@ -443,7 +446,7 @@ enum StashSelfTest {
         guard let e = v.shapeEditor else { return say(false, "套索沒有選到") }
         v.stash(e.picked, name: "剪貼用")
         await settled(v)
-        guard let tag = v.model.images(of: pv.page.id).first(where: \.isTag), let link = tag.link else { return say(false, "沒有收進去") }
+        guard let tag = v.model.images(of: pv.page.id).first(where: \.isTag), let link = tag.link else { return say(false, "沒有收進去：\(StashTest.why)") }
         v.openTag(tag)
         await wait(3)
         guard let w = view(link), let wpv = w.boardPV, w.model.embedded else { return say(false, "子白板的視窗沒有打開") }
@@ -566,8 +569,10 @@ enum StashSelfTest {
         say(kind(0) == .dashed && long > 400 && parts(0) > short + short / 2, "拖一端拉長（\(Int(long)) 點）：還是虛線，\(short) → \(parts(0)) 段")
         // 換成點線、換回實線
         e.setDash(.dotted)
+        await wait(0.2)                                      // 不隔開的話，同一個事件裡的會併成一步上一步
         say(kind(0) == .dotted, "換成點線（\(parts(0)) 點）")
         e.setDash(.solid)
+        await wait(0.2)
         say(kind(0) == .solid && pv.canvas.drawing.strokes[0].mask == nil, "換回實線：遮罩拿掉了")
         e.setDash(.dashDot)
         v.dismissShapeEditor()
@@ -595,7 +600,11 @@ enum StashSelfTest {
         v.dismissShapeEditor()
         v.flushAll()
         Store.finishPendingSaves()
-        say(Store.loadDrawing(id).strokes.map { InkDash.of($0) } == pv.canvas.drawing.strokes.map { InkDash.of($0) }, "存檔讀回來：每一條的樣子都一樣")
+        // 螢光筆讀回來會排到最下面，所以照位置排好再比
+        func looks(_ list: [PKStroke]) -> [String] { list.map { "\(Int($0.renderBounds.minX)),\(Int($0.renderBounds.minY)) \(InkDash.of($0).name)" }.sorted() }
+        let disk = looks(Store.loadDrawing(id).strokes), screenNow = looks(pv.canvas.drawing.strokes)
+        say(disk == screenNow, "存檔讀回來：每一條的樣子都一樣")
+        if disk != screenNow { print("　　檔案 \(disk)\n　　畫面 \(screenNow)") }
 
         // 圓：單獨一筆也可以；兩個彎的一起選就沒有這顆按鈕
         v.showSelection(on: pv, indices: [13])

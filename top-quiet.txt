@@ -1,0 +1,57 @@
+Processes: 774 total, 163 running, 611 sleeping, 2839 threads 
+2026/12/31 08:52:45
+Load Avg: 346.18, 410.95, 313.87 
+CPU usage: 79.56% user, 20.43% sys, 0.0% idle 
+SharedLibs: 196M resident, 80M data, 65M linkedit.
+MemRegions: 74710 total, 921M resident, 296M private, 637M shared.
+PhysMem: 6804M used (1946M wired, 735M compressor), 353M unused.
+VM: 347T vsize, 57G framework vsize, 14564(0) swapins, 54508(0) swapouts.
+Networks: packets: 525673/721M in, 50235/9440K out.
+Disks: 1139676/38G read, 258639/8421M written.
+
+PID    COMMAND          %CPU MEM 
+19215  SimRenderServer  0.0  396M
+19345  SimMetalHost     0.0  134M
+1098   Runner.Worker    0.0  90M 
+1091   Runner.Listener  0.0  83M 
+19369  SpringBoard      0.0  78M 
+166    WindowServer     0.0  59M 
+224    syspolicyd       0.0  53M 
+16171  Siri AI          0.0  49M 
+1393   diskimagesiod    0.0  48M 
+123    mds              0.0  44M 
+19699  NewsToday2       0.0  30M 
+19527  amsengagementd   0.0  28M 
+19346  SimMetalHost     0.0  28M 
+378    Finder           0.0  26M 
+374    ControlCenter    0.0  26M 
+25456  NewsTag          0.0  26M 
+19457  PosterBoard      0.0  26M 
+257    softwareupdated  0.0  25M 
+19508  Spotlight        0.0  24M 
+1      launchd          0.0  23M 
+19483  homed            0.0  23M 
+19361  launchd_sim      0.0  22M 
+19506  WidgetRenderer_D 0.0  22M 
+1388   diskimagesiod    0.0  22M 
+19507  MercuryPosterExt 0.0  22M 
+1414   diskimagesiod    0.0  22M 
+1402   diskimagesiod    0.0  22M 
+21096  CalendarWidgetEx 0.0  21M 
+20079  spindump         0.0  21M 
+373    Dock             0.0  20M 
+94     logd             0.0  20M 
+26150  MercuryPosterExt 0.0  20M 
+26142  MercuryPosterExt 0.0  20M 
+26145  GradientPosterEx 0.0  20M 
+19448  chronod          0.0  20M 
+26166  EmojiPosterExten 0.0  20M 
+26147  GradientPosterEx 0.0  20M 
+26157  KaleidoscopePost 0.0  20M 
+26153  KaleidoscopePost 0.0  19M 
+26160  GradientPosterEx 0.0  19M 
+19390  backboardd       0.0  19M 
+395    iconservicesagen 0.0  19M 
+165    loginwindow      0.0  18M 
+405    com.apple.dock.e 0.0  18M 
+19371  assistantd       0.0  18M 

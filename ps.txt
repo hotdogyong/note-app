@@ -1,0 +1,46 @@
+{ 570.50 544.55 451.48 }
+%CPU RSS  %CPU    RSS COMM
+149.6 152800 amsengagementd
+71.1 53792 WidgetRenderer_Default
+25.8 35248 apsd
+20.7 26096 rapportd
+17.8 35872 promotedcontentd
+1.8 38784 medialibraryd
+0.3 80432 SpringBoard
+0.1 4416 softwareupdated
+0.1 41056 Runner.Worker
+0.1 3552 callservicesd
+0.1 4512 triald
+0.0 12736 countryd
+0.0 2080 bash
+0.0 416 seputil
+0.0 19408 gamecontrolleragentd
+0.0 912   0.0    912 xpcproxy_sim
+0.0 912   0.0    912 xpcproxy_sim
+0.0 912   0.0    912 xpcproxy_sim
+0.0 10000 feedbackd
+0.0 1984 MTLCompilerService
+0.0 12592 MTLCompilerService
+0.0 14176 simctl
+0.0 29776 SafariLinkExtension
+0.0 33664 FamilyControlsAgent
+0.0 12064 HistoricalAnalyzerService
+0.0 13888 DayStreamProcessorService
+0.0 3968 healthappd
+0.0 23968 FitnessIntelligenceSnapshotService
+0.0 31200 voicebankingd
+0.0 35024 PromotedContentJetService
+0.0 22032 homeeventsd
+0.0 18064 SetStoreUpdateService
+0.0 18640 mediaanalysisd
+0.0 39920 NewsTodayIntents
+0.0 77856 newsd
+0.0 12336 STExtractionService
+0.0 29712 storekitd
+0.0 26000 intelligenceplatformd
+0.0 24224 FitnessIntelligenceInferenceService
+0.0 1104 distnoted
+0.0 4800 com.apple.fpsd.arcadeservice
+0.0 15344 cksharingmanagementd
+0.0 54464 fitnessintelligenced
+0.0 24848 managedassetsd

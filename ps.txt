@@ -1,0 +1,46 @@
+{ 62.37 183.61 154.37 }
+%CPU RSS  %CPU    RSS COMM
+25.6 12656  25.6  12656 launchd_sim
+21.6 352400 SpringBoard
+17.3 27760 apsd
+16.3 41472 diskimagesiod
+11.6 12592  11.6  12592 diskutil
+11.2 8896 cfprefsd
+7.4 13856 logd
+6.6 114848 chronod
+6.0 13088 facetimemessagestored
+3.8 10880 storagekitd
+3.7 27008 provjobd3920177405
+2.9 29872 systemmigrationd
+2.4 10048 airportd
+2.4 24816 mediaremoted
+2.4 395952 NoteApp
+2.1 1568 bash
+2.1 20400 launchd
+2.0 128496 WidgetRenderer_Default
+2.0 6032 authd
+1.9 24240 ScreenTimeWidgetExtension
+1.8 38800 trustd
+1.8 8928 appstoreagent
+1.6 223920 GeneralMapsWidget
+1.6 14080 containermanagerd_system
+1.6 1584 bash
+1.5 16512 IntelligencePlatformComputeService
+1.5 11024 trustd
+1.2 134592 com.apple.MapKit.SnapshotService
+1.2 20320 securityd
+1.1 21584 AuthenticationServicesAgent
+1.0 115520 NewsToday2
+0.9 32608 ValidUpdater
+0.9 3536 notifyd
+0.9 36176 donotdisturbd
+0.9 2112 bash
+0.9 96096 profiled
+0.9 37488 jetpackassetd
+0.8 4048 diskarbitrationd
+0.8 7024 voicebankingd
+0.8 86032 callservicesd
+0.7 1488 bash
+0.7 1536   0.7   1536 sed
+0.6 9152 bluetoothd
+0.6 10480 com.apple.CoreSimulator.CoreSimulatorService

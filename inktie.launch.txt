@@ -1,0 +1,77 @@
+對：螢光筆換成記號之後，還知道真的是什麼時候寫的
+筆跡預覽：範圍 (8231.0, 5782.0, 63.0, 26.0)、倍數 3.8924369747899075
+亮起來的圖：165×93，59 毫秒
+對：拖方塊：本來就在那裡的字、螢光筆留在原地（(0,0)、(0,0)）
+對：後來寫上去的字、螢光筆跟著走（(53,140)、(53,140)）
+對：拖的時候跟著走的亮起來（圖 165×93）
+筆跡預覽：範圍 (8272.0, 5890.0, 63.0, 26.0)、倍數 3.8924369747899075
+亮起來的圖：165×93，23 毫秒
+拖方塊被打斷：4、開著 false、在打字 true
+2026-12-31 16:44:25.679 NoteApp[13587:42141] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-31 16:44:25.679 NoteApp[13587:42141] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+　　拖 (0,40)：方塊 (0,0)、筆跡 (0,0)、碰到 UIView → UIView、手勢 UIPanGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIPinchGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UILongPressGestureRecognizer 0
+　　拖 (120,-60)：方塊 (0,0)、筆跡 (0,0)、碰到 NoteApp.PasteTextView → NoteApp.PasteTextView、手勢 UILongPressGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIPinchGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UILongPressGestureRecognizer 0
+　　拖 (-70,50)：方塊 (0,0)、筆跡 (0,0)、碰到 NoteApp.PasteTextView → NoteApp.PasteTextView、手勢 UILongPressGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIPinchGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UILongPressGestureRecognizer 0
+　　拖 (0,40)：方塊 (0,0)、筆跡 (0,0)、碰到 NoteApp.PasteTextView → NoteApp.PasteTextView、手勢 UILongPressGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIPinchGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UILongPressGestureRecognizer 0
+　　拖 (60,-30)：方塊 (0,0)、筆跡 (0,0)、碰到 NoteApp.PasteTextView → NoteApp.PasteTextView、手勢 UILongPressGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIScrollViewPanGestureRecognizer 0、UIPinchGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UITapGestureRecognizer 0、UILongPressGestureRecognizer 0
+不對：放到別的筆跡上再拖走：別的留著（(0,0)），自己的跟著（(0,0)）
+結束圖片選取：筆跡復原紀錄 沒有
+對：上一步：方塊、筆跡回到原位（(0,0)）
+結束圖片選取：筆跡復原紀錄 沒有
+對：重做：方塊、筆跡、記錄都跟剛剛一樣
+對：存檔讀回來：記錄一樣，兩筆都還認得（2 筆）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：底下沒有筆跡：工具列沒有「筆跡」
+對：底下有筆跡：有「筆跡」，寫著底下的筆跡留在原地
+亮起來的圖：135×54，87 毫秒
+對：按一下：變成跟著走
+筆跡預覽：範圍 (8183.0, 5783.0, 52.0, 10.0)、倍數 3.8924369747899075
+亮起來的圖：143×61，69 毫秒
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+對：拖：一起走了（(70,53)）
+亮起來的圖：135×52，55 毫秒
+對：再按一下再拖：留在原地
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+亮起來的圖：135×54，11 毫秒
+　　上一步 false、記了 1 筆
+對：只按「筆跡」沒有搬：記得，也不會多一步沒反應的上一步
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：真的寫的一筆：時間比方塊晚 1.00 秒
+筆跡預覽：範圍 (8226.0, 5773.0, 60.0, 45.0)、倍數 3.8924369747899075
+亮起來的圖：159×130，81 毫秒
+對：拖：寫的那一筆跟著走（(35,80)）
+結束圖片選取：筆跡復原紀錄 沒有
+對：橡皮擦擦掉中間：剩 2 段，都還認得
+筆跡預覽：範圍 (8253.0, 5835.0, 60.0, 45.0)、倍數 3.8924369747899075
+亮起來的圖：159×130，106 毫秒
+對：擦過的照樣跟著走
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：方塊變長蓋到旁邊的筆跡（蓋到：true）再拖：留在原地（(0,0)）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：以前的方塊沒有記錄
+筆跡預覽：範圍 (8183.0, 5783.0, 52.0, 21.0)、倍數 3.8924369747899075
+亮起來的圖：143×83，86 毫秒
+對：第一次拖：照舊帶著走，也記下來了（2 筆）
+結束圖片選取：筆跡復原紀錄 沒有
+對：上一步：回到沒有記錄的樣子
+筆跡預覽：範圍 (8183.0, 5783.0, 52.0, 21.0)、倍數 3.8924369747899075
+亮起來的圖：143×83，15 毫秒
+對：再拖：照舊帶著走
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+對：Claude 把方塊搬到筆跡上，再拖：那一筆留在原地（(0,0)）
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+====== 結果：24 項，不對的 1 項
+不對：放到別的筆跡上再拖走：別的留著（(0,0)），自己的跟著（(0,0)）
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+com.yuan.noteapp: 13587

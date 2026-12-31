@@ -1,0 +1,57 @@
+Processes: 598 total, 52 running, 101 stuck, 445 sleeping, 2080 threads 
+2026/12/31 16:42:55
+Load Avg: 260.02, 271.79, 174.75 
+CPU usage: 82.58% user, 17.33% sys, 0.8% idle 
+SharedLibs: 47M resident, 14M data, 11M linkedit.
+MemRegions: 56599 total, 176M resident, 37M private, 259M shared.
+PhysMem: 7030M used (4596M wired, 1239M compressor), 127M unused.
+VM: 270T vsize, 57G framework vsize, 10131(0) swapins, 107016(0) swapouts.
+Networks: packets: 409728/562M in, 35607/6767K out.
+Disks: 625013/21G read, 236830/8211M written.
+
+PID    COMMAND          %CPU MEM  
+10501  SimRenderServer  0.0  5459M
+10516  SimMetalHost     0.0  145M 
+1074   Runner.Worker    0.0  96M  
+10563  SpringBoard      0.0  79M  
+1063   Runner.Listener  0.0  77M  
+174    WindowServer     0.0  57M  
+2813   Siri AI          0.0  48M  
+1291   diskimagesiod    0.0  48M  
+249    syspolicyd       0.0  32M  
+10699  NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+416    Finder           0.0  27M  
+414    ControlCenter    0.0  26M  
+10667  WidgetRenderer_D 0.0  24M  
+10642  PosterBoard      0.0  24M  
+281    softwareupdated  0.0  23M  
+10674  Spotlight        0.0  23M  
+10673  MercuryPosterExt 0.0  22M  
+1285   diskimagesiod    0.0  22M  
+1311   diskimagesiod    0.0  22M  
+10517  SimMetalHost     0.0  22M  
+1299   diskimagesiod    0.0  22M  
+1      launchd          0.0  21M  
+413    Dock             0.0  20M  
+10568  backboardd       0.0  20M  
+10738  RemindersWidgetE 0.0  19M  
+10637  chronod          0.0  19M  
+10694  CalendarWidgetEx 0.0  18M  
+427    com.apple.dock.e 0.0  18M  
+164    loginwindow      0.0  17M  
+1056   provjobd39201774 0.0  16M  
+94     logd             0.0  16M  
+10666  DockFolderViewSe 0.0  15M  
+10832  PassbookWidgetsE 0.0  15M  
+359    MenuBarAgent     0.0  15M  
+10638  callservicesd    0.0  15M  
+10636  InputUI          0.0  15M  
+458    TextInputMenuAge 0.0  14M  
+10703  PhotosReliveWidg 0.0  14M  
+390    chronod          0.0  14M  
+490    AccessibilityUIS 0.0  14M  
+492    siriactionsd     0.0  14M  
+10720  EmojiPosterExten 0.0  14M  
+374    callservicesd    0.0  14M  
+4099   spindump         0.0  13M  

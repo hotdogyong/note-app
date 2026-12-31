@@ -1,0 +1,46 @@
+{ 431.55 434.95 376.67 }
+%CPU RSS  %CPU    RSS COMM
+68.3 42592 diskimagesiod
+29.2 25728 diagnosticd
+20.1 35440 apsd
+18.6 27648 siriinferenced
+17.1 3120 diagnosticd
+12.3 39936 spindump
+8.6 27776 provjobd1182341493
+5.1 2960 sysmond
+2.9 377936 BackgroundShortcutRunner
+1.7 14720 linkd
+1.3 32048 ScreenTimeAgent
+1.3 15840 trustd
+1.3 9840 cfprefsd
+1.3 52176 fitnessintelligenced
+1.2 218016 SpringBoard
+1.1 96640 translationd
+1.0 22256 securityd
+1.0 1600 bash
+1.0 4432 symptomsd
+1.0 1440   1.0   1440 sleep
+0.9 39168 cloudd
+0.8 26608 financed
+0.8 28064 FamilyControlsAgent
+0.8 16944 adprivacyd
+0.7 53520 nsurlsessiond
+0.7 32384 mobileassetd
+0.7 71808 remindd
+0.7 19824 logd
+0.7 21504 SafariBookmarksSyncAgent
+0.6 7088 deviceaccessd
+0.6 102192 assistantd
+0.6 1504 bash
+0.6 6656 fseventsd
+0.6 22896 siriinferenced
+0.5 24976 fitcored
+0.5 8128 SeymourAssetService
+0.4 14688 findmylocated
+0.4 23328 homed
+0.4 56912 PosterBoard
+0.4 15248 mds
+0.4 23328 FitnessIntelligenceInferenceService
+0.4 4320 notifyd
+0.3 136128 parsecd
+0.3 3888 fileindexerd

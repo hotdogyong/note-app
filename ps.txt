@@ -1,0 +1,46 @@
+{ 51.36 220.94 200.08 }
+%CPU RSS  %CPU    RSS COMM
+68.6 18640  68.6  18640 launchd_sim
+32.7 35760 apsd
+27.0 57456 GeneralMapsWidget
+18.6 21888 logd
+4.8 52144 iconservicesagent
+3.9 41824 trustd
+2.8 35680 securityd
+2.4 7200 ManagedSettingsAgent
+2.3 31584 ScreenTimeSettingsAgent
+2.1 1568 bash
+1.3 12512 cfprefsd
+1.1 3120 askpermissiond
+1.1 5968 contextstored
+1.1 6224 symptomsd
+1.0 364272 NoteApp
+0.9 6864 mDNSResponder
+0.9 27248 provjobd1258834465
+0.9 10800 com.apple.CoreSimulator.CoreSimulatorService
+0.7 5456 notifyd
+0.7 7376 dmd
+0.7 10032 ScreenTimeAgent
+0.7 37104 Runner.Worker
+0.5 11072 configd_sim
+0.5 20352 MTLCompilerService
+0.5 34944 fileproviderd
+0.4 23792 jetpackassetd
+0.4 7360 fseventsd
+0.4 11760 mds
+0.3 99376 callservicesd
+0.3 1600 bash
+0.3 4144 coreservicesd
+0.3 11728 callservicesd
+0.2 381488 SpringBoard
+0.1 10640 airportd
+0.1 145024 coreidvd
+0.1 8272 sharingd
+0.1 20352 launchd
+0.1 20640 logd
+0.0 12736 RemoteManagementAgent
+0.0 11872 appleaccounttransparencyd
+0.0 15872 imageplaygroundd
+0.0 122208 splashboardd
+0.0 57168 swcd
+0.0 27712 AuthenticationServicesAgent

@@ -1,0 +1,57 @@
+Processes: 673 total, 65 running, 93 stuck, 515 sleeping, 2308 threads 
+2026/12/31 04:05:59
+Load Avg: 252.58, 271.38, 185.96 
+CPU usage: 21.13% user, 78.84% sys, 0.2% idle 
+SharedLibs: 55M resident, 17M data, 11M linkedit.
+MemRegions: 70881 total, 151M resident, 33M private, 462M shared.
+PhysMem: 7081M used (6133M wired, 630M compressor), 76M unused.
+VM: 303T vsize, 57G framework vsize, 7142(0) swapins, 59132(0) swapouts.
+Networks: packets: 422028/561M in, 48470/10M out.
+Disks: 725132/23G read, 225461/8012M written.
+
+PID    COMMAND          %CPU MEM  
+13405  SimRenderServer  0.0  4359M
+13441  SimMetalHost     0.0  470M 
+13443  SimMetalHost     0.0  136M 
+13456  backboardd       0.0  119M 
+13451  SpringBoard      0.0  95M  
+1055   Runner.Worker    0.0  87M  
+15429  WeatherPoster    0.0  86M  
+1045   Runner.Listener  0.0  75M  
+15332  MercuryPosterExt 0.0  57M  
+15333  MercuryPosterExt 0.0  57M  
+15231  MercuryPosterExt 0.0  57M  
+172    WindowServer     0.0  57M  
+1398   diskimagesiod    0.0  48M  
+5147   Siri AI          0.0  46M  
+228    syspolicyd       0.0  32M  
+13588  NewsToday2       0.0  30M  
+15371  RhizomePoster    0.0  27M  
+15431  RhizomePoster    0.0  27M  
+123    mds              0.0  27M  
+380    Finder           0.0  27M  
+15398  WeatherPoster    0.0  27M  
+376    ControlCenter    0.0  26M  
+15404  PridePosterExten 0.0  26M  
+15221  PridePosterExten 0.0  25M  
+15381  PridePosterExten 0.0  24M  
+13566  Spotlight        0.0  24M  
+13529  PosterBoard      0.0  23M  
+278    softwareupdated  0.0  23M  
+13561  WidgetRenderer_D 0.0  23M  
+1393   diskimagesiod    0.0  22M  
+13565  MercuryPosterExt 0.0  22M  
+15212  EmojiPosterExten 0.0  22M  
+1418   diskimagesiod    0.0  22M  
+13636  CalendarWidgetEx 0.0  22M  
+1406   diskimagesiod    0.0  22M  
+1      launchd          0.0  21M  
+15346  GradientPosterEx 0.0  21M  
+15211  GradientPosterEx 0.0  21M  
+15213  EmojiPosterExten 0.0  20M  
+15390  EmojiPosterExten 0.0  20M  
+375    Dock             0.0  20M  
+15236  GradientPosterEx 0.0  20M  
+15412  PhotosPosterProv 0.0  20M  
+15384  PhotosPosterProv 0.0  20M  
+14361  GeneralMapsWidge 0.0  19M  

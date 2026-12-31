@@ -1,0 +1,57 @@
+Processes: 736 total, 128 running, 608 sleeping, 2534 threads 
+2026/12/31 04:27:13
+Load Avg: 259.89, 274.18, 196.60 
+CPU usage: 64.89% user, 34.99% sys, 0.10% idle 
+SharedLibs: 54M resident, 11M data, 7456K linkedit.
+MemRegions: 73268 total, 374M resident, 92M private, 549M shared.
+PhysMem: 7063M used (2799M wired, 2356M compressor), 94M unused.
+VM: 332T vsize, 57G framework vsize, 40(0) swapins, 14380(0) swapouts.
+Networks: packets: 364156/495M in, 31487/6759K out.
+Disks: 701917/19G read, 222656/7234M written.
+
+PID    COMMAND          %CPU MEM  
+14879  SimRenderServer  0.0  2665M
+14963  SimMetalHost     0.0  209M 
+1111   Runner.Worker    0.0  91M  
+14975  SpringBoard      0.0  87M  
+1106   Runner.Listener  0.0  79M  
+173    WindowServer     0.0  65M  
+17320  KaleidoscopePost 0.0  55M  
+5022   Siri AI          0.0  53M  
+1431   diskimagesiod    0.0  48M  
+14964  SimMetalHost     0.0  41M  
+15214  NewsToday2       0.0  31M  
+210    syspolicyd       0.0  31M  
+123    mds              0.0  28M  
+378    Finder           0.0  27M  
+376    ControlCenter    0.0  27M  
+17437  WeatherPoster    0.0  27M  
+17283  MercuryPosterExt 0.0  26M  
+17285  PridePosterExten 0.0  26M  
+17421  MercuryPosterExt 0.0  26M  
+15045  PosterBoard      0.0  25M  
+15219  NewsTag          0.0  24M  
+1439   diskimagesiod    0.0  24M  
+15078  WidgetRenderer_D 0.0  24M  
+15093  Spotlight        0.0  24M  
+17425  Unity2025Poster  0.0  24M  
+17302  EmojiPosterExten 0.0  24M  
+17447  Unity2025Poster  0.0  24M  
+17299  EmojiPosterExten 0.0  24M  
+281    softwareupdated  0.0  23M  
+17284  EmojiPosterExten 0.0  23M  
+1      launchd          0.0  22M  
+17303  AegirPoster      0.0  22M  
+1425   diskimagesiod    0.0  22M  
+17442  WeatherPoster    0.0  22M  
+15089  MercuryPosterExt 0.0  22M  
+17464  KaleidoscopePost 0.0  22M  
+14980  backboardd       0.0  22M  
+1450   diskimagesiod    0.0  22M  
+17403  PridePosterExten 0.0  22M  
+17398  GradientPosterEx 0.0  21M  
+17287  AegirPoster      0.0  21M  
+17396  GradientPosterEx 0.0  21M  
+13726  sirittsd         0.0  21M  
+373    Dock             0.0  21M  
+17386  GradientPosterEx 0.0  21M  

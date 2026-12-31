@@ -1,0 +1,57 @@
+Processes: 663 total, 22 running, 113 stuck, 528 sleeping, 2313 threads 
+2026/12/31 04:04:46
+Load Avg: 267.54, 254.57, 159.98 
+CPU usage: 52.4% user, 47.95% sys, 0.0% idle 
+SharedLibs: 56M resident, 14M data, 12M linkedit.
+MemRegions: 60848 total, 268M resident, 58M private, 370M shared.
+PhysMem: 7043M used (4982M wired, 869M compressor), 113M unused.
+VM: 299T vsize, 57G framework vsize, 4286(0) swapins, 63212(0) swapouts.
+Networks: packets: 389622/529M in, 34496/7494K out.
+Disks: 687665/19G read, 237534/7994M written.
+
+PID    COMMAND          %CPU MEM  
+13479  SimRenderServer  0.0  4193M
+13622  SimMetalHost     0.0  471M 
+1102   Runner.Worker    0.0  95M  
+13623  SimMetalHost     0.0  82M  
+1086   Runner.Listener  0.0  80M  
+13693  SpringBoard      0.0  78M  
+166    WindowServer     0.0  58M  
+15523  MercuryPosterExt 0.0  51M  
+15522  MercuryPosterExt 0.0  51M  
+15415  MercuryPosterExt 0.0  51M  
+1439   diskimagesiod    0.0  48M  
+5843   Siri AI          0.0  47M  
+233    syspolicyd       0.0  31M  
+13935  NewsToday2       0.0  31M  
+123    mds              0.0  28M  
+367    Finder           0.0  27M  
+363    ControlCenter    0.0  26M  
+13797  Spotlight        0.0  24M  
+13794  WidgetRenderer_D 0.0  24M  
+13762  PosterBoard      0.0  24M  
+275    softwareupdated  0.0  23M  
+1      launchd          0.0  22M  
+1434   diskimagesiod    0.0  22M  
+13795  MercuryPosterExt 0.0  22M  
+1459   diskimagesiod    0.0  22M  
+1448   diskimagesiod    0.0  22M  
+13816  CalendarWidgetEx 0.0  22M  
+13698  backboardd       0.0  21M  
+362    Dock             0.0  20M  
+13813  RemindersWidgetE 0.0  19M  
+13754  chronod          0.0  19M  
+758    StocksWidget     0.0  18M  
+165    loginwindow      0.0  18M  
+94     logd             0.0  18M  
+397    com.apple.dock.e 0.0  18M  
+13919  GeneralMapsWidge 0.0  18M  
+760    NewsTag          0.0  17M  
+1077   provjobd32657371 0.0  17M  
+768    NewsToday2       0.0  17M  
+468    chronod          0.0  16M  
+743    HomeEnergyWidget 0.0  16M  
+13792  DockFolderViewSe 0.0  16M  
+1575   DeviceFS         0.0  15M  
+5893   assistantd       0.0  15M  
+13753  InputUI          0.0  15M  

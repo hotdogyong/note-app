@@ -150,11 +150,18 @@ jobs:
             stamp "scene $scene"
             lim 30 xcrun simctl terminate "$U" com.yuan.noteapp >/dev/null 2>&1
             # plain、plain2…（v12.17.86）：照使用者平常的開法打開，不給場景名稱 → 會回到前一個場景開著的那一本。
+            # plaindie：打開後假裝閃退；緊接著的 plainhome：這次要先停在首頁
             # 不截圖：平常的開法會出現網路上抓的寵物，不可以放進公開的分支
             case "$scene" in plain*)
-              ( SIMCTL_CHILD_NOTEE_PLAIN=1 xcrun simctl launch --console-pty "$U" com.yuan.noteapp > "shots/$scene.launch.txt" 2>&1 & )
+              ( SIMCTL_CHILD_NOTEE_PLAIN="$scene" xcrun simctl launch --console-pty "$U" com.yuan.noteapp > "shots/$scene.launch.txt" 2>&1 & )
               for i in $(seq 1 90); do sleep 2; grep -q "場景結果" "shots/$scene.launch.txt" && break; pgrep -f "NoteApp.app/NoteApp" >/dev/null || [ $i -lt 8 ] || break; done
-              pgrep -f "NoteApp.app/NoteApp" >/dev/null && echo "App 還開著：對" >> "shots/$scene.launch.txt" || echo "不對：App 不見了（閃退）" >> "shots/$scene.launch.txt"
+              if pgrep -f "NoteApp.app/NoteApp" >/dev/null; then alive=1; else alive=0; fi
+              case "$scene$alive" in
+                plaindie0) echo "假裝閃退，App 不見了：對" ;;
+                plaindie1) echo "不對：App 還開著" ;;
+                *1) echo "App 還開著：對" ;;
+                *) echo "不對：App 不見了（閃退）" ;;
+              esac >> "shots/$scene.launch.txt"
               stamp "$(tail -n 1 "shots/$scene.launch.txt")"; continue ;;
             esac
             # --console-pty：App 印出來的字、Swift 的錯誤訊息都存進 launch.txt（閃退時看得到原因）

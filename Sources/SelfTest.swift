@@ -54,12 +54,28 @@ enum SelfTest {
 
     /// 照使用者平常的開法打開（v12.17.86）：不給場景名稱，scene 是 nil，所以真的會回到上次那一本、記耗電、排自動備份。
     /// 以前每個場景都走自動測試的路，實機一打開就閃退沒有測出來。sim.yml 的 plain 場景（排在別的場景後面）用環境變數叫它
-    static func plainLaunch() {
-        guard scene == nil, ProcessInfo.processInfo.environment["NOTEE_PLAIN"] != nil else { return }
+    /// plaindie：打開之後 3 秒假裝閃退；接著的 plainhome：這次要停在首頁、講一聲，自己點還是打得開（SessionRestore.heldBack）
+    static func plainLaunch(_ library: LibraryModel) {
+        guard scene == nil, let how = ProcessInfo.processInfo.environment["NOTEE_PLAIN"] else { return }
+        func open() -> NotebookView? { NotebookView.openViews.allObjects.first { $0.window != nil } }
+        func wait(_ quarters: Int) async { for _ in 0 ..< quarters { try? await Task.sleep(nanoseconds: 250_000_000) } }
         Task { @MainActor in
-            for _ in 0 ..< 80 { try? await Task.sleep(nanoseconds: 250_000_000) }
-            let open = NotebookView.openViews.allObjects.first { $0.window != nil }
-            print("照平常的開法打開，回到上次那一本：" + (open.map { "\($0.model.isBoard ? "白板" : "筆記本")「\($0.model.meta.title)」：對" } ?? "沒有：不對"))
+            switch how {
+            case "plaindie":
+                await wait(12)
+                print(open() == nil ? "不對：沒有回到上次那一本" : "打開了，假裝閃退")
+                kill(getpid(), SIGKILL)
+            case "plainhome":
+                await wait(24)
+                print("上次一打開就不見，這次先停在首頁：\(library.openNotebook == nil && open() == nil ? "對" : "不對")")
+                print("有講一聲：\(Store.told["先停在首頁"].map { "\($0)：對" } ?? "沒有：不對")")
+                library.openNotebook = SessionRestore.heldBack.flatMap { library.notebook($0) }
+                await wait(24)
+                print("自己點還是打得開：\(open() != nil ? "對" : "不對")")
+            default:
+                await wait(100)                                 // 25 秒：撐過「正在打開」的 20 秒，下一次才會照常自動打開
+                print("照平常的開法打開，回到上次那一本：" + (open().map { "\($0.model.isBoard ? "白板" : "筆記本")「\($0.model.meta.title)」：對" } ?? "沒有：不對"))
+            }
             print(StackGauge.text)
             print("[場景結果]")
         }

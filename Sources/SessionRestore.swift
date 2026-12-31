@@ -5,6 +5,8 @@ import UIKit
 // iPadOS 會把放在背景的 App 關掉；6 小時內再打開的話：打開離開時的那一本（分頁本來就有存），
 // 白板上開著的浮動視窗（哪幾本、位置大小、浮著／全屏／分屏、分屏比例、有沒有暫時收起來）也照原樣開回來。
 // 超過 6 小時就照舊回到首頁。筆記本看到哪一頁、白板的縮放位置，本來就各自有記（lastPage、boardView.<編號>）。
+// v12.17.86：上次打開某一本的頭 20 秒 App 就不見了（閃退、被系統關掉），這次先停在首頁、講一聲，不要又自動打開它。
+// v12.17.84、.85 一打開筆記本就閃退，又每次都自動回到那一本，使用者連首頁都到不了。
 
 /// 一個浮動視窗要記的東西
 struct SavedBoardWindow: Codable, Equatable {
@@ -36,6 +38,39 @@ enum SessionRestore {
     private static var savedWindows: [String: SavedBoardWindows] = [:]
     private static var loaded = false
 
+    /// 正在打開哪一本：撐過 20 秒、切出去、關掉那一本就擦掉。開 App 時還在＝上次死在這裡
+    private static let openingKey = "session.opening"
+    private static var openingClock: Task<Void, Never>?
+    private static var watching = false
+    /// 這次因為上面那個原因沒有自動打開的那一本
+    private(set) static var heldBack: UUID?
+
+    private static func markOpening(_ id: UUID?) {
+        openingClock?.cancel()
+        openingClock = nil
+        guard let id = id, SelfTest.scene == nil else { UserDefaults.standard.removeObject(forKey: openingKey); return }
+        UserDefaults.standard.set(id.uuidString, forKey: openingKey)
+        UserDefaults.standard.synchronize()                // 說不定下一秒就閃退：先確定記下來了
+        if !watching {
+            watching = true
+            // 切到別的 App、從多工畫面滑掉都會先經過這裡：不是閃退
+            NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { markOpening(nil) }
+            }
+        }
+        openingClock = Task { @MainActor in
+            for _ in 0 ..< 20 { try? await Task.sleep(nanoseconds: 1_000_000_000) }      // 主執行緒卡住的時間不算
+            guard !Task.isCancelled else { return }
+            markOpening(nil)
+        }
+    }
+
+    /// 首頁出來之後講一聲
+    static func tellHeldBack(_ name: String?) {
+        guard heldBack != nil else { return }
+        Store.tell("先停在首頁", "上次打開\(name.map { "「\($0)」" } ?? "那一本")沒多久 App 就突然關掉了，這次先不自動打開它。筆記沒有動到，要開直接點就好。")
+    }
+
     /// 上次用 App 的時間在 6 小時內
     static var isRecent: Bool {
         let t = UserDefaults.standard.double(forKey: timeKey)
@@ -50,6 +85,7 @@ enum SessionRestore {
         } else {
             UserDefaults.standard.removeObject(forKey: notebookKey)
         }
+        markOpening(id)
         touch()
     }
 
@@ -61,8 +97,14 @@ enum SessionRestore {
     /// App 一開始：6 小時內的話，要打開哪一本（自動測試的時候不恢復）
     static func notebookToRestore() -> UUID? {
         load()
-        guard SelfTest.scene == nil, isRecent,
-              let s = UserDefaults.standard.string(forKey: notebookKey) else { return nil }
+        guard SelfTest.scene == nil else { return nil }
+        if let dead = UserDefaults.standard.string(forKey: openingKey) {
+            UserDefaults.standard.removeObject(forKey: openingKey)
+            heldBack = UUID(uuidString: dead)
+            pendingWindows = [:]                           // 說不定是浮動視窗裡那一本的問題：這次也不要自己開回來
+            return nil
+        }
+        guard isRecent, let s = UserDefaults.standard.string(forKey: notebookKey) else { return nil }
         return UUID(uuidString: s)
     }
 

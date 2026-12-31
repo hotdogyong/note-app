@@ -1,0 +1,57 @@
+Processes: 676 total, 126 running, 19 stuck, 531 sleeping, 2467 threads 
+2026/12/31 04:44:24
+Load Avg: 224.99, 263.65, 150.05 
+CPU usage: 48.62% user, 51.37% sys, 0.0% idle 
+SharedLibs: 206M resident, 53M data, 53M linkedit.
+MemRegions: 69624 total, 744M resident, 240M private, 553M shared.
+PhysMem: 7070M used (1663M wired, 983M compressor), 88M unused.
+VM: 306T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 376100/520M in, 28863/5605K out.
+Disks: 615612/16G read, 158027/6406M written.
+
+PID    COMMAND          %CPU MEM 
+12501  SimRenderServer  0.0  157M
+12584  SimMetalHost     0.0  152M
+1091   Runner.Worker    0.0  95M 
+1081   Runner.Listener  0.0  81M 
+5406   ValidUpdater     0.0  79M 
+12628  SpringBoard      0.0  77M 
+172    WindowServer     0.0  65M 
+6013   Siri AI          0.0  52M 
+1407   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+225    syspolicyd       0.0  32M 
+12795  NewsToday2       0.0  30M 
+359    ControlCenter    0.0  28M 
+364    Finder           0.0  27M 
+1402   diskimagesiod    0.0  25M 
+12718  Spotlight        0.0  24M 
+12713  WidgetRenderer_D 0.0  24M 
+252    softwareupdated  0.0  23M 
+12714  MercuryPosterExt 0.0  22M 
+1      launchd          0.0  22M 
+1427   diskimagesiod    0.0  22M 
+1416   diskimagesiod    0.0  22M 
+357    Dock             0.0  21M 
+12684  PosterBoard      0.0  21M 
+164    loginwindow      0.0  20M 
+12732  CalendarWidgetEx 0.0  19M 
+12679  chronod          0.0  19M 
+12804  RemindersWidgetE 0.0  18M 
+12633  backboardd       0.0  18M 
+396    com.apple.dock.e 0.0  18M 
+12845  GeneralMapsWidge 0.0  18M 
+94     logd             0.0  18M 
+1074   provjobd21234615 0.0  17M 
+625    HomeEnergyWidget 0.0  16M 
+447    TextInputMenuAge 0.0  16M 
+12586  SimMetalHost     0.0  16M 
+479    chronod          0.0  16M 
+12710  DockFolderViewSe 0.0  16M 
+1524   DeviceFS         0.0  15M 
+12680  callservicesd    0.0  15M 
+360    MenuBarAgent     0.0  15M 
+350    WindowManager    0.0  14M 
+567    siriactionsd     0.0  14M 
+1510   CoreDeviceServic 0.0  14M 
+12745  EmojiPosterExten 0.0  14M 

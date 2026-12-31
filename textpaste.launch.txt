@@ -1,0 +1,8 @@
+objc[20790]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x120268398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x12035c310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+心跳 1：正常
+htmldrop：拖一段選取的字：HTML 卡片還是 0 張（應該 2），多了 1 張筆記本卡片（應該 1）
+貼整則回覆：開始拍 HTML
+心跳 2：正常
+心跳 3：正常

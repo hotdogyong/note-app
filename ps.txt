@@ -1,0 +1,46 @@
+{ 69.11 172.59 150.65 }
+%CPU RSS  %CPU    RSS COMM
+95.4 294992 com.apple.WebKit.WebContent
+14.4 27376 apsd
+11.0 26592 provjobd2123461555
+10.5 13728  10.5  13728 launchd_sim
+8.5 472656 NoteApp
+5.1 16480 WindowServer
+5.1 9184 eligibilityd
+4.5 40256 Runner.Listener
+3.7 26288 com.apple.dock.extra
+2.5 42528 diskimagesiod
+2.5 40176 Siri AI
+2.1 37776 trustd
+2.0 14512 runningboardd
+2.0 35200 Runner.Worker
+1.8 14992 logd
+1.7 1568 bash
+1.7 16048 SimMetalHost
+1.7 9568 Dock
+1.5 3424 notifyd
+1.1 17312 securityd
+0.9 16320 chronod
+0.9 18800 mobileassetd
+0.9 33232 SimRenderServer
+0.9 133520 com.apple.WebKit.Networking
+0.9 8208 cfprefsd
+0.8 38656 iconservicesagent
+0.8 24864 ControlCenter
+0.8 12752 com.apple.CoreSimulator.CoreSimulatorService
+0.7 17536 gamepolicyd
+0.7 62672 backboardd
+0.7 10128 systemsoundserverd
+0.6 4176 powerd
+0.5 5120 timed
+0.4 423008 SpringBoard
+0.4 12656 universalaccessd
+0.4 4560 cfprefsd
+0.4 22480 AuthenticationServicesAgent
+0.3 11552 siriactionsd
+0.3 16400 logd
+0.3 6384 mDNSResponder
+0.3 146736 com.apple.WebKit.GPU
+0.3 6672 locationd
+0.3 241616 kbd
+0.3 4944 cfprefsd

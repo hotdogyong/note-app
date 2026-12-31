@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 // ColorSelfTest.swift（v12.17.87）：套索之後換顏色、文字方塊的顏色。平常使用時什麼都不會做。
-//   lassocolor：手寫、螢光筆、兩個文字方塊（一個有數學式）一起圈起來，假的手指真的按顏色鈕、點色格、自訂顏色；上一步、重做；
+//   lassocolor：手寫、螢光筆、兩個文字方塊（一個有數學式）一起圈起來，假的手指按顏色鈕，再按色格、自訂顏色；上一步、重做；
 //   只圈圖片、文字方塊自己的顏色鈕、正在打字的時候換；最後看套索、圖片的工具列有沒有壓在筆盒底下（停四邊）。截圖停在面板開著
 
 @MainActor
@@ -104,17 +104,13 @@ enum ColorSelfTest {
                 seen = r
             }
         }
-        /// 點色格；沒有反應就印出碰到誰，再換幾種按法試
+        /// 按色格（假的手指碰不到彈出面板裡的東西，看 FakePencil.activate）
         func press(_ i: Int, _ vc: UIViewController) async {
-            let p = cell(i, vc), a = "\(inks())\(words())"
-            await tap(p, window)
-            guard a == "\(inks())\(words())" else { return }
-            print("　　第 \(i) 格 \(p) 沒反應，交給：" + FakePencil.gestures + "\n" + FakePencil.under(p, in: window))
-            for (name, hold, d) in [("按 0.25 秒", 0.25, 0.0), ("按 0.25 秒、動一點點", 0.25, 2.0), ("很快", 0.01, 0.0)] {
-                _ = await FakePencil.finger([(p, 0)], in: window, holding: hold) { d > 0 ? [(CGPoint(x: p.x + d, y: p.y), 0.05)] : [] }
-                await wait(0.8)
-                if a != "\(inks())\(words())" { print("　　\(name)：有反應"); return }
+            if FakePencil.activate(cell(i, vc), in: vc.view) == nil {
+                await wait(0.6)                              // 第一次問的時候，SwiftUI 才開始準備
+                if FakePencil.activate(cell(i, vc), in: vc.view) == nil { print("　　第 \(i) 格 \(cell(i, vc)) 找不到按鈕（看了 \(FakePencil.axSeen) 個）") }
             }
+            await wait(0.6)
         }
         /// 圈到的三筆、兩個方塊都是這個顏色（透明度照舊），圈外那筆沒變
         func all(_ c: [Double]) -> Bool {
@@ -134,8 +130,6 @@ enum ColorSelfTest {
         let frame = vc.view.convert(vc.view.bounds, to: nil)
         say(vc.modalPresentationStyle == .popover && window.bounds.contains(frame) && frame.width >= ColorPanel.width, "按顏色鈕：跳出面板 \(Int(frame.width))×\(Int(frame.height))")
 
-        print("　　這個面板：" + FakePencil.targets(in: frame, window))
-
         // 2. 點色格：馬上換、面板留著
         let swatches = PenSettingsView.swatches
         await press(4, vc)
@@ -144,7 +138,7 @@ enum ColorSelfTest {
         still("點色格")
         say(all(swatches[12]) && panel(window) === vc, "再點 3F53D9：又換一次，面板還開著")
         say(v.shapeEditor === editor, "選取框也還在")
-        await tap(cell(12, vc), window)
+        await press(12, vc)                                  // 同一個顏色再點一次：不要多一步上一步
 
         // 3. 自訂顏色：一直拖的時候不要每一格都登記，停下來才算
         let mine = [0.2, 0.9, 0.6]
@@ -195,13 +189,6 @@ enum ColorSelfTest {
         } else { say(false, "只圈文字方塊：沒有選取框或顏色鈕") }
         v.dismissShapeEditor()
         still("只圈文字方塊")
-
-        // 對照：平常就在用的「卡片樣式」面板，假的手指碰得到裡面的按鈕嗎
-        v.selfTestActivate(plain.id, edit: false)
-        v.showTextStyle()
-        await wait(1)
-        if let p = panel(window) { print("　　卡片樣式的面板：" + FakePencil.targets(in: p.view.convert(p.view.bounds, to: nil), window)) }
-        await tap(CGPoint(x: 60, y: window.bounds.height - 200), window)
 
         // 白板自己左右移動的時候，是誰叫它動的
         let row = pv.superview as? UIScrollView

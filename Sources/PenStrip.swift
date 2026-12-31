@@ -98,19 +98,30 @@ struct PenStrip<ID: Hashable, Content: View>: View {
     }
 }
 
+/// 掛在按鈕（Button）上的長按要給它當 delegate：手指一按下去，按鈕自己的手勢就開始了，系統會把同一根手指的長按取消掉
+/// （筆記本的旗子長按從 v12.17.54 起就叫不出來）。可以跟按鈕同時；跟捲動還是只能有一個
+@MainActor
+final class ButtonPress: NSObject, UIGestureRecognizerDelegate {
+    var start = CGPoint.zero
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        !(other is UIPanGestureRecognizer)
+    }
+}
+
 /// 長按一支筆，拖著換順序：用系統的長按，手指先移動就失敗、讓那一段捲動。
 /// SwiftUI 的「長按接著拖」會把捲動吃掉（大綱在 v12.17.2 就遇過），筆改成只看得到六支之後一定要能滑
 struct PenHold: UIGestureRecognizerRepresentable {
     let moved: (CGSize) -> Void                          // 拖了多遠（剛按住是 0）
     let ended: () -> Void                                // 放開、或被系統打斷
 
-    final class Coordinator { var start = CGPoint.zero }
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> ButtonPress { ButtonPress() }
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let g = UILongPressGestureRecognizer()
         g.minimumPressDuration = 0.35
         g.allowableMovement = 10
+        g.delegate = context.coordinator
         return g
     }
 

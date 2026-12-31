@@ -18,6 +18,13 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         if g === panGestureRecognizer, ImageTextOverlay.wantsDrag(g) || BoxReel.wants(g) { return false }   // 圖上的字按住再拖＝選字（v12.17.28）；在方塊裡滑（v12.17.74）
         return super.gestureRecognizerShouldBegin(g)
     }
+    /// 開始打字時，系統會把游標捲進畫面。方塊排到一半（TextBoxView.relayout）算出來的游標位置是錯的，
+    /// 白板第一次點進某個方塊打字就往旁邊跳一下（v12.17.52～.86）→ 排版中不理它；排好之後系統會照對的位置再看一次
+    override func scrollRectToVisible(_ rect: CGRect, animated: Bool) {
+        guard !TextBoxView.arranging else { return }
+        super.scrollRectToVisible(rect, animated: animated)
+    }
+
     let rowID: UUID
     weak var host: NotebookView?
     var pages: [NotePage] = []                                     // 這一列的頁面資料（由左到右）

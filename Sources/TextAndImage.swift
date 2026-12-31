@@ -2107,7 +2107,12 @@ final class TextBoxView: UIView, UITextViewDelegate {
         PerfLog.measure("選取方塊") { relayout() }
     }
 
+    static private(set) var arranging = false            // 正在排版：框和輸入區還沒擺好（看 PageRowView.scrollRectToVisible；v12.17.87）
+
     private func relayout() {
+        let outerPass = Self.arranging
+        Self.arranging = true
+        defer { Self.arranging = outerPass }
         let s = max(scale, 0.0001)
         if transform != .identity { transform = .identity }   // 畫面外先縮放過（applyQuick）：先還原再排
         laidScale = s

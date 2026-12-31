@@ -264,6 +264,32 @@ enum FakePencil {
         return out
     }
 
+    /// 不用手指、直接按下這個位置的 SwiftUI 按鈕（輔助使用的「啟用」，跟旁白點兩下一樣）。
+    /// 彈出面板裡的捲動區，假的手指碰不到（平常用得好好的「卡片樣式」也一樣），只能這樣試。回傳按到的名稱
+    static func activate(_ p: CGPoint, in root: UIView) -> String? {
+        if !axOn, let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let f = dlsym(lib, "_AXSSetAutomationEnabled") {
+            unsafeBitCast(f, to: (@convention(c) (Int32) -> Void).self)(1)
+        }
+        axOn = true
+        var best: NSObject?, area = CGFloat.greatestFiniteMagnitude, seen = Set<ObjectIdentifier>()
+        func look(_ x: NSObject, _ depth: Int) {
+            guard depth < 40, seen.insert(ObjectIdentifier(x)).inserted else { return }
+            let f = x.accessibilityFrame
+            if x.isAccessibilityElement, x.accessibilityTraits.contains(.button), f.contains(p), f.width * f.height < area {
+                best = x
+                area = f.width * f.height
+            }
+            for case let e as NSObject in x.accessibilityElements ?? [] { look(e, depth + 1) }
+            for v in (x as? UIView)?.subviews ?? [] { look(v, depth + 1) }
+        }
+        look(root, 0)
+        axSeen = seen.count
+        guard let b = best, b.accessibilityActivate() else { return nil }
+        return b.accessibilityLabel ?? "（沒有名稱）"
+    }
+    private static var axOn = false
+    static private(set) var axSeen = 0
+
     /// 這一塊裡面每隔 12 點問一次，有幾個地方碰得到 SwiftUI 的按鈕
     static func targets(in r: CGRect, _ window: UIWindow) -> String {
         var hit = 0, all = 0
@@ -344,6 +370,8 @@ enum FakePencil {
     static let touched = "只有模擬器能用"
     static let gestures = ""
     static func targets(in r: CGRect, _ window: UIWindow) -> String { "" }
+    static func activate(_ p: CGPoint, in root: UIView) -> String? { nil }
+    static let axSeen = 0
     static func under(_ p: CGPoint, in window: UIWindow) -> String { "" }
     static func finger(_ path: [(CGPoint, Double)], in window: UIWindow, holding: Double = 0.05, cancel: Bool = false,
                        then: () -> [(CGPoint, Double)] = { [] }) async -> Bool { false }

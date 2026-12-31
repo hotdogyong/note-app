@@ -94,7 +94,7 @@ struct PlaceMarkButton: View {
             }
             .foregroundStyle(marks.isEmpty ? Color.primary : Color.orange)
         }
-        .gesture(OutlineLongPress { state, _ in
+        .gesture(OutlineLongPress(onButton: true) { state, _ in
             guard !board else { return }
             if state == .began {
                 holding = true
@@ -3772,12 +3772,16 @@ extension View {
 
 /// 大綱一項的長按拖曳（v12.17.2）：系統的長按手勢，手指先移動就失敗、讓列表捲動
 struct OutlineLongPress: UIGestureRecognizerRepresentable {
+    var onButton = false                                 // 掛在按鈕上的（看 ButtonPress）
     var onChange: (UIGestureRecognizer.State, CGPoint) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> ButtonPress { ButtonPress() }
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let g = UILongPressGestureRecognizer()
         g.minimumPressDuration = 0.35
         g.allowableMovement = 10
+        if onButton { g.delegate = context.coordinator }
         return g
     }
 

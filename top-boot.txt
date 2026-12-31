@@ -1,0 +1,57 @@
+Processes: 644 total, 112 running, 13 stuck, 519 sleeping, 2380 threads 
+2026/12/31 04:22:27
+Load Avg: 262.88, 250.90, 135.88 
+CPU usage: 46.46% user, 53.53% sys, 0.0% idle 
+SharedLibs: 347M resident, 100M data, 77M linkedit.
+MemRegions: 56518 total, 663M resident, 190M private, 485M shared.
+PhysMem: 6940M used (1585M wired, 851M compressor), 217M unused.
+VM: 292T vsize, 57G framework vsize, 0(0) swapins, 4(0) swapouts.
+Networks: packets: 355025/488M in, 31166/6005K out.
+Disks: 620074/16G read, 155829/6226M written.
+
+PID    COMMAND          %CPU MEM 
+13451  SimRenderServer  0.0  152M
+13555  SimMetalHost     0.0  120M
+1071   Runner.Worker    0.0  95M 
+1061   Runner.Listener  0.0  79M 
+13656  SpringBoard      0.0  75M 
+167    WindowServer     0.0  66M 
+6002   Siri AI          0.0  55M 
+1429   diskimagesiod    0.0  48M 
+224    syspolicyd       0.0  32M 
+123    mds              0.0  31M 
+366    ControlCenter    0.0  28M 
+369    Finder           0.0  27M 
+1437   diskimagesiod    0.0  26M 
+262    softwareupdated  0.0  23M 
+13768  MercuryPosterExt 0.0  22M 
+1422   diskimagesiod    0.0  22M 
+1449   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+13764  WidgetRenderer_D 0.0  22M 
+363    Dock             0.0  21M 
+164    loginwindow      0.0  20M 
+389    com.apple.dock.e 0.0  20M 
+13935  homed            0.0  17M 
+13662  backboardd       0.0  17M 
+13723  chronod          0.0  17M 
+94     logd             0.0  17M 
+1054   provjobd36129770 0.0  17M 
+7398   spindump         0.0  16M 
+439    TextInputMenuAge 0.0  16M 
+13763  DockFolderViewSe 0.0  16M 
+13941  UserNotification 0.0  16M 
+1584   DeviceFS         0.0  15M 
+6700   assistantd       0.0  15M 
+367    MenuBarAgent     0.0  15M 
+473    chronod          0.0  15M 
+13726  callservicesd    0.0  15M 
+352    WindowManager    0.0  14M 
+13556  SimMetalHost     0.0  14M 
+572    siriactionsd     0.0  14M 
+496    AccessibilityUIS 0.0  14M 
+1505   CoreDeviceServic 0.0  14M 
+402    callservicesd    0.0  14M 
+13724  InputUI          0.0  14M 
+430    sharingd         0.0  13M 
+361    WallpaperAgent   0.0  13M 

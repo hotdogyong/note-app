@@ -1,0 +1,68 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+不對：長按旗子：清單出來，沒有順便插旗（碰到 _TtCGC7SwiftUI32NavigationStackHostingControllerVS_7AnyView_P10$1ca66e02c11HostingView → _TtC5UIKitP33_16E38C3EF9606AC9561890FE936F72FF33SwiftUIGestureRecognizerContainer）
+　　旗子交給：UIKitResponderGestureRecognizer 1
+　　旗子那裡：HostingView → SwiftUIGestureRecognizerContainer（UIKitResponderGestureRecognizer）
+   容器 SwiftUIGestureRecognizerContainer：UIKitResponderGestureRecognizer
+   容器 SwiftUIGestureRecognizerContainer：UIKitResponderGestureRecognizer
+   容器 SwiftUIGestureRecognizerContainer：UILongPressGestureRecognizer
+   容器 HostingView：UIKitHoverGestureRecognizer
+   容器 UIViewControllerWrapperView：
+   容器 UINavigationTransitionView：
+   容器 UILayoutContainerView：_UIParallaxTransitionPanGestureRecognizer、_UIParallaxTransitionPanGestureRecognizer
+   容器 UIKitPlatformViewHost<PlatformViewControllerRepresentableAdaptor<NavigationStackRepresentable>>：
+   容器 _UIHostingView<ModifiedContent<LazyView<_ConditionalContent<RestoreStuckView, ContentView>>, RootModifier>>：UIKitHoverGestureRecognizer
+   容器 UIDropShadowView：
+   容器 UITransitionView：
+   容器 UIWindow：_UIFocusEngineJoystickGestureRecognizer、_UIFocusMovementShoulderButtonPressGestureRecognizer、_UIFocusMovementTabulatorPressGestureRecognizer、_UIFocusMovementDirectionalPressGestureRecognizer、_UIPassthroughScrollGestureRecognizer、_UIPassthroughGateGestureRecognizer、_UIDoubleTapInteractionGestureRecognizer、_UISystemGestureGateGestureRecognizer、_UISystemGestureGateGestureRecognizer、UITapGestureRecognizer、_UIFlexInteractionPanGestureRecognizer、_UIFlexInteractionPanGestureRecognizer、_UIFlexInteractionPanGestureRecognizer
+   HostingView：UIKitHoverGestureRecognizer[0,1,2,3]
+   UIViewControllerWrapperView：—
+   UINavigationTransitionView：—
+   UILayoutContainerView：_UIParallaxTransitionPanGestureRecognizer[0,1,3]、_UIParallaxTransitionPanGestureRecognizer[0,1,3]
+   UIKitPlatformViewHost<PlatformViewControllerRepresentableAdaptor<NavigationStackRepresentable>>：—
+   _UIHostingView<ModifiedContent<LazyView<_ConditionalContent<RestoreStuckView, ContentView>>, RootModifier>>：UIKitHoverGestureRecognizer[0,1,2,3]
+   UIDropShadowView：—
+   UITransitionView：—
+   UIWindow：_UIFocusEngineJoystickGestureRecognizer[]、_UIFocusMovementShoulderButtonPressGestureRecognizer[]、_UIFocusMovementTabulatorPressGestureRecognizer[]、_UIFocusMovementDirectionalPressGestureRecognizer[]、_UIPassthroughScrollGestureRecognizer[0,1,2,3]、_UIPassthroughGateGestureRecognizer[0,1,2,3]、_UIDoubleTapInteractionGestureRecognizer[0,1,2,3]、_UISystemGestureGateGestureRecognizer[0,1,2,3]、_UISystemGestureGateGestureRecognizer[0,1,2,3]、UITapGestureRecognizer[]、_UIFlexInteractionPanGestureRecognizer[0,1,2,3]、_UIFlexInteractionPanGestureRecognizer[0,1,2,3]、_UIFlexInteractionPanGestureRecognizer[0,1,2,3]
+結束圖片選取：筆跡復原紀錄 沒有
+對：清單收起來之後點一下旗子：插了一面（1）
+對：直放：十支筆，看得到六支，停在最前面（裡面全長 462、一格 44，筆盒 338…955）
+對：直放：算的位置跟畫面上一樣（0,0）
+對：直放：百分比在左下角，沒有被蓋住（16,1108）
+對：直放：在筆上面往上滑：捲到第 5 支，停在整格（176.0）
+對：直放：滑的時候沒有選到別支、沒有打開設定
+對：直放：點看得到的第三支：選到第 7 支（現在是第 7 支）
+對：直放：看得到的筆點了不會再捲
+　　筆交給：UIKitResponderGestureRecognizer 1、UIScrollViewPanGestureRecognizer 0
+　　筆那裡：PlatformGroupContainer → SwiftUIGestureRecognizerContainer（UIKitResponderGestureRecognizer）
+   容器 SwiftUIGestureRecognizerContainer：UIKitResponderGestureRecognizer
+   容器 SwiftUIGestureRecognizerContainer：UIKitResponderGestureRecognizer
+   容器 SwiftUIGestureRecognizerContainer：UILongPressGestureRecognizer
+   容器 PlatformGroupContainer：
+   容器 HostingScrollView：UIScrollViewDelayedTouchesBeganGestureRecognizer、UIScrollViewPanGestureRecognizer、UIScrollViewKnobLongPressGestureRecognizer、UIScrollViewKnobLongPressGestureRecognizer、UIHoverGestureRecognizer、_UIDragAutoScrollGestureRecognizer、_UIPressGestureRecognizer
+   容器 PlatformContainer：
+   容器 HostingView：UIKitHoverGestureRecognizer
+   容器 UIViewControllerWrapperView：
+   容器 UINavigationTransitionView：
+   容器 UILayoutContainerView：_UIParallaxTransitionPanGestureRecognizer、_UIParallaxTransitionPanGestureRecognizer
+   容器 UIKitPlatformViewHost<PlatformViewControllerRepresentableAdaptor<NavigationStackRepresentable>>：
+   容器 _UIHostingView<ModifiedContent<LazyView<_ConditionalContent<RestoreStuckView, ContentView>>, RootModifier>>：UIKitHoverGestureRecognizer
+   容器 UIDropShadowView：
+   容器 UITransitionView：
+   PlatformGroupContainer：—
+   HostingScrollView：UIScrollViewDelayedTouchesBeganGestureRecognizer[0,2,3]、UIScrollViewPanGestureRecognizer[0,2,3]、UIScrollViewKnobLongPressGestureRecognizer[0,2,3]、UIScrollViewKnobLongPressGestureRecognizer[0,2,3]、UIHoverGestureRecognizer[0,1,2,3]、_UIDragAutoScrollGestureRecognizer[]、_UIPressGestureRecognizer[0,1,2,3]
+   PlatformContainer：—
+   _UIInheritedView：—
+   _UIInheritedView：—
+   HostingView：UIKitHoverGestureRecognizer[0,1,2,3]
+   UIViewControllerWrapperView：—
+   UINavigationTransitionView：—
+   UILayoutContainerView：_UIParallaxTransitionPanGestureRecognizer[0,1,3]、_UIParallaxTransitionPanGestureRecognizer[0,1,3]
+   UIKitPlatformViewHost<PlatformViewControllerRepresentableAdaptor<NavigationStackRepresentable>>：—
+   _UIHostingView<ModifiedContent<LazyView<_ConditionalContent<RestoreStuckView, ContentView>>, RootModifier>>：UIKitHoverGestureRecognizer[0,1,2,3]
+   UIDropShadowView：—
+   UITransitionView：—
+   UIWindow：_UIFocusEngineJoystickGestureRecognizer[]、_UIFocusMovementShoulderButtonPressGestureRecognizer[]、_UIFocusMovementTabulatorPressGestureRecognizer[]、_UIFocusMovementDirectionalPressGestureRecognizer[]、_UIPassthroughScrollGestureRecognizer[0,1,2,3]、_UIPassthroughGateGestureRecognizer[0,1,2,3]、_UIDoubleTapInteractionGestureRecognizer[0,1,2,3]、_UISystemGestureGateGestureRecognizer[0,1,2,3]、_UISystemGestureGateGestureRecognizer[0,1,2,3]、UITapGestureRecognizer[]、_UIFlexInteractionPanGestureRecognizer[0,1,2,3]、_UIFlexInteractionPanGestureRecognizer[0,1,2,3]、_UIFlexInteractionPanGestureRecognizer[0,1,2,3]
+不對：直放：長按往下拖一格：從第 7 支換到第 7 支
+對：直放：放開沒有打開設定
+不對：直放：長按不動再放開：順序沒變、沒有打開設定
+對：直放：再點一下選中的那支：打開設定

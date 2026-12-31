@@ -1,0 +1,46 @@
+{ 110.27 202.87 148.36 }
+%CPU RSS  %CPU    RSS COMM
+50.0 18416  50.0  18416 launchd_sim
+31.3 27120 AddressBookManager
+20.6 16704 logd
+17.2 242896 GeneralMapsWidget
+16.5 24752 contactsd
+14.0 404928 NoteApp
+10.5 28128 apsd
+9.5 164576 com.apple.MapKit.SnapshotService
+6.9 78048 backboardd
+4.5 36992 SimMetalHost
+4.4 12112 tccd
+2.8 39008 duetexpertd
+2.7 15568 BiomeAgent
+2.6 16448 runningboardd
+2.5 20480 launchd
+2.4 16784 mobileassetd
+2.1 1568 bash
+1.9 34880 mds
+1.4 39696 trustd
+1.3 32352 MTLCompilerService
+1.2 25488 AddressBookSourceSync
+1.2 37888 spindump
+1.2 9056 syncdefaultsd
+1.2 47376 siriinferenced
+1.2 6016 com.apple.geod
+1.0 5264 cfprefsd
+0.9 8080 fseventsd
+0.9 5536 PasswordBreachAgent
+0.8 20400 spotlightknowledged
+0.8 31488 SimRenderServer
+0.8 13392 mapssyncd
+0.7 16976 gamepolicyd
+0.7 9664 airportd
+0.7 19312 logd
+0.7 26448 securityd
+0.7 18256 dasd
+0.6 1200 nearbyd
+0.6 9424 assetsubscriptiond
+0.5 23248 com.apple.Safari.SafeBrowsing.Service
+0.5 8912 cfprefsd
+0.5 3744 notifyd
+0.5 15680 AppleIntelligenceReportingProcessingService
+0.4 8544 symptomsd
+0.4 63408 DockFolderViewService

@@ -1,0 +1,57 @@
+Processes: 723 total, 176 running, 6 stuck, 541 sleeping, 2518 threads 
+2026/12/31 04:25:11
+Load Avg: 306.36, 247.31, 152.20 
+CPU usage: 58.72% user, 41.27% sys, 0.0% idle 
+SharedLibs: 22M resident, 4480K data, 2576K linkedit.
+MemRegions: 74834 total, 233M resident, 61M private, 357M shared.
+PhysMem: 7063M used (5414M wired, 1034M compressor), 94M unused.
+VM: 326T vsize, 57G framework vsize, 194(0) swapins, 27756(0) swapouts.
+Networks: packets: 367981/497M in, 40095/7970K out.
+Disks: 700376/19G read, 217264/7263M written.
+
+PID    COMMAND          %CPU MEM  
+13451  SimRenderServer  0.0  3762M
+13555  SimMetalHost     0.0  143M 
+13656  SpringBoard      0.0  92M  
+1071   Runner.Worker    0.0  90M  
+15239  WeatherPoster    0.0  87M  
+13556  SimMetalHost     0.0  83M  
+1061   Runner.Listener  0.0  73M  
+167    WindowServer     0.0  66M  
+6002   Siri AI          0.0  49M  
+1429   diskimagesiod    0.0  48M  
+15385  WeatherPoster    0.0  38M  
+15359  AegirPoster      0.0  38M  
+224    syspolicyd       0.0  32M  
+14538  NewsToday2       0.0  30M  
+15386  MercuryPosterExt 0.0  29M  
+366    ControlCenter    0.0  28M  
+15351  MercuryPosterExt 0.0  28M  
+123    mds              0.0  27M  
+369    Finder           0.0  27M  
+13731  PosterBoard      0.0  27M  
+15227  RhizomePoster    0.0  27M  
+15417  PridePosterExten 0.0  26M  
+15355  MercuryPosterExt 0.0  26M  
+1437   diskimagesiod    0.0  26M  
+15226  PridePosterExten 0.0  26M  
+13771  Spotlight        0.0  24M  
+15434  Unity2025Poster  0.0  24M  
+13764  WidgetRenderer_D 0.0  24M  
+15230  EmojiPosterExten 0.0  24M  
+15349  EmojiPosterExten 0.0  23M  
+15436  Unity2025Poster  0.0  23M  
+262    softwareupdated  0.0  23M  
+15400  GradientPosterEx 0.0  22M  
+15364  GradientPosterEx 0.0  22M  
+1422   diskimagesiod    0.0  22M  
+15233  GradientPosterEx 0.0  22M  
+13768  MercuryPosterExt 0.0  22M  
+15235  EmojiPosterExten 0.0  22M  
+1449   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+15406  KaleidoscopePost 0.0  22M  
+15418  KaleidoscopePost 0.0  22M  
+14488  CalendarWidgetEx 0.0  21M  
+15228  PridePosterExten 0.0  21M  
+15384  AegirPoster      0.0  21M  

@@ -1,0 +1,46 @@
+{ 256.16 106.38 51.48 }
+%CPU RSS  %CPU    RSS COMM
+144.5 51792 STExtractionService
+10.6 54368 diagnosticd
+9.8 62880 assetsubscriptiond
+8.2 116640 sirittsd
+7.5 11664   7.5  11664 (ShortcutsWidgetE)
+7.2 335568 PosterBoard
+6.1 42432 diskimagesiod
+6.1 6576 diagnosticd
+5.7 113424 nsurlsessiond
+4.5 22512 appstored
+4.3 21296 amsengagementd
+4.3 43296 textunderstandingd
+4.2 159408 intelligenceplatformd
+4.0 55504 BatteriesAvocadoWidgetExtension
+3.9 23664 maild
+3.3 22992 gamed
+2.8 242016 siriactionsd
+2.6 23504 remindd
+2.4 23984   2.4  23984 launchd_sim
+2.3 14208 suggestd
+2.2 83136 runningboardd
+2.1 92048 com.apple.MobileAsset.DownloadService.Builtin
+1.6 18208   1.6  18208 (RemindersWidgetE)
+1.3 21472 Spotlight
+1.0 19120   1.0  19120 (NewsToday2)
+1.0 570672 SpringBoard
+1.0 18992   1.0  18992 (CalendarWidgetEx)
+1.0 21520 calaccessd
+0.8 38080 Runner.Listener
+0.8 5216 fseventsd
+0.5 75344 tccd
+0.4 3296 diskarbitrationd
+0.4 320   0.4    320 (ps)
+0.4 7456 mds
+0.2 1456   0.2   1456 head
+0.2 3648 cloudtelemetryd
+0.2 8576 notifyd
+0.2 167392 mobileassetd
+0.1 10560 launchd
+0.1 4480 routined
+0.1 13520 simctl
+0.1 13616 simctl
+0.1 13568 simctl
+0.1 13376 simctl

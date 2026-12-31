@@ -190,14 +190,7 @@ enum ColorSelfTest {
         v.dismissShapeEditor()
         still("只圈文字方塊")
 
-        // 白板自己左右移動的時候，是誰叫它動的
         let row = pv.superview as? UIScrollView
-        let watch = row?.observe(\.contentOffset, options: [.old, .new]) { _, c in
-            guard let a = c.oldValue, let b = c.newValue, abs(a.x - b.x) > 1 else { return }
-            print("　　白板左右移動 \(a.x) → \(b.x)：\n" + Thread.callStackSymbols.dropFirst(2).prefix(34).joined(separator: "\n"))
-        }
-        defer { watch?.invalidate() }
-
         // 6. 文字方塊自己的顏色鈕；正在打字的時候換，游標不可以不見
         for edit in [false, true] {
             if edit, let tv = pv.textViews[plain.id] { v.singleTap(at: tv.convert(CGPoint(x: tv.bounds.midX, y: tv.bounds.midY), to: v)) }     // 選取之後再點一下＝打字
@@ -216,6 +209,26 @@ enum ColorSelfTest {
             still(edit ? "打字中換完顏色" : "選取中換完顏色")
         }
         let shot2 = shot(window, window.bounds, 0.3)
+        // 打字打到畫面右邊外面：白板要跟著游標走
+        if let row, let tv = pv.textViews[plain.id]?.textView, tv.isFirstResponder {
+            let before = row.contentOffset
+            func caret() -> CGFloat { tv.selectedTextRange.map { tv.convert(tv.caretRect(for: $0.end), to: nil).midX } ?? -1 }
+            row.contentOffset.x -= window.bounds.width - 90 - 220
+            await wait(0.5)
+            tv.selectedTextRange = tv.textRange(from: tv.endOfDocument, to: tv.endOfDocument)
+            let from = caret()
+            var out: CGFloat = 0
+            for c in "一直往右打字的時候游標要看得到不可以跑出去" {
+                tv.insertText(String(c))
+                await wait(0.06)
+                out = max(out, caret())
+            }
+            say(from > 0 && from < window.bounds.width && out <= window.bounds.width && row.contentOffset.x > before.x - (window.bounds.width - 310) + 50,
+                "一直往右打字：游標從 \(Int(from)) 開始，最遠到 \(Int(out))（畫面寬 \(Int(window.bounds.width))），白板跟著捲了 \(Int(row.contentOffset.x - before.x + window.bounds.width - 310))")
+            for _ in 0 ..< 21 { tv.deleteBackward() }
+            row.contentOffset = before
+            await wait(0.3)
+        } else { say(false, "往右打字：不是在打字的狀態") }
         v.selfTestActivate(plain.id, edit: false)
         v.dismissShapeEditor()
 

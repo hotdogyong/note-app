@@ -19,9 +19,9 @@ final class PageRowView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         return super.gestureRecognizerShouldBegin(g)
     }
     /// 開始打字時，系統會把游標捲進畫面。方塊排到一半（TextBoxView.relayout）算出來的游標位置是錯的，
-    /// 白板第一次點進某個方塊打字就往旁邊跳一下（v12.17.52～.86）→ 排版中不理它；排好之後系統會照對的位置再看一次
+    /// 白板第一次點進某個方塊打字就往旁邊跳一下（v12.17.52～.86）→ 排版中先記著，排好再看一次（TextBoxView.revealCaret）
     override func scrollRectToVisible(_ rect: CGRect, animated: Bool) {
-        guard !TextBoxView.arranging else { return }
+        guard !TextBoxView.arranging else { TextBoxView.scrollLater = true; return }
         super.scrollRectToVisible(rect, animated: animated)
     }
 

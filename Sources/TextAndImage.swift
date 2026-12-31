@@ -2108,11 +2108,30 @@ final class TextBoxView: UIView, UITextViewDelegate {
     }
 
     static private(set) var arranging = false            // 正在排版：框和輸入區還沒擺好（看 PageRowView.scrollRectToVisible；v12.17.87）
+    static var scrollLater = false                       // 排版中系統想把游標捲進畫面
+
+    /// 游標真的在畫面外（一直往右打字）才左右捲過去。等這一輪做完再看：剛點進去的時候游標還沒移到手指點的地方
+    private func revealCaret() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let tv = self.madeTextView, tv.isFirstResponder, let end = tv.selectedTextRange?.end else { return }
+            var v = self.superview
+            while let now = v, !(now is PageRowView) { v = now.superview }
+            let caret = tv.caretRect(for: end)
+            guard let row = v as? PageRowView, !caret.isNull, !caret.isInfinite else { return }
+            row.scrollRectToVisible(row.convert(caret, from: tv).insetBy(dx: -12, dy: 0), animated: false)
+        }
+    }
 
     private func relayout() {
         let outerPass = Self.arranging
         Self.arranging = true
-        defer { Self.arranging = outerPass }
+        defer {
+            Self.arranging = outerPass
+            if !outerPass, Self.scrollLater {
+                Self.scrollLater = false
+                revealCaret()
+            }
+        }
         let s = max(scale, 0.0001)
         if transform != .identity { transform = .identity }   // 畫面外先縮放過（applyQuick）：先還原再排
         laidScale = s

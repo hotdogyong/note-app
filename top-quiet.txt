@@ -1,0 +1,57 @@
+Processes: 561 total, 93 running, 22 stuck, 446 sleeping, 1946 threads 
+2026/12/31 13:26:09
+Load Avg: 232.52, 211.99, 120.69 
+CPU usage: 46.66% user, 53.33% sys, 0.0% idle 
+SharedLibs: 181M resident, 28M data, 34M linkedit.
+MemRegions: 53645 total, 405M resident, 103M private, 407M shared.
+PhysMem: 4316M used (1946M wired, 178M compressor), 2842M unused.
+VM: 253T vsize, 57G framework vsize, 16482(0) swapins, 79712(0) swapouts.
+Networks: packets: 357791/495M in, 29320/5465K out.
+Disks: 613822/22G read, 220743/7573M written.
+
+PID   COMMAND          %CPU MEM 
+8149  SimRenderServer  0.0  633M
+8185  SimMetalHost     0.0  144M
+1063  Runner.Worker    0.0  96M 
+1056  Runner.Listener  0.0  78M 
+8206  SpringBoard      0.0  78M 
+166   WindowServer     0.0  63M 
+1241  diskimagesiod    0.0  48M 
+1328  Siri AI          0.0  48M 
+8187  SimMetalHost     0.0  44M 
+8475  NewsToday2       0.0  32M 
+234   syspolicyd       0.0  31M 
+123   mds              0.0  30M 
+413   Finder           0.0  27M 
+410   ControlCenter    0.0  26M 
+8309  WidgetRenderer_D 0.0  24M 
+8274  PosterBoard      0.0  24M 
+275   softwareupdated  0.0  24M 
+8316  Spotlight        0.0  24M 
+1234  diskimagesiod    0.0  22M 
+1272  diskimagesiod    0.0  22M 
+8313  MercuryPosterExt 0.0  22M 
+1295  diskimagesiod    0.0  22M 
+409   Dock             0.0  20M 
+8211  backboardd       0.0  20M 
+1     launchd          0.0  20M 
+8350  CalendarWidgetEx 0.0  18M 
+8418  RemindersWidgetE 0.0  18M 
+8261  chronod          0.0  18M 
+425   com.apple.dock.e 0.0  18M 
+1052  provjobd78072007 0.0  17M 
+164   loginwindow      0.0  17M 
+8306  DockFolderViewSe 0.0  16M 
+352   MenuBarAgent     0.0  15M 
+8260  InputUI          0.0  15M 
+8263  callservicesd    0.0  14M 
+454   TextInputMenuAge 0.0  14M 
+375   chronod          0.0  14M 
+94    logd             0.0  14M 
+8367  EmojiPosterExten 0.0  14M 
+391   callservicesd    0.0  13M 
+474   AccessibilityUIS 0.0  13M 
+483   siriactionsd     0.0  13M 
+386   routined         0.0  13M 
+8213  locationd        0.0  13M 
+372   sharingd         0.0  13M 

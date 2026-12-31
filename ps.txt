@@ -1,0 +1,46 @@
+{ 32.51 118.86 101.32 }
+%CPU RSS  %CPU    RSS COMM
+66.6 9328  66.6   9328 launchd_sim
+32.3 14368 logd
+27.7 224768 GeneralMapsWidget
+15.0 134208 com.apple.MapKit.SnapshotService
+14.7 22816 ScreenTimeSettingsAgent
+12.7 20960 com.apple.Safari.SafeBrowsing.Service
+7.5 18496 dasd
+6.8 12848 mapssyncd
+6.8 15344 lsd
+6.0 27184 apsd
+5.0 27408 provjobd780720070
+4.4 16384 gamepolicyd
+4.2 13408 homeeventsd
+3.6 4832 cfprefsd
+2.9 15792 privatecloudcomputed
+2.3 19472 launchd
+1.7 42064 Runner.Listener
+1.4 1648 bash
+1.3 6144 bird
+1.0 9952 analyticsagent
+1.0 17072 mds
+1.0 4912 cfprefsd
+1.0 407024 NoteApp
+0.9 37360 logd
+0.9 15776 runningboardd
+0.9 10960 symptomsd
+0.8 1296 nearbyd
+0.7 5552 fseventsd
+0.7 12640 trustd
+0.6 3456 notifyd
+0.6 1200 aneuserd
+0.6 7440 mDNSResponder
+0.6 8176 cfprefsd
+0.5 37840 trustd
+0.5 17104 amsondevicestoraged
+0.5 3216 notifyd
+0.4 4624 com.apple.geod
+0.4 14752 trustd
+0.4 10416 networkserviceproxy
+0.4 21440 spotlightknowledged.updater
+0.4 79968 ValidUpdater
+0.3 9184 agentstored
+0.3 37536 diskimagesiod
+0.3 24416 securityd

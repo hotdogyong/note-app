@@ -249,13 +249,7 @@ extension NotebookView {
         if let frame = content.frames.max(by: { $0.width * $0.height < $1.width * $1.height }), !frame.name.isEmpty { return frame.name }
         var best: (size: CGFloat, y: CGFloat, title: String)?
         for t in content.texts where t.sticky != true && t.jump == nil && t.url == nil {
-            guard let line = t.text.split(separator: "\n").first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else { continue }
-            let heading = line.hasPrefix("#")
-            var title = String(line)
-            for mark in ["**", "==", "++", "`"] { title = title.replacingOccurrences(of: mark, with: "") }
-            title = title.trimmingCharacters(in: CharacterSet(charactersIn: "#>-*• \t"))
-            guard !title.isEmpty, !title.contains("$"), !title.contains("\\"), !title.hasPrefix("|") else { continue }
-            let size = t.fontSize * (heading ? 1.5 : 1)
+            guard let (title, size) = Self.headline(t) else { continue }
             if let b = best, b.size > size + 0.5 || (abs(b.size - size) <= 0.5 && b.y <= t.y) { continue }
             best = (size, t.y, title.count > 16 ? String(title.prefix(16)) : title)
         }
@@ -263,6 +257,22 @@ extension NotebookView {
         let format = DateFormatter()
         format.dateFormat = "M-d HH:mm"
         return "草稿 " + format.string(from: Date())
+    }
+
+    /// 一個方塊的開頭那一行，和它看起來多大（標題比內文大）。記號、數學式拿掉；整行都是數學式就看下一行
+    static func headline(_ t: TextBox) -> (title: String, size: CGFloat)? {
+        for line in t.text.split(separator: "\n").lazy.filter({ !$0.trimmingCharacters(in: .whitespaces).isEmpty }).prefix(4) {
+            let level = line.prefix { $0 == "#" }.count
+            var title = ""
+            for (i, part) in line.replacingOccurrences(of: "$$", with: "$").split(separator: "$", omittingEmptySubsequences: false).enumerated() where i % 2 == 0 {
+                title += part                                    // 兩個 $ 中間的是數學式
+            }
+            for mark in ["**", "==", "++", "`"] { title = title.replacingOccurrences(of: mark, with: "") }
+            title = title.trimmingCharacters(in: CharacterSet(charactersIn: "#>-*•|:： \t"))
+            guard !title.isEmpty, !title.contains("\\") else { continue }
+            return (title, t.fontSize * (level == 0 ? 1 : max(1.6 - CGFloat(level) * 0.15, 1.1)))
+        }
+        return nil
     }
 
     /// 要收進去的東西：套索選到的，加上心智圖裡跟著收起來的分支、兩頭都在裡面的連線、整個在圈裡的區塊和圖釘（鎖住的不收）

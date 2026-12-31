@@ -127,7 +127,7 @@ struct PlaceMarkMenu: View {
                 Section("旗子") {
                     ForEach(marks) { mark in
                         Button { model.documentView?.goToPlaceMark(mark.id) } label: {
-                            Label((model.isBoard ? "白板上的位置" : NotebookView.pageLabel(mark.page, in: rows))
+                            Label((model.isBoard ? model.documentView?.placeTitle(mark) ?? "白板上的位置" : NotebookView.pageLabel(mark.page, in: rows))
                                     + "　" + mark.date.formatted(date: .omitted, time: .shortened),
                                   systemImage: mark.auto ? "flag" : "flag.fill")
                         }
@@ -187,7 +187,9 @@ struct PlaceMarkList: View {
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "arrow.uturn.backward.circle.fill").foregroundStyle(Color.orange)
-                        Text("跳回最新的旗子").foregroundStyle(Color.primary)
+                        Text(marks.first.flatMap { model.documentView?.placeTitle($0) }.map { "跳回「\($0)」" } ?? "跳回最新的旗子")
+                            .foregroundStyle(Color.primary)
+                            .lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())
@@ -208,7 +210,8 @@ struct PlaceMarkList: View {
                                 HStack(spacing: 10) {
                                     Image(systemName: mark.auto ? "flag" : "flag.fill").foregroundStyle(Color.orange)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(board ? "白板上的位置" : NotebookView.pageLabel(mark.page, in: rows))
+                                        Text(board ? model.documentView?.placeTitle(mark) ?? "白板上的位置" : NotebookView.pageLabel(mark.page, in: rows))
+                                            .lineLimit(1)
                                             .foregroundStyle(Color.primary)
                                         Text(mark.date.formatted(date: .omitted, time: .shortened) + (mark.auto ? "（跳過去之前自動插的）" : ""))
                                             .font(.caption).foregroundStyle(Color.secondary)

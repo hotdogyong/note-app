@@ -11,7 +11,7 @@ import UIKit
 // 要一直寫、會長大的用「收進子白板」（BoardStash.swift）。
 
 /// 收在小標籤裡的東西，都是原本那張白板的座標
-struct BoardPack: Codable, Hashable {
+struct BoardPack: Codable, Hashable, Sendable {
     var id = UUID()
     var rect: CGRect                      // 收之前佔的範圍
     var spot: CGPoint                     // 剛收好的時候小標籤的中心：攤回時差多少，東西就平移多少

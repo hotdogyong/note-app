@@ -154,7 +154,7 @@ final class PinMarkerView: UIView {
 }
 
 /// 區塊（像 FigJam 的 Section）：白板上一個有名字、有顏色的方框，拖標題時裡面的東西一起移動
-struct BoardFrame: Codable, Hashable, Identifiable {
+struct BoardFrame: Codable, Hashable, Identifiable, Sendable {      // Sendable 要寫出來：一層包一層的，編譯器自己推不出來（v12.19.0）
     var id = UUID()
     var name: String
     var x: CGFloat                    // 頁面座標
@@ -196,7 +196,7 @@ struct BoardFrame: Codable, Hashable, Identifiable {
 
 /// 區塊收合時收起來的東西（v12.8.3）：筆跡、圖片、文字方塊、裡面的小區塊、圖釘。
 /// 記下收合時區塊的左上角，展開時區塊被搬過的話，東西跟著平移
-struct FrameStash: Codable, Hashable {
+struct FrameStash: Codable, Hashable, Sendable {
     var originX: CGFloat
     var originY: CGFloat
     var drawing: Data                 // PKDrawing 的資料

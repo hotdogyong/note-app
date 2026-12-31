@@ -789,6 +789,37 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         PlaceMark(page: p.page, x: p.x, y: p.y, zoom: p.zoom, auto: auto)
     }
 
+    /// 白板的旗子叫什麼（v12.19.0，使用者：抓附近最大的文字方塊的前幾個字）：插的時候畫面上看得到的方塊裡，字最大的那一個，
+    /// 離旗子越遠越吃虧。沒有字就用所在的區塊、旁邊的小標籤或圖釘的名稱；都沒有是 nil。每次看清單才算，字改了名稱也跟著改
+    func placeTitle(_ mark: PlaceMark) -> String? {
+        guard isBoard, let pv = boardPV, pv.page.id == mark.page, let x = mark.x, zoom > 0 else { return nil }
+        let s = pv.bounds.width / max(pv.page.spec.width, 1) / zoom * (mark.zoom ?? zoom)       // 插的時候，頁面上一點是畫面上幾點
+        guard s > 0, bounds.width > 0 else { return nil }
+        let size = CGSize(width: bounds.width / s, height: bounds.height / s)
+        let seen = CGRect(x: x - size.width / 2, y: mark.y - size.height / 2, width: size.width, height: size.height)
+        func short(_ t: String) -> String { t.count > 14 ? String(t.prefix(14)) + "…" : t }
+        /// 離旗子多遠：0＝就在上面，1＝在畫面邊邊
+        func far(_ r: CGRect) -> CGFloat {
+            let dx = max(r.minX - x, x - r.maxX, 0) / (size.width / 2), dy = max(r.minY - mark.y, mark.y - r.maxY, 0) / (size.height / 2)
+            return min(max(dx, dy), 1)
+        }
+        var best: (score: CGFloat, title: String)?
+        for t in model.texts(of: pv.page.id) where t.jump == nil && t.url == nil {
+            guard let r = pv.linkEndRect(t.id), r.intersects(seen), let (title, big) = Self.headline(t) else { continue }
+            let score = big * (1 - 0.5 * far(r))
+            if score > best?.score ?? 0 { best = (score, title) }
+        }
+        if let best { return short(best.title) }
+        let point = CGPoint(x: x, y: mark.y)
+        if let f = boardFrames.filter({ $0.rect.contains(point) && !$0.name.isEmpty }).min(by: { $0.width * $0.height < $1.width * $1.height }) { return short(f.name) }
+        let names = model.images(of: pv.page.id).compactMap { b in b.caption.map { (CGRect(x: b.x, y: b.y, width: b.width, height: b.height), $0) } }
+            + boardPins.map { (CGRect(x: $0.x, y: $0.y, width: 1, height: 1), $0.name) }
+        return names.filter { $0.0.intersects(seen) && !$0.1.isEmpty }.min { far($0.0) < far($1.0) }.map { short($0.1) }
+    }
+
+    /// 插好旗子的提示裡寫的名稱
+    private var newFlagName: String { model.placeMarks.last.flatMap { placeTitle($0) }.map { "「\($0)」" } ?? "" }
+
     private func addPlaceMark(_ p: Place, auto: Bool) {
         var marks = model.placeMarks
         marks.removeAll { samePlace($0, p) }                  // 同一個地方不重複
@@ -869,13 +900,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let here = place(at: p) ?? currentPlace() else { return }
         addPlaceMark(here, auto: false)
         refreshPlaceFlags()
-        showMessage("flag.fill", "插了旗子（共 \(model.placeMarks.count) 個）。按上面的 🚩 跳回來")
+        showMessage("flag.fill", "插了旗子\(newFlagName)（共 \(model.placeMarks.count) 個）。按上面的 🚩 跳回來")
     }
 
     func addPlaceMarkHere() {
         guard let here = currentPlace() else { return }
         addPlaceMark(here, auto: false)
-        showMessage("flag.fill", "插了旗子（共 \(model.placeMarks.count) 個）")
+        showMessage("flag.fill", "插了旗子\(newFlagName)（共 \(model.placeMarks.count) 個）")
     }
 
     /// 長按選單：跳到某一個記號（用掉的那個拿掉；現在的位置記成一個）
@@ -6718,6 +6749,38 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             moveFlag(first.id, to: CGPoint(x: flag.center.x, y: flag.center.y + 150), in: rv)
             let y1 = model.placeMarks.first(where: { $0.id == first.id })?.y ?? y0
             out.append(String(format: "拖第一個往下 150 點：頁面上移了 %.0f（應該 %.0f）", y1 - y0, 150 / max(scale, 0.0001)))
+        }
+        // 旗子的名稱（v12.19.0）：附近最大的字；遠的大標題、數學式、捷徑不算；字改了跟著改
+        if let pv = boardPV, let here = place(at: CGPoint(x: bounds.midX, y: bounds.midY)), let hx = here.x {
+            let old = model.texts(of: pv.page.id)
+            func text(_ words: String, _ dx: CGFloat, _ dy: CGFloat, _ size: CGFloat) -> TextBox {
+                var t = TextBox()
+                t.text = words
+                t.fontSize = size
+                t.x = hx + dx
+                t.y = here.y + dy
+                t.width = 260
+                t.rgba = [1, 1, 1, 1]
+                return t
+            }
+            var link = text("很大的捷徑", -40, 0, 60)
+            link.url = "https://example.com"
+            var title = text("## $\\nabla^2 u=0$ **分離變數法**的條件", -220, -160, 22)
+            title.markdown = true
+            func put(_ list: [TextBox]) { model.setTexts(old + list, pageID: pv.page.id); pv.syncTexts(old + list) }
+            put([text("旁邊的小字", 10, 10, 16), title, link, text("遠遠的大標題", 9000, 0, 90)])
+            let mark = PlaceMark(page: pv.page.id, x: hx, y: here.y, zoom: zoom, auto: false)
+            let a = placeTitle(mark) ?? "沒有"
+            title.text = "改過的標題"
+            put([text("旁邊的小字", 10, 10, 16), title])
+            let b = placeTitle(mark) ?? "沒有"
+            put([])
+            let c = placeTitle(PlaceMark(page: pv.page.id, x: hx + 9000, y: here.y, zoom: zoom, auto: false))
+            let start = CFAbsoluteTimeGetCurrent()
+            for _ in 0 ..< 30 { _ = placeTitle(mark) }
+            out.append("旗子的名稱：「\(a)」（應該「分離變數法的條件」）；字改了：「\(b)」（應該「改過的標題」）；附近沒有字：\(c ?? "沒有")（應該沒有）；\(a == "分離變數法的條件" && b == "改過的標題" && c == nil ? "對" : "不對")")
+            print("　　算 30 個 \(Int((CFAbsoluteTimeGetCurrent() - start) * 1000)) 毫秒")
+            put([title, text("第二個", -40, 120, 18)])
         }
         setPlaceFlagsShown(false)
         let hidden = placeFlags.count

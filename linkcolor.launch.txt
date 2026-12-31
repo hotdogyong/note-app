@@ -1,0 +1,21 @@
+對：沒選過顏色的線是藍的（[45, 72, 100]），選過的照舊
+對：淺色紙、深色紙各有一種藍
+結束圖片選取：筆跡復原紀錄 沒有
+對：點線：跳出工具列
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+對：點色格：這一條變綠（[45, 85, 45]），別條不動
+對：上一步：變回藍的
+objc[16126]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x120b68398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x122338310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+結束圖片選取：筆跡復原紀錄 沒有
+對：設成預設：沒選過顏色的都變綠，選過的不動（[[45, 85, 45], [45, 85, 45], [100, 45, 45]]）
+對：這一條變成跟著預設；預設會跟著備份
+對：再點紫色：只有這一條
+對：按「預設」：回到跟著預設
+對：清掉測試的設定：又是藍的
+====== 結果：10 項，不對的 0 項
+
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 16126

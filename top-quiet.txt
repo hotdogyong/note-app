@@ -1,0 +1,57 @@
+Processes: 678 total, 98 running, 2 stuck, 578 sleeping, 2253 threads 
+2026/12/31 15:34:18
+Load Avg: 204.62, 223.19, 140.53 
+CPU usage: 81.55% user, 18.44% sys, 0.0% idle 
+SharedLibs: 305M resident, 66M data, 58M linkedit.
+MemRegions: 63753 total, 844M resident, 286M private, 608M shared.
+PhysMem: 6988M used (1871M wired, 1002M compressor), 169M unused.
+VM: 306T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 381257/503M in, 47628/10M out.
+Disks: 542029/14G read, 175978/5836M written.
+
+PID    COMMAND          %CPU MEM 
+10377  SimRenderServer  0.0  321M
+10473  SimMetalHost     0.0  136M
+1089   Runner.Worker    0.0  97M 
+1083   Runner.Listener  0.0  81M 
+10514  SpringBoard      0.0  77M 
+164    WindowServer     0.0  66M 
+2989   Siri AI          0.0  50M 
+1280   diskimagesiod    0.0  48M 
+247    syspolicyd       0.0  31M 
+10740  NewsToday2       0.0  30M 
+123    mds              0.0  28M 
+373    ControlCenter    0.0  28M 
+377    Finder           0.0  27M 
+10474  SimMetalHost     0.0  26M 
+10599  PosterBoard      0.0  25M 
+1300   diskimagesiod    0.0  24M 
+275    softwareupdated  0.0  24M 
+12883  PridePosterExten 0.0  23M 
+10635  WidgetRenderer_D 0.0  23M 
+10639  Spotlight        0.0  23M 
+10739  MercuryPosterExt 0.0  22M 
+1275   diskimagesiod    0.0  22M 
+1289   diskimagesiod    0.0  22M 
+371    Dock             0.0  21M 
+12047  CalendarWidgetEx 0.0  21M 
+1      launchd          0.0  21M 
+12887  EmojiPosterExten 0.0  21M 
+12884  AegirPoster      0.0  20M 
+165    loginwindow      0.0  20M 
+12891  PridePosterExten 0.0  20M 
+10519  backboardd       0.0  20M 
+10738  RemindersWidgetE 0.0  19M 
+10589  chronod          0.0  19M 
+11447  HealthBalanceWid 0.0  18M 
+397    com.apple.dock.e 0.0  18M 
+11362  SleepWidgetExten 0.0  17M 
+11384  GeneralMapsWidge 0.0  17M 
+4326   homed            0.0  17M 
+1076   provjobd31288737 0.0  17M 
+11300  AdaptiveMusicWid 0.0  17M 
+10879  ScreenTimeWidget 0.0  17M 
+94     logd             0.0  17M 
+11407  SafariWidgetExte 0.0  16M 
+454    TextInputMenuAge 0.0  16M 
+11431  ShortcutsWidgetE 0.0  16M 

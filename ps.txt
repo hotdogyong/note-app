@@ -1,0 +1,46 @@
+{ 49.46 161.67 149.87 }
+%CPU RSS  %CPU    RSS COMM
+26.1 28368 provjobd2902588409
+16.8 13744  16.8  13744 launchd_sim
+13.8 28704 apsd
+10.9 14224 logd
+9.2 397840 NoteApp
+8.4 27712 cloudd
+6.6 19296 spotlightknowledged.updater
+6.6 18688 dasd
+6.1 219600 GeneralMapsWidget
+5.4 16928 BiomeAgent
+4.6 69952 backboardd
+4.6 128224 com.apple.MapKit.SnapshotService
+2.8 39952 trustd
+2.7 22656 SimMetalHost
+2.1 22720 iconservicesagent
+2.0 1584 bash
+1.7 7312 fseventsd
+1.7 194992 mediaanalysisd
+1.7 32336 tipsd
+1.5 4976 usermanagerd
+1.5 12352 tccd
+1.3 27888 photoanalysisd
+1.1 6512 containermanagerd
+1.1 7680 tccd
+1.0 6448 contactsd
+0.8 33056 SimRenderServer
+0.7 26624 securityd
+0.7 330272 SpringBoard
+0.6 12768 mds
+0.6 44256 locationd
+0.6 8512 symptomsd
+0.6 57936 corespotlightd
+0.6 13024 SimMetalHost
+0.6 8480 cfprefsd
+0.4 20624 launchd
+0.4 1584 bash
+0.4 13856 filecoordinationd
+0.4 84160 callservicesd
+0.4 36528 logd
+0.3 20160 fileproviderd
+0.3 1536 bash
+0.3 4352 followupd
+0.3 6576 mDNSResponder
+0.3 2992 notifyd

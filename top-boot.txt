@@ -1,0 +1,57 @@
+Processes: 696 total, 64 running, 18 stuck, 614 sleeping, 2303 threads 
+2026/12/31 08:38:54
+Load Avg: 185.20, 244.93, 141.31 
+CPU usage: 62.50% user, 37.50% sys, 0.0% idle 
+SharedLibs: 225M resident, 50M data, 52M linkedit.
+MemRegions: 60634 total, 760M resident, 275M private, 546M shared.
+PhysMem: 7079M used (1701M wired, 946M compressor), 78M unused.
+VM: 315T vsize, 57G framework vsize, 0(0) swapins, 12(0) swapouts.
+Networks: packets: 379908/526M in, 29252/5511K out.
+Disks: 627489/16G read, 161951/6366M written.
+
+PID    COMMAND          %CPU MEM 
+13886  SimRenderServer  0.0  156M
+13990  SimMetalHost     0.0  140M
+1101   Runner.Worker    0.0  96M 
+1089   Runner.Listener  0.0  78M 
+13999  SpringBoard      0.0  75M 
+173    WindowServer     0.0  65M 
+5939   Siri AI          0.0  51M 
+1419   diskimagesiod    0.0  48M 
+123    mds              0.0  31M 
+226    syspolicyd       0.0  31M 
+369    ControlCenter    0.0  28M 
+374    Finder           0.0  27M 
+14136  NewsToday2       0.0  24M 
+14088  WidgetRenderer_D 0.0  23M 
+260    softwareupdated  0.0  23M 
+1      launchd          0.0  23M 
+1413   diskimagesiod    0.0  22M 
+14095  MercuryPosterExt 0.0  22M 
+1440   diskimagesiod    0.0  22M 
+1427   diskimagesiod    0.0  22M 
+14098  Spotlight        0.0  21M 
+367    Dock             0.0  21M 
+163    loginwindow      0.0  20M 
+14058  PosterBoard      0.0  20M 
+14050  chronod          0.0  18M 
+387    com.apple.dock.e 0.0  18M 
+94     logd             0.0  18M 
+13992  SimMetalHost     0.0  18M 
+14140  CalendarWidgetEx 0.0  17M 
+14004  backboardd       0.0  17M 
+1083   provjobd41225003 0.0  17M 
+468    chronod          0.0  16M 
+439    TextInputMenuAge 0.0  16M 
+605    HomeEnergyWidget 0.0  16M 
+7950   spindump         0.0  16M 
+14085  DockFolderViewSe 0.0  15M 
+1532   DeviceFS         0.0  15M 
+358    MenuBarAgent     0.0  15M 
+14052  callservicesd    0.0  15M 
+340    WindowManager    0.0  14M 
+1519   CoreDeviceServic 0.0  14M 
+566    siriactionsd     0.0  14M 
+458    AccessibilityUIS 0.0  14M 
+14051  InputUI          0.0  14M 
+592    NewsToday2       0.0  13M 

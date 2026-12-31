@@ -11,4 +11,5 @@ p=$(ls "$d"/Payload/*.app/Info.plist)
 v=$(plutil -extract CFBundleShortVersionString raw "$p")
 for k in CFBundleShortVersionString CFBundleDisplayName CFBundleIdentifier NSMicrophoneUsageDescription NSPhotoLibraryAddUsageDescription NSAppleMusicUsageDescription; do echo "$k: $(plutil -extract $k raw "$p")"; done
 [[ "$v" == "$1" ]] || { echo "版本不對：$v"; exit 1; }
+python3 -I tools/typedepth.py --limit 50 "$f" || exit 1      # 畫面包太多層，iPad 上一打開就閃退（v12.17.86）
 unzip -l "$f" | grep -c "Frameworks/CTranscribe.framework/CTranscribe$"

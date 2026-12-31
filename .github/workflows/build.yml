@@ -41,6 +41,12 @@ jobs:
           status=$?
           grep -E "error:" build.log | sed "s#$GITHUB_WORKSPACE/##g" | awk '!seen[$0]++' > errors.txt
           tail -n 80 build.log > tail.txt
+          # 編譯成功還不夠：App 本身有三件事不對的話，iPad 上一打開就閃退（v12.17.86）。沒過就當作失敗，不出安裝檔
+          if [ "$status" = 0 ]; then
+            tools/appcheck.sh build/Build/Products/Release-iphoneos/NoteApp.app > appcheck.txt 2>&1 || { status=66; cat appcheck.txt >> errors.txt; }
+            cat appcheck.txt >> tail.txt
+            cat appcheck.txt
+          fi
           echo "status=$status" >> "$GITHUB_OUTPUT"
           echo "xcodebuild exit status: $status"
           head -n 200 errors.txt
@@ -70,9 +76,6 @@ jobs:
         run: |
           APP=build/Build/Products/Release-iphoneos/NoteApp.app
           test -d "$APP"
-          test -f "$APP/Frameworks/CTranscribe.framework/CTranscribe"      # 語音的動態程式庫沒跟著進來，一打開就會閃退（v12.17.70）
-          otool -l "$APP/NoteApp" | grep -A4 LC_MAIN
-          otool -l "$APP/NoteApp" | grep -q "stacksize 4194304"            # 主執行緒的堆疊 4 MB（v12.17.86，project.yml）
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry NoteApp.ipa Payload

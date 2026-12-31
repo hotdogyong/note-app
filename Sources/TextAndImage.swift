@@ -3687,7 +3687,7 @@ final class MathRenderer: NSObject, WKNavigationDelegate {
 }
 
 /// 文字方塊下面的工具列：移動、顏色、大小、粗體、對齊、複製、刪除
-final class TextBar: UIView {
+final class TextBar: UIView, UIScrollViewDelegate {
     /// 選單裡某個開關的打勾狀態（選單開著時更新用）
     static func setState(_ menu: UIMenu, title: String, on: Bool) -> UIMenu {
         menu.replacingChildren(menu.children.map { el -> UIMenuElement in
@@ -3713,6 +3713,14 @@ final class TextBar: UIView {
     private let splitButton = UIButton(type: .system)        // 切割（v12.17.12）：游標處、每一段、每個標題
     private let tallButton = UIButton(type: .system)         // 很長的：固定高度在裡面滑／全部顯示（v12.17.74；夠長才出現）
     let inkButton = UIButton(type: .system)                  // 寫在上面的筆跡要不要跟著走（v12.20.0；底下有筆跡才出現）
+    private let stripBox = UIView()                          // 中間那一段（移動、刪除、完成在它兩邊，不會滑走）
+    let strip = BarStrip()
+    private let fade = CAGradientLayer()                     // 後面還有：那一邊淡掉
+
+    /// 手指按在按鈕上開始滑，一樣滑得動
+    final class BarStrip: UIScrollView {
+        override func touchesShouldCancel(in view: UIView) -> Bool { true }
+    }
 
     init(host: NotebookView) {
         self.host = host
@@ -3818,7 +3826,16 @@ final class TextBar: UIView {
         done.tintColor = .systemGreen
         items.append(done)
 
-        for item in items { addSubview(item) }
+        // 中間那一段放不下的時候用滑的（v12.20.0；以前最右邊的刪除、完成會鑽到筆盒底下、按不到）
+        strip.delegate = self
+        strip.showsHorizontalScrollIndicator = false
+        strip.scrollsToTop = false
+        strip.contentInsetAdjustmentBehavior = .never
+        fade.startPoint = CGPoint(x: 0, y: 0.5)
+        fade.endPoint = CGPoint(x: 1, y: 0.5)
+        stripBox.addSubview(strip)
+        addSubview(stripBox)
+        for (i, item) in items.enumerated() { (i == 0 || i >= items.count - 2 ? self : strip).addSubview(item) }
         foldButton.isHidden = true
         setVoice(false)
     }
@@ -3933,21 +3950,51 @@ final class TextBar: UIView {
         colorButton.setImage(image.withRenderingMode(.alwaysOriginal), for: .normal)
     }
 
+    /// 每顆至少這麼寬；放不下就滑，不要再擠
+    private static let least: CGFloat = 37.5
+
     override func layoutSubviews() {
         super.layoutSubviews()
         let shown = items.filter { !$0.isHidden }
-        let dividers = shown.filter { $0.tag == 900 }.count
-        let gap: CGFloat = 12
-        let w = (bounds.width - CGFloat(dividers) * gap) / CGFloat(max(shown.count - dividers, 1))
+        guard shown.count > 3 else { return }
+        let gap: CGFloat = 12, high = bounds.height, over = bounds.width < preferredWidth - 1
+        let count = shown.filter { $0.tag != 900 }.count
+        let w = over ? Self.least : (bounds.width - CGFloat(shown.count - count) * gap) / CGFloat(max(count, 1))
+        shown[0].frame = CGRect(x: 0, y: 0, width: w, height: high)
+        shown[shown.count - 2].frame = CGRect(x: bounds.width - 2 * w, y: 0, width: w, height: high)
+        shown[shown.count - 1].frame = CGRect(x: bounds.width - w, y: 0, width: w, height: high)
+        stripBox.frame = CGRect(x: w, y: 0, width: max(bounds.width - 3 * w, 0), height: high)
+        strip.frame = stripBox.bounds
         var x: CGFloat = 0
-        for item in shown {
+        for item in shown[1 ..< shown.count - 2] {
             if item.tag == 900 {
-                item.frame = CGRect(x: x + gap / 2 - 0.5, y: 10, width: 1, height: bounds.height - 20)
+                item.frame = CGRect(x: x + gap / 2 - 0.5, y: 10, width: 1, height: high - 20)
                 x += gap
             } else {
-                item.frame = CGRect(x: x, y: 0, width: w, height: bounds.height)
+                item.frame = CGRect(x: x, y: 0, width: w, height: high)
                 x += w
             }
         }
+        strip.contentSize = CGSize(width: over ? x : stripBox.bounds.width, height: high)
+        strip.isScrollEnabled = over
+        strip.delaysContentTouches = over                    // 不用滑的時候，按鈕一碰就有反應
+        let most = max(strip.contentSize.width - strip.bounds.width, 0)
+        if strip.contentOffset.x > most || strip.contentOffset.x < 0, !strip.isTracking { strip.contentOffset.x = min(max(strip.contentOffset.x, 0), most) }
+        refreshFade()
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { refreshFade() }
+
+    private func refreshFade() {
+        let most = strip.contentSize.width - strip.bounds.width, wide = max(stripBox.bounds.width, 1)
+        guard most > 1 else { stripBox.layer.mask = nil; return }
+        let edge = NSNumber(value: Double(min(26 / wide, 0.4))), far = NSNumber(value: 1 - edge.doubleValue)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fade.frame = stripBox.bounds
+        fade.locations = [0, edge, far, 1]
+        fade.colors = [strip.contentOffset.x > 1 ? 0.0 : 1, 1, 1, strip.contentOffset.x < most - 1 ? 0.0 : 1].map { UIColor(white: 0, alpha: $0).cgColor }
+        if stripBox.layer.mask !== fade { stripBox.layer.mask = fade }
+        CATransaction.commit()
     }
 }

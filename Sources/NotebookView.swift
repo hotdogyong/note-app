@@ -2767,7 +2767,6 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let r = tv.convert(tv.frameRect, to: self)
         // v12.13.0：多了「卡片樣式」一顆（630 → 674）；v12.16.0 多了麥克風（→ 718）；畫面比較窄（浮動視窗裡）就縮到放得下
         // v12.17.12：多了切割、便利貼收起來（只有便利貼時）：寬度照實際顯示的按鈕數算
-        let size = CGSize(width: min(textBar.preferredWidth, max(bounds.width - 16, 320)), height: 44)
         // v12.13.0：筆盒停在左邊或右邊時，工具列不要鑽到筆盒底下（最後面的刪除、完成會按不到）。
         // 只有這個畫面真的貼著螢幕那一邊才算（浮動視窗裡的不算）
         var left: CGFloat = 8
@@ -2778,6 +2777,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             if pens.dock == .leading, edges.minX < 40 { left = pens.sideCover }
             if pens.dock == .trailing, edges.maxX > w.bounds.width - 40 { right = pens.sideCover }
         }
+        // v12.20.0：讓開筆盒之後放不下就變短，裡面用滑的（以前鑽到筆盒底下，刪除、完成按不到）
+        if bounds.width - left - right < 300 { left = 8; right = 8 }
+        let size = CGSize(width: min(textBar.preferredWidth, max(bounds.width - left - right, 200)), height: 44)
         var x = min(max(r.midX - size.width / 2, left), max(left, bounds.width - size.width - right))
         if x + size.width > bounds.width - right { x = max(8, bounds.width - size.width - 8) }   // 畫面太窄：讓不開就算了
         var y: CGFloat
@@ -2842,8 +2844,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         // v12.16.2：以前太矮，上下被切掉；放不下時面板裡可以滑。v12.17.56 下面多了模板
         vc.preferredContentSize = CGSize(width: 300, height: min(tidy == nil ? 700 : 780, max(bounds.height - 120, 400)))
         if let pop = vc.popoverPresentationController {
-            pop.sourceView = textBar
-            pop.sourceRect = textBar.styleButton.frame
+            pop.sourceView = textBar.styleButton
+            pop.sourceRect = textBar.styleButton.bounds
             pop.permittedArrowDirections = [.up, .down]
         }
         Presenter.present(vc)

@@ -539,6 +539,13 @@ enum InkTieSelfTest {
         d = await t.dragImage(c.id, 90, 80)
         say(with(t.went(note, e1), d) && near(t.went(later, e2), 0, 0), "縮小再放回去：原本的跟著（\(text(t.went(note, e1)))），縮小時寫在那裡的留著（\(text(t.went(later, e2)))）")
         await t.clear()
+        // 截圖：照片的工具列也有「筆跡」
+        let last = photo(t, 120, 420, 300, 170)
+        put([last])
+        t.add([t.ink(180, 480, old: false), t.ink(300, 520, old: true)])
+        await wait(0.3)
+        if let b = t.image(last.id) { v.selectImage(b, on: t.pv) }
+        await wait(0.5)
     }
 
     // MARK: 截圖
@@ -554,12 +561,39 @@ enum InkTieSelfTest {
         v.selfTestActivate(b.id, edit: false)
         await wait(0.5)
         say(!t.inkButton.isHidden, "工具列有「筆跡」")
-        guard SelfTest.scene == "inktielook" else { return }
+        guard SelfTest.scene == "inktielook" else { return await barFits(t) }
         let r = t.pv.textViews[b.id]?.linkRect ?? .zero, p = t.screen(CGPoint(x: r.midX, y: r.midY)), window = t.window
         // 手指一直按著，截圖才拍得到拖到一半
         Task { _ = await FakePencil.finger([(p, 0), (CGPoint(x: p.x + 60, y: p.y + 150), 0.4), (CGPoint(x: p.x + 62, y: p.y + 152), 60)], in: window) }
         await wait(2)
         say(v.testGlow?.0 != nil, "拖到一半，跟著走的亮著")
+    }
+
+    /// 工具列放不下：不壓在筆盒底下，中間那一段手指滑得動，刪除、完成一直都在（v12.20.0）
+    private static func barFits(_ t: Table) async {
+        let bar = t.v.selfTestTextBar, pens = PenBoxModel.shared.boxCover.rect
+        bar.layoutIfNeeded()
+        let r = bar.convert(bar.bounds, to: nil), strip = bar.strip, most = strip.contentSize.width - strip.bounds.width
+        say(!r.insetBy(dx: 1, dy: 1).intersects(pens) && r.minX >= 0, "工具列不壓在筆盒底下（工具列 \(Int(r.minX))～\(Int(r.maxX))，筆盒從 \(Int(pens.minX)) 開始；放得下要 \(Int(bar.preferredWidth))）")
+        guard most > 1 else { return say(bar.preferredWidth <= bar.bounds.width + 1, "放得下，不用滑") }
+        let p = strip.convert(CGPoint(x: strip.bounds.maxX - 60, y: 22), to: nil)
+        _ = await FakePencil.finger([(p, 0), (CGPoint(x: p.x - 160, y: p.y), 0.2)], in: t.window)
+        await wait(1)
+        let end = strip.contentOffset.x
+        say(abs(end - most) < 1 && t.v.selfTestTextBar.superview != nil, "手指從按鈕上面滑：滑到底（\(Int(end))／\(Int(most))），方塊還選著")
+        strip.setContentOffset(.zero, animated: false)
+        // 滑過去之後照樣按得到：最後一顆（複製一份）
+        strip.setContentOffset(CGPoint(x: most, y: 0), animated: false)
+        await wait(0.2)
+        let n = t.v.model.texts(of: t.id).count
+        if let last = strip.subviews.filter({ $0 is UIButton && !$0.isHidden }).max(by: { $0.frame.maxX < $1.frame.maxX }) { await S.tap(S.middle(last), t.window) }
+        await wait(0.6)
+        say(t.v.model.texts(of: t.id).count == n + 1, "滑過去之後按「複製一份」有反應")
+        t.v.history.undo()
+        await wait(0.4)
+        if let b = t.v.model.texts(of: t.id).first { t.v.selfTestActivate(b.id, edit: false) }
+        strip.setContentOffset(.zero, animated: false)
+        await wait(0.5)
     }
 
     // MARK: inktiemany

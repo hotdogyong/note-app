@@ -1,0 +1,46 @@
+{ 109.96 213.85 157.98 }
+%CPU RSS  %CPU    RSS COMM
+34.7 36256 apsd
+14.4 55632 homed
+10.4 21968  10.4  21968 launchd_sim
+9.0 41200 siriinferenced
+8.5 394784 NoteApp
+7.4 49296 spindump
+5.7 3952 diskarbitrationd
+4.5 20016 launchd
+4.0 23584 logd
+3.7 45024 trustd
+3.3 86048 backboardd
+3.1 7248 ManagedAppsSubscriber
+2.8 6352 authd
+2.8 96448 callservicesd
+2.7 1552 bash
+2.5 21760 CallHistorySyncHelper
+2.5 33424 fileproviderd
+2.4 18848 AuthenticationServicesAgent
+2.3 30928 securityd
+2.2 9920 symptomsd
+2.2 42576 diskimagesiod
+1.8 35936 SimMetalHost
+1.8 9968 trustd
+1.5 14672 cfprefsd
+1.4 17520 dasd
+1.0 10544 com.apple.CoreSimulator.CoreSimulatorService
+1.0 6736 mDNSResponder
+1.0 17488 appleaccounttransparencyd
+1.0 80160 DockFolderViewService
+1.0 5088 cfprefsd
+0.9 47744 jetpackassetd
+0.9 11648 lsd
+0.9 21536 swtransparencyd
+0.8 4944 DeviceConfigurationAgent
+0.8 1600 bash
+0.8 103104 profiled
+0.8 43744 logd
+0.8 10240 storagekitd
+0.7 17280 filevaultd
+0.7 243280 GeneralMapsWidget
+0.7 3376 notifyd
+0.7 36400 Runner.Worker
+0.7 56000 MercuryPosterExtension
+0.7 66976 featureaccessd

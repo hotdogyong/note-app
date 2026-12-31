@@ -1,0 +1,2 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+對：長按旗子：清單出來，沒有順便插旗（碰到 _TtCGC7SwiftUI32NavigationStackHostingControllerVS_7AnyView_P10$1ca66e02c11HostingView → _TtC5UIKitP33_16E38C3EF9606AC9561890FE936F72FF33SwiftUIGestureRecognizerContainer）

@@ -1,0 +1,57 @@
+Processes: 675 total, 121 running, 2 stuck, 552 sleeping, 2409 threads 
+2026/12/31 04:43:51
+Load Avg: 261.21, 266.39, 152.31 
+CPU usage: 46.56% user, 53.43% sys, 0.0% idle 
+SharedLibs: 200M resident, 51M data, 52M linkedit.
+MemRegions: 59736 total, 763M resident, 249M private, 547M shared.
+PhysMem: 7064M used (1663M wired, 932M compressor), 93M unused.
+VM: 305T vsize, 57G framework vsize, 0(0) swapins, 12(0) swapouts.
+Networks: packets: 360834/490M in, 37675/7354K out.
+Disks: 621555/16G read, 162942/6313M written.
+
+PID    COMMAND          %CPU MEM 
+12967  SimRenderServer  0.0  157M
+13043  SimMetalHost     0.0  153M
+1102   Runner.Worker    0.0  95M 
+1097   Runner.Listener  0.0  79M 
+13054  SpringBoard      0.0  75M 
+166    WindowServer     0.0  66M 
+4595   Siri AI          0.0  51M 
+1417   diskimagesiod    0.0  48M 
+123    mds              0.0  31M 
+227    syspolicyd       0.0  31M 
+366    ControlCenter    0.0  28M 
+368    Finder           0.0  27M 
+13255  NewsToday2       0.0  24M 
+13152  WidgetRenderer_D 0.0  24M 
+267    softwareupdated  0.0  24M 
+13162  MercuryPosterExt 0.0  22M 
+1      launchd          0.0  22M 
+1412   diskimagesiod    0.0  22M 
+1444   diskimagesiod    0.0  22M 
+1425   diskimagesiod    0.0  22M 
+13163  Spotlight        0.0  21M 
+364    Dock             0.0  21M 
+164    loginwindow      0.0  20M 
+13111  PosterBoard      0.0  20M 
+387    com.apple.dock.e 0.0  19M 
+688    StocksWidget     0.0  19M 
+13102  chronod          0.0  18M 
+13059  backboardd       0.0  17M 
+1091   provjobd26954286 0.0  17M 
+691    NewsToday2       0.0  17M 
+94     logd             0.0  17M 
+667    NewsTag          0.0  17M 
+13175  CalendarWidgetEx 0.0  17M 
+454    chronod          0.0  16M 
+13044  SimMetalHost     0.0  16M 
+692    HomeEnergyWidget 0.0  16M 
+437    TextInputMenuAge 0.0  16M 
+13148  DockFolderViewSe 0.0  16M 
+1617   DeviceFS         0.0  15M 
+358    MenuBarAgent     0.0  15M 
+5040   assistantd       0.0  15M 
+13106  callservicesd    0.0  15M 
+522    amsengagementd   0.0  15M 
+345    WindowManager    0.0  14M 
+1575   CoreDeviceServic 0.0  14M 

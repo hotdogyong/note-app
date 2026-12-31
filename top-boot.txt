@@ -1,0 +1,57 @@
+Processes: 651 total, 50 running, 28 stuck, 573 sleeping, 2234 threads 
+2026/12/31 03:38:38
+Load Avg: 181.68, 177.96, 92.45 
+CPU usage: 45.39% user, 54.60% sys, 0.0% idle 
+SharedLibs: 194M resident, 52M data, 51M linkedit.
+MemRegions: 59003 total, 776M resident, 276M private, 559M shared.
+PhysMem: 7046M used (1659M wired, 908M compressor), 111M unused.
+VM: 294T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 329047/459M in, 19954/4004K out.
+Disks: 587332/15G read, 150528/5888M written.
+
+PID    COMMAND          %CPU MEM 
+12784  SimRenderServer  0.0  156M
+12939  SimMetalHost     0.0  154M
+1065   Runner.Worker    0.0  90M 
+1063   Runner.Listener  0.0  78M 
+12949  SpringBoard      0.0  70M 
+166    WindowServer     0.0  66M 
+242    syspolicyd       0.0  53M 
+4928   Siri AI          0.0  52M 
+1385   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+373    ControlCenter    0.0  28M 
+375    Finder           0.0  27M 
+277    softwareupdated  0.0  25M 
+13051  WidgetRenderer_D 0.0  24M 
+13068  NewsToday2       0.0  24M 
+4944   corespotlightd   0.0  24M 
+1394   diskimagesiod    0.0  23M 
+1378   diskimagesiod    0.0  22M 
+13055  MercuryPosterExt 0.0  22M 
+1      launchd          0.0  22M 
+1409   diskimagesiod    0.0  22M 
+13058  Spotlight        0.0  21M 
+372    Dock             0.0  21M 
+164    loginwindow      0.0  20M 
+13020  PosterBoard      0.0  20M 
+1057   provjobd30210320 0.0  17M 
+94     logd             0.0  17M 
+371    chronod          0.0  17M 
+13004  chronod          0.0  17M 
+12954  backboardd       0.0  16M 
+395    com.apple.dock.e 0.0  16M 
+12940  SimMetalHost     0.0  16M 
+601    HomeEnergyWidget 0.0  16M 
+452    TextInputMenuAge 0.0  16M 
+13044  DockFolderViewSe 0.0  16M 
+13085  CalendarWidgetEx 0.0  16M 
+1464   DeviceFS         0.0  15M 
+330    MenuBarAgent     0.0  15M 
+13007  callservicesd    0.0  14M 
+320    WindowManager    0.0  14M 
+1453   CoreDeviceServic 0.0  14M 
+13005  InputUI          0.0  14M 
+13138  EmojiPosterExten 0.0  14M 
+599    NewsToday2       0.0  14M 
+400    callservicesd    0.0  13M 

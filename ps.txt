@@ -1,0 +1,46 @@
+{ 12.20 102.91 118.06 }
+%CPU RSS  %CPU    RSS COMM
+24.5 16192  24.5  16192 launchd_sim
+22.4 65952 backboardd
+15.6 318416 SpringBoard
+15.6 27680 provjobd960505581
+12.2 34304 apsd
+11.8 16768 SimMetalHost
+10.3 17392 launchd
+6.6 35440 SimRenderServer
+5.7 22144 logd
+2.2 1584 bash
+2.2 1632 bash
+1.6 47184 runningboardd
+1.2 42352 trustd
+1.1 79296 DockFolderViewService
+1.0 151136 InputUI
+1.0 88496 Spotlight
+1.0 33552 AccessibilityUIServer
+1.0 5760 fseventsd
+0.9 118608 GeneralMapsWidget
+0.9 32432 securityd
+0.7 1440   0.7   1440 sleep
+0.5 1216 mDNSResponderHelper
+0.5 84400 com.apple.MapKit.SnapshotService
+0.5 13312 cfprefsd
+0.5 38624 Runner.Worker
+0.5 12800 com.apple.CoreSimulator.CoreSimulatorService
+0.4 1520 bash
+0.4 416 simctl
+0.4 35952 mediaremoted
+0.4 8240 opendirectoryd
+0.4 48528 MercuryPosterExtension
+0.3 11312 configd_sim
+0.3 4784 notifyd
+0.3 6800 mDNSResponder
+0.3 138416 WidgetRenderer_Default
+0.3 90320 callservicesd
+0.3 6480 taskgated
+0.3 3424 notifyd
+0.3 19360 logd
+0.2 12080 mds
+0.2 44064 jetpackassetd
+0.1 30240 fileproviderd
+0.1 65008 lsd
+0.1 2704 SimLaunchHost.arm64

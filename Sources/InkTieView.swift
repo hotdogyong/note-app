@@ -313,6 +313,9 @@ extension NotebookView {
 
     // MARK: 亮起來
 
+    /// 頁面上一點在螢幕上是幾個像素（真的量；以前用 s × zoom，白板的 s 已經含縮放，小小一塊筆跡畫成 4096 像素寬）
+    func inkPixels(_ pv: NotePageView) -> CGFloat { (window?.screen.scale ?? 2) / max(pagePerScreenPoint(pv), 0.0001) }
+
     /// 光暈要多大的地方（頁面座標；畫面上 14 點，縮放到多少都一樣）
     func glowRoom(_ pv: NotePageView) -> CGFloat { 14 * pagePerScreenPoint(pv) }
 
@@ -321,11 +324,11 @@ extension NotebookView {
         let view = UIImageView()
         view.layer.anchorPoint = .zero
         view.alpha = 0
-        let s = pv.bounds.width / max(pv.page.spec.width, 1)
-        let px = min(s * (window?.screen.scale ?? 2) * max(zoom, 1), 1200 / max(rect.width, rect.height, 1))
-        let page = InkPage(drawing: PKDrawing(strokes: strokes)), dot = px * pagePerScreenPoint(pv)
+        let px = min(inkPixels(pv) * 0.75, 1200 / max(rect.width, rect.height, 1))     // 光暈本來就是糊的，不用畫到最清楚
+        let page = InkPage(drawing: PKDrawing(strokes: strokes)), dot = px * pagePerScreenPoint(pv), start = CACurrentMediaTime()
         Task { [weak view] in
             let image = await Task.detached(priority: .userInitiated) { NotebookView.glowImage(page.drawing, rect: rect, pxPerPt: px, dot: dot) }.value
+            if SelfTest.scene != nil { print(String(format: "亮起來的圖：%.0f×%.0f，%.0f 毫秒", image.size.width, image.size.height, (CACurrentMediaTime() - start) * 1000)) }
             guard let view else { return }
             view.image = image
             UIView.animate(withDuration: 0.16, delay: 0, options: .allowUserInteraction) { view.alpha = 1 }
@@ -349,8 +352,8 @@ extension NotebookView {
         }
         let edge = max(2.2 * dot, 1)
         let rim = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            for i in 0 ..< 16 {
-                let a = CGFloat(i) / 16 * 2 * .pi
+            for i in 0 ..< 12 {
+                let a = CGFloat(i) / 12 * 2 * .pi
                 solid.draw(in: all.offsetBy(dx: cos(a) * edge, dy: sin(a) * edge))
             }
         }

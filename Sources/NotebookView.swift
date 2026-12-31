@@ -5164,6 +5164,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             tieArea = (tv.box.id, tv.linkRect, Date().timeIntervalSinceReferenceDate)
         case .cancelled, .failed:
             // 被系統打斷：方塊跟筆跡一起回原位（以前方塊停在半路、筆跡回去）
+            if SelfTest.scene != nil { print("拖方塊被打斷：\(g.state.rawValue)、開著 \(textDrag.isEnabled)、在打字 \(tv.textView.isFirstResponder)") }
             guideLayer.path = nil
             if textInkStart != nil { updateActive { $0.x = moveStart.x; $0.y = moveStart.y } }
             inkOnImageCancel()
@@ -7991,7 +7992,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.alignTexts(Set(([pde] + bc).map { $0.id }), pageID: id)
             let after = self.model.texts(of: id).filter { t in ([pde] + bc).contains { $0.id == t.id } }
             func strip(_ t: TextBox) -> TextBox { var c = t; c.x = 0; c.y = 0; return c }
-            let same = before.map(strip) == after.map(strip)
+            let same = InkTie.alike(before.map(strip), after.map(strip))
             let rects = Dictionary(uniqueKeysWithValues: after.map { ($0.id, PageRenderer.textFrameRect($0, page: page)) })
             if let p = rects[pde.id], let d = rects[bc[0].id], let n = rects[bc[1].id], let r = rects[bc[2].id] {
                 out.append("排整齊：樣子\(same ? "沒變（對）" : "變了（不對）")；三個都在右邊：\([d, n, r].allSatisfy { $0.minX > p.maxX } ? "是" : "不是")")
@@ -8387,7 +8388,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         endImageSelection()
         history.undo()
-        out.append("上一步：\(now() == boxes ? "回到原本（對）" : "沒有回到原本")")
+        out.append("上一步：\(InkTie.alike(now(), boxes) ? "回到原本（對）" : "沒有回到原本")")
         // 2. 整組縮成小圖
         selectImageGroup(gid, on: pv)
         miniWholeGroup()
@@ -8395,7 +8396,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let shown = now().compactMap { pv.imageViews[$0.id]?.frame }.reduce(CGRect.null) { $0.union($1) }
         out.append(String(format: "畫面上：%.0f×%.0f（頁面 1 點＝%.2f）", shown.width, shown.height, s))
         history.undo()
-        out.append("上一步：\(now() == boxes ? "回到原本（對）" : "沒有回到原本")")
+        out.append("上一步：\(InkTie.alike(now(), boxes) ? "回到原本（對）" : "沒有回到原本")")
         history.redo()
         out.append("重做：\(now().allSatisfy { $0.isMini && $0.miniPart != nil } ? "又是小圖（對）" : "不對")")
         let coded = (try? JSONEncoder().encode(now())).flatMap { try? JSONDecoder().decode([ImageBox].self, from: $0) }
@@ -8413,7 +8414,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 if viewer { done(out.joined(separator: "\n")); return }
                 self.closeImageViewer(to: nil)
                 self.expandMiniImage(boxes[1].id, pageID: pageID)
-                out.append("放回原本的大小：\(now() == boxes ? "整組都回來（對）" : "不對")")
+                out.append("放回原本的大小：\(InkTie.alike(now(), boxes) ? "整組都回來（對）" : "不對")")
                 // 4. 再縮一次，選起來搬；整組放大 1.5 倍（套索）也不會散開
                 self.selectImageGroup(gid, on: pv)
                 self.miniWholeGroup()
@@ -8783,7 +8784,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 guard taken.count == ink.indices.count else { inkOnImage = nil; return }
                 let d = PKDrawing(strokes: taken)
                 let rect = ink.rect.insetBy(dx: -2, dy: -2)
-                let base = s * (window?.screen.scale ?? 2) * max(zoom, 1)
+                let base = inkPixels(pv) * 1.5                             // 留一點：拉大照片的時候不會糊（v12.20.0）
                 // 最長邊不超過 4096 像素（v12.17.33：以前白板放大時倍數變 93、圖寬 16384 超過顯示卡上限，App 直接被關掉）
                 let scale = max(0.05, min(base, 4096 / max(rect.width, rect.height, 1)))
                 if SelfTest.scene != nil { print("筆跡預覽：範圍 \(rect)、倍數 \(scale)") }

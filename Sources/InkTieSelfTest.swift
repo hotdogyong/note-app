@@ -169,8 +169,12 @@ enum InkTieSelfTest {
         let other = t.ink(190, 560, old: true)
         t.add([other])
         let o0 = t.place(other) ?? .zero, n0 = t.place(new) ?? .zero
-        let d1 = await t.drag(b.id, 0, 30), d2 = await t.drag(b.id, 120, -60)
-        d = CGPoint(x: d1.x + d2.x, y: d1.y + d2.y)
+        d = .zero
+        for (x, y) in [(0, 40), (120, -60), (-70, 50), (0, 40), (60, -30)] as [(CGFloat, CGFloat)] {      // 連著拖
+            let one = await t.drag(b.id, x, y)
+            print("　　拖 (\(Int(x)),\(Int(y)))：方塊 \(text(one))、筆跡 \(text(t.went(new, n0)))、碰到 \(FakePencil.touched)、手勢 \(FakePencil.gestures)")
+            d = CGPoint(x: d.x + one.x, y: d.y + one.y)
+        }
         say(near(t.went(other, o0), 0, 0) && with(t.went(new, n0), d) && near(t.went(old, from[0]), 0, 0),
             "放到別的筆跡上再拖走：別的留著（\(text(t.went(other, o0)))），自己的跟著（\(text(t.went(new, n0)))）")
 
@@ -217,12 +221,16 @@ enum InkTieSelfTest {
         await t.drag(c.id, 50, 40)
         say(t.went(under, u0) == u1 && t.inkButton.accessibilityLabel == "底下的筆跡留在原地", "再按一下再拖：留在原地")
 
-        v.endTextSelection()
+        await t.clear()
+        t.add([t.ink(130, 400, old: true)])
+        t.put(c)
+        await wait(0.3)
         v.clearHistory()
         v.selfTestActivate(c.id, edit: false)
         await wait(0.4)
         await S.tap(S.middle(t.inkButton), t.window)
         v.endTextSelection()
+        print("　　上一步 \(v.history.canUndo)、記了 \(t.text(c.id)?.tie?.mine?.count ?? 0) 筆")
         say(!v.history.canUndo && t.text(c.id)?.tie?.mine?.count == 1, "只按「筆跡」沒有搬：記得，也不會多一步沒反應的上一步")
 
         // 6. 真的寫一筆（假的 Pencil），真的橡皮擦
@@ -687,7 +695,7 @@ enum InkTieSelfTest {
         let a = S.box("對齊的對象，比較寬一點", t.at(120, 330), size: 26), b = S.box("拖這個", t.at(330, 500), size: 26, frame: false)
         t.put(a)
         t.put(b)
-        var pic = photo(t, 500, 640, 160, 90)
+        var pic = photo(t, 560, 640, 160, 90)
         pic.rotation = 0
         v.model.setImages([pic], pageID: t.id)
         t.pv.syncImages([pic])

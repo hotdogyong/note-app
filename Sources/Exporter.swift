@@ -87,7 +87,7 @@ enum Exporter {
                 p.texts = p.texts?.map { onWhite($0) }
                 p.links = p.links?.map { link in
                     var l = link
-                    l.rgb = link.rgb.map { shade($0) }
+                    l.rgb = (link.rgb ?? BoxLinkPath.savedStandard(dark: true)).map { shade($0) }
                     return l
                 }
             }

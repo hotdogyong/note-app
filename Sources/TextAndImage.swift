@@ -125,6 +125,7 @@ final class ImageEditorView: UIView, EdgeDragging {
     private var fixedCorner = CGPoint.zero        // 拖角縮放：對角固定不動（頁面座標）
     private var startDiagonal = CGPoint.zero      // 從固定的角到被拖的角
     private let lockButton = UIButton(type: .system)
+    let inkButton = UIButton(type: .system)                  // 寫在上面的筆跡要不要跟著走（v12.20.0）
     // 裁剪（v12.15.1）：範圍用圖片自己的比例座標（0～1，不管旋轉）
     private var cropping = false
     private var cropRect = CGRect(x: 0, y: 0, width: 1, height: 1)
@@ -212,6 +213,17 @@ final class ImageEditorView: UIView, EdgeDragging {
         setNeedsLayout()
     }
 
+    /// 筆跡的歸屬變了（v12.20.0）
+    func setTie(_ tie: InkTie?) { box.tie = tie }
+
+    /// 工具列的「筆跡」：底下有筆跡才出現
+    func setInkChoice(_ c: InkChoice) {
+        c.dress(inkButton)
+        guard inkButton.isHidden == c.show else { return }
+        inkButton.isHidden = !c.show
+        setNeedsLayout()
+    }
+
     private var scale: CGFloat {
         guard let pv = pageView else { return 1 }
         return pv.bounds.width / max(pv.page.spec.width, 1)
@@ -268,8 +280,13 @@ final class ImageEditorView: UIView, EdgeDragging {
     private func setUpBar() {
         bar.backgroundColor = UIColor(white: 0.16, alpha: 0.96)
         bar.layer.cornerRadius = 22
+        // 寫在上面的筆跡要不要跟著走（v12.20.0）：底下真的有筆跡才出現
+        inkButton.isHidden = true
+        inkButton.addAction(UIAction { [weak self] _ in self?.host?.toggleInkFollow() }, for: .touchUpInside)
         // 第一個：固定（鎖住後不能移動、縮放、旋轉，再按一次解開）
         if isGroupProxy {
+            bar.addSubview(inkButton)
+            barItems.append(inkButton)
             // 整組：拆開、拷貝、剪下、複製一份、疊放、刪除整組（v12.17.27）
             for (symbol, tint, action) in [("rectangle.badge.minus", UIColor.systemTeal, { [weak self] in self?.host?.ungroupWholeGroup() }),
                                            ("scissors", UIColor.white, { [weak self] in self?.host?.copyWholeGroup(cut: true) }),
@@ -367,6 +384,10 @@ final class ImageEditorView: UIView, EdgeDragging {
         }
         if isHTML, barItems.count > 5 {                                // 打開、改名、顏色、裁剪、固定、其他
             barItems = [2, 3, 1, 4, 0].map { barItems[$0] } + barItems[5...]
+        }
+        if box.holdsInk {                                              // 接在鎖頭後面
+            bar.addSubview(inkButton)
+            barItems.insert(inkButton, at: min((barItems.firstIndex(of: lockButton) ?? 0) + 1, barItems.count))
         }
         addSubview(bar)
         refreshLock()
@@ -526,7 +547,8 @@ final class ImageEditorView: UIView, EdgeDragging {
         // 工具列放在圖片下面（裁剪中換成「取消、完成」）
         var maxY = max(pts.map { $0.y }.max() ?? 0, toView(sideDots[2]).y + 8)
         var midX = pts.map { $0.x }.reduce(0, +) / 4
-        let w: CGFloat = CGFloat(barItems.count) * 50
+        let shownItems = barItems.filter { !$0.isHidden }
+        let w: CGFloat = CGFloat(shownItems.count) * 50
         bar.isHidden = cropping
         var barY = maxY + 14
         // v12.17.20（使用者：成組的圖，工具列壓在組裡另一張圖上）：照整組的外框放，下面放不下就放整組上面
@@ -553,7 +575,7 @@ final class ImageEditorView: UIView, EdgeDragging {
         var place = CGRect(x: midX - w / 2, y: barY, width: w + pill, height: 44)
         if let host = host { place = host.keepBar(place, in: self) }
         bar.frame = CGRect(x: place.minX, y: place.minY, width: w, height: 44)
-        for (i, b) in barItems.enumerated() {
+        for (i, b) in shownItems.enumerated() {
             b.frame = CGRect(x: CGFloat(i) * 50, y: 0, width: 50, height: 44)
         }
         cropBar.isHidden = !cropping
@@ -835,6 +857,7 @@ final class ImageEditorView: UIView, EdgeDragging {
                 }
             }
             host?.inkOnImageCancel()                          // 沒動到（或拖回原位）：筆跡放回去
+            if pressed == .move || pressed == .scale, box != startBox { host?.settleCarried() }   // 時間重新算（v12.20.0）
         default:
             break
         }
@@ -1993,6 +2016,9 @@ final class TextBoxView: UIView, UITextViewDelegate {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// 筆跡的歸屬變了：畫面上沒有差別，不用重排（v12.20.0）
+    func setTie(_ tie: InkTie?) { box.tie = tie }
 
     func update(_ newBox: TextBox) {
         box = newBox
@@ -3686,6 +3712,7 @@ final class TextBar: UIView {
     private let foldButton = UIButton(type: .system)         // 便利貼收起來（v12.17.12：跟便利貼開關分開，只有便利貼時出現）
     private let splitButton = UIButton(type: .system)        // 切割（v12.17.12）：游標處、每一段、每個標題
     private let tallButton = UIButton(type: .system)         // 很長的：固定高度在裡面滑／全部顯示（v12.17.74；夠長才出現）
+    let inkButton = UIButton(type: .system)                  // 寫在上面的筆跡要不要跟著走（v12.20.0；底下有筆跡才出現）
 
     init(host: NotebookView) {
         self.host = host
@@ -3700,6 +3727,9 @@ final class TextBar: UIView {
         move.isUserInteractionEnabled = true
         move.addGestureRecognizer(UIPanGestureRecognizer(target: host, action: #selector(NotebookView.textMovePan(_:))))
         items.append(move)
+        inkButton.addAction(UIAction { [weak host] _ in host?.toggleInkFollow() }, for: .touchUpInside)
+        inkButton.isHidden = true
+        items.append(inkButton)
         // 貼上（v12.17.10，使用者：點兩下方塊後工具列就要有貼上，不用等出現游標再長按）：貼在游標的位置，沒在輸入就接在最後面
         items.append(button("doc.on.clipboard") { [weak host] in host?.pasteIntoActiveText() })
 
@@ -3807,6 +3837,14 @@ final class TextBar: UIView {
         b.tintColor = .white
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return b
+    }
+
+    func setInkChoice(_ c: InkChoice) {
+        c.dress(inkButton)
+        guard inkButton.isHidden == c.show else { return }
+        inkButton.isHidden = !c.show
+        host?.setNeedsLayout()
+        setNeedsLayout()
     }
 
     private var lastBox: TextBox?

@@ -283,6 +283,7 @@ extension RemoteAPI {
         if body["width"] == nil, let h = number(body["height"]) { width = h / max(aspect, 0.0001); height = h }
         guard let file = Store.saveImage(image, pageID: page.id) else { throw RemoteError(500, "圖存不進去（空間不夠？）") }
         var box = ImageBox(file: file)
+        box.tie = .now()
         box.x = x
         box.y = y
         box.width = max(width, 8)
@@ -334,6 +335,7 @@ extension RemoteAPI {
         let aspect = image.size.height / max(image.size.width, 1)
         var images = page.images ?? []
         var box = ImageBox(file: file)
+        box.tie = .now()
         if let old = old {
             guard let i = images.firstIndex(where: { $0.id == old.id }) else { throw RemoteError(404, "那張卡片剛剛被刪掉了") }
             box = images[i]

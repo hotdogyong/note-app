@@ -37,6 +37,9 @@ func isHighlighterInk(_ type: PKInk.InkType, _ color: UIColor) -> Bool {
 /// 重開頁面後墨水的種類、透明度不一定讀得回來（v11.17 實測：有的螢光筆重開後被當成手寫，蓋到課本字上面），
 /// 建立時間會跟著存檔，移動、縮放、拉直時也會保留，用它判斷最可靠。
 let highlighterStampTime: TimeInterval = 172_800
+/// v12.20.0：真正的下筆時間藏在記號裡（離 highlighterEpoch 多少秒，除以一百萬），存檔、搬動都讀得回來（InkTie.swift）
+let highlighterEpoch: TimeInterval = 800_000_000
+let highlighterSqueeze = 1_000_000.0
 /// 這個時間以前畫的筆跡沒有記號，用舊的方法補判
 let highlighterStampCutoff = Date(timeIntervalSinceReferenceDate: 816_000_000)   // 2026-11-10 左右
 
@@ -48,8 +51,9 @@ func hasHighlighterStamp(_ stroke: PKStroke) -> Bool {
 func stampedHighlighter(_ stroke: PKStroke) -> PKStroke {
     // 有壓感的螢光筆（Apple 的螢光筆墨水）不動：重建它的路徑在 iPadOS 27 可能改變粗細，它的墨水種類本來就認得出來
     if hasHighlighterStamp(stroke) || stroke.ink.inkType == .marker { return stroke }
+    let real = stroke.path.creationDate.timeIntervalSinceReferenceDate
     let path = PKStrokePath(controlPoints: Array(stroke.path),
-                            creationDate: Date(timeIntervalSinceReferenceDate: highlighterStampTime))
+                            creationDate: Date(timeIntervalSinceReferenceDate: highlighterStampTime + (real - highlighterEpoch) / highlighterSqueeze))
     return PKStroke(ink: stroke.ink, path: path, transform: stroke.transform, mask: stroke.mask, randomSeed: stroke.randomSeed)
 }
 
@@ -286,6 +290,7 @@ struct ImageBox: Codable, Hashable, Identifiable, Sendable {
     var pack: BoardPack? = nil      // 收起來的一坨（v12.19.0；BoardPack.swift）：內容整個放在這個小標籤裡，點一下在原地看
     var miniPart: MiniPart? = nil   // 整組縮成一張小圖（v12.17.85）：這一張在小圖裡佔哪一塊；nil：自己縮成一張
     var url: String? = nil          // 影片卡片（v12.17.11）：YouTube 網址；點一下浮動播放（Video.swift）
+    var tie: InkTie? = nil          // 什麼時候放在這裡的、上面哪些筆跡是它的（v12.20.0；InkTie.swift）
 
     var isLocked: Bool { locked ?? false }
     var isMini: Bool { mini ?? false }
@@ -453,6 +458,7 @@ struct TextBox: Codable, Hashable, Identifiable {
     var table: TableLook? = nil      // 表格的線（v12.17.80）：顏色、粗細、格子或只有橫線；nil＝照預設（TableLook.saved）
     var tallNew: Bool? = nil         // 剛貼上、還不知道排好多高：真的變成在裡面滑的時候套長方塊的預設，套完就拿掉（TallStyle）
     var airy: Bool? = nil            // 寬鬆的排版（v12.17.77，照 Claude 對話的間距）：true 開、false 關；nil＝在裡面滑的才寬鬆，其他照舊
+    var tie: InkTie? = nil           // 什麼時候放在這裡的、上面哪些筆跡是它的（v12.20.0；InkTie.swift）
 
     var isLocked: Bool { locked ?? false }
     var isFolded: Bool { (sticky ?? false) && (folded ?? false) }

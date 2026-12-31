@@ -1738,6 +1738,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     private func commitTexts() {
         guard !baseTexts.isEmpty, let pv = pageView, let host = host else { return }
         let now = currentTexts()
+        let moved = recoloring ? [:] : inkTies()               // 哪幾筆是誰的（v12.20.0）
         var all = host.textsNow(pv.page.id)
         for item in now {
             pv.textViews[item.box.id]?.transform = CGAffineTransform.identity
@@ -1752,6 +1753,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             all[i].viewOver = item.box.viewOver
             all[i].airy = item.box.airy
             if recoloring { all[i].rgba = item.box.rgba }
+            if let tie = moved[item.box.id] { all[i].tie = tie }
         }
         host.setTextsRecorded(all, pageID: pv.page.id)
         // 重新排版後實際的範圍（字級變了，寬度是重新量的）：下次拖曳的預覽以它為準
@@ -1761,6 +1763,12 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             let fr = view.frame
             textAnchors[item.box.id] = CGRect(x: fr.minX / s, y: fr.minY / s, width: fr.width / s, height: fr.height / s)
         }
+    }
+
+    /// 一起選到的方塊、照片搬完之後的記錄：跟著一起搬的筆跡，照剛選取時的位置看是誰的（v12.20.0；InkTie.swift）
+    func inkTies() -> [UUID: InkTie] {
+        guard !baseTexts.isEmpty || !baseImages.isEmpty else { return [:] }
+        return NotebookView.ties(baseStrokes, texts: baseTexts.map { ($0.box, $0.rect) }, images: baseImages)
     }
 
     /// 文字方塊放回資料裡記的位置（拖到一半取消、選取框被收起來）
@@ -1782,8 +1790,12 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         commitTexts()
         guard !baseImages.isEmpty, let pv = pageView, let host = host else { return }
         var all = host.imagesNow(pv.page.id)
+        let moved = recoloring ? [:] : inkTies()
         for box in currentImages() {
-            if let i = all.firstIndex(where: { $0.id == box.id }) { all[i] = box }
+            guard let i = all.firstIndex(where: { $0.id == box.id }) else { continue }
+            let tie = all[i].tie
+            all[i] = box
+            all[i].tie = moved[box.id] ?? tie
         }
         host.setImagesRecorded(all, pageID: pv.page.id)
     }
@@ -1907,6 +1919,8 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
                 host?.recordingSelection { pv.setDrawingRecorded(updated) }   // 登記一步：從拖之前到現在
             }
             commitImages()
+            // 只搬筆跡、放到一個方塊上面：之後跟著那個方塊走（v12.20.0）
+            if baseTexts.isEmpty, baseImages.isEmpty, !recoloring { host?.adoptInk(currentStrokes(), on: pv) }
         } else {
             if !indices.isEmpty { pv.replaceSilently(updated, updateBaseline: false) }  // 拖曳中途不登記
             previewImages()
@@ -2007,7 +2021,9 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     private func duplicate() {
         guard let canvas = pageView?.canvas, let pv = pageView, let host = host else { return }
         let offset = CGAffineTransform(translationX: 20, y: 20)
-        let copies = currentStrokes().map { $0.moved(by: offset) }   // 新的筆跡物件、沿用原本的筆畫點
+        let picked = currentStrokes()
+        let copies = picked.map { $0.moved(by: offset).reseeded }    // 新的筆跡物件、沿用原本的筆畫點；換種子才跟原本那一份分得開（v12.20.0）
+        let ties = inkTies()
         let all = canvas.drawing.strokes                             // v12.17.69：整頁的筆跡只拿一次、只寫回一次
         let start = all.count
         if !copies.isEmpty { ShapeSnapper.setDrawing(canvas.drawing.withStrokes(all + copies), on: canvas) }
@@ -2016,6 +2032,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         for box in currentImages() {
             var copy = box
             copy.id = UUID()
+            copy.tie = NotebookView.retied(ties[box.id], from: picked, to: copies)
             copy.x += 20
             copy.y += 20
             newImages.append(copy)
@@ -2028,6 +2045,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         for item in currentTexts() {
             var copy = item
             copy.box.id = UUID()
+            copy.box.tie = NotebookView.retied(ties[item.box.id], from: picked, to: copies)
             copy.box.x += 20
             copy.box.y += 20
             copy.rect = copy.rect.offsetBy(dx: 20, dy: 20)

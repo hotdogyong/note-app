@@ -876,7 +876,10 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         linkLayoutPaused = true
         for t in texts {
             if let view = textViews[t.id] {
-                if view.box != t { view.update(t) }
+                if view.box != t {
+                    view.setTie(t.tie)
+                    if view.box != t { view.update(t) }
+                }
             } else {
                 let view = TextBoxView(box: t, pageID: page.id, pageWidth: page.spec.width,
                                        pageHeight: page.spec.height)
@@ -1267,7 +1270,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             alive.insert(link.id)
             let chosen = link.id == selectedLink
             // 沒變的線不要再設（v12.17.85）：拖一個方塊時每動一格整頁的線都會來這裡，設一次系統就重畫一次
-            let look = LinkLook(path: path, scale: s, color: BoxLinkPath.color(link), width: link.width.map { Double($0) }, dash: link.dash == true, chosen: chosen)
+            let look = LinkLook(path: path, scale: s, color: BoxLinkPath.color(link, dark: page.isDarkBackground), width: link.width.map { Double($0) }, dash: link.dash == true, chosen: chosen)
             if Self.keepLinks, linkLooks[link.id] == look { continue }
             linkLooks[link.id] = look
             styleLinkLayer(shape, scale: s)
@@ -1973,7 +1976,14 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     private var spare: NoteCanvas?                               // 在底下準備的那一張（看不到、摸不到）
     private var spareTask: Task<Void, Never>?
-    private var inkMoves = 0                                     // 筆跡動過幾次（換上去之前看有沒有變）
+    private(set) var inkMoves = 0                                // 筆跡動過幾次（換上去之前看有沒有變）
+    /// 有幾筆（數過就記著，不用把整頁再轉一遍）
+    var inkCount: Int {
+        if let n = committedCount { return n }
+        let n = committedDrawing.strokes.count
+        committedCount = n
+        return n
+    }
     static var oldSwap = false                                   // 自動測試比較用
     static var spareSwaps = 0
 
@@ -2877,7 +2887,7 @@ enum PageRenderer {
         let laid = BoxLinkPath.layout(page.links ?? [], rects: frames, scale: k)
         for link in page.links ?? [] {
             guard let one = laid[link.id] else { continue }
-            ctx.setStrokeColor(BoxLinkPath.color(link).cgColor)
+            ctx.setStrokeColor(BoxLinkPath.color(link, dark: page.isDarkBackground).cgColor)
             ctx.setLineWidth(max(CGFloat(link.width ?? 2) * k, 0.5))
             ctx.setLineDash(phase: 0, lengths: link.dash == true ? [7 * k, 6 * k] : [])
             ctx.addPath(one.path)

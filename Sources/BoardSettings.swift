@@ -436,7 +436,7 @@ struct ImageSnapRows: View {
     var body: some View {
         VStack(spacing: 0) {
             Toggle(isOn: $on) {
-                Label("拖圖片時吸附、對齊", systemImage: "rectangle.split.1x2")
+                Label("拖圖片、文字方塊時對齊", systemImage: "rectangle.split.1x2")
             }
             .padding(.vertical, 8)
             if on {

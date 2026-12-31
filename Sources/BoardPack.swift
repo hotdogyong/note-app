@@ -108,7 +108,9 @@ extension NotebookView {
         guard isBoard, !readOnly, stashShield == nil, let pv = boardPV else { return false }
         closePeek(animated: false)
         endTextSelection()
-        let content = stashContent(pick, on: pv)
+        var picked = stashContent(pick, on: pv)
+        picked.tieInk(on: pv)                             // 哪幾筆是誰的先記好（v12.20.0；InkTie.swift）
+        let content = picked
         guard !content.isEmpty, !content.bounds.isNull else { return false }
         func refuse(_ why: String) -> Bool {
             showMessage("exclamationmark.triangle", "沒有收起來，外面的都還在：\(why)")
@@ -186,7 +188,13 @@ extension NotebookView {
         closePeek(animated: false)
         let images = model.images(of: id), texts = model.texts(of: id), links = model.links(of: id)
         let taken = Set(images.map(\.id)).union(texts.map(\.id)).union(boardFrames.map(\.id)).union(boardPins.map(\.id))
-        if !taken.isDisjoint(with: pack.ids) { pack = pack.renumbered() }        // 拷貝出來的那一份
+        if !taken.isDisjoint(with: pack.ids) {                                   // 拷貝出來的那一份
+            pack = pack.renumbered()
+            let old = strokes
+            strokes = old.map(\.reseeded)
+            for i in pack.texts.indices { pack.texts[i].tie = Self.retied(pack.texts[i].tie, from: old, to: strokes) }
+            for i in pack.images.indices { pack.images[i].tie = Self.retied(pack.images[i].tie, from: old, to: strokes) }
+        }
         // 圖檔在貼上的時候就抄過來了；位移照小標籤搬了多遠
         let w = pv.page.spec.width, h = pv.page.spec.height
         var dx = tag.x + tag.width / 2 - pack.spot.x, dy = tag.y + tag.height / 2 - pack.spot.y
@@ -195,8 +203,8 @@ extension NotebookView {
             dx = min(max(dx, -pack.rect.minX), max(w - pack.rect.maxX, -pack.rect.minX))
             dy = min(max(dy, -pack.rect.minY), max(h - pack.rect.maxY, -pack.rect.minY))
         }
-        let backImages = pack.images.map { var n = $0; n.x += dx; n.y += dy; return n }
-        let backTexts = pack.texts.map { var n = $0; n.x += dx; n.y += dy; return n }
+        let backImages = pack.images.map { var n = $0; n.x += dx; n.y += dy; n.again(); return n }
+        let backTexts = pack.texts.map { var n = $0; n.x += dx; n.y += dy; n.again(); return n }
         let backFrames = pack.frames.map { var n = $0; n.x += dx; n.y += dy; return n }
         let backPins = pack.pins.map { var n = $0; n.x += dx; n.y += dy; return n }
 

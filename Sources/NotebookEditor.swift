@@ -1345,9 +1345,16 @@ final class NotebookModel: ObservableObject {
         return notebook.rows[loc.row].pages[loc.page].texts ?? []
     }
 
-    func setTexts(_ texts: [TextBox], pageID: UUID) {
+    /// 這一本裡以前就在、沒有記錄的方塊和照片（v12.20.0；InkTie.swift）
+    private var untied = Set<UUID>()
+
+    /// exact：上一步、重做放回來的
+    func setTexts(_ given: [TextBox], pageID: UUID, exact: Bool = false) {
         guard let loc = location(of: pageID) else { return }
-        if notebook.rows[loc.row].pages[loc.page].texts ?? [] != texts {
+        let previous = notebook.rows[loc.row].pages[loc.page].texts ?? []
+        var texts = given
+        InkTie.stamp(&texts, previous: previous, seen: &untied, exact: exact)
+        if previous != texts {
             notebook.rows[loc.row].pages[loc.page].modified = Date()
             ActivityLog.touch(pageID: pageID)                  // 修改紀錄（v12.9.5）
         }
@@ -1395,11 +1402,12 @@ final class NotebookModel: ObservableObject {
     private(set) var droppedHTML = Set<String>()
     func selfTestForgetDropped() { droppedHTML = [] }
 
-    func setImages(_ given: [ImageBox], pageID: UUID) {
+    func setImages(_ given: [ImageBox], pageID: UUID, exact: Bool = false) {
         guard let loc = location(of: pageID) else { return }
         var images = given
         ImageBox.fitGroupMinis(&images)                        // 整組縮成的小圖（v12.17.85）
         let previous = notebook.rows[loc.row].pages[loc.page].images ?? []
+        InkTie.stamp(&images, previous: previous, seen: &untied, exact: exact)
         if previous != images {
             let lost = HTMLSweep.changed(from: previous, to: images, notebook: meta.id)
             droppedHTML.formUnion(lost.ids)

@@ -333,10 +333,20 @@ enum BoxLinkPath {
         return best
     }
 
-    static func color(_ link: BoxLink) -> UIColor {
-        guard let rgb = link.rgb else { return UIColor(white: 0.62, alpha: 1) }
-        return TextBoxStyle.color(rgb)
+    static func color(_ link: BoxLink, dark: Bool) -> UIColor {
+        TextBoxStyle.color(link.rgb ?? standard(dark: dark))
     }
+
+    /// 沒有另外選過顏色的線用的（v12.20.0，使用者：預設可以是藍色嗎；以前是灰的）。深色紙、淺色紙各一個，可以改
+    static func standard(dark: Bool) -> [Double] {
+        savedStandard(dark: dark) ?? (dark ? [0.45, 0.72, 1.0] : [0.20, 0.48, 0.90])
+    }
+
+    static func savedStandard(dark: Bool) -> [Double]? {
+        (UserDefaults.standard.array(forKey: standardKey(dark: dark)) as? [Double]).flatMap { $0.count >= 3 ? $0 : nil }
+    }
+
+    static func standardKey(dark: Bool) -> String { dark ? "linkColor.dark" : "linkColor.light" }
 
     /// 兩個方塊互相面對的那兩邊（一鍵整理用）：左右隔得比較開就接左右邊，上下隔得比較開就接上下邊
     static func facingSides(_ a: CGRect, _ b: CGRect) -> (Int, Int) {
@@ -628,9 +638,9 @@ extension BoxLinkPath {
         return whole
     }
 
-    /// 字的顏色：線有改過顏色就跟線一樣；預設灰線的字用紙上一般字的顏色（比灰線清楚）
+    /// 字的顏色：線有改過顏色就跟線一樣；預設顏色的線，字用紙上一般字的顏色（比較清楚）
     static func labelColor(_ link: BoxLink, dark: Bool) -> UIColor {
-        if link.rgb != nil { return color(link) }
+        if link.rgb != nil { return color(link, dark: dark) }
         return dark ? UIColor(white: 0.92, alpha: 1) : UIColor(white: 0.15, alpha: 1)
     }
 
@@ -658,16 +668,14 @@ final class LinkBar: UIView {
         backgroundColor = UIColor(white: 0.16, alpha: 0.96)
         layer.cornerRadius = 22
 
-        let colors: [(String, [Double]?)] = [
-            ("預設（灰）", nil), ("白", [1, 1, 1]), ("黑", [0.05, 0.05, 0.05]), ("紅", [1.0, 0.45, 0.45]),
-            ("橘", [0.94, 0.44, 0.29]), ("黃", [0.97, 0.78, 0.31]), ("綠", [0.68, 0.82, 0.53]),
-            ("藍", [0.45, 0.72, 1.0]), ("紫", [0.53, 0.58, 0.95])
-        ]
-        add("circle.fill", UIMenu(title: "線的顏色", children: colors.map { item in
-            let tint = item.1.map { TextBoxStyle.color($0) } ?? UIColor(white: 0.62, alpha: 1)
-            let swatch = UIImage(systemName: "circle.fill")?.withTintColor(tint, renderingMode: .alwaysOriginal)
-            return UIAction(title: item.0, image: swatch) { [weak host] _ in host?.updateSelectedLink { $0.rgb = item.1 } }
-        }))
+        // 顏色：跟筆、文字一樣的面板（v12.20.0，使用者：改成可以跟筆一樣的那種顏色；以前是九個顏色的選單）
+        colorButton.setImage(UIImage(systemName: "circle.fill"), for: .normal)
+        colorButton.accessibilityLabel = "線的顏色"
+        colorButton.addAction(UIAction { [weak host, weak self] _ in
+            if let self { host?.showLinkColors(from: self.colorButton) }
+        }, for: .touchUpInside)
+        items.append(colorButton)
+        addSubview(colorButton)
         add("lineweight", UIMenu(title: "線的樣子", children: [
             UIAction(title: "實線", image: UIImage(systemName: "minus")) { [weak host] _ in host?.updateSelectedLink { $0.dash = nil } },
             UIAction(title: "虛線", image: UIImage(systemName: "ellipsis")) { [weak host] _ in host?.updateSelectedLink { $0.dash = true } },
@@ -722,6 +730,7 @@ final class LinkBar: UIView {
         addSubview(b)
     }
 
+    let colorButton = UIButton(type: .system)
     private let textButton = UIButton(type: .system)
     static let presets = ["範例", "例如", "因為", "所以", "推導", "證明", "定義", "比較", "注意", "應用", "⇒", "⇔"]
     /// 常用字的固定顏色（v12.17.33，使用者：「範例」這種要有固定顏色、預設直線）
@@ -733,8 +742,8 @@ final class LinkBar: UIView {
     static let sizes: [(String, Double?)] = [("小", 10), ("中（預設）", nil), ("大", 17), ("特大", 22)]
 
     /// 第一顆的顏色跟著線；字的選單（常用、最近用過、自己輸入、大小、拿掉）
-    func refresh(_ link: BoxLink) {
-        items.first?.tintColor = BoxLinkPath.color(link)
+    func refresh(_ link: BoxLink, dark: Bool) {
+        colorButton.tintColor = BoxLinkPath.color(link, dark: dark)
         textButton.tintColor = (link.label ?? link.trunkLabel)?.isEmpty == false ? .systemYellow : .white
         let recent = LinkLabelRecent.list.filter { !Self.presets.contains($0) }
         func put(_ t: String) -> UIAction {

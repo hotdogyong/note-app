@@ -8,20 +8,39 @@ import UIKit
 struct ColorPanel: View {
     let pens: [[Double]]                                 // 筆盒裡現在有的顏色
     let pick: ([Double]) -> Void
+    let standard: Standard?                              // 有「預設顏色」的東西（連線；v12.20.0）：最上面多一排
+    @State private var onStandard: Bool
+    @State private var standardColor: [Double]
     @State private var now: [Double]?                    // 現在的顏色；選到的不只一種就沒有
     @State private var pending: [Double]?                // 自訂顏色還在拖：停下來才真的換，不會一路登記一堆上一步
     @State private var wait: Task<Void, Never>?
 
     static let width: CGFloat = 274                      // 一排六個
 
-    init(now: [Double]?, pens: [[Double]], pick: @escaping ([Double]) -> Void) {
+    /// 跟著預設走，或把現在這個顏色設成預設
+    struct Standard {
+        let color: [Double]
+        let using: Bool                                  // 現在就是跟著預設
+        let note: String
+        let use: () -> Void
+        let save: ([Double]) -> Void
+    }
+
+    init(now: [Double]?, pens: [[Double]], standard: Standard? = nil, pick: @escaping ([Double]) -> Void) {
         self.pens = pens
         self.pick = pick
+        self.standard = standard
+        _onStandard = State(initialValue: standard?.using ?? false)
+        _standardColor = State(initialValue: standard?.color ?? [])
         _now = State(initialValue: now)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if let standard {
+                standardRow(standard)
+                Divider()
+            }
             if !pens.isEmpty {
                 Text("筆盒裡的顏色")
                     .font(.caption)
@@ -44,6 +63,45 @@ struct ColorPanel: View {
         .padding(16)
         .frame(width: Self.width)
         .onDisappear { flush() }                         // 顏色還沒停就關掉面板：最後那個照樣算
+    }
+
+    private func standardRow(_ s: Standard) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    wait?.cancel()
+                    pending = nil
+                    onStandard = true
+                    now = standardColor
+                    s.use()
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Color(uiColor: PenPreset.color(standardColor)))
+                            .overlay(Circle().stroke(Color.gray.opacity(0.5), lineWidth: 1))
+                            .frame(width: 18, height: 18)
+                        Text("預設")
+                        if onStandard { Image(systemName: "checkmark").font(.caption.bold()) }
+                    }
+                }
+                .accessibilityAddTraits(onStandard ? .isSelected : [])
+                Spacer(minLength: 0)
+                Button("設成預設") {
+                    flush()
+                    guard let c = now else { return }
+                    standardColor = c
+                    onStandard = true
+                    s.save(c)
+                }
+                .disabled(onStandard || (now ?? pending) == nil)
+            }
+            .buttonStyle(.bordered)
+            .font(.callout)
+            Text(s.note)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func grid(_ list: [[Double]]) -> some View {
@@ -76,7 +134,8 @@ struct ColorPanel: View {
     private func use(_ c: [Double]) {
         wait?.cancel()
         pending = nil
-        guard !(now.map { Self.same($0, c) } ?? false) else { return }
+        guard onStandard || !(now.map { Self.same($0, c) } ?? false) else { return }
+        onStandard = false
         now = c
         pick(c)
     }
@@ -128,8 +187,8 @@ struct ColorPanel: View {
 
     /// 從按鈕旁邊跳出來。now：現在的顏色（不只一種就給 nil）；dark：這一頁是不是深色
     @MainActor
-    static func show(from button: UIView, now: [Double]?, dark: Bool, pick: @escaping ([Double]) -> Void) {
-        let panel = ColorPanel(now: now, pens: penColors(dark: dark), pick: pick)
+    static func show(from button: UIView, now: [Double]?, dark: Bool, standard: Standard? = nil, pick: @escaping ([Double]) -> Void) {
+        let panel = ColorPanel(now: now, pens: penColors(dark: dark), standard: standard, pick: pick)
         let vc = UIHostingController(rootView: ScrollView { panel }.scrollBounceBehavior(.basedOnSize))
         vc.modalPresentationStyle = .popover
         // 高度先量好（放不下的時候系統會縮小它，裡面可以滑）

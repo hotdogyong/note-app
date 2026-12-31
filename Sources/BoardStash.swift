@@ -105,10 +105,12 @@ struct StashPrint: @unchecked Sendable {
         for var t in page?.texts ?? [] {
             t.width = 0                                              // 打開之後自己量的，不是使用者改的
             t.tallNew = nil
+            t.tie = nil                                              // 筆跡是誰的：拖一下就會重算
             texts[t.id] = t
         }
         for var b in page?.images ?? [] {
             b.miniPart = nil
+            b.tie = nil
             if b.isTag { b.file = ""; b.caption = nil; b.width = 0 }     // 小標籤照那張白板的名稱自己重畫
             images[b.id] = b
         }
@@ -327,7 +329,9 @@ extension NotebookView {
         guard isBoard, !readOnly, stashShield == nil, let library = model.library, let pv = boardPV else { return }
         let started = CFAbsoluteTimeGetCurrent()
         endTextSelection()
-        let content = stashContent(pick, on: pv)
+        var picked = stashContent(pick, on: pv)
+        picked.tieInk(on: pv)                                  // 哪幾筆是誰的先記好（v12.20.0；InkTie.swift）
+        let content = picked
         guard !content.isEmpty, !content.bounds.isNull else { return }
 
         // 這段時間（通常不到一秒）不能寫、不能動：看到的跟收進去的才會一樣
@@ -422,7 +426,7 @@ extension NotebookView {
         let all = pv.canvas.drawing.strokes
         guard zip(content.indices, content.strokes).allSatisfy({ all.indices.contains($0) && StrokeKey(all[$0]) == StrokeKey($1) }) else { return false }
         let images = model.images(of: id), texts = model.texts(of: id)
-        guard content.images.allSatisfy(images.contains), content.texts.allSatisfy({ t in texts.contains { $0.id == t.id && $0.text == t.text && $0.x == t.x && $0.y == t.y } }),
+        guard content.images.allSatisfy({ b in images.contains { var n = $0; n.tie = b.tie; return n == b } }), content.texts.allSatisfy({ t in texts.contains { $0.id == t.id && $0.text == t.text && $0.x == t.x && $0.y == t.y } }),
               content.frames.allSatisfy(boardFrames.contains), content.pins.allSatisfy(boardPins.contains) else { return false }
 
         lap("核對")

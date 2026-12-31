@@ -299,8 +299,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let gap = max(original.fontSize * 0.7, 10)
         var y = original.y
         var made: [TextBox] = []
+        // 原本寫在上面的筆跡，切開之後在哪一塊上面就跟哪一塊（v12.20.0）
+        let tie = original.holdsInk ? InkTie.now(inkUnder(texts: [original], on: pv).keys(original.id)) : original.tie
         for (k, part) in parts.enumerated() {
             var b = original
+            b.tie = tie
             if k > 0 {
                 b.id = UUID()
                 b.jump = nil
@@ -365,7 +368,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         deselectLink()
         let curTexts = model.texts(of: pageID)
         let curLinks = model.links(of: pageID)
-        model.setTexts(texts, pageID: pageID)
+        model.setTexts(texts, pageID: pageID, exact: true)
         pageViews[pageID]?.syncTexts(texts)
         model.setLinks(links, pageID: pageID)
         pageViews[pageID]?.syncLinks(links)
@@ -394,6 +397,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if chosen.contains(where: { $0.isMarkdown }) { merged.markdown = true }
         if chosen.contains(where: { $0.isAiry }) { merged.airy = true }
         merged.table = chosen.compactMap(\.table).first
+        // 每一塊上面的筆跡都算合成那塊的（v12.20.0）
+        let marks = inkMarks(pv)
+        let shares = InkFollow.shares(marks, chosen.filter(\.holdsInk).map { InkHolder(id: $0.id, area: pv.linkEndRect($0.id) ?? Self.clipTextRect($0), tie: $0.tie) })
+        merged.tie = .now(shares.values.flatMap { $0 }.sorted().map { marks[$0].key })
         merged.x = chosen.map { $0.x }.min() ?? merged.x
         if merged.fixedWidth != nil { merged.fixedWidth = chosen.compactMap { $0.fixedWidth }.max() }
         let removed = Set(chosen.dropFirst().map { $0.id })
@@ -2003,9 +2010,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 選取框改了文字方塊（跟筆跡一起移動、縮放、刪除、複製）：寫進資料、更新畫面、登記復原
-    func setTextsRecorded(_ texts: [TextBox], pageID: UUID) {
+    func setTextsRecorded(_ given: [TextBox], pageID: UUID) {
         let old = model.texts(of: pageID)
-        guard old != texts else { return }
+        guard old != given else { return }
+        var texts = given
+        retie(&texts, old: old, on: pageID)                      // 筆跡沒有跟著搬的（v12.20.0；InkTieView.swift）
         model.setTexts(texts, pageID: pageID)
         pageViews[pageID]?.syncTexts(texts)
         history.registerUndo(withTarget: self) { notebook in
@@ -2014,9 +2023,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 選取框改了圖片（跟筆跡一起移動、縮放、刪除、複製）：寫進資料、更新畫面、登記復原
-    func setImagesRecorded(_ images: [ImageBox], pageID: UUID) {
+    func setImagesRecorded(_ given: [ImageBox], pageID: UUID) {
         let old = model.images(of: pageID)
-        guard old != images else { return }
+        guard old != given else { return }
+        var images = given
+        retie(&images, old: old, on: pageID)
         model.setImages(images, pageID: pageID)
         pageViews[pageID]?.syncImages(images)
         history.registerUndo(withTarget: self) { notebook in
@@ -2046,6 +2057,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         copy.height = moved.height * k
         copy.x = c.x - copy.width / 2
         copy.y = c.y - copy.height / 2
+        copy.tie = .now()                                       // 筆跡留在原本那一頁（v12.20.0）
+        inkCarried = nil
         endImageSelection()                                     // 之前的改動先登記
         let srcImages = model.images(of: src.page.id).filter { $0.id != moved.id }
         let dstImages = model.images(of: dst.page.id) + [copy]
@@ -2083,6 +2096,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let movedStrokes = strokes.map {
             $0.moved(by: t)
         }
+        let ties = editor.inkTies()                              // 跟著一起過去的筆跡是誰的（v12.20.0）
         let srcDrawing = (editor.fullDrawing ?? src.canvas.drawing).removingStrokes(editor.indices)
         editor.endMovePreview(restore: false)
         var newIndices: [Int] = []
@@ -2101,6 +2115,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             copy.height = box.height * k
             copy.x = c.x - copy.width / 2
             copy.y = c.y - copy.height / 2
+            copy.tie = ties[box.id] ?? .now()
             return copy
         }
         let movedIDs = Set(movedImages.map { $0.id })
@@ -2112,6 +2127,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let origin = CGPoint(x: item.box.x, y: item.box.y).applying(t)
             copy.box.x = origin.x
             copy.box.y = origin.y
+            copy.box.tie = ties[item.box.id] ?? .now()
             copy.box.fontSize = item.box.fontSize * k
             copy.box.width = item.box.width * k
             if let fixed = item.box.fixedWidth { copy.box.fixedWidth = fixed * k }
@@ -2417,6 +2433,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func textEditingChanged(_ tv: TextBoxView) {
         guard tv === activeText else { return }
         let editing = tv.textView.isFirstResponder
+        if !editing { refreshInkChoice() }
         textDrag.isEnabled = !editing && !tv.box.isLocked    // 選取：直接拖方塊（固定的不行）
         textCursorPress.isEnabled = editing              // 輸入中：按住拖動游標
         positionTextBar()
@@ -2579,6 +2596,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         textDrag.isEnabled = !edit && !tv.textView.isFirstResponder && !tv.box.isLocked
         textCursorPress.isEnabled = edit || tv.textView.isFirstResponder
+        if tieArea?.id != tv.box.id { tieArea = (tv.box.id, tv.linkRect, Date().timeIntervalSinceReferenceDate) }
+        refreshInkChoice()                                       // 工具列的「筆跡」（v12.20.0）
     }
 
     /// 輸入中：手指按住一下再拖，移動游標
@@ -2613,7 +2632,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 結束文字方塊的選取：空的方塊拿掉；這段期間的所有改動合成一步復原
     func endTextSelection() {
         guard let tv = activeText else { return }
+        settleGrown(tv)
+        tieArea = nil
         activeText = nil
+        inkCarried = nil
+        refreshInkChoice()
         tv.onChange = nil
         tv.textView.resignFirstResponder()
         tv.setActive(false)
@@ -2662,7 +2685,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             shapeEditor = nil
         }
         let current = model.texts(of: pageID)
-        model.setTexts(texts, pageID: pageID)
+        model.setTexts(texts, pageID: pageID, exact: true)
         pageViews[pageID]?.syncTexts(texts)
         history.registerUndo(withTarget: self) { notebook in
             notebook.restoreTexts(pageID: pageID, to: current)
@@ -2679,7 +2702,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         keepInsidePage(tv)
         var texts = model.texts(of: tv.pageID)
         if let i = texts.firstIndex(where: { $0.id == tv.box.id }) {
+            let tie = texts[i].tie                               // 筆跡是誰的，以資料裡的為準（v12.20.0）
             texts[i] = tv.box
+            texts[i].tie = tie
         } else {
             texts.append(tv.box)
         }
@@ -3297,12 +3322,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let oldLinks = model.links(of: pageID)
         let oldImages = model.images(of: pageID)
         guard oldTexts != texts || oldLinks != links || (images != nil && images != oldImages) else { return }
-        model.setTexts(texts, pageID: pageID)
+        let back = history.isUndoing || history.isRedoing
+        var texts = texts, images = images
+        if !back {                                              // 筆跡不會跟著搬：時間重新算（v12.20.0）
+            retie(&texts, old: oldTexts, on: pageID)
+            if var list = images { retie(&list, old: oldImages, on: pageID); images = list }
+        }
+        model.setTexts(texts, pageID: pageID, exact: back)
         model.setLinks(links, pageID: pageID)
         pageViews[pageID]?.syncTexts(texts)
         pageViews[pageID]?.syncLinks(links)
         if let images = images, images != oldImages {
-            model.setImages(images, pageID: pageID)
+            model.setImages(images, pageID: pageID, exact: back)
             pageViews[pageID]?.syncImages(images)
         }
         let restoreImages: [ImageBox]? = images == nil ? nil : oldImages
@@ -3459,7 +3490,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pv.selectedLink = link.id
         if linkBar.superview == nil { addSubview(linkBar) }
         bringSubviewToFront(linkBar)
-        linkBar.refresh(link)
+        linkBar.refresh(link, dark: pv.page.isDarkBackground)
         positionLinkBar()
     }
 
@@ -3504,7 +3535,38 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let i = links.firstIndex(where: { $0.id == chosen.id }) else { return }
         change(&links[i])
         setLinksRecorded(links, pageID: chosen.pageID)
-        linkBar.refresh(links[i])
+        linkBar.refresh(links[i], dark: model.page(chosen.pageID)?.isDarkBackground ?? false)
+    }
+
+    /// 線的顏色（v12.20.0）：跟筆、文字同一個面板，多一排「預設」
+    func showLinkColors(from button: UIView) {
+        guard let chosen = selectedLink, let link = model.links(of: chosen.pageID).first(where: { $0.id == chosen.id }) else { return }
+        let dark = model.page(chosen.pageID)?.isDarkBackground ?? false
+        let standard = ColorPanel.Standard(
+            color: BoxLinkPath.standard(dark: dark), using: link.rgb == nil,
+            note: "「設成預設」：\(dark ? "深色" : "淺色")的紙上，沒有另外選過顏色的線都跟著換。",
+            use: { [weak self] in self?.recolorLink(chosen.id, nil) },
+            save: { [weak self] rgb in
+                UserDefaults.standard.set(Array(rgb.prefix(3)), forKey: BoxLinkPath.standardKey(dark: dark))
+                self?.recolorLink(chosen.id, nil)
+                for view in Self.openViews.allObjects { view.refreshLinks() }
+            })
+        ColorPanel.show(from: button, now: link.rgb ?? BoxLinkPath.standard(dark: dark), dark: dark, standard: standard) { [weak self] rgb in
+            self?.recolorLink(chosen.id, Array(rgb.prefix(3)))
+        }
+    }
+
+    private func recolorLink(_ id: UUID, _ rgb: [Double]?) {
+        guard selectedLink?.id == id else { return }                    // 已經換成別條線了
+        updateSelectedLink { $0.rgb = rgb }
+    }
+
+    /// 預設顏色換了：打開著的頁重畫線
+    private func refreshLinks() {
+        for (id, pv) in pageViews { pv.syncLinks(model.links(of: id)) }
+        if let chosen = selectedLink, let link = model.links(of: chosen.pageID).first(where: { $0.id == chosen.id }) {
+            linkBar.refresh(link, dark: model.page(chosen.pageID)?.isDarkBackground ?? false)
+        }
     }
 
     /// 點的位置在主幹上嗎；這條線的那一束；主幹的字存在哪一條
@@ -3592,7 +3654,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
         } else {
             setLinksRecorded(links, pageID: c.pageID)
-            if let l = links.first(where: { $0.id == c.link.id }) { linkBar.refresh(l) }
+            if let l = links.first(where: { $0.id == c.link.id }) { linkBar.refresh(l, dark: model.page(c.pageID)?.isDarkBackground ?? false) }
         }
     }
 
@@ -4950,6 +5012,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func toggleTextLock() {
         guard let tv = activeText else { return }
         updateActive { $0.locked = $0.isLocked ? nil : true }
+        refreshInkChoice()
         textDrag.isEnabled = !tv.box.isLocked && !tv.textView.isFirstResponder
         showMessage(tv.box.isLocked ? "lock.fill" : "lock.open", tv.box.isLocked ? "已固定文字" : "已解開固定")
     }
@@ -4962,6 +5025,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let tv = activeText, let pv = pageViews[tv.pageID] else { return }
         var copy = tv.box
         copy.id = UUID()
+        copy.tie = .now()                                        // 上面的筆跡沒有一起複製（v12.20.0）
         copy.x = min(copy.x + 14, max(pv.page.spec.width - 40, 0))
         copy.y = min(copy.y + 14, max(pv.page.spec.height - 30, 0))
         var texts = model.texts(of: tv.pageID)
@@ -5031,6 +5095,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         endTextSelection()
         var copy = text
         copy.id = UUID()
+        copy.tie = .now()
         let dstScale = pageScaleFactor(pv.page.spec)
         copy.fontSize *= dstScale / max(Self.clipboardScale, 0.0001)   // 換算成這一頁看起來一樣大
         if let a = anchor {
@@ -5067,9 +5132,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         switch g.state {
         case .began:
+            settleGrown(tv)
             moveStart = CGPoint(x: tv.box.x, y: tv.box.y)
             textInkStart = textInkFrame(tv, on: pv)
-            if tv.box.sticky != true, let f = textInkStart { inkFollowBegin(f, on: pv) }   // 寫在方塊上的筆跡跟著動（v12.17.35）
+            // 寫在方塊上的筆跡跟著動（v12.17.35）；放在這裡之前就有的不跟（v12.20.0）
+            if let f = textInkStart, let t = model.texts(of: tv.pageID).first(where: { $0.id == tv.box.id }) {
+                inkFollowBegin(f, inkUnder(texts: [t], on: pv), ids: [t.id], on: pv)
+            }
         case .changed:
             let t = g.translation(in: self)
             let w = pv.page.spec.width, h = pv.page.spec.height
@@ -5091,10 +5160,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
             inkOnImageCancel()
             textInkStart = nil
-        default:
+            if abs(tv.box.x - moveStart.x) > 0.01 || abs(tv.box.y - moveStart.y) > 0.01 { settleCarried() } else { inkCarried = nil }
+            tieArea = (tv.box.id, tv.linkRect, Date().timeIntervalSinceReferenceDate)
+        case .cancelled, .failed:
+            // 被系統打斷：方塊跟筆跡一起回原位（以前方塊停在半路、筆跡回去）
             guideLayer.path = nil
+            if textInkStart != nil { updateActive { $0.x = moveStart.x; $0.y = moveStart.y } }
             inkOnImageCancel()
+            inkCarried = nil
             textInkStart = nil
+        default:
+            break
         }
     }
 
@@ -6970,6 +7046,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     func copyToClipboard(_ strokes: [PKStroke], from page: NotePage? = nil, message: String = "已拷貝",
                          images: [ImageBox] = [], texts: [TextBox] = []) {
         Self.clipboard = strokes
+        // 哪幾筆是誰的先記下來（v12.20.0）：貼上之後那幾筆才會跟著方塊、照片走
+        let pv = page.flatMap { pageViews[$0.id] }
+        let ties = Self.ties(strokes, texts: texts.map { ($0, pv?.linkEndRect($0.id) ?? Self.clipTextRect($0)) }, images: images)
+        let images = images.map { b in var b = b; b.tie = ties[b.id]; return b }
+        let texts = texts.map { t in var t = t; t.tie = ties[t.id]; return t }
         // 圖片：連圖檔一起記住（貼到別本筆記本時要另存一份）
         Self.clipImages = []
         if let page = page {
@@ -7055,7 +7136,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let offset = anchor.map { CGAffineTransform(translationX: $0.x - box.midX, y: $0.y - box.midY) }
             ?? CGAffineTransform(translationX: 20, y: 20)
         let copies = Self.clipboard.map { stroke in
-            stroke.moved(by: resize.concatenating(offset))
+            stroke.moved(by: resize.concatenating(offset)).reseeded      // 跟原本那一份分得開（v12.20.0）
         }
         let move = resize.concatenating(offset)
         // 圖片、文字方塊（v12.9.2）：位置跟筆跡一樣搬，大小跟著換算；圖檔在這一頁另存一份
@@ -7069,6 +7150,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             var b = item.box
             let c = CGPoint(x: b.x + b.width / 2, y: b.y + b.height / 2).applying(move)
             b.id = UUID()
+            b.tie = Self.retied(b.tie, from: Self.clipboard, to: copies)
             fresh[item.box.id] = b.id
             b.file = file
             Self.copyPackFiles(b, from: Self.clipPage, to: pv.page.id)
@@ -7090,6 +7172,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             var b = t
             let p = CGPoint(x: b.x, y: b.y).applying(move)
             b.id = UUID()
+            b.tie = Self.retied(b.tie, from: Self.clipboard, to: copies)
             fresh[t.id] = b.id
             b.x = p.x
             b.y = p.y
@@ -7174,7 +7257,16 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     // MARK: 圖片
 
-    private weak var imageEditor: ImageEditorView?
+    private(set) weak var imageEditor: ImageEditorView?
+    // 筆跡是誰的（v12.20.0；InkTieView.swift）
+    var inkMarkCache: (page: UUID, moves: Int, marks: [InkMark])?
+    var inkChoice = InkChoice()
+    var inkChoiceTask: Task<Void, Never>?
+    /// 正在拖的東西：跟著走的筆跡、留下來幾筆
+    var inkCarried: (pageID: UUID, ids: [UUID], keys: [UUID: [Int64]], took: Int, left: Int)?
+    /// 選取的文字方塊本來佔的地方（打字變長、拉寬之後，旁邊的筆跡不算它的）
+    var tieArea: (id: UUID, area: CGRect, at: Double)?
+    func refreshTextBarInk() { textBar.setInkChoice(inkChoice) }
     private var imageSnapshot: (pageID: UUID, images: [ImageBox])?    // 選取前的樣子（結束時合成一步復原）
 
     /// 點到哪一張圖片（上層的先）
@@ -7209,6 +7301,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         pv.addSubview(editor)
         imageEditor = editor
         refreshGroupOutline(box)
+        if box.file != ImageBox.groupProxyFile { refreshInkChoice() }
         // 拖到別頁時圖片不會被蓋住（v12.16.2）：這一頁放到這一列最上層，這一列放到所有列最上層
         if !isBoard, let rv = pv.superview {
             rv.bringSubviewToFront(pv)
@@ -7217,7 +7310,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 整組選取中（v12.17.23）：哪一組、每一張開始的樣子、代表框開始的樣子
-    private var proxyGroup: (gid: UUID, start: [ImageBox], startBox: ImageBox)?
+    var proxyGroup: (gid: UUID, start: [ImageBox], startBox: ImageBox)?
 
     /// 選整組：選取框框住整組（最外面的點），拖、等比例縮放整組一起
     func selectImageGroup(_ gid: UUID, on pv: NotePageView) {
@@ -7233,6 +7326,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         proxy.height = union.height
         selectImage(proxy, on: pv)
         proxyGroup = (gid, members, proxy)
+        refreshInkChoice()
     }
 
     /// 整組選取中點一下：改選點到的那一張（p：頁面座標）
@@ -7302,6 +7396,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             var c = m
             c.id = UUID()
             c.groupID = newGroup
+            c.tie = .now()
             c.x += 20
             c.y += 20
             all.append(c)
@@ -7331,8 +7426,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             return
         }
         inkOnImageCancel()
+        let ties = settled(texts: [], images: members, on: pv.page.id)
         var all = images
         for i in all.indices where members.contains(where: { $0.id == all[i].id }) {
+            all[i].tie = ties[all[i].id]
             all[i].mini = true
             all[i].miniPart = ImageBox.MiniPart(rect: .zero, mark: false)      // 真的位置由 fitGroupMinis 算
         }
@@ -7361,11 +7458,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let g = proxyGroup, let pv = imageEditor?.pageView else { return }
         inkOnImageCancel()
         var images = model.images(of: pv.page.id)
-        for b in images where b.groupID == g.gid {                // 整組上的筆跡一起刪
-            if let old = removeInk(in: CGRect(x: b.x, y: b.y, width: b.width, height: b.height), on: pv), inkUndo == nil {
-                inkUndo = (pv.page.id, old)
-            }
-        }
+        removeInk(of: images.filter { $0.groupID == g.gid && $0.holdsInk }, on: pv)      // 整組上的筆跡一起刪（先寫好的留著；v12.20.0）
         images.removeAll { $0.groupID == g.gid }
         model.setImages(images, pageID: pv.page.id)
         pv.syncImages(images)
@@ -7389,7 +7482,12 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
             if commit {
                 var images = model.images(of: pv.page.id)
-                for m in moved { if let i = images.firstIndex(where: { $0.id == m.id }) { images[i] = m } }
+                for m in moved {
+                    guard let i = images.firstIndex(where: { $0.id == m.id }) else { continue }
+                    let tie = images[i].tie
+                    images[i] = m
+                    images[i].tie = tie
+                }
                 model.setImages(images, pageID: pv.page.id)
                 pv.syncImages(images)
                 proxyGroup = (g.gid, moved, box)
@@ -7400,7 +7498,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         if commit {
             var images = model.images(of: pv.page.id)
-            if let i = images.firstIndex(where: { $0.id == box.id }) { images[i] = box }
+            if let i = images.firstIndex(where: { $0.id == box.id }) {
+                let tie = images[i].tie                           // 筆跡是誰的，以資料裡的為準（v12.20.0）
+                images[i] = box
+                images[i].tie = tie
+            }
             model.setImages(images, pageID: pv.page.id)
             pv.syncImages(images)
         } else {
@@ -7462,9 +7564,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard ImageSnap.enabled, box.file != ImageBox.groupProxyFile, let pv = imageEditor?.pageView, box.rotation == 0, !box.isMini else { clearImageSnap(); return }
         let k = pagePerScreenPoint(pv)
         let group = box.groupID
-        let candidates = model.images(of: pv.page.id).filter {
-            $0.id != box.id && $0.rotation == 0 && !$0.isMini && (group == nil || $0.groupID != group)
-        }
+        let near = snapFrames(pv, except: box.id)                 // 只跟看得到的對齊（v12.20.0）
+        let candidates = near.images.filter { group == nil || $0.groupID != group }
         let others = candidates.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
         let m = CGRect(x: box.x, y: box.y, width: box.width, height: box.height)
         // 拖的是一組（還有別張跟著動）：只對齊，不接（接上會縮放，整組對不起來）
@@ -7485,29 +7586,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
         pendingSnap = nil
         // 一般對齊：圖片＋文字方塊（畫面上 8 點內）
-        let s = pv.bounds.width / max(pv.page.spec.width, 1)
-        let texts = pv.textViews.values.filter { !$0.isHidden }.map { v -> CGRect in
-            let f = v.frame
-            return CGRect(x: f.minX / s, y: f.minY / s, width: f.width / s, height: f.height / s)
-        }
-        let a = ImageSnap.align(m, others: others + texts, threshold: 8 * k)
+        let a = ImageSnap.align(m, others: others + near.texts, threshold: 8 * k)
         box.x += a.dx
         box.y += a.dy
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         snapLayer.path = nil
-        if a.lines.isEmpty {
-            guideLayer.path = nil
-        } else {
-            if guideLayer.superlayer == nil { layer.addSublayer(guideLayer) }
-            let path = UIBezierPath()
-            for line in a.lines {
-                path.move(to: screenPoint(line.0, in: pv))
-                path.addLine(to: screenPoint(line.1, in: pv))
-            }
-            guideLayer.path = path.cgPath
-        }
         CATransaction.commit()
+        drawGuides(a.lines, on: pv)
     }
 
     /// 放手：有藍框就變成那個位置大小（同寬或同高、等比例）；回傳 nil＝不用改
@@ -7675,6 +7761,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     private var inkOnImage: (pageID: UUID, indices: [Int], start: ImageBox, rect: CGRect)?
     private var inkPreview: UIImageView?
     private var inkPreviewRect = CGRect.zero
+    private var inkGlowView: UIImageView?
+    private var inkGlowRect = CGRect.zero
+
+    private func fadeInkGlow() {
+        guard let glow = inkGlowView else { return }
+        inkGlowView = nil
+        UIView.animate(withDuration: 0.35, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { glow.alpha = 0 } completion: { _ in glow.removeFromSuperview() }
+    }
     private var inkBase: PKDrawing?
     private var inkUndo: (pageID: UUID, original: PKDrawing)?   // 這次選取期間第一次動之前的筆跡（跟圖片合成一步復原）
     // 圖上選字（v12.17.30）
@@ -7726,50 +7820,71 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return (nx, nw)
     }
 
-    /// 拖有連線的文字方塊（v12.17.36，使用者：上下調位置時線能變直）：左右接的線 → 中線靠近另一頭的中線（畫面 12 點內）就吸成同高；
-    /// 上下接的線 → 同一條直的中線。畫粉紅對齊線
+    /// 拖的時候可以對齊的：畫面上看得到的（大白板有幾百個方塊，全部都算的話停在哪裡都會被吸住）
+    func snapFrames(_ pv: NotePageView, except id: UUID) -> (images: [ImageBox], texts: [CGRect]) {
+        let s = pv.bounds.width / max(pv.page.spec.width, 1)
+        let seen = pv.convert(bounds, from: self).applying(CGAffineTransform(scaleX: 1 / max(s, 0.0001), y: 1 / max(s, 0.0001)))
+        let images = model.images(of: pv.page.id).filter {
+            $0.id != id && $0.rotation == 0 && !$0.isMini && seen.intersects(CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height))
+        }
+        let texts = pv.textViews.filter { $0.key != id && !$0.value.isHidden }.map(\.value.linkRect).filter { seen.intersects($0) }
+        return (images, texts)
+    }
+
+    private func drawGuides(_ lines: [(CGPoint, CGPoint)], on pv: NotePageView) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if lines.isEmpty {
+            guideLayer.path = nil
+        } else {
+            if guideLayer.superlayer == nil { layer.addSublayer(guideLayer) }
+            let path = UIBezierPath()
+            for line in lines {
+                path.move(to: screenPoint(line.0, in: pv))
+                path.addLine(to: screenPoint(line.1, in: pv))
+            }
+            guideLayer.path = path.cgPath
+        }
+        CATransaction.commit()
+    }
+
+    /// 拖文字方塊的對齊，畫粉紅線：
+    /// 有連線的（v12.17.36，使用者：上下調位置時線能變直）：左右接的線 → 中線靠近另一頭的中線（畫面 12 點內）就吸成同高；上下接的線 → 同一條直的中線。
+    /// 其他（v12.20.0，使用者：跟圖片一樣有對齊）：左中右、上中下靠近別的方塊、照片的邊或中線（畫面 8 點內）就吸過去
     func textMoveSnap(_ tv: TextBoxView, on pv: NotePageView, x: CGFloat, y: CGFloat) -> (x: CGFloat, y: CGFloat) {
         guard ImageSnap.enabled else { return (x, y) }
-        let s = pv.bounds.width / max(pv.page.spec.width, 1)
         let k = pagePerScreenPoint(pv)
-        let cur = CGRect(x: tv.frame.minX / s, y: tv.frame.minY / s, width: tv.frame.width / s, height: tv.frame.height / s)
+        let cur = tv.linkRect
         let offX = tv.box.x - cur.minX, offY = tv.box.y - cur.minY
-        let midX = x - offX + cur.width / 2, midY = y - offY + cur.height / 2
+        let want = CGRect(x: x - offX, y: y - offY, width: cur.width, height: cur.height)
         var bestY: (d: CGFloat, at: CGFloat, r: CGRect)?
         var bestX: (d: CGFloat, at: CGFloat, r: CGRect)?
         for l in model.links(of: pv.page.id) where l.from == tv.box.id || l.to == tv.box.id {
             let other = l.from == tv.box.id ? l.to : l.from
             guard other != tv.box.id, let ov = pv.textViews[other], !ov.isHidden else { continue }
-            let r = CGRect(x: ov.frame.minX / s, y: ov.frame.minY / s, width: ov.frame.width / s, height: ov.frame.height / s)
+            let r = ov.linkRect
             let horizontal = [1, 3].contains(l.fromSide) && [1, 3].contains(l.toSide)
             let vertical = [0, 2].contains(l.fromSide) && [0, 2].contains(l.toSide)
-            if horizontal, abs(r.midY - midY) < 12 * k, bestY == nil || abs(r.midY - midY) < bestY!.d { bestY = (abs(r.midY - midY), r.midY, r) }
-            if vertical, abs(r.midX - midX) < 12 * k, bestX == nil || abs(r.midX - midX) < bestX!.d { bestX = (abs(r.midX - midX), r.midX, r) }
+            let dy = abs(r.midY - want.midY), dx = abs(r.midX - want.midX)
+            if horizontal, dy < 12 * k, dy < bestY?.d ?? .infinity { bestY = (dy, r.midY, r) }
+            if vertical, dx < 12 * k, dx < bestX?.d ?? .infinity { bestX = (dx, r.midX, r) }
         }
-        var nx = x, ny = y
-        if let b = bestY { ny = b.at - cur.height / 2 + offY }
-        if let b = bestX { nx = b.at - cur.width / 2 + offX }
-        let me = CGRect(x: nx - offX, y: ny - offY, width: cur.width, height: cur.height)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        if bestX != nil || bestY != nil {
-            if guideLayer.superlayer == nil { layer.addSublayer(guideLayer) }
-            let path = UIBezierPath()
-            if let b = bestY {
-                path.move(to: screenPoint(CGPoint(x: min(me.minX, b.r.minX) - 12, y: b.at), in: pv))
-                path.addLine(to: screenPoint(CGPoint(x: max(me.maxX, b.r.maxX) + 12, y: b.at), in: pv))
-            }
-            if let b = bestX {
-                path.move(to: screenPoint(CGPoint(x: b.at, y: min(me.minY, b.r.minY) - 12), in: pv))
-                path.addLine(to: screenPoint(CGPoint(x: b.at, y: max(me.maxY, b.r.maxY) + 12), in: pv))
-            }
-            guideLayer.path = path.cgPath
-        } else {
-            guideLayer.path = nil
+        let near = snapFrames(pv, except: tv.box.id)
+        let others = near.images.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) } + near.texts
+        let a = ImageSnap.align(want, others: others, threshold: 8 * k)
+        let dx = bestX.map { $0.at - want.midX } ?? a.dx
+        let dy = bestY.map { $0.at - want.midY } ?? a.dy
+        let me = want.offsetBy(dx: dx, dy: dy)
+        // 線照最後停的位置畫（兩個方向可能是跟不同的東西對齊）
+        var lines = ImageSnap.align(me, others: others, threshold: 0.01).lines.filter { line in
+            let upright = abs(line.0.x - line.1.x) < 0.001
+            return upright ? bestX == nil : bestY == nil
         }
-        CATransaction.commit()
-        lastMoveGuides = (bestX == nil ? 0 : 1) + (bestY == nil ? 0 : 1)
-        return (nx, ny)
+        if let b = bestY { lines.append((CGPoint(x: min(me.minX, b.r.minX) - 12, y: b.at), CGPoint(x: max(me.maxX, b.r.maxX) + 12, y: b.at))) }
+        if let b = bestX { lines.append((CGPoint(x: b.at, y: min(me.minY, b.r.minY) - 12), CGPoint(x: b.at, y: max(me.maxY, b.r.maxY) + 12))) }
+        drawGuides(lines, on: pv)
+        lastMoveGuides = lines.count
+        return (x + dx, y + dy)
     }
     var lastMoveGuides = 0
 
@@ -8139,7 +8254,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.activate(tv, edit: false)
             self.moveStart = CGPoint(x: tv.box.x, y: tv.box.y)
             self.textInkStart = self.textInkFrame(tv, on: pv)
-            if let s = self.textInkStart { self.inkFollowBegin(s, on: pv) }
+            if let s = self.textInkStart, let t = self.model.texts(of: pv.page.id).first(where: { $0.id == tv.box.id }) {
+                self.inkFollowBegin(s, self.inkUnder(texts: [t], on: pv), ids: [t.id], on: pv)
+            }
             self.updateActive { $0.x += 200 * k; $0.y += 40 * k }
             if var s = self.textInkStart {
                 s.x += tv.box.x - self.moveStart.x; s.y += tv.box.y - self.moveStart.y
@@ -8601,34 +8718,24 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         }
     }
 
-    /// 開始拖（或縮放）圖片：記下大部分畫在圖上的筆跡（至少六成在圖裡面）
+    /// 開始拖（或縮放）圖片：記下大部分畫在圖上的筆跡（至少六成在圖裡面；一組的整組一起看）
     func inkOnImageBegin(_ box: ImageBox) {
         inkOnImageCancel()
-        guard let pv = imageEditor?.pageView, !box.isMini, box.link == nil, box.pack == nil else { return }
-        inkFollowBegin(box, on: pv)
+        inkCarried = nil
+        guard let pv = imageEditor?.pageView else { return }
+        let group = inkGroup(of: box, on: pv)
+        // 卡片、縮小的照片沒有筆跡跟著，搬過之後時間也要重新算
+        guard !group.isEmpty else { inkCarried = (pv.page.id, [box.id], [box.id: box.tie?.mine ?? []], 0, 0); return }
+        inkFollowBegin(box, inkUnder(images: group, on: pv), ids: group.map(\.id), on: pv)
     }
 
-    /// 大部分（六成以上面積）畫在這個範圍裡的筆跡
-    func inkIndices(in r: CGRect, of d: PKDrawing) -> (indices: [Int], bounds: CGRect) {
-        var idx: [Int] = []
-        var u = CGRect.null
-        for (i, s) in d.strokes.enumerated() {
-            let b = s.renderBounds
-            guard b.intersects(r) else { continue }
-            let inter = b.intersection(r)
-            guard inter.width * inter.height >= 0.6 * max(b.width * b.height, 0.0001) else { continue }
-            idx.append(i)
-            u = u.union(b)
-        }
-        return (idx, u)
-    }
-
-    /// 開始跟著一個範圍動（圖片、文字方塊；v12.17.35 文字方塊也有）
-    func inkFollowBegin(_ box: ImageBox, on pv: NotePageView) {
+    /// 開始跟著一個範圍動（圖片、文字方塊；v12.17.35 文字方塊也有）。found：底下的筆跡哪些跟著走（v12.20.0）
+    func inkFollowBegin(_ box: ImageBox, _ found: InkFollow.Result, ids: [UUID], on pv: NotePageView) {
         inkOnImageCancel()
-        let found = inkIndices(in: CGRect(x: box.x, y: box.y, width: box.width, height: box.height), of: pv.canvas.drawing)
-        guard !found.indices.isEmpty else { return }
-        inkOnImage = (pv.page.id, found.indices, box, found.bounds)
+        let follow = found.follow
+        inkCarried = (pv.page.id, ids, found.mine.mapValues { $0.map(\.key) }, follow.count, found.under.count - follow.count)
+        guard !follow.isEmpty else { return }
+        inkOnImage = (pv.page.id, follow.map(\.index), box, follow.reduce(CGRect.null) { $0.union($1.rect) })
     }
 
     /// 文字方塊在頁面上的範圍（頁面座標），包成 ImageBox 給跟著動的程式用
@@ -8640,13 +8747,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return b
     }
 
-    /// 刪掉畫在這個範圍上的筆跡（刪圖片時一起刪）；回傳刪之前的筆跡（給復原用），沒有就 nil
-    func removeInk(in r: CGRect, on pv: NotePageView) -> PKDrawing? {
-        let full = pv.canvas.drawing
-        let found = inkIndices(in: r, of: full)
-        guard !found.indices.isEmpty else { return nil }
-        pv.replaceSilently(full.removingStrokes(found.indices), updateBaseline: true)
-        return full
+    /// 刪照片時：寫在上面的筆跡一起刪（跟照片同一步復原）；先寫好的留著（v12.20.0）
+    private func removeInk(of images: [ImageBox], on pv: NotePageView) {
+        let found = inkUnder(images: images, on: pv)
+        let gone = found.follow
+        if !gone.isEmpty {
+            let full = pv.canvas.drawing
+            pv.replaceSilently(full.removingStrokes(gone.map(\.index)), updateBaseline: true)
+            if inkUndo == nil { inkUndo = (pv.page.id, full) }
+        }
+        let left = found.under.count - gone.count
+        guard !found.under.isEmpty else { return }
+        showMessage("trash", gone.isEmpty ? "照片刪掉了，本來就在那裡的 \(left) 筆筆跡留著"
+            : "照片和寫在上面的 \(gone.count) 筆一起刪掉了" + (left > 0 ? "，本來就在那裡的 \(left) 筆留著" : "") + "。按復原 ↶ 放回來")
     }
 
     private func inkTransform(_ s: ImageBox, _ n: ImageBox) -> CGAffineTransform {
@@ -8680,16 +8793,25 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 pv.insertSubview(iv, aboveSubview: pv.canvas)
                 inkPreview = iv
                 inkPreviewRect = rect
+                // 跟著走的亮起來（v12.20.0，使用者選的「時間加按鈕」：看得出來帶走了哪幾筆）
+                let glowRect = rect.insetBy(dx: -10, dy: -10)
+                let glow = inkGlow(taken, rect: glowRect, on: pv)
+                pv.insertSubview(glow, belowSubview: iv)
+                inkGlowView = glow
+                inkGlowRect = glowRect
             }
-            let r = inkPreviewRect.applying(t)
+            let r = inkPreviewRect.applying(t), g = inkGlowRect.applying(t)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             inkPreview?.bounds = CGRect(x: 0, y: 0, width: r.width * s, height: r.height * s)
             inkPreview?.layer.position = CGPoint(x: r.minX * s, y: r.minY * s)
+            inkGlowView?.bounds = CGRect(x: 0, y: 0, width: g.width * s, height: g.height * s)
+            inkGlowView?.layer.position = CGPoint(x: g.minX * s, y: g.minY * s)
             CATransaction.commit()
             return
         }
         guard let base = inkBase else { inkOnImage = nil; return }
+        fadeInkGlow()
         pv.replaceSilently(base.movingStrokes(ink.indices, by: t), updateBaseline: true)
         let preview = inkPreview
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { preview?.removeFromSuperview() }   // 畫布畫好之前先蓋著，不閃
@@ -8703,6 +8825,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if let base = inkBase, let ink = inkOnImage, let pv = pageViews[ink.pageID] {
             pv.putBack(base, updateBaseline: false)
         }
+        fadeInkGlow()
         inkPreview?.removeFromSuperview()
         inkPreview = nil
         inkBase = nil
@@ -8716,6 +8839,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         inkUndo = nil
         if SelfTest.scene != nil { print("結束圖片選取：筆跡復原紀錄 \(inkU == nil ? "沒有" : "有 \(inkU!.original.strokes.count) 筆")") }
         proxyGroup = nil
+        inkCarried = nil
+        inkChoiceTask?.cancel()
         groupOutline.path = nil
         groupStart = [:]
         if let editor = imageEditor {
@@ -8751,7 +8876,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             closePeek(animated: false)
             pageViews[pageID]?.flush()
         }
-        model.setImages(images, pageID: pageID)
+        model.setImages(images, pageID: pageID, exact: true)
         pageViews[pageID]?.syncImages(images)
         history.registerUndo(withTarget: self) { notebook in
             notebook.restoreImages(pageID: pageID, to: current)
@@ -8901,6 +9026,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let editor = imageEditor, let pv = editor.pageView else { return }
         var copy = editor.box
         copy.id = UUID()
+        copy.tie = .now()
         copy.x += 20
         copy.y += 20
         var images = model.images(of: pv.page.id)
@@ -8911,6 +9037,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             for m in images where m.groupID == gid && m.id != editor.box.id {
                 var c = m
                 c.id = UUID()
+                c.tie = .now()
                 c.groupID = newGroup
                 c.x += 20
                 c.y += 20
@@ -8925,13 +9052,15 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let newEditor = ImageEditorView(box: copy, pageView: pv, host: self)
         pv.addSubview(newEditor)
         imageEditor = newEditor
+        refreshInkChoice()
     }
 
     /// 圖片工具列的鎖頭：固定／解開
     /// 圖片縮成小圖（v12.8.3）：頁面上只留一個小縮圖，點了彈出大圖
     func miniImage() {
-        guard let editor = imageEditor else { return }
+        guard let editor = imageEditor, let pv = editor.pageView else { return }
         var box = editor.box
+        setTies(settled(texts: [], images: model.images(of: pv.page.id).filter { $0.id == box.id }, on: pv.page.id), on: pv.page.id)   // 上面的筆跡先記好（v12.20.0）
         box.mini = true
         imageEdited(box, commit: true)
         endImageSelection()
@@ -8947,6 +9076,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         for j in images.indices where ids.contains(images[j].id) {
             images[j].mini = nil
             images[j].miniPart = nil
+            if let t = images[j].tie { images[j].tie = .now(t.mine ?? []) }     // 縮小的時候寫在這裡的不算（v12.20.0）
         }
         setImagesRecorded(images, pageID: pageID)
         pv.syncImages(images)
@@ -9125,6 +9255,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         box.locked = box.isLocked ? nil : true
         editor.update(box)
         imageEdited(box, commit: true)
+        refreshInkChoice()                                     // 固定住就不會動：「筆跡」那一顆收起來（v12.20.0）
         showMessage(box.isLocked ? "lock.fill" : "lock.open", box.isLocked ? "已固定圖片" : "已解開固定")
     }
 
@@ -9144,11 +9275,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let wasCard = editor.box.link != nil
         let wasTag = editor.box.isTag
         let b = editor.box
-        if withInk, !wasCard, b.pack == nil, !b.isMini, inkUndo == nil || inkUndo?.pageID == pv.page.id {
+        if withInk, b.holdsInk, inkUndo == nil || inkUndo?.pageID == pv.page.id {
             inkOnImageCancel()
-            if let old = removeInk(in: CGRect(x: b.x, y: b.y, width: b.width, height: b.height), on: pv), inkUndo == nil {
-                inkUndo = (pv.page.id, old)
-            }
+            removeInk(of: model.images(of: pv.page.id).filter { $0.id == b.id }, on: pv)
         }
         var images = model.images(of: pv.page.id)
         images.removeAll { $0.id == editor.box.id }
@@ -10953,6 +11082,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     var n = b
                     n.x += dx
                     n.y += dy
+                    n.again()
                     return n
                 }
                 let images = model.images(of: pageID) + moved
@@ -10964,6 +11094,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     var n = t
                     n.x += dx
                     n.y += dy
+                    n.again()
                     return n
                 }
                 setTextsRecorded(model.texts(of: pageID) + moved, pageID: pageID)
@@ -10992,8 +11123,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             let images = model.images(of: pageID)
             let texts = model.texts(of: pageID)
             var stash = FrameStash(originX: f.x, originY: f.y, drawing: PKDrawing(strokes: taken).dataRepresentation())
-            stash.images = images.filter { m.images.contains($0.id) }
-            stash.texts = texts.filter { m.texts.contains($0.id) }
+            var inside = StashContent()
+            inside.strokes = taken
+            inside.images = images.filter { m.images.contains($0.id) }
+            inside.texts = texts.filter { m.texts.contains($0.id) }
+            inside.tieInk(on: pv)                                 // 哪幾筆是誰的先記好（v12.20.0）
+            stash.images = inside.images
+            stash.texts = inside.texts
             stash.frames = boardFrames.filter { $0.id != id && m.frames.contains($0.id) }
             stash.pins = boardPins.filter { m.pins.contains($0.id) }
             history.beginUndoGrouping()
@@ -11409,6 +11545,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 真的把區塊和裡面的東西搬過去（合成一步復原）
     private func applyFrameMove(_ d: FrameDrag, delta: CGPoint, on pv: NotePageView) {
         let move = CGAffineTransform(translationX: delta.x, y: delta.y)
+        // 裡面的方塊、照片上的筆跡一起搬：時間重新算（v12.20.0）
+        var inside = StashContent()
+        let all = d.original.strokes
+        inside.strokes = d.members.strokes.filter { all.indices.contains($0) }.map { all[$0] }
+        inside.texts = model.texts(of: pv.page.id).filter { d.members.texts.contains($0.id) }
+        inside.images = model.images(of: pv.page.id).filter { d.members.images.contains($0.id) }
+        inside.tieInk(on: pv)
+        let ties = inside.ties
         history.beginUndoGrouping()
         if !d.members.strokes.isEmpty {
             let drawing = d.original.movingStrokes(d.members.strokes, by: move)
@@ -11420,6 +11564,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 var b = box
                 b.x += delta.x
                 b.y += delta.y
+                b.tie = ties[b.id]
                 return b
             }
             setImagesRecorded(images, pageID: pv.page.id)
@@ -11430,6 +11575,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 var b = t
                 b.x += delta.x
                 b.y += delta.y
+                b.tie = ties[b.id]
                 return b
             }
             setTextsRecorded(texts, pageID: pv.page.id)
@@ -15390,6 +15536,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let dx = -floor(max(0, rect.minX - unitX) / unitX) * unitX
         let dy = -floor(max(0, rect.minY - unitY) / unitY) * unitY
         let move = CGAffineTransform(translationX: dx, y: dy)
+        let from = pageViews[source.id]
+        let ties = Self.ties(picked, texts: texts.map { ($0, from?.linkEndRect($0.id) ?? Self.clipTextRect($0)) }, images: images)
         let moved = PKDrawing(strokes: picked.map {
             $0.moved(by: move)
         })
@@ -15398,6 +15546,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if !texts.isEmpty {
             var copies = texts
             for i in copies.indices {
+                copies[i].tie = ties[copies[i].id]
                 copies[i].id = UUID()
                 copies[i].x += dx
                 copies[i].y += dy
@@ -15432,6 +15581,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                     guard let file = Store.saveImage(image, pageID: newID) else { continue }
                     copy.file = file
                 }
+                copy.tie = ties[box.id]
                 copy.id = UUID()
                 copy.x += dx
                 copy.y += dy

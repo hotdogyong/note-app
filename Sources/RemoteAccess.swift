@@ -963,6 +963,7 @@ enum RemoteAPI {
         guard let text = d["text"] as? String else { throw RemoteError(400, "每個方塊都要有 text") }
         let k = pageScaleFactor(page.spec)
         var box = TextBox()
+        box.tie = .now()                                       // 底下本來的筆跡不算它的（v12.20.0；沒打開的本直接寫檔，不經過 NotebookModel）
         box.text = text
         box.fontSize = (number(d["size"]) ?? TextDefaults.size(notebookID, dark: page.isDarkBackground)) * k
         box.bold = (d["bold"] as? Bool) ?? TextDefaults.bold(notebookID)
@@ -1100,6 +1101,8 @@ enum RemoteAPI {
             t.data = view.model.notebook
         } else {
             var data = Store.loadNotebook(t.meta.id)
+            let before = t.data.rows[row].pages[index]
+            let texts = InkTie.moved(texts, from: before.texts ?? []), images = images.map { InkTie.moved($0, from: before.images ?? []) }
             if let f = newFrames { data.frames = f }
             for r in data.rows.indices {
                 if let i = data.rows[r].pages.firstIndex(where: { $0.id == pageID }) {

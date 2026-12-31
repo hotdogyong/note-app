@@ -1,0 +1,46 @@
+{ 28.63 141.86 138.45 }
+%CPU RSS  %CPU    RSS COMM
+35.5 13280  35.5  13280 launchd_sim
+29.5 324448 SpringBoard
+29.1 29840 apsd
+16.5 71584 backboardd
+12.3 18304 logd
+10.5 24432 SimMetalHost
+6.4 89072 callservicesd
+5.1 68080 DockFolderViewService
+4.5 40240 trustd
+4.4 4096 diskarbitrationd
+4.1 20672 launchd
+3.7 43840 runningboardd
+3.2 6320 authd
+3.1 33472 SimRenderServer
+2.7 26144 provjobd3919415848
+2.3 50896 InputUI
+2.2 26992 securityd
+1.8 10944 trustd
+1.3 13008 com.apple.CoreSimulator.CoreSimulatorService
+1.2 11408 storagekitd
+1.1 10560 cfprefsd
+1.0 5056 cfprefsd
+0.9 5920 taskgated
+0.9 6576 mDNSResponder
+0.8 4304 notifyd
+0.7 41984 logd
+0.5 3424 notifyd
+0.5 7472 configd_sim
+0.4 27824 mediaremoted
+0.3 1568 bash
+0.3 9664 opendirectoryd
+0.3 20448 mdmclient
+0.3 5472 backgroundtaskmanagementd
+0.2 9776 syspolicyd
+0.2 9616 simdiskimaged
+0.2 1136 gamecontrollerd
+0.2 2128 bash
+0.1 144816 coreidvd
+0.1 21472   0.1  21472 (simctl)
+0.1 35648 appprotectiond
+0.1 3152 xprotectd
+0.1 2096 distnoted
+0.1 1632 bash
+0.1 39744 donotdisturbd

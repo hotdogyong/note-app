@@ -1,0 +1,57 @@
+Processes: 625 total, 110 running, 2 stuck, 513 sleeping, 2143 threads 
+2026/12/31 14:01:41
+Load Avg: 216.43, 257.01, 144.95 
+CPU usage: 67.28% user, 32.71% sys, 0.0% idle 
+SharedLibs: 224M resident, 53M data, 53M linkedit.
+MemRegions: 56427 total, 786M resident, 264M private, 557M shared.
+PhysMem: 7064M used (1563M wired, 793M compressor), 93M unused.
+VM: 282T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 333981/461M in, 23599/4910K out.
+Disks: 485302/14G read, 137852/5556M written.
+
+PID   COMMAND          %CPU MEM 
+8967  SimRenderServer  0.0  158M
+9063  SimMetalHost     0.0  152M
+1057  Runner.Worker    0.0  97M 
+1049  Runner.Listener  0.0  79M 
+9119  SpringBoard      0.0  76M 
+166   WindowServer     0.0  64M 
+1676  Siri AI          0.0  52M 
+1294  diskimagesiod    0.0  48M 
+241   syspolicyd       0.0  32M 
+123   mds              0.0  31M 
+424   ControlCenter    0.0  28M 
+426   Finder           0.0  27M 
+1314  diskimagesiod    0.0  24M 
+9236  Spotlight        0.0  24M 
+9313  NewsToday2       0.0  23M 
+277   softwareupdated  0.0  23M 
+9227  WidgetRenderer_D 0.0  23M 
+1681  corespotlightd   0.0  22M 
+1289  diskimagesiod    0.0  22M 
+9233  MercuryPosterExt 0.0  22M 
+1302  diskimagesiod    0.0  22M 
+421   Dock             0.0  21M 
+9196  PosterBoard      0.0  21M 
+1     launchd          0.0  20M 
+164   loginwindow      0.0  20M 
+9259  CalendarWidgetEx 0.0  19M 
+9136  backboardd       0.0  19M 
+557   hybridsearchd    0.0  18M 
+9188  chronod          0.0  18M 
+9262  RemindersWidgetE 0.0  18M 
+2267  homed            0.0  17M 
+9064  SimMetalHost     0.0  17M 
+1039  provjobd80645257 0.0  17M 
+441   com.apple.dock.e 0.0  16M 
+475   TextInputMenuAge 0.0  16M 
+9224  DockFolderViewSe 0.0  15M 
+94    logd             0.0  15M 
+333   MenuBarAgent     0.0  15M 
+9190  callservicesd    0.0  15M 
+2266  assistantd       0.0  14M 
+353   chronod          0.0  14M 
+322   WindowManager    0.0  14M 
+9295  EmojiPosterExten 0.0  14M 
+9327  GeneralMapsWidge 0.0  14M 
+9189  InputUI          0.0  14M 

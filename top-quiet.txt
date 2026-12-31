@@ -1,0 +1,57 @@
+Processes: 591 total, 20 running, 44 stuck, 527 sleeping, 1955 threads 
+2026/12/31 14:04:14
+Load Avg: 211.22, 241.31, 156.90 
+CPU usage: 24.13% user, 74.13% sys, 1.72% idle 
+SharedLibs: 232M resident, 36M data, 50M linkedit.
+MemRegions: 55868 total, 454M resident, 121M private, 346M shared.
+PhysMem: 3841M used (1551M wired, 219M compressor), 3316M unused.
+VM: 267T vsize, 57G framework vsize, 15813(0) swapins, 62820(0) swapouts.
+Networks: packets: 338981/463M in, 28127/5947K out.
+Disks: 622907/21G read, 211922/7273M written.
+
+PID   COMMAND          %CPU MEM 
+8967  SimRenderServer  0.0  154M
+9063  SimMetalHost     0.0  144M
+1057  Runner.Worker    0.0  96M 
+1049  Runner.Listener  0.0  79M 
+9119  SpringBoard      0.0  78M 
+166   WindowServer     0.0  57M 
+1294  diskimagesiod    0.0  48M 
+1676  Siri AI          0.0  48M 
+241   syspolicyd       0.0  32M 
+9313  NewsToday2       0.0  30M 
+424   ControlCenter    0.0  27M 
+123   mds              0.0  27M 
+426   Finder           0.0  26M 
+1314  diskimagesiod    0.0  24M 
+9236  Spotlight        0.0  24M 
+9227  WidgetRenderer_D 0.0  23M 
+1681  corespotlightd   0.0  23M 
+277   softwareupdated  0.0  23M 
+9196  PosterBoard      0.0  23M 
+1289  diskimagesiod    0.0  22M 
+9233  MercuryPosterExt 0.0  22M 
+1302  diskimagesiod    0.0  22M 
+9259  CalendarWidgetEx 0.0  22M 
+1     launchd          0.0  20M 
+9136  backboardd       0.0  20M 
+421   Dock             0.0  20M 
+9262  RemindersWidgetE 0.0  19M 
+9188  chronod          0.0  18M 
+9327  GeneralMapsWidge 0.0  18M 
+164   loginwindow      0.0  17M 
+2267  homed            0.0  17M 
+1039  provjobd80645257 0.0  17M 
+441   com.apple.dock.e 0.0  16M 
+9544  SafariWidgetExte 0.0  16M 
+9648  ShortcutsWidgetE 0.0  16M 
+94    logd             0.0  16M 
+9634  PassbookLockedWi 0.0  15M 
+9224  DockFolderViewSe 0.0  15M 
+9190  callservicesd    0.0  15M 
+2266  assistantd       0.0  15M 
+9064  SimMetalHost     0.0  15M 
+333   MenuBarAgent     0.0  15M 
+475   TextInputMenuAge 0.0  14M 
+9189  InputUI          0.0  14M 
+353   chronod          0.0  14M 

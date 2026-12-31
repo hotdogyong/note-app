@@ -63,11 +63,14 @@
 - 看進度：`gh run list --limit 4`、`gh run watch <id>`。一次約 3～4 分鐘，模擬器約 6～12 分鐘。
 - 編譯錯誤：`git fetch origin ci-results && git show origin/ci-results:errors.txt`（`status.txt` 有對應的 commit）。
 - **先在分支上編譯、測試，最後才推 main**（v12.17.69 起，改很多的時候用）：開 `wip/12.x.y` 分支推上去只會跑 `check`（只編譯，約 2 分鐘），結果在 `ci-wip-errors` 分支（`status.txt` 的 commit 是這次、`status=0` 才算成功；`gh run list` 顯示 success 不代表編譯成功）。
+- **推之前先在這台 Mac 檢查型別**（v12.17.86）：`tools/typecheck.sh PenInk PenBox`（改了哪幾個檔就給哪幾個）。命令列工具附的 SDK 裡有 Mac 版的 UIKit，不能編 App，但名稱打錯、型別不對、並行檢查都抓得到；第一次約 4 分鐘，之後約 4 秒。哪些錯誤不用理寫在檔案開頭。
 - **commit 的身分**：repo 是公開的，用 `git -c user.name=Yuan -c user.email=100113296+hotdogyong@users.noreply.github.com commit …`，不要用這台 Mac 的 git 設定（那是使用者的 gmail）。這個 repo 的 `.git/config` 2026-12-24 已設成隱藏信箱；新 clone 的資料夾要自己再設。
 - **2026-12-24 改寫過整個歷史**（把 gmail 和名字拿掉）：更早的 commit 編號全部換了，對不上是正常的。改寫前的備份在 `../repo備份-改寫歷史前-20261224.bundle`，裡面有 gmail，只能留在本機，**不可以把舊歷史推回去**。
 - 偶爾會是 GitHub 自己的問題（例如「Upload full log」失敗但編譯成功）：看 `gh run view <id>` 每一步的結果再判斷，必要時重跑 `gh run rerun <id>`。
 - 等結果、檢查安裝檔的腳本（v12.17.84）：`tools/waitfor.sh <結果分支> <commit> [<結果分支> <commit> …]`（一個程式可以等好幾批，不要每批各開一個）、`tools/ipacheck.sh 12.x.y`（下載、驗 zip、版本、語音程式庫）。
 - 雲端機器偶爾整台停住：`progress.txt` 停在「先開一次，登記 149 個不要開的服務」超過 15 分鐘就 `gh run cancel`、重開（不是 App 的問題）。
+- 先在分支上試出實機版（v12.17.86）：`gh workflow run build.yml --ref 分支`，安裝檔放在那次工作的附件（`gh run download <id> -n NoteApp-ipa`），不會動到 GitHub 上的最新版。
+- 出安裝檔之前 `tools/appcheck.sh` 會檢查編好的 App（v12.17.86）：語音程式庫有沒有包進去、主執行緒的堆疊是不是 4 MB、畫面的型別有沒有包超過 50 層（`tools/typedepth.py`，可以直接給它 .ipa）。沒過就當作編譯失敗（status=66，原因在 `errors.txt`）；過了的層數在 `ci-results` 的 `tail.txt` 最後面。
 - 安裝檔：`gh release download latest -p NoteApp.ipa -O ../安裝檔/NoteApp-v12.x.y.ipa --clobber`（`安裝檔` 資料夾在這個 repo 的上一層；舊的不要刪）。
 
 ### 4.4 模擬器截圖（自動測試）
@@ -91,11 +94,14 @@
 - 影片（v12.17.80，影片都是程式畫的）：`movie`（放進來、同一部一份、直的、播不了的、拖進來、播放、時間戳記、壓小、取消、備份 zip 不含影片、從備份拿回來、壞的不收）、`movielook`、`movieask`、`moviepage`、`moviebusy`（畫面）。
 - 選檔畫面（v12.17.84，`BrowserSelfTest.swift`）：`browser`（圖示）、`browserlist`、`browsercolumns`、`browsergallery`、`browsermove`、`browserjump`、`browserfiles`、`browserpick`（沒有大綱的選章）；`backupbusy`（一直存檔、刪檔的時候真的備份）；`winover`、`winovertabs`（浮動視窗拖到最上面）；`undojump`（上一步每一格都拍，看沒動到的筆跡有沒有變，舊新做法各跑一輪）。
 - `samename`（v12.17.76：筆記本、白板、資料夾同名）。
+- **模擬器的主執行緒跟 iPad 一樣只給 1 MB**（v12.17.86，project.yml 的 `-stack_size`；以前是系統預設的 8 MB，v12.17.84、.85 在實機一打開就閃退，模擬器全部是好的）。每個場景的文字結果都會印「堆疊最多用到幾 KB」，超過 iPad 平常的六成就算不對；App 不見了會印「不對：App 不見了（閃退）」。
+- `plain`、`plain2`…（v12.17.86）：照使用者平常的開法打開（不給 `-selftest`，`SelfTest.scene` 是 nil），會真的回到前一個場景開著的那一本、記耗電、排自動備份。要接在 `notebook`、`winsplit` 這種場景後面。`plaindie`（打開後假裝閃退）緊接著 `plainhome`：這次要先停在首頁。**每一版推 main 之前都要跑一次 `board notebook plain winsplit plain2 plaindie plainhome`（`-f config=Release`，跟裝到 iPad 的一樣）**。不截圖（會出現網路上抓的寵物）。
 - 效能、耗電（v12.17.85）：`petpower`（同一張很滿的白板：停著、寫、捲、縮放、關掉再打開、首頁停著，每段用掉幾毫秒處理器、畫面系統花多少、背景做了什麼，最後 App 自己取樣印出停在哪些函式）、`petlayers`（822 個方塊，遠的藏起來前後）、`petsleep`（寵物站著、睡著的時候真的有停）、`textsame`（同一串動作，舊新做法排出來的位置、像素要完全一樣；不一樣時會列出是哪幾個方塊、哪一種做法造成的）、`screenset`（設定裡的「螢幕」「省電」）、`undospin`（寫過一筆之後放著要真的閒下來；上一步、重做的按鈕；關掉筆記本之後畫面要放掉）、`inkrec`（系統背景的手寫辨識關掉省多少，前面列出系統的方法名單）、`inkpen`（假的 Pencil 真的寫 24 筆：筆數、上一步、橡皮擦、存檔）、`inkback`（上一步、重做、刪掉、搬走、換過新畫布、便利貼之後再寫一筆：收回的筆跡不可以跑回來）。比快慢一律用 `-f config=Release -f device="iPad (A16)"`，兩版各跑兩台以上。要在 iOS 27.2 的模擬器上跑：`-f device="iPad mini (A20 Pro)"`（只有 27.2 有這一台）。
 - 左下角「收起視窗」（v12.17.85）：`windock`（那一排多一顆、少一顆的動畫）、`wintuck`（視窗縮進按鈕、從按鈕長出來），都是放慢拍連續幾格；最後看關掉白板之後畫面有沒有放掉。
 - `winflag`（v12.17.85：視窗全螢幕、分屏、四種寬度，上面那一排放得下的有沒有旗子、匯出）。
 - `copypage`（v12.17.85：縮略圖 ⋯ 的「拷貝這頁」：拷貝後把原頁改掉再貼、上一步、課本頁、旁頁、貼到別本、存不進去、原本那一本刪掉、剪貼簿的圖；最後把真的選單打開給截圖看）。動到 `Store.cloneRows`、`transferRows` 要跑它加 `sidemove`、`filesafe`。
 - `groupmini`、`groupminiview`（v12.17.85：整組照片縮成一張小圖）。
+- 顏色鈕（v12.17.86，`PenInkSelfTest.swift`）：`pencolor`（假的手指真的點、按住滑、拉、打斷；五個顏色；縮在角落；換一本；用假的 Pencil 寫一筆看顏色；整排拿出來、收回去放慢拍幾格）、`pencolordock`（筆盒停四邊、十二個顏色，左下角的百分比有沒有讓開）、`pencolorpick`（挑顏色的視窗、筆的設定）、`pencolorwide`（橫放、11 支筆；iPadOS 26 的視窗模式不讓程式轉向，測橫放就把 `window.frame` 撐成 1180×820）。動到筆盒要跑這幾個加 `manypens`、`tuckanim`。假的手指用 `FakePencil.finger`（只有模擬器能用）。
 - v12.17.76：`imageboard` 最後多量「捏下去」「放手」主執行緒停多久（舊、新做法輪流，兩個開關 `cullImages`、`spreadTexts`）；`tallbox` 測點一下才滑。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
@@ -126,6 +132,7 @@
 | `BoardMarks.swift`、`BoardSettings.swift` | 白板的圖釘、區塊；白板設定面板 |
 | `BoardTileStore.swift`、`BoardTileCheck.swift` | 白板分區儲存 |
 | `PenBox.swift` | 筆盒（停靠、收起、切換筆盒） |
+| `PenInk.swift` | 一支筆好幾個顏色（v12.17.86）：常用顏色照筆的編號存在 `penBoxInks`（每一本都一樣）、筆盒的顏色鈕 `InkButton`（點、按住滑、整排拿出來、收回去）、挑顏色 `PenColorsView`。測試在 `PenInkSelfTest.swift` |
 | `StrokeTools.swift` | 選取框、變形、圖形校正 |
 | `FrameSnap.swift` | 手畫的框拉直、左上角的缺口留給標題（v12.17.82；可在 Mac 上單獨編譯測試） |
 | `StrokeBatch.swift` | 一次改很多筆（刪、移、換色、加）：整頁筆跡只讀一次、只寫一次 |
@@ -141,6 +148,7 @@
 | `RemoteAccess.swift` | 讓 Mac 上的 Claude 透過區網讀寫筆記：服務、配對、API、設定裡的開關（Mac 端 `tools/noteapp.py`） |
 | `RemoteTools.swift` | 進階工具：批次 batch、實際大小 measure、放圖 images、搜尋 search、打開跳頁 open、手寫辨識 ocr |
 | `PowerLog.swift` | 每分鐘一筆溫度、耗電、處理器、亮度的紀錄；系統每天給的帳；看筆記時螢幕先不要自己變暗 `ScreenAwake`（v12.17.85） |
+| `StackGauge.swift` | 主執行緒的堆疊最多用到哪裡（v12.17.86）：每個場景都印，`/perf` 的 `stack` 也有 |
 | `MainSampler.swift` | 每毫秒看一次主執行緒停在哪個函式，整理成一棵樹：找「停著卻一直在忙」（v12.17.85） |
 | `InkRecognition.swift` | 不讓系統在背景把整頁手寫認成文字（用不到、很耗電；v12.17.85）：App 一打開就把畫布「準備辨識」的方法換成不做事，找不到就不動。設定 → 省電 可以關掉 |
 | `TextScan.swift`、`TextSizes.swift` | 找數學式一次掃完（只用 Foundation）；量過的字多大記起來（v12.17.85） |
@@ -184,6 +192,7 @@
 
 ## 6. 踩過的雷（改之前先看）
 
+- **SwiftUI 的一個 `body` 不可以一路接幾十個修飾**（`.overlay`、`.sheet`、`.onChange`…）：每接一個，型別就多包一層，第一次顯示時系統要一層一層解開，一層用掉十幾 KB 的堆疊；iPad 的主執行緒只有 1 MB，`NotebookEditorView` 接到四十幾個就用完，**一打開筆記本就閃退**（v12.17.84、v12.17.85；當機紀錄是主執行緒 `EXC_BAD_ACCESS`、位址在 `Stack Guard`、堆疊裡全是 `decodeMangledType`）。拆成幾段，每段用 `AnyView` 收起來，一段不要超過十個；新加的接在某一段後面。沒有哪一行寫錯，只是再多接一個就爆，所以每一版都要看安裝檔的層數（超過 50 層就不出安裝檔）和「堆疊最多用到」。裝到 iPad 的版本給 4 MB 當保險（build.yml 會檢查；核心的原始碼 `load_main`、`create_unix_stack` 照主程式寫的大小配，iPadOS 沒寫就是 1008 KB），不要靠它。
 - **iPad 空間滿了，存檔會失敗**：以前 `try?` 吞掉錯誤，筆跡「重新載入就不見」。現在 `Store.writePending` 失敗會留著記憶體那份、15 秒後重試，並跳警告。存檔相關的程式不可以再用 `try?` 默默吞錯。
 - **讀檔失敗不可以當成「空白」**：以前筆跡、筆記本、首頁清單讀不出來就當作空的，接著一存檔就把原本的蓋掉。現在讀不出來的檔案改名留在旁邊（`讀不出來-時間-原檔名`），不會被蓋掉（v12.17.69）。
 - **`PKDrawing.strokes` 每讀一次都把整頁筆跡轉成新的陣列**：不要放在迴圈裡，先拿出來放進變數，或用 `StrokeBatch.swift` 的整批函式。
@@ -225,12 +234,24 @@
 - 頁面上任何能寫字的畫布都要用 `QuietCanvas`（或它的子類 `NoteCanvas`）：系統原本的 `PKCanvasView` 每寫一筆就把自己的復原登記進筆記本的 `history`（它會沿著 responder 往上找 `undoManager`），上一步就多出一步按了沒反應（便利貼手寫從 v12.15.12 到 v12.17.84 都這樣）。
 - SwiftUI 的 `.animation(_:body:)` 裡寫 `.scaleEffect(…).offset(…)`，只有縮放會慢慢變，位移一下就跳到最後的位置：兩個合成一個 `GeometryEffect`（`TuckShape`）。動畫一定要看中間幾格，停下來的位置對不代表路上是對的（v12.17.85 差點漏掉）。
 - SwiftUI 用 `.scaleEffect` 縮小、藏起來的視窗，看不到之後要把大小放回來（`WindowTuck`）：裡面的 UIKit 用 `convert(_, to: nil)` 算圖片要多清楚，縮著就會算成很小、圖變糊。
+- 選單裡 `Section("標題") { ControlGroup { … } }`：橫排時系統不顯示那行標題，按鈕自己要寫清楚做什麼（v12.17.85 的「貼在上面」）。
+- 測試要假裝手指碰 SwiftUI 的東西：iOS 18 起 SwiftUI 的手勢不掛在 UIView 上，`hitTest` 找到的那一層收不到；要用 `_hitTestWithContext:` 一路往上問（`FakePencil.receiver`，照 KIF 的做法）。
+- SwiftUI 直接對 `.padding` 做動畫，版面一下子就排成最後的樣子，只有前後都在的東西會慢慢移；裡面有 `ViewThatFits`（寬窄用不同的排法）就看起來是用跳的。要每一格照當下的寬度排：做一個 `Animatable` 的 ViewModifier（`SlidingPad`）。
+- 左下角的百分比、右下角的位置預覽每次排版都會被放到最上層（`layoutBoardHUD`）：新加會停在畫面下面的工具列，要放進 `raiseBars`，不然兩邊的按鈕會被蓋住、按不到。
 - 新加的設定（UserDefaults）要記得放進 `Store.settingsPrefixes`，不然備份、還原都帶不到（v12.17.85 補了 11 個漏掉的）。
 - 文字方塊的高度跟在哪個倍率排的有關（同一塊字 100% 是 130.0、45% 是 126.5 點），遠的方塊沿用上次排的大小：兩次操作順序不同，方塊、連線的位置就會差一點點，這不是壞掉。比對排版要等 `unrefinedTexts == 0`。
 
-## 7. 目前狀態（2026-12-30）
+## 7. 目前狀態（2026-12-31）
 
-- **v12.17.85 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.85.ipa`**：
+- **v12.17.86 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.86.ipa`**：
+  - **v12.17.84、v12.17.85 在使用者的 iPad 上一打開就閃退**（12/30 回報；.83 是好的）：看「踩過的雷」第一條。拆成六段（`NotebookEditorView.body`），型別最深從 72 層降到 44 層（.83 是 63 層；`tools/typedepth.py` 從安裝檔數的）。以前每次打開都自動回到同一本，所以連首頁都到不了：現在打開某一本的頭 20 秒 App 就不見的話，下次先停在首頁、講一聲（`SessionRestore.heldBack`）。從 Mac 讀 iPad 的當機紀錄：`pymobiledevice3 crash ls --udid <編號>`、`crash pull`（只讀 NoteApp 的）。
+  - 一支筆換好幾個顏色（使用者：類似七彩筆，像粗細那樣點一下換；「超過三個就適合整排放在旁邊，長壓顏色出盤，還要能收回去」）：筆盒的粗細上面多一顆顏色鈕。三個以內點一下換下一個，按住 0.26 秒（或往畫面裡面拉）整排拿出來、滑到要的放開就選好並收回去，沒有選就留在外面；四個以上點一下整排拿出來留在旁邊。整排在外面時再點一下鈕、或點最後面的箭頭收回去；「＋」加顏色。還沒有常用顏色時點鈕就挑。常用顏色跟著那支筆，每一本都一樣；現在用哪一個跟粗細一樣，在筆記本裡換只影響那一本。Pencil Pro 握一下＝點一下顏色鈕（照 iPad 設定，系統預設「顯示工具」；只能實機測）。
+  - 筆盒直接排的筆 10 → 9 支（整條長度不變）；橫放、視窗小的時候照放得下幾支排幾支，其他用滑的。
+  - 白板分屏時按「收起視窗」，上面的工具列以前還停在右半邊（v12.16.0 起），現在回到整個畫面寬，慢慢變寬、變窄（`SplitPad`）。
+  - 會互相蓋到的一起修：左下角的百分比、右下角的位置預覽讓開筆盒和拿出來的整排顏色（橫放、筆盒停在左邊時以前也會蓋到；`clearOfPens`、`PenCover`），換邊、收起來時慢慢移；右邊緣的隨手記把手讓開筆盒（`BesidePens`）；文字方塊的工具列停在畫面下面時，兩邊的按鈕不會再被角落那幾顆蓋住。
+  - 雲端模擬器：關掉用不到的系統服務要給夠時間（限 480 秒；12/30 上午限 200 秒，慢的機器剩一半開著、整台塞死）。`launchctl unload -w` 一次全部關試過，會失敗、也沒有比較快。
+  - 實機要測：點一下換、按住滑著選、往外拉、四個以上、收回去；寫字時會不會碰到；Pencil Pro 握一下；分屏收起視窗時工具列回到左邊。
+- **v12.17.85（實機一打開就閃退，不要裝；內容都在 v12.17.86 裡）**：
   - iPad 燙、螢幕自己變暗（使用者）。查到四件事：(1) 主因：寫過一筆之後主執行緒一直空轉（上一步、重做的按鈕，看「踩過的雷」），回首頁也停不下來；(2) PencilKit 一直在背景認字（`InkRecognition`，設定 → 省電）；(3) 停著也一直更新畫面：寵物休息時動畫沒拿掉、卡頓紀錄每一格都在看 → 都改成真的停；(4) 自動備份失敗後，每次打開都重壓一次 → 6 小時後才再試，很熱時先不做。
   - 看筆記時螢幕不要自己變暗（`ScreenAwake`，設定 → 螢幕；10 分鐘內有碰過，低耗電模式 4 分鐘）。iPad 真的太熱時系統調暗，App 擋不了。
   - 溫度、耗電每分鐘記一筆（`PowerLog.swift`，Caches 裡的 `耗電紀錄.json`，900 筆，不跟著備份）；`/perf` 多 `power`（`?power=all` 全部）、`busyWhenStill`（停著卻在忙的時候主執行緒停在哪裡）、`ink`、`?metric=1`（系統每天給的帳）。使用者用一兩天之後讀它看有沒有真的變涼。
@@ -244,7 +265,7 @@
   - 寵物：站著看起來一樣；睡著改成呼吸一陣子、靜靜睡一陣子，輪流。
   - 設定的備份補上 11 個漏掉的（`Store.settingsPrefixes`）。
   - 實機要測：用一陣子還燙不燙、會不會變暗；寫字、上一步之後馬上再寫、橡皮擦、選取正不正常（背景認字關掉之後）；便利貼手寫的上一步；拷貝這頁（同一本、別本、貼到別的 App）；全螢幕視窗的旗子；收起視窗的動畫；整組縮小、放大看；縮放時最外圍的筆跡。
-- **v12.17.84 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.84.ipa`**：
+- **v12.17.84（實機一打開就閃退，不要裝；內容都在 v12.17.86 裡）**：
   - 自動備份「壓縮失敗：無法打開檔案」（使用者截圖）：先抄一份再壓；真的有檔案讀不出來會講是哪一個。
   - 選檔案的畫面重做（使用者：感覺都純文字，參考 Mac、iPad 的檔案，至少可以選風格）：`NoteBrowser`，四種看法、排序、大小都記住、全部共用。用在白板匯入現有的（一次可以選好幾本，選一本時可以只放幾章）、白板裡的檔案、移出／複製頁面、跳轉捷徑；選章是每章第一頁的縮圖，沒有大綱就看著兩頁選範圍；從備份還原是一天一張月曆、裡面是那一天的封面。系統的檔案選取畫面是 iPad 的，不能改。首頁沒動。
   - 浮動視窗可以拖到螢幕最上面，蓋住左上、右上的工具列和分頁（使用者）：白板的 `topBars` 改畫在視窗底下，safeAreaInset 只留位置（`barsUnder`）。選單的「靠左半邊」那些照舊讓開工具列（`snapTop`）。

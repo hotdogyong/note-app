@@ -1,5 +1,9 @@
 board
-groupmini
-groupminiview
-imagesnap
+notebook
+plain
+winsplit
+plain2
+plaindie
+plainhome
 copypage
+groupmini

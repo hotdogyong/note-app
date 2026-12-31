@@ -1,0 +1,57 @@
+Processes: 591 total, 92 running, 22 stuck, 477 sleeping, 2040 threads 
+2026/12/31 13:23:54
+Load Avg: 211.36, 200.30, 101.82 
+CPU usage: 50.0% user, 50.0% sys, 0.0% idle 
+SharedLibs: 246M resident, 51M data, 52M linkedit.
+MemRegions: 53009 total, 723M resident, 289M private, 552M shared.
+PhysMem: 7063M used (1556M wired, 688M compressor), 95M unused.
+VM: 267T vsize, 57G framework vsize, 0(0) swapins, 152(0) swapouts.
+Networks: packets: 353047/492M in, 25021/4522K out.
+Disks: 464086/14G read, 134374/5459M written.
+
+PID   COMMAND          %CPU MEM 
+8149  SimRenderServer  0.0  157M
+8185  SimMetalHost     0.0  134M
+1063  Runner.Worker    0.0  98M 
+1056  Runner.Listener  0.0  76M 
+8206  SpringBoard      0.0  70M 
+166   WindowServer     0.0  64M 
+1328  Siri AI          0.0  52M 
+1241  diskimagesiod    0.0  48M 
+234   syspolicyd       0.0  31M 
+123   mds              0.0  30M 
+410   ControlCenter    0.0  28M 
+413   Finder           0.0  27M 
+275   softwareupdated  0.0  24M 
+1234  diskimagesiod    0.0  22M 
+1272  diskimagesiod    0.0  22M 
+1295  diskimagesiod    0.0  22M 
+8316  Spotlight        0.0  21M 
+8309  WidgetRenderer_D 0.0  21M 
+409   Dock             0.0  21M 
+8274  PosterBoard      0.0  20M 
+8475  NewsToday2       0.0  20M 
+1     launchd          0.0  20M 
+164   loginwindow      0.0  20M 
+8313  MercuryPosterExt 0.0  19M 
+425   com.apple.dock.e 0.0  18M 
+8211  backboardd       0.0  17M 
+1052  provjobd78072007 0.0  17M 
+8187  SimMetalHost     0.0  17M 
+8418  RemindersWidgetE 0.0  16M 
+8350  CalendarWidgetEx 0.0  16M 
+454   TextInputMenuAge 0.0  16M 
+8306  DockFolderViewSe 0.0  15M 
+8261  chronod          0.0  15M 
+352   MenuBarAgent     0.0  15M 
+339   WindowManager    0.0  14M 
+375   chronod          0.0  14M 
+94    logd             0.0  14M 
+474   AccessibilityUIS 0.0  14M 
+391   callservicesd    0.0  13M 
+8263  callservicesd    0.0  13M 
+8260  InputUI          0.0  13M 
+483   siriactionsd     0.0  13M 
+349   WallpaperAgent   0.0  13M 
+1330  corespotlightd   0.0  13M 
+386   routined         0.0  13M 

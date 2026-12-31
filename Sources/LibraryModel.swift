@@ -976,6 +976,20 @@ final class LibraryModel: ObservableObject {
         return meta
     }
 
+    /// 收進子白板（v12.18.0；BoardStash.swift）：內容已經排好的一張白板，家在 home 裡。
+    /// 這裡只登記、排隊存檔；真的存好了沒有由叫的人核對
+    func addBoard(filled data: NotebookData, title: String, home: NotebookMeta) -> NotebookMeta {
+        var meta = addNotebook(in: (notebook(home.id) ?? home).folderID, title: title, data: data)
+        if let i = library.notebooks.firstIndex(where: { $0.id == meta.id }) {
+            library.notebooks[i].isBoard = true
+            library.notebooks[i].boardID = home.id
+            meta = library.notebooks[i]
+            save()
+        }
+        Store.register(data, id: meta.id)
+        return meta
+    }
+
     /// 匯入 PDF：每一頁 PDF 變成一張主頁（尺寸跟 PDF 一樣）
     func importPDF(from url: URL, into folder: UUID?) -> Bool {
         importPDFNotebook(from: url, into: folder) != nil

@@ -1370,7 +1370,7 @@ enum RemoteAPI {
             img.width = w
         }
         if let l = body["locked"] as? Bool { img.locked = l ? true : nil }
-        if let c = body["caption"] as? String, img.link != nil { img.caption = c }
+        if let c = body["caption"] as? String, img.link != nil, !img.isTag { img.caption = c }
     }
 
     /// 連線的邊（v12.17.63）：0～3，或 top／right／bottom／left、上／右／下／左

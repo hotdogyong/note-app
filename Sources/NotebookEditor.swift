@@ -995,6 +995,7 @@ final class NotebookModel: ObservableObject {
                             chapter: chapter, card: chapter == nil ? nil : card)
     }
 
+    weak var library: LibraryModel?                    // 首頁的清單（v12.18.0：收進子白板要新增、收回一張白板）
     var embedded = false                               // 開在白板的浮動視窗裡（v12.15.0：不顯示左下角的百分比和鎖頭）
     /// 浮動視窗裡剪刀的「貼到白板」（v12.15.0）：圖、哪一本、哪一頁、頁面上的範圍
     var pasteToBoard: ((UIImage, UUID, UUID, CGRect) -> UUID?)?
@@ -2271,6 +2272,7 @@ struct NotebookEditorView: View {
                 }
                 applyPenBoxTool()
                 let lib = library
+                model.library = lib
                 let title = model.meta.title
                 let folder = model.meta.folderID
                 model.trashPages = { [weak lib] rows in
@@ -2476,6 +2478,8 @@ struct NotebookEditorView: View {
                 model.documentView?.placeCard(for: meta)
                 openWindow(meta.id)
             }
+        case .closeWindow(let id):
+            for window in windows where window.meta.id == id { closeWindow(window) }
         case .importPDF:
             // v12.14.0：跟「文件」同一個選取畫面（白板上可以選 PDF、Markdown、圖片）。
             // 以前另外掛一個選取畫面，同一個畫面掛兩個同類的只有一個會作用
@@ -2768,19 +2772,19 @@ struct BoardStatusBar: ViewModifier {
 /// 輸入一段文字的小視窗（可以用鍵盤，也可以用 Apple Pencil 直接在框裡手寫）
 @MainActor
 enum TextPrompt {
-    static func show(title: String, initial: String, done: @escaping (String) -> Void) {
+    static func show(title: String, initial: String, confirm: String = "確定", message: String? = nil, done: @escaping (String) -> Void) {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
               let root = (scene.windows.first { $0.isKeyWindow } ?? scene.windows.first)?.rootViewController else { return }
         var top = root
         while let next = top.presentedViewController { top = next }
-        let alert = UIAlertController(title: title, message: "鍵盤叫不出來的話，可以用 Apple Pencil 直接在框裡寫字。",
+        let alert = UIAlertController(title: title, message: message ?? "鍵盤叫不出來的話，可以用 Apple Pencil 直接在框裡寫字。",
                                       preferredStyle: .alert)
         alert.addTextField { field in
             field.text = initial
             field.clearButtonMode = .whileEditing
         }
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
-        alert.addAction(UIAlertAction(title: "確定", style: .default) { _ in
+        alert.addAction(UIAlertAction(title: confirm, style: .default) { _ in
             let text = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             done(text.isEmpty ? initial : text)
         })

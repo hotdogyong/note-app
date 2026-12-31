@@ -50,7 +50,7 @@ func stampedHighlighter(_ stroke: PKStroke) -> PKStroke {
     if hasHighlighterStamp(stroke) || stroke.ink.inkType == .marker { return stroke }
     let path = PKStrokePath(controlPoints: Array(stroke.path),
                             creationDate: Date(timeIntervalSinceReferenceDate: highlighterStampTime))
-    return PKStroke(ink: stroke.ink, path: path, transform: stroke.transform, mask: stroke.mask)
+    return PKStroke(ink: stroke.ink, path: path, transform: stroke.transform, mask: stroke.mask, randomSeed: stroke.randomSeed)
 }
 
 func isHighlighter(_ stroke: PKStroke) -> Bool {
@@ -282,11 +282,13 @@ struct ImageBox: Codable, Hashable, Identifiable {
     var groupID: UUID? = nil        // 一組（v12.17.12）：吸附接起來的圖，拖一張整組一起動
     var chapter: ChapterRef? = nil  // 章節分冊的卡片（v12.17.36；Chapters.swift）：只開大本的這一段
     var strip: Int? = nil           // HTML 卡片下面的名片是第幾個顏色（v12.17.81；HTMLStrip.swift）；nil：沒有名片
+    var slim: Bool? = nil           // 只有名稱的小標籤（v12.18.0，收進子白板；BoardStash.swift）：點一下就打開，名稱跟著那張白板
     var miniPart: MiniPart? = nil   // 整組縮成一張小圖（v12.17.85）：這一張在小圖裡佔哪一塊；nil：自己縮成一張
     var url: String? = nil          // 影片卡片（v12.17.11）：YouTube 網址；點一下浮動播放（Video.swift）
 
     var isLocked: Bool { locked ?? false }
     var isMini: Bool { mini ?? false }
+    var isTag: Bool { link != nil && slim == true }
 
     /// 小圖在頁面上的大小：長邊 64 點、照原本的比例（左上角跟原本一樣）
     static let miniSide: CGFloat = 64
@@ -471,6 +473,14 @@ struct PageJump: Codable, Hashable {
     var page: UUID
     var pin: UUID? = nil             // 白板（v12.15.12）：跳到這張白板上的圖釘
     var frame: UUID? = nil           // 或區塊
+
+    /// 那個圖釘、區塊在別張白板的哪裡；沒有就是整頁
+    func spot(in board: UUID) -> CGRect {
+        guard pin != nil || frame != nil else { return .null }
+        let data = Store.peekNotebook(board)
+        if let p = data.pins?.first(where: { $0.id == pin }) { return CGRect(x: p.x - 60, y: p.y - 60, width: 120, height: 90) }
+        return data.frames?.first(where: { $0.id == frame })?.rect ?? .null
+    }
 }
 
 /// 一列 = 一張主頁 + 它的旁頁。pages 由左到右排列，mainIndex 指出哪一張是主頁。

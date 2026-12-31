@@ -537,8 +537,7 @@ enum ShapeSnapper {
             .concatenating(CGAffineTransform(scaleX: k, y: 1))
             .concatenating(CGAffineTransform(rotationAngle: atan2(d1.y, d1.x)))
             .concatenating(CGAffineTransform(translationX: a.x, y: a.y))
-        return PKStroke(ink: stroke.ink, path: stroke.path,
-                        transform: stroke.transform.concatenating(t), mask: stroke.mask)
+        return stroke.moved(by: t)
     }
 
     /// 沒有範本時用的預設點
@@ -833,6 +832,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     /// 完整的筆跡（移動中畫布上暫時少了選取的部分）
     var fullDrawing: PKDrawing? { dragBase ?? pageView?.canvas.drawing }
     private let rotateIcon = UIImageView(image: UIImage(systemName: "arrow.triangle.2.circlepath"))
+    var lassoPath: UIBezierPath?                     // 套索圈的範圍（頁面座標）；「收進子白板」看哪些圖釘、區塊在裡面（v12.18.0）
     private let bar = UIView()
     private var barButtons: [UIButton] = []
     var testBar: CGRect { bar.convert(bar.bounds, to: nil) }             // 自動測試用：工具列在螢幕的哪裡
@@ -947,6 +947,15 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             colorButton.addTarget(self, action: #selector(colorTapped), for: .touchUpInside)
         }
 
+        // 實線、虛線、點線（v12.18.0，使用者：長壓直線可以多一個換成虛線那些的選項嗎）：選到的都是線才有
+        if dashable {
+            let dashButton = makeButton("line.diagonal")
+            dashButton.setImage(Self.dashIcon, for: .normal)
+            dashButton.accessibilityLabel = "線的樣子"
+            dashButton.showsMenuAsPrimaryAction = true
+            dashButton.menu = UIMenu(title: "線的樣子", children: [UIDeferredMenuElement.uncached { [weak self] done in done(self?.dashMenu() ?? []) }])
+        }
+
         // 剪下、拷貝（放進剪貼簿，之後到別處貼上）、複製（直接在旁邊多一份）、刪除
         makeButton("scissors").addTarget(self, action: #selector(cutTapped), for: .touchUpInside)
         makeButton("doc.on.doc").addTarget(self, action: #selector(copyTapped), for: .touchUpInside)
@@ -976,6 +985,12 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         // 白板（v12.8.2）：用選到的範圍建立區塊
         if pageView?.page.spec.flat == true {
             makeButton("rectangle.dashed").addTarget(self, action: #selector(frameTapped), for: .touchUpInside)
+            // 收進子白板（v12.18.0）：整坨搬進一張新的子白板，原位留一個點得進去的小標籤
+            if host?.isBoard == true {
+                let stash = makeButton("tray.and.arrow.down", tint: .systemTeal)
+                stash.accessibilityLabel = "收進子白板"
+                stash.addTarget(self, action: #selector(stashTapped), for: .touchUpInside)
+            }
         }
 
         // 「⋯」：直線（螢光筆）可以改成四角框來放大縮小、旋轉；單獨一條螢光筆的四角框可以改回直線
@@ -1003,6 +1018,73 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             guard let self, self.superview != nil else { return }      // 選取框已經收起來了
             self.setColor(rgb)
         }
+    }
+
+    // MARK: 虛線（v12.18.0；InkDash.swift）
+
+    /// 選到的都是線才可以換：直線（一條或好幾條，例如座標軸）、單獨一筆（圓、框、曲線）
+    private var dashable: Bool {
+        guard !baseStrokes.isEmpty, baseStrokes.count <= 40 else { return false }
+        return baseStrokes.count == 1 || baseStrokes.allSatisfy { Self.lineEndpoints(of: $0) != nil }
+    }
+
+    /// 選到的都是同一種就是那一種
+    private var oneDash: InkDash? {
+        let all = Set(baseStrokes.map { InkDash.of($0) })
+        return all.count == 1 ? all.first : nil
+    }
+
+    /// 畫幾條線當圖示：工具列的是上面實線、中間虛線、下面點線；選單的就是那一種
+    private static func dashImage(_ rows: [InkDash], size: CGSize, width: CGFloat) -> UIImage {
+        UIGraphicsImageRenderer(size: size).image { ctx in
+            let c = ctx.cgContext
+            c.setStrokeColor(UIColor.white.cgColor)
+            c.setLineWidth(width)
+            for (i, kind) in rows.enumerated() {
+                let y = size.height * (CGFloat(i) + 0.5) / CGFloat(rows.count)
+                c.setLineCap(kind == .dashed ? .butt : .round)
+                switch kind {
+                case .solid: c.setLineDash(phase: 0, lengths: [])
+                case .dashed: c.setLineDash(phase: 0, lengths: [width * 2.6, width * 1.7])
+                case .dotted: c.setLineDash(phase: 0, lengths: [0.01, width * 2])
+                case .dashDot: c.setLineDash(phase: 0, lengths: [width * 3, width * 2, 0.01, width * 2])
+                }
+                c.move(to: CGPoint(x: width, y: y))
+                c.addLine(to: CGPoint(x: size.width - width, y: y))
+                c.strokePath()
+            }
+        }.withRenderingMode(.alwaysTemplate)
+    }
+
+    private static let dashIcon = dashImage([.solid, .dashed, .dotted], size: CGSize(width: 24, height: 21), width: 2.4)
+
+    private func dashMenu() -> [UIMenuElement] {
+        let now = oneDash
+        return InkDash.allCases.map { kind in
+            UIAction(title: kind.name, image: Self.dashImage([kind], size: CGSize(width: 30, height: 18), width: 2.6),
+                     state: kind == now ? .on : .off) { [weak self] _ in self?.setDash(kind) }
+        }
+    }
+
+    func setDash(_ kind: InkDash) {
+        let next = baseStrokes.map { kind.apply($0) }
+        guard next.contains(where: { InkDash.of($0) == kind }) else {
+            host?.showMessage("line.diagonal", "這條太短了，看不出\(kind.name)")
+            return
+        }
+        baseStrokes = next
+        startDrawing = pageView?.canvas.drawing ?? PKDrawing()
+        apply(commit: true)
+    }
+
+    // MARK: 收進子白板（v12.18.0；BoardStash.swift）
+
+    @objc private func stashTapped() { host?.askStash(self) }
+
+    /// 選到了什麼。選取之後移動、縮放過的話，套索圈的範圍就不算數了
+    var picked: StashPick {
+        StashPick(strokes: indices, images: Set(baseImages.map(\.id)), texts: Set(baseTexts.map(\.box.id)),
+                  lasso: currentTransform.isIdentity ? lassoPath : nil)
     }
 
     @objc private func columnTapped() { arrange(column: true) }
@@ -1569,7 +1651,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             original.apply(full)
             mask = original
         }
-        return PKStroke(ink: stroke.ink, path: path, transform: .identity, mask: mask)
+        return PKStroke(ink: stroke.ink, path: path, transform: .identity, mask: mask, randomSeed: stroke.randomSeed)
     }
 
     func currentStrokes() -> [PKStroke] {
@@ -1577,16 +1659,11 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         if lineMode {
             // 直線：直接套變換、不重建筆畫點，原本每一點的所有數值（含新版 iPadOS 的隱藏屬性）都保留
             // 建立新的筆跡物件（PencilKit 才會重畫），但沿用原本的筆畫點
-            return baseStrokes.map { stroke in
-                PKStroke(ink: stroke.ink, path: stroke.path,
-                         transform: stroke.transform.concatenating(t), mask: stroke.mask)
-            }
+            // 虛線拉長了：重新切，每一段不會跟著變長（v12.18.0）
+            return baseStrokes.map { InkDash.refreshed($0.moved(by: t), after: t) }
         }
         // 四角框只有等比例縮放和旋轉：直接套變換，不重建筆畫點（粗細跟著等比例變，所有資料完整保留）
-        return baseStrokes.map { stroke in
-            PKStroke(ink: stroke.ink, path: stroke.path,
-                     transform: stroke.transform.concatenating(t), mask: stroke.mask)
-        }
+        return baseStrokes.map { InkDash.refreshed($0.moved(by: t), after: t) }
     }
 
     /// 一起選到的圖片現在的樣子：跟筆跡套同一個變換（位置、等比例大小、角度）
@@ -1749,6 +1826,20 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     private func movePreview() {
         guard let iv = preview else { return }
         let s = scale
+        if lineMode, case .resize = drag, InkDash.of(baseStrokes[0]) != .solid {
+            // 拖虛線的一端（v12.18.0）：每一格照現在的長度重切。只變形照片的話每一段跟著變長，放手才跳回來
+            let now = currentStrokes()
+            let rect = now[0].renderBounds
+            guard rect.width > 0, rect.height > 0 else { return }
+            let clear = min(s * max(traitCollection.displayScale, 1), 4096 / max(rect.width, rect.height))
+            UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+                iv.image = PKDrawing(strokes: now).image(from: rect, scale: clear)
+            }
+            iv.transform = .identity
+            iv.bounds = CGRect(x: 0, y: 0, width: rect.width * s, height: rect.height * s)
+            iv.layer.position = CGPoint(x: rect.minX * s, y: rect.minY * s)
+            return
+        }
         // 頁面上的變換 D（拍照時 → 現在），換成以圖左上角為原點、畫面座標的變換
         let D = previewStart.inverted().concatenating(currentTransform)
         let o = previewRect.origin
@@ -1936,6 +2027,11 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         if !newTexts.isEmpty {
             host.setTextsRecorded(host.textsNow(pv.page.id) + newTexts.map { $0.box }, pageID: pv.page.id)
         }
+        // 兩頭都複製到的連線也多一條（v12.18.0）
+        let fresh = Dictionary(uniqueKeysWithValues: zip(baseImages.map(\.id) + baseTexts.map(\.box.id), newImages.map(\.id) + newTexts.map(\.box.id)))
+        let links = host.model.links(of: pv.page.id)
+        let newLinks = links.compactMap { $0.between(fresh) }
+        if !newLinks.isEmpty { host.setLinksRecorded(links + newLinks, pageID: pv.page.id) }
         host.showSelection(on: pv, indices: Array(start..<(start + copies.count)), images: newImages,
                            texts: newTexts)
     }

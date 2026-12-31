@@ -761,7 +761,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     /// 線的兩頭：文字方塊或圖片（卡片）的外框（頁面座標）
-    private func linkEndRect(_ id: UUID) -> CGRect? {
+    func linkEndRect(_ id: UUID) -> CGRect? {
         if let tv = textViews[id] { return tv.linkRect }
         if let b = imageBoxes[id] { return b.isMini ? b.miniRect : CGRect(x: b.x, y: b.y, width: b.width, height: b.height) }
         return nil

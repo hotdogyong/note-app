@@ -23,6 +23,7 @@ enum CardRequest: Equatable {
     case importPDF         // 匯入一份 PDF（家在這張白板裡）
     case newBoard          // 子白板（v12.14.0）：新的白板，家在這張白板裡
     case importBoard       // 現有的白板（只是連結，家不變）
+    case closeWindow(UUID) // 關掉這一本的浮動視窗（v12.18.0：上一步把子白板收回去）
 }
 
 /// 要打開哪一本的浮動視窗（stamp 每次加一，同一本連點兩次也會通知）
@@ -81,6 +82,37 @@ enum CardCover {
     static let captionHeight: CGFloat = 52
     /// 卡片的樣子改版就加一（打開白板時全部重畫一次；平常只重畫改過的那幾本；v12.17.69）
     static let revision = 1
+
+    /// 子白板的小標籤（v12.18.0，使用者選的樣子：只有一條名稱）：圖示＋名稱＋↗。寬度照名稱長短，太長的後面「…」
+    static let tagHeight: CGFloat = 36
+    static func tag(_ caption: String) -> UIImage {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 17, weight: .semibold),
+                                                    .foregroundColor: UIColor(white: 0.95, alpha: 1), .paragraphStyle: style]
+        let words = (caption as NSString).size(withAttributes: attrs)
+        let textWidth = min(max(words.width.rounded(.up), 34), 270)
+        let size = CGSize(width: 12 + 23 + 8 + textWidth + 8 + 13 + 12, height: tagHeight)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 4                                         // 放大看也清楚
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            let edge = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1), cornerRadius: 10)
+            UIColor(white: 0.22, alpha: 1).setFill()
+            edge.fill()
+            edge.lineWidth = 1.6
+            UIColor(red: 0.45, green: 0.72, blue: 1, alpha: 1).setStroke()
+            edge.stroke()
+            func symbol(_ name: String, _ points: CGFloat, _ color: UIColor, centerX: CGFloat) {
+                guard let image = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: points, weight: .semibold))?
+                    .withTintColor(color, renderingMode: .alwaysOriginal) else { return }
+                image.draw(at: CGPoint(x: centerX - image.size.width / 2, y: (size.height - image.size.height) / 2))
+            }
+            symbol("rectangle.on.rectangle", 15, UIColor(red: 0.45, green: 0.72, blue: 1, alpha: 1), centerX: 12 + 11.5)
+            (caption as NSString).draw(in: CGRect(x: 43, y: (size.height - words.height) / 2, width: textWidth, height: words.height), withAttributes: attrs)
+            symbol("arrow.up.right", 11, UIColor(white: 0.68, alpha: 1), centerX: size.width - 12 - 6.5)
+        }
+    }
 
     /// 每一列的主頁（卡片上預覽翻頁用的頁）
     static func mainPages(_ data: NotebookData) -> [NotePage] {

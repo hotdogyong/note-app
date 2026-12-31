@@ -286,7 +286,7 @@ enum StressStrokes {
             let place = CGAffineTransform(translationX: x0, y: y0)
             let move = toOrigin.concatenating(shrink).concatenating(place)
             strokes.append(PKStroke(ink: template.ink, path: template.path,
-                                    transform: template.transform.concatenating(move), mask: template.mask))
+                                    transform: template.transform.concatenating(move), mask: template.mask, randomSeed: template.randomSeed))
         }
         return strokes
     }

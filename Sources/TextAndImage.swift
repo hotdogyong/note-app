@@ -192,9 +192,15 @@ final class ImageEditorView: UIView, EdgeDragging {
         }
     }
 
+    private func openTag() {
+        let tag = box, host = host
+        host?.endImageSelection()
+        host?.openTag(tag)
+    }
+
     /// 現在有幾顆卡片按鈕（不是卡片、或固定住：0）
     private var cardButtonCount: Int {
-        guard box.link != nil, !box.isLocked else { return 0 }
+        guard box.link != nil, !box.isLocked, !box.isTag else { return 0 }
         return box.previewPage != nil ? 4 : 2
     }
 
@@ -306,8 +312,12 @@ final class ImageEditorView: UIView, EdgeDragging {
             // 剪貼簿放的是整張卡片（連到哪本、分冊範圍、名稱），貼到白板上還是卡片；貼不進一般筆記本
             // 卡片（v12.12.3）：改卡片下面顯示的名稱（不會改到筆記本的檔名）
             all.insert(("pencil", .white, { [weak self] in self?.host?.editCardCaption() }), at: 0)
-            // 章節分冊（v12.17.36）：選章，每章一張卡片
-            all.insert(("book.pages", .systemOrange, { [weak self] in self?.host?.makeChapterFromCard() }), at: 1)
+            if box.isTag {                                       // 子白板的小標籤（v12.18.0）：第一顆是打開；沒有章節可以分
+                all.insert(("arrow.up.left.and.arrow.down.right", .systemYellow, { [weak self] in self?.openTag() }), at: 0)
+            } else {
+                // 章節分冊（v12.17.36）：選章，每章一張卡片
+                all.insert(("book.pages", .systemOrange, { [weak self] in self?.host?.makeChapterFromCard() }), at: 1)
+            }
         }
         if isHTML { all.remove(at: all.count - 2) }                  // 「縮成小圖」：圖示像「打開」，也不需要
         if box.link == nil, !isHTML {
@@ -766,6 +776,12 @@ final class ImageEditorView: UIView, EdgeDragging {
             if isGroupProxy, pressed == .move, g.state == .ended, hypot(p.x - startPoint.x, p.y - startPoint.y) * s < 8 {
                 if box != startBox { host?.imageEdited(box, commit: true) }
                 host?.selectGroupMember(at: p)
+                return
+            }
+            // 選取中的小標籤：再點一下＝打開（v12.18.0）
+            if box.isTag, pressed == .move, g.state == .ended, hypot(p.x - startPoint.x, p.y - startPoint.y) * s < 8 {
+                if box != startBox { host?.imageEdited(box, commit: true) }
+                openTag()
                 return
             }
             // 選取中的卡片：點標題那一條（沒有拖動）＝改卡片名稱（v12.15.0，使用者要求）

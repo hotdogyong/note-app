@@ -1,0 +1,57 @@
+Processes: 584 total, 67 running, 74 stuck, 443 sleeping, 1945 threads 
+2026/12/31 16:41:35
+Load Avg: 301.27, 271.14, 175.84 
+CPU usage: 81.38% user, 18.61% sys, 0.0% idle 
+SharedLibs: 48M resident, 9440K data, 8464K linkedit.
+MemRegions: 55284 total, 192M resident, 36M private, 291M shared.
+PhysMem: 7008M used (5120M wired, 787M compressor), 149M unused.
+VM: 263T vsize, 57G framework vsize, 230(0) swapins, 18620(0) swapouts.
+Networks: packets: 344370/471M in, 28223/5947K out.
+Disks: 558236/18G read, 183891/6407M written.
+
+PID    COMMAND          %CPU MEM  
+9291   SimRenderServer  0.0  3795M
+9309   SimMetalHost     0.0  141M 
+9316   SimMetalHost     0.0  122M 
+1072   Runner.Worker    0.0  96M  
+9405   SpringBoard      0.0  91M  
+1060   Runner.Listener  0.0  77M  
+166    WindowServer     0.0  57M  
+1802   Siri AI          0.0  48M  
+1303   diskimagesiod    0.0  48M  
+238    syspolicyd       0.0  32M  
+9564   NewsToday2       0.0  30M  
+367    Finder           0.0  27M  
+123    mds              0.0  27M  
+363    ControlCenter    0.0  26M  
+9468   PosterBoard      0.0  24M  
+275    softwareupdated  0.0  23M  
+9490   WidgetRenderer_D 0.0  23M  
+9500   Spotlight        0.0  23M  
+1297   diskimagesiod    0.0  22M  
+9499   MercuryPosterExt 0.0  22M  
+1323   diskimagesiod    0.0  22M  
+1311   diskimagesiod    0.0  22M  
+9569   CalendarWidgetEx 0.0  22M  
+361    Dock             0.0  21M  
+9410   backboardd       0.0  20M  
+1      launchd          0.0  20M  
+9587   RemindersWidgetE 0.0  19M  
+9461   chronod          0.0  18M  
+1051   provjobd29025884 0.0  18M  
+164    loginwindow      0.0  18M  
+391    com.apple.dock.e 0.0  18M  
+9407   runningboardd    0.0  17M  
+4113   spindump         0.0  16M  
+10016  ShortcutsWidgetE 0.0  16M  
+9710   PassbookLockedWi 0.0  15M  
+9489   DockFolderViewSe 0.0  15M  
+364    MenuBarAgent     0.0  15M  
+9460   InputUI          0.0  15M  
+94     logd             0.0  15M  
+9994   HealthMentalHeal 0.0  14M  
+9462   callservicesd    0.0  14M  
+454    TextInputMenuAge 0.0  14M  
+467    chronod          0.0  14M  
+1804   corespotlightd   0.0  14M  
+9541   EmojiPosterExten 0.0  14M  

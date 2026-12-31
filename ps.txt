@@ -1,0 +1,46 @@
+{ 309.90 127.78 61.17 }
+%CPU RSS  %CPU    RSS COMM
+87.7 255024 GradientPosterExtension
+40.3 44624 STExtractionService
+15.1 105328 diagnosticd
+14.7 25472 calaccessd
+11.7 57568 MTLCompilerService
+11.6 272656 EmojiPosterExtension
+10.2 272816 EmojiPosterExtension
+9.4 57568 MTLCompilerService
+9.2 57520 MTLCompilerService
+8.2 265088 GradientPosterExtension
+7.7 27264 diskimagesiod
+5.3 151936 gamed
+4.8 241824 siriactionsd
+4.5 9888   4.5   9888 (trustd)
+4.4 103776 nsurlsessiond
+4.3 7472 diagnosticd
+4.3 25824 remindd
+4.3 24592 amsengagementd
+4.0 123136 accountsd
+3.9 25776 maild
+3.1 22848   3.1  22848 (NewsToday2)
+2.9 157392 intelligenceplatformd
+2.9 40480 logd
+2.9 107120 appstored
+2.6 144592   2.6 144592 assetsd
+2.6 83856 runningboardd
+2.2 24352 Spotlight
+2.0 9904 SetStoreUpdateService
+1.5 245744 chronod
+1.5 9152 itunesstored
+1.5 24816   1.5  24816 (CalendarWidgetEx)
+1.1 75424 apsd
+1.0 8928 taskgated
+0.9 12032   0.9  12032 (diskutil)
+0.9 8112   0.9   8112 (RemindersWidgetE)
+0.7 4016 cfprefsd
+0.7 265312 homed
+0.6 6016 fseventsd
+0.5 26400   0.5  26400 launchd_sim
+0.5 10096   0.5  10096 (BatteriesWidgetE)
+0.5 9328   0.5   9328 (PhotosReliveWidg)
+0.4 118896 contactsd
+0.4 579824 SpringBoard
+0.3 3264 diskarbitrationd

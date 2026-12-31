@@ -1,0 +1,57 @@
+Processes: 616 total, 122 running, 17 stuck, 477 sleeping, 2304 threads 
+2026/12/31 13:31:09
+Load Avg: 241.28, 261.70, 151.97 
+CPU usage: 67.90% user, 32.9% sys, 0.0% idle 
+SharedLibs: 210M resident, 54M data, 53M linkedit.
+MemRegions: 55592 total, 770M resident, 261M private, 543M shared.
+PhysMem: 7045M used (1555M wired, 824M compressor), 112M unused.
+VM: 278T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 361873/491M in, 37181/7390K out.
+Disks: 479826/14G read, 132245/5678M written.
+
+PID   COMMAND          %CPU MEM 
+7584  SimRenderServer  0.0  157M
+7646  SimMetalHost     0.0  154M
+1095  Runner.Worker    0.0  97M 
+1086  Runner.Listener  0.0  78M 
+7706  SpringBoard      0.0  77M 
+161   WindowServer     0.0  65M 
+1383  Siri AI          0.0  51M 
+1293  diskimagesiod    0.0  48M 
+213   syspolicyd       0.0  32M 
+123   mds              0.0  31M 
+426   ControlCenter    0.0  28M 
+428   Finder           0.0  27M 
+267   softwareupdated  0.0  23M 
+7806  WidgetRenderer_D 0.0  23M 
+7893  NewsToday2       0.0  23M 
+7812  MercuryPosterExt 0.0  23M 
+1288  diskimagesiod    0.0  22M 
+1315  diskimagesiod    0.0  22M 
+1302  diskimagesiod    0.0  22M 
+532   amsengagementd   0.0  22M 
+425   Dock             0.0  21M 
+7814  Spotlight        0.0  21M 
+7766  PosterBoard      0.0  21M 
+1     launchd          0.0  21M 
+7892  CalendarWidgetEx 0.0  19M 
+7759  chronod          0.0  19M 
+166   loginwindow      0.0  19M 
+7886  RemindersWidgetE 0.0  17M 
+7924  GeneralMapsWidge 0.0  17M 
+442   com.apple.dock.e 0.0  17M 
+1077  provjobd31920469 0.0  17M 
+7647  SimMetalHost     0.0  16M 
+611   HomeEnergyWidget 0.0  16M 
+470   TextInputMenuAge 0.0  16M 
+373   chronod          0.0  16M 
+7712  backboardd       0.0  16M 
+7805  DockFolderViewSe 0.0  15M 
+7798  iconservicesagen 0.0  15M 
+94    logd             0.0  15M 
+350   MenuBarAgent     0.0  15M 
+7761  callservicesd    0.0  14M 
+337   WindowManager    0.0  14M 
+7877  EmojiPosterExten 0.0  14M 
+602   NewsToday2       0.0  14M 
+7760  InputUI          0.0  14M 

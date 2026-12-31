@@ -762,8 +762,8 @@ struct PenBoxView: View {
     }
 
     /// 停在左右兩邊的時候，最下面留多少給角落那幾顆（左下角的百分比、右下角的位置預覽）。
-    /// v12.17.87（使用者：百分比要留在左下角，不要被擠過去）：百分比不動，筆盒、整排顏色讓它。84＝離螢幕下緣 28＋按鈕 48＋隔 8
-    private var corner: CGFloat { max(84 - bottomInset, 8) }
+    /// v12.17.87（使用者：百分比要留在左下角，不要被擠過去）：百分比不動，筆盒、整排顏色讓它。離螢幕下緣 28＋按鈕（白板 48、筆記本 44）＋隔 8
+    private var corner: CGFloat { max((box.onBoard ? 84 : 80) - bottomInset, 8) }
 
     /// 平常在那一邊的正中間；有一頭會碰到角落那幾顆，就往另一頭移這麼多：停在左右往上移、停在下面往右移
     /// （length 筆盒多長、room 那一邊多長、corner 那一頭要留多少）
@@ -864,9 +864,8 @@ struct PenBoxView: View {
     }
 
     private var fullBox: some View {
-        let layout = box.dock.isVertical
-            ? AnyLayout(VStackLayout(spacing: 4))
-            : AnyLayout(HStackLayout(spacing: 4))
+        let gap = fit.gap
+        let layout = box.dock.isVertical ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
         return layout {
             handle
             if box.reversed {
@@ -909,15 +908,24 @@ struct PenBoxView: View {
     static let visiblePens = 6
     static let visibleTools = 3
 
-    /// 現在這個畫面真的看得到幾支（視窗比較小的時候少一點）
-    private var shownPens: Int {
+    private var shownPens: Int { fit.pens }
+
+    /// 現在這個畫面看得到幾支、中間的縫多大。六支差一點點放不下（橫放的筆記本：上面多一排工具列）就把縫縮小；
+    /// 視窗很小、縮了還是放不下才少幾支
+    private var fit: (pens: Int, gap: CGFloat) {
         let vertical = box.dock.isVertical
         let room = vertical ? containerSize.height - corner - 8 : containerSize.width - 8 - (box.dock == .bottom ? leftCorner : 8)
-        // 筆以外的：三條線、＋、顏色、粗細、工具、留白。筆排不完的時候那一段也會多露一截
-        let rest: CGFloat = (vertical ? 301 : 321) + PenCell.peek
-        let all = box.presets.count
-        if all <= Self.visiblePens, CGFloat(all) * PenCell.step + rest <= room { return all }
-        return min(Self.visiblePens, max(3, Int((room - rest - PenCell.peek) / PenCell.step)))
+        // 筆以外的：三條線、＋、顏色、粗細、分隔線、三個工具（多露一截）、四周的留白；縫另外算
+        let rest: CGFloat = vertical ? 299 : 319
+        let all = box.presets.count, want = min(all, Self.visiblePens)
+        /// n 支筆、縫這麼大的時候整條多長（排不完的話筆那一段也會多露一截）
+        func length(_ n: Int, _ gap: CGFloat) -> CGFloat {
+            rest + CGFloat(n) * PenCell.button + CGFloat(n + 7) * gap + (all > n ? PenCell.peek : 0)
+        }
+        for gap in [PenCell.gap, PenCell.tight] where length(want, gap) <= room { return (want, gap) }
+        var n = min(want, 3)
+        while n + 1 < want, length(n + 1, PenCell.tight) <= room { n += 1 }
+        return (n, PenCell.tight)
     }
 
     @ViewBuilder
@@ -931,7 +939,7 @@ struct PenBoxView: View {
 
     private var toolScroller: some View {
         PenStrip(vertical: box.dock.isVertical, ids: [.eraser, .lasso, .tape, .cutter] + (box.onBoard ? [.frame] : []),
-                 shown: Self.visibleTools, chosen: box.selection) { toolButtons }
+                 shown: Self.visibleTools, gap: fit.gap, chosen: box.selection) { toolButtons }
     }
 
     @ViewBuilder
@@ -946,7 +954,7 @@ struct PenBoxView: View {
 
     /// 排不下的時候：筆的那一段固定長度，沿著筆盒的方向滑
     private var penScroller: some View {
-        PenStrip(vertical: box.dock.isVertical, ids: box.presets.map(\.id), shown: shownPens,
+        PenStrip(vertical: box.dock.isVertical, ids: box.presets.map(\.id), shown: shownPens, gap: fit.gap,
                  chosen: box.currentPreset?.id, moving: movingPen) { penButtons }
     }
 
@@ -989,7 +997,7 @@ struct PenBoxView: View {
                 movingFrom = box.presets.firstIndex(where: { $0.id == id }) ?? 0
             }
             let along = box.dock.isVertical ? moved.height : moved.width
-            let target = movingFrom + Int((along / PenCell.step).rounded())
+            let target = movingFrom + Int((along / (PenCell.button + fit.gap)).rounded())
             withAnimation(.easeInOut(duration: 0.15)) {
                 box.movePen(id, to: target)
             }

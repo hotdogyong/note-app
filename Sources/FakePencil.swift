@@ -251,6 +251,14 @@ enum FakePencil {
         return out
     }
 
+    /// 這個位置碰到誰、一層一層往外各掛了哪些手勢（點了沒反應的時候印出來看）
+    static func under(_ p: CGPoint, in window: UIWindow) -> String {
+        guard let hit = window.hitTest(p, with: nil) else { return "什麼都沒碰到" }
+        let r = receiver(hit, p, in: window)
+        let own = (r.responds(to: NSSelectorFromString("gestureRecognizers")) ? r.value(forKey: "gestureRecognizers") as? [UIGestureRecognizer] ?? [] : []).map { "\(type(of: $0))" }.joined(separator: "、")
+        return "\(type(of: hit)) → \(type(of: r))（\(own)）\n" + tree(hit).joined(separator: "\n")
+    }
+
     /// 一種一種試，寫得進去的就用它；試的過程都印出來
     static func choose(on canvas: PKCanvasView, at p: CGPoint) async -> String {
         guard let window = canvas.window else { return "畫布不在畫面上" }
@@ -299,6 +307,7 @@ enum FakePencil {
     #else
     static func write(_ points: [CGPoint], on canvas: PKCanvasView, look: ((String, UITouch) -> Void)? = nil) async -> Bool { false }
     static let touched = "只有模擬器能用"
+    static func under(_ p: CGPoint, in window: UIWindow) -> String { "" }
     static func finger(_ path: [(CGPoint, Double)], in window: UIWindow, holding: Double = 0.05, cancel: Bool = false,
                        then: () -> [(CGPoint, Double)] = { [] }) async -> Bool { false }
     static func choose(on canvas: PKCanvasView, at p: CGPoint) async -> String { "只有模擬器能用" }

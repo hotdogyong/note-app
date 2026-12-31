@@ -5,7 +5,9 @@ import UIKit
 // 直接看得到固定幾格；後面還有就多露出一截、慢慢淡掉，看得出來可以滑。選到看不到的會自己捲過去。
 
 enum PenCell {
-    static let step: CGFloat = 44                        // 一格 = 按鈕 40 點 + 間距 4 點
+    static let button: CGFloat = 40                      // 一顆按鈕多長
+    static let gap: CGFloat = 4                          // 兩顆中間的縫；放不下六支筆的時候縮成 tight
+    static let tight: CGFloat = 2
     static let peek: CGFloat = 26                        // 後面還有的時候多露出來的那一截
 }
 
@@ -13,6 +15,7 @@ struct PenStrip<ID: Hashable, Content: View>: View {
     let vertical: Bool
     let ids: [ID]                                        // 一格一格是誰，照順序（跟 content 裡的編號一樣）
     let shown: Int                                       // 直接看得到幾格
+    let gap: CGFloat                                     // 格子中間的縫
     let chosen: ID?                                      // 現在選的
     var moving: ID?                                      // 長按拖著換位置的
     @ViewBuilder let content: () -> Content
@@ -29,10 +32,12 @@ struct PenStrip<ID: Hashable, Content: View>: View {
     @State private var ends = Ends()
     @State private var place = Place()
 
+    private var step: CGFloat { PenCell.button + gap }
+
     var body: some View {
         let cross: Edge.Set = vertical ? .horizontal : .vertical
-        let length = CGFloat(shown) * PenCell.step - 4 + PenCell.peek
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        let length = CGFloat(shown) * step - gap + PenCell.peek
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
         ScrollViewReader { proxy in
             ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
                 layout { content() }
@@ -71,10 +76,10 @@ struct PenStrip<ID: Hashable, Content: View>: View {
     /// 捲到完整看得到這一格；本來就完整看得到的不動
     private func show(_ id: ID?, _ proxy: ScrollViewProxy) {
         guard let id, let i = ids.firstIndex(of: id) else { return }
-        let at = CGFloat(i) * PenCell.step, anchor: UnitPoint = vertical ? .top : .leading
+        let at = CGFloat(i) * step, anchor: UnitPoint = vertical ? .top : .leading
         if at < place.offset - 1 {
             proxy.scrollTo(id, anchor: anchor)
-        } else if at > place.offset + CGFloat(shown - 1) * PenCell.step + 1 {
+        } else if at > place.offset + CGFloat(shown - 1) * step + 1 {
             proxy.scrollTo(ids[max(i - shown + 1, 0)], anchor: anchor)
         }
     }

@@ -68,7 +68,8 @@ enum ColorSelfTest {
         }
     }
 
-    private static func steps(_ v: NotebookView, _ window: UIWindow, _ pv: NotePageView, _ page: UUID, _ seen: CGRect, _ pens: PenBoxModel) async {
+    private static func steps(_ v: NotebookView, _ window: UIWindow, _ pv: NotePageView, _ page: UUID, _ home: CGRect, _ pens: PenBoxModel) async {
+        var seen = home
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: seen.minX + x / s, y: seen.minY + y / s) }        // 畫面上的位置 → 頁面
         func lasso(_ r: CGRect) { v.selfTestLasso(r); v.layoutIfNeeded() }
@@ -95,6 +96,26 @@ enum ColorSelfTest {
         func words() -> [[Int]] { v.model.texts(of: page).map { $0.rgba.map { Int(($0 * 100).rounded()) } } }
         let firstInks = inks(), firstWords = words()
         let alphas = firstInks.map { $0[3] }
+        /// 白板有沒有自己移動（什麼都沒捲，左上角應該一直一樣）
+        func still(_ what: String) {
+            guard let r = v.boardVisibleRect() else { return }
+            if hypot(r.minX - seen.minX, r.minY - seen.minY) > 1 {
+                say(false, "\(what)：白板自己移動了（\(Int(r.minX - seen.minX)),\(Int(r.minY - seen.minY))）")
+                seen = r
+            }
+        }
+        /// 點色格；沒有反應就印出碰到誰，再換幾種按法試
+        func press(_ i: Int, _ vc: UIViewController) async {
+            let p = cell(i, vc), a = "\(inks())\(words())"
+            await tap(p, window)
+            guard a == "\(inks())\(words())" else { return }
+            print("　　第 \(i) 格 \(p) 沒反應：" + FakePencil.under(p, in: window))
+            for (name, hold, d) in [("按 0.25 秒", 0.25, 0.0), ("按 0.25 秒、動一點點", 0.25, 2.0), ("很快", 0.01, 0.0)] {
+                _ = await FakePencil.finger([(p, 0)], in: window, holding: hold) { d > 0 ? [(CGPoint(x: p.x + d, y: p.y), 0.05)] : [] }
+                await wait(0.8)
+                if a != "\(inks())\(words())" { print("　　\(name)：有反應"); return }
+            }
+        }
         /// 圈到的三筆、兩個方塊都是這個顏色（透明度照舊），圈外那筆沒變
         func all(_ c: [Double]) -> Bool {
             let want = c.map { Int(($0 * 100).rounded()) }, now = inks()
@@ -115,9 +136,10 @@ enum ColorSelfTest {
 
         // 2. 點色格：馬上換、面板留著
         let swatches = PenSettingsView.swatches
-        await tap(cell(4, vc), window)
+        await press(4, vc)
         say(all(swatches[4]), "點橘色：三筆、兩個方塊都換，螢光筆還是半透明，圈外的沒變（\(inks())、\(words())）")
-        await tap(cell(12, vc), window)
+        await press(12, vc)
+        still("點色格")
         say(all(swatches[12]) && panel(window) === vc, "再點 3F53D9：又換一次，面板還開著")
         say(v.shapeEditor === editor, "選取框也還在")
         await tap(cell(12, vc), window)
@@ -139,8 +161,10 @@ enum ColorSelfTest {
         // 4. 收起面板；上一步三次回到原本，選取框跟著；重做
         await tap(CGPoint(x: 60, y: window.bounds.height - 200), window)
         say(panel(window) == nil && v.shapeEditor === editor, "點旁邊：面板收起來，選取框還在")
+        still("收起面板")
         v.history.undo()
         await wait(0.5)
+        still("上一步")
         say(all(swatches[12]), "上一步：回到 3F53D9（筆跡、方塊一起）")
         say(v.shapeEditor?.indices == [0, 1, 2], "上一步之後選取框叫回來了（\(v.shapeEditor?.indices ?? [])）")
         v.history.undo()
@@ -156,31 +180,35 @@ enum ColorSelfTest {
         await wait(0.3)
         say(inks() == firstInks && words() == firstWords, "再上一步：還是原本的顏色")
         v.dismissShapeEditor()
+        still("上一步、重做")
 
         // 5. 只圈文字方塊：也有顏色鈕、真的會換（以前按了沒反應）
         lasso(CGRect(x: 60, y: 310, width: 420, height: 125))
         await wait(0.3)
         if let e = v.shapeEditor, let b = e.colorSwatch {
             await tap(middle(b), window)
-            if let p = panel(window) { await tap(cell(5, p), window) }
+            if let p = panel(window) { await press(5, p) }
             say(words().allSatisfy { near($0, swatches[5].map { Int(($0 * 100).rounded()) } + [100]) } && inks() == firstInks, "只圈兩個文字方塊：換成黃色，筆跡沒動（\(words())）")
             await tap(CGPoint(x: 60, y: window.bounds.height - 200), window)
         } else { say(false, "只圈文字方塊：沒有選取框或顏色鈕") }
         v.dismissShapeEditor()
+        still("只圈文字方塊")
 
         // 6. 文字方塊自己的顏色鈕；正在打字的時候換，游標不可以不見
         for edit in [false, true] {
             v.selfTestActivate(plain.id, edit: edit)
             await wait(edit ? 1.5 : 0.5)
+            still(edit ? "開始打字" : "選取方塊")
             await tap(middle(v.selfTestTextBar.colorButton), window)
             guard let p = panel(window) else { say(false, "\(edit ? "打字中" : "選取中")按文字的顏色鈕：沒有打開面板"); continue }
             let i = edit ? 8 : 3
-            await tap(cell(i, p), window)
+            await press(i, p)
             let want = swatches[i].map { Int(($0 * 100).rounded()) } + [100]
             say(near(words()[0], want) && !near(words()[1], want), "\(edit ? "打字中" : "選取中")換這個方塊的顏色：\(words()[0])，另一個沒動")
             if edit { say(pv.textViews[plain.id]?.textView.isFirstResponder == true, "打字中換顏色：游標還在") }
             await tap(CGPoint(x: 60, y: window.bounds.height - 200), window)
             say(panel(window) == nil, "點旁邊：面板收起來")
+            still(edit ? "打字中換完顏色" : "選取中換完顏色")
         }
         let shot2 = shot(window, window.bounds, 0.3)
         v.selfTestActivate(plain.id, edit: false)

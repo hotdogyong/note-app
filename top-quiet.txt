@@ -1,0 +1,57 @@
+Processes: 659 total, 120 running, 1 stuck, 538 sleeping, 2218 threads 
+2026/12/31 16:05:07
+Load Avg: 219.17, 222.80, 152.71 
+CPU usage: 49.85% user, 50.14% sys, 0.0% idle 
+SharedLibs: 83M resident, 20M data, 14M linkedit.
+MemRegions: 60259 total, 291M resident, 67M private, 367M shared.
+PhysMem: 6317M used (2712M wired, 1328M compressor), 840M unused.
+VM: 298T vsize, 57G framework vsize, 432(0) swapins, 25396(0) swapouts.
+Networks: packets: 371325/504M in, 33035/7153K out.
+Disks: 604592/18G read, 204496/6922M written.
+
+PID    COMMAND          %CPU MEM  
+10731  SimRenderServer  0.0  3048M
+10851  SimMetalHost     0.0  144M 
+1131   Runner.Worker    0.0  91M  
+1117   Runner.Listener  0.0  78M  
+10882  SpringBoard      0.0  78M  
+161    WindowServer     0.0  66M  
+2618   Siri AI          0.0  49M  
+1324   diskimagesiod    0.0  48M  
+10853  SimMetalHost     0.0  45M  
+239    syspolicyd       0.0  31M  
+11079  NewsToday2       0.0  30M  
+381    ControlCenter    0.0  27M  
+123    mds              0.0  27M  
+385    Finder           0.0  26M  
+11008  Spotlight        0.0  24M  
+270    softwareupdated  0.0  24M  
+10964  PosterBoard      0.0  24M  
+11002  WidgetRenderer_D 0.0  23M  
+1319   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+11006  MercuryPosterExt 0.0  22M  
+1344   diskimagesiod    0.0  22M  
+1333   diskimagesiod    0.0  22M  
+11020  CalendarWidgetEx 0.0  21M  
+380    Dock             0.0  21M  
+10887  backboardd       0.0  20M  
+11103  RemindersWidgetE 0.0  19M  
+10954  chronod          0.0  18M  
+167    loginwindow      0.0  18M  
+11190  GeneralMapsWidge 0.0  18M  
+417    com.apple.dock.e 0.0  18M  
+94     logd             0.0  17M  
+1112   provjobd96050558 0.0  17M  
+6935   spindump         0.0  17M  
+11337  ShortcutsWidgetE 0.0  16M  
+490    chronod          0.0  16M  
+643    HomeEnergyWidget 0.0  16M  
+11001  DockFolderViewSe 0.0  16M  
+11197  PeopleWidget_iOS 0.0  15M  
+10957  callservicesd    0.0  15M  
+382    MenuBarAgent     0.0  15M  
+10955  InputUI          0.0  15M  
+10884  runningboardd    0.0  15M  
+463    TextInputMenuAge 0.0  14M  
+11284  HealthMentalHeal 0.0  14M  

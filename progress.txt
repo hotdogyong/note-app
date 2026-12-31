@@ -1,0 +1,24 @@
+15:53:58 先開一次，登記 149 個不要開的服務
+15:59:54 登記好了，關機
+16:00:04 boot
+16:00:53 bootstatus
+16:02:36 開好了：負載 { 198.49 236.91 144.23 }
+16:02:39 正在跑的服務 46 個，其中該關沒關掉的 0 個
+16:05:04 負載 239
+16:05:07 install
+16:05:45 主執行緒的堆疊上限 1032192 bytes（iPad 是 1032192）
+16:05:45 scene board
+16:06:19 截圖 board
+16:06:25 scene linkedit
+16:07:00 截圖 linkedit
+16:07:04 scene frametap
+16:07:36 截圖 frametap
+16:07:40 scene templates
+16:08:22 截圖 templates
+16:08:26 scene textsplit
+16:08:58 截圖 textsplit
+16:09:01 scene cropside
+16:09:36 截圖 cropside
+16:09:40 scene groupmini
+16:10:12 截圖 groupmini
+16:10:16 done

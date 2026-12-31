@@ -1,0 +1,57 @@
+Processes: 670 total, 102 running, 1 stuck, 567 sleeping, 2360 threads 
+2026/12/31 16:02:37
+Load Avg: 199.17, 236.41, 144.60 
+CPU usage: 56.64% user, 43.35% sys, 0.0% idle 
+SharedLibs: 224M resident, 53M data, 55M linkedit.
+MemRegions: 59182 total, 765M resident, 249M private, 555M shared.
+PhysMem: 7076M used (1574M wired, 887M compressor), 81M unused.
+VM: 303T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 366214/502M in, 28393/6086K out.
+Disks: 530992/15G read, 143179/5834M written.
+
+PID    COMMAND          %CPU MEM 
+10731  SimRenderServer  0.0  157M
+10851  SimMetalHost     0.0  149M
+1131   Runner.Worker    0.0  96M 
+1117   Runner.Listener  0.0  81M 
+10882  SpringBoard      0.0  77M 
+161    WindowServer     0.0  66M 
+2618   Siri AI          0.0  49M 
+1324   diskimagesiod    0.0  48M 
+239    syspolicyd       0.0  31M 
+381    ControlCenter    0.0  28M 
+385    Finder           0.0  27M 
+123    mds              0.0  26M 
+11079  NewsToday2       0.0  24M 
+270    softwareupdated  0.0  24M 
+11008  Spotlight        0.0  24M 
+11002  WidgetRenderer_D 0.0  22M 
+11006  MercuryPosterExt 0.0  22M 
+1319   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+1344   diskimagesiod    0.0  22M 
+1333   diskimagesiod    0.0  22M 
+380    Dock             0.0  21M 
+10964  PosterBoard      0.0  21M 
+167    loginwindow      0.0  20M 
+11020  CalendarWidgetEx 0.0  19M 
+10887  backboardd       0.0  19M 
+10954  chronod          0.0  19M 
+11103  RemindersWidgetE 0.0  18M 
+417    com.apple.dock.e 0.0  18M 
+6935   spindump         0.0  18M 
+1112   provjobd96050558 0.0  17M 
+94     logd             0.0  17M 
+10853  SimMetalHost     0.0  16M 
+463    TextInputMenuAge 0.0  16M 
+490    chronod          0.0  16M 
+643    HomeEnergyWidget 0.0  16M 
+11001  DockFolderViewSe 0.0  16M 
+382    MenuBarAgent     0.0  15M 
+10957  callservicesd    0.0  14M 
+371    WindowManager    0.0  14M 
+11065  EmojiPosterExten 0.0  14M 
+412    AccessibilityUIS 0.0  14M 
+10955  InputUI          0.0  14M 
+646    NewsToday2       0.0  14M 
+429    callservicesd    0.0  13M 

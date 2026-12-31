@@ -146,9 +146,12 @@ enum WindowSelfTest {
         await wait(1)
         if let pv = view.pageViews.values.first, let seen = view.boardVisibleRect() {
             let s = pv.bounds.width / max(pv.page.spec.width, 1)
-            let pts = (0 ... 20).map { i in
-                PKStrokePoint(location: CGPoint(x: seen.minX + (300 + CGFloat(i) * 6) / s, y: seen.minY + (360 + sin(CGFloat(i)) * 20) / s), timeOffset: Double(i) * 0.01,
-                              size: CGSize(width: 4, height: 4), opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
+            let pts = (0 ... 20).map { (i: Int) -> PKStrokePoint in
+                let t = CGFloat(i)
+                let x: CGFloat = seen.minX + (300 + t * 6) / s
+                let y: CGFloat = seen.minY + (360 + sin(t) * 20) / s
+                return PKStrokePoint(location: CGPoint(x: x, y: y), timeOffset: Double(i) * 0.01, size: CGSize(width: 4, height: 4),
+                                     opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
             }
             pv.replaceSilently(pv.canvas.drawing.withStrokes([PKStroke(ink: PKInk(.pen, color: .systemRed), path: PKStrokePath(controlPoints: pts, creationDate: Date()))]), updateBaseline: true)
             var took: [Int] = []
@@ -160,7 +163,9 @@ enum WindowSelfTest {
                     b.allTargets.contains { b.actions(forTarget: $0, forControlEvent: .touchUpInside)?.contains("copyTapped") == true }
                         && button(b.convert(CGPoint(x: b.bounds.midX, y: b.bounds.midY), to: nil)) === b
                 }
-                took.append(await { if let tool { return await delay(tool) ?? 9999 } else { return 9999 } }())
+                var ms = 9999
+                if let tool { ms = await delay(tool) ?? 9999 }
+                took.append(ms)
                 view.dismissShapeEditor()
                 await wait(0.3)
             }

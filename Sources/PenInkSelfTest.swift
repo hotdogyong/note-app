@@ -375,7 +375,7 @@ enum PenInkSelfTest {
         await tap(flag, window)
         say(!v.model.placeMarkListShown && v.model.placeMarks.count == 1, "清單收起來之後點一下旗子：插了一面（\(v.model.placeMarks.count)）")
 
-        while box.presets.count < 10 { box.add(.pen) }
+        while box.presets.count < 14 { box.add(.pen) }
         for i in box.presets.indices { box.presets[i].rgba = PenSettingsView.swatches[(i + 3) % 15] + [1] }
         var shots: [UIImage] = []
         let old = window.frame
@@ -385,11 +385,12 @@ enum PenInkSelfTest {
             box.dock = .trailing
             box.select(.preset(box.presets[0].id))
             await wait(1.5)
-            guard let (s, step) = scroller(window, 6) else { say(false, "\(name)：找不到六支筆那一段（筆盒 \(box.boxCover.rect)）"); continue }
+            let see = wide ? 6 : PenBoxView.tallPens             // 直放看得到比較多支（v12.19.0）
+            guard let (s, step) = scroller(window, see) else { say(false, "\(name)：找不到 \(see) 支筆那一段（筆盒 \(box.boxCover.rect)）"); continue }
             func top() -> CGPoint { let r = s.convert(s.bounds, to: nil); return CGPoint(x: r.midX, y: r.minY + 20) }      // 第一格的中間
             func cell(_ k: Int) -> CGPoint { CGPoint(x: top().x, y: top().y + CGFloat(k) * step) }
             func still() -> Bool { window.rootViewController?.presentedViewController == nil }
-            say(abs(s.contentOffset.y) < 1, "\(name)：十支筆，看得到六支，停在最前面（裡面全長 \(Int(s.contentSize.height))、一格 \(Int(step))，筆盒 \(Int(box.boxCover.rect.minY))…\(Int(box.boxCover.rect.maxY))）")
+            say(abs(s.contentOffset.y) < 1, "\(name)：十四支筆，看得到 \(see) 支，停在最前面（裡面全長 \(Int(s.contentSize.height))、一格 \(Int(step))，筆盒 \(Int(box.boxCover.rect.minY))…\(Int(box.boxCover.rect.maxY))）")
             corners(name, window)
             shots.append(shot(window, window.bounds, 0.33))
             // 往上滑
@@ -400,7 +401,7 @@ enum PenInkSelfTest {
             say(box.selection == .preset(box.presets[0].id) && still(), "\(name)：滑的時候沒有選到別支、沒有打開設定")
             shots.append(shot(window, window.bounds, 0.33))
             // 點看得到的第三支
-            let want = min(first + 2, 9)
+            let want = min(first + 2, 13)
             await tap(cell(2), window)
             say(box.selection == .preset(box.presets[want].id), "\(name)：點看得到的第三支：選到第 \(want + 1) 支（現在是第 \((box.presets.firstIndex { .preset($0.id) == box.selection } ?? -1) + 1) 支）")
             say(Int((s.contentOffset.y / step).rounded()) == first, "\(name)：看得到的筆點了不會再捲")
@@ -421,15 +422,23 @@ enum PenInkSelfTest {
             say(!still(), "\(name)：再點一下選中的那支：打開設定")
             await closePopover(window)
             // 選到看不到的：自己捲過去
-            box.select(.preset(box.presets[9].id))
+            box.select(.preset(box.presets[13].id))
             await wait(0.8)
-            say(abs(s.contentOffset.y - 4 * step) < 1.5, "\(name)：選最後一支：捲到最後（\(s.contentOffset.y)）")
+            say(abs(s.contentOffset.y - CGFloat(14 - see) * step) < 1.5, "\(name)：選最後一支：捲到最後（\(s.contentOffset.y)）")
             shots.append(shot(window, window.bounds, 0.33))
             box.select(.preset(box.presets[0].id))
             await wait(0.8)
             say(abs(s.contentOffset.y) < 1.5, "\(name)：選第一支：捲回最前面（\(s.contentOffset.y)）")
-            // 工具
-            if let (t, step) = scroller(window, 3) {
+            // 工具：直放全部看得到，橫放看得到三個、其他用滑的
+            if !wide {
+                let r = box.boxCover.rect
+                box.select(.eraser)
+                await tap(CGPoint(x: r.midX, y: r.maxY - 26), window)
+                say(scroller(window, 3) == nil && box.selection == (box.onBoard ? .frame : .cutter), "\(name)：工具全部看得到，點得到最後一個（\(box.selection)）")
+                await closePopover(window)
+                box.select(.preset(box.presets[0].id))
+                await wait(0.5)
+            } else if let (t, step) = scroller(window, 3) {
                 let r = t.convert(t.bounds, to: nil)
                 _ = await FakePencil.finger([(CGPoint(x: r.midX, y: r.maxY - 40), 0), (CGPoint(x: r.midX, y: r.maxY - 110), 0.2)], in: window)
                 await wait(0.8)
@@ -447,7 +456,7 @@ enum PenInkSelfTest {
         box.minimized = false
         await wait(0.8)
         let bad = lines.filter { $0.hasPrefix("不對") }
-        paste([("直放：六支筆、往上滑、選最後一支", Array(shots.prefix(3))), ("橫放", Array(shots.dropFirst(3).prefix(3)))], on: window, from: 260)
+        paste([("直放：十支筆、往上滑、選最後一支", Array(shots.prefix(3))), ("橫放", Array(shots.dropFirst(3).prefix(3)))], on: window, from: 260)
         if let last = shots.last {
             let i = UIImageView(image: last)
             i.frame = CGRect(origin: CGPoint(x: 200, y: window.bounds.height - last.size.height - 20), size: last.size)

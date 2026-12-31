@@ -46,11 +46,12 @@ enum InvertSelfTest {
             data.rows[0].pages[0].texts = texts
             let made = library.addNotebook(in: nil, title: "反相測試", data: data)
             let page = Store.loadNotebook(made.id).rows[0].pages[0].id
-            Store.saveDrawing(PKDrawing(strokes: inks.enumerated().map { i, k in
+            Store.saveDrawing(PKDrawing(strokes: inks.enumerated().map { (i, k) -> PKStroke in
                 let p = spot(i)
-                let pts = (0 ... 20).map { j in
-                    PKStrokePoint(location: CGPoint(x: p.x, y: p.y - 40 + CGFloat(j) * 4), timeOffset: Double(j) * 0.01, size: CGSize(width: k.2, height: k.2),
-                                  opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
+                let pts = (0 ... 20).map { (j: Int) -> PKStrokePoint in
+                    let y: CGFloat = p.y - 40 + CGFloat(j) * 4
+                    return PKStrokePoint(location: CGPoint(x: p.x, y: y), timeOffset: Double(j) * 0.01, size: CGSize(width: k.2, height: k.2),
+                                         opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
                 }
                 return PKStroke(ink: k.1, path: PKStrokePath(controlPoints: pts, creationDate: Date()))
             }), pageID: page)

@@ -1,0 +1,46 @@
+{ 67.65 185.64 165.70 }
+%CPU RSS  %CPU    RSS COMM
+31.5 28592 apsd
+30.6 13888  30.6  13888 launchd_sim
+22.8 7344  22.8   7344 (mlhostd)
+21.4 27344 provjobd3695819341
+12.0 68784 ValidUpdater
+5.1 441136 NoteApp
+4.8 16400 logd
+3.8 39584 trustd
+1.8 20928 securityd
+1.6 1632 bash
+1.4 80192 backboardd
+1.4 8976 cfprefsd
+1.3 37152 BackgroundShortcutRunner
+1.1 21696 mobileassetd
+1.0 10720 com.apple.CoreSimulator.CoreSimulatorService
+0.9 23216 managedcorespotlightd
+0.9 23696 SimMetalHost
+0.8 6944 mDNSResponder
+0.7 7248 symptomsd
+0.7 6960 fseventsd
+0.7 6736 WiFiAgent
+0.5 17648 filevaultd
+0.5 13872 secd
+0.4 359328 SpringBoard
+0.4 4256 notifyd
+0.4 5856 configd_sim
+0.3 12512 amsondevicestoraged
+0.3 32864 linkd
+0.3 7648 assetsubscriptiond
+0.3 1568 bash
+0.3 14560 Finder
+0.2 38096 logd
+0.2 18464 dasd
+0.2 10304 parsec-fbf
+0.2 13248 mds
+0.2 12176 nsurlsessiond
+0.2 143200 coreidvd
+0.1 21216 cloudd
+0.1 37424 Runner.Worker
+0.1 15872 spotlightknowledged.updater
+0.1 32816 SimRenderServer
+0.1 1440   0.1   1440 sleep
+0.1 2096 clocksyncd
+0.1 42416 siriactionsd

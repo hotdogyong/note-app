@@ -1,0 +1,46 @@
+{ 43.26 113.17 99.95 }
+%CPU RSS  %CPU    RSS COMM
+63.5 14064  63.5  14064 launchd_sim
+24.4 29664 apsd
+24.2 18112 logd
+12.8 217280 GeneralMapsWidget
+12.0 129824 com.apple.MapKit.SnapshotService
+7.5 4032 diskarbitrationd
+5.1 19328 launchd
+3.8 5552 authd
+2.8 37808 trustd
+1.9 1648 bash
+1.7 26320 securityd
+1.6 25024 SimMetalHost
+1.6 80096 backboardd
+1.5 518672 NoteApp
+1.5 12480 trustd
+1.5 10992   1.5  10992 diskutil
+1.3 28720 provjobd3284887111
+1.3 11216 storagekitd
+1.0 10608 cfprefsd
+0.8 19536 logd
+0.8 4656 cfprefsd
+0.7 6784 mDNSResponder
+0.7 11712 symptomsd
+0.7 3424 notifyd
+0.7 10752 com.apple.CoreSimulator.CoreSimulatorService
+0.6 3136 notifyd
+0.6 1552   0.6   1552 sed
+0.6 1616 bash
+0.6 6576 fseventsd
+0.5 19888 fileproviderd
+0.5 1536   0.5   1536 sed
+0.4 2144 bash
+0.4 31360 SimRenderServer
+0.4 9744 syspolicyd
+0.4 1536   0.4   1536 grep
+0.3 10608 analyticsd
+0.3 13280 mds
+0.3 209872 DockFolderViewService
+0.3 1520 bash
+0.3 80016 callservicesd
+0.3 6704 configd_sim
+0.2 457280 SpringBoard
+0.2 7488 jetpackassetd
+0.2 10032 opendirectoryd

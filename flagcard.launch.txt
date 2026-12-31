@@ -1,0 +1,29 @@
+objc[14385]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x11cfec398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x11e8d0310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+flagcard 叫了
+flagcard 開始
+flagcard 步驟 1
+flagcard 步驟 2
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+flagcard 步驟 3
+插兩個旗子：畫面上 2 個（應該 2）
+拖第一個往下 150 點：頁面上移了 116（應該 116）
+不顯示：0 個（應該 0）；再顯示：2 個（應該 2）
+A、B 來回跳 4 次，旗子數：1、1、1、1（應該都是 1）
+拉長的方塊：寬 1100（應該 1100）
+卡片剪下後：0 張（應該 0）；貼上後：1 張（應該 1），還是卡片：是
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 14385

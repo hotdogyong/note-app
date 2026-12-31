@@ -1,0 +1,57 @@
+Processes: 630 total, 61 running, 69 stuck, 500 sleeping, 2198 threads 
+2026/12/31 07:52:33
+Load Avg: 259.90, 252.86, 162.57 
+CPU usage: 49.90% user, 50.9% sys, 0.0% idle 
+SharedLibs: 79M resident, 20M data, 16M linkedit.
+MemRegions: 58079 total, 270M resident, 62M private, 319M shared.
+PhysMem: 6618M used (2567M wired, 1555M compressor), 539M unused.
+VM: 285T vsize, 57G framework vsize, 936(0) swapins, 32384(0) swapouts.
+Networks: packets: 346705/482M in, 20753/4430K out.
+Disks: 733841/22G read, 211590/7423M written.
+
+PID    COMMAND          %CPU MEM  
+12721  SimRenderServer  0.0  3992M
+12804  SimMetalHost     0.0  143M 
+1126   Runner.Worker    0.0  93M  
+12814  SpringBoard      0.0  78M  
+1116   Runner.Listener  0.0  74M  
+168    WindowServer     0.0  57M  
+1469   diskimagesiod    0.0  48M  
+5933   Siri AI          0.0  45M  
+230    syspolicyd       0.0  31M  
+12958  NewsToday2       0.0  30M  
+12806  SimMetalHost     0.0  29M  
+123    mds              0.0  28M  
+366    Finder           0.0  27M  
+361    ControlCenter    0.0  26M  
+12878  PosterBoard      0.0  25M  
+1489   diskimagesiod    0.0  24M  
+12926  Spotlight        0.0  24M  
+260    softwareupdated  0.0  23M  
+12918  WidgetRenderer_D 0.0  23M  
+1464   diskimagesiod    0.0  22M  
+12925  MercuryPosterExt 0.0  22M  
+1478   diskimagesiod    0.0  22M  
+1      launchd          0.0  21M  
+359    Dock             0.0  20M  
+383    com.apple.dock.e 0.0  20M  
+12819  backboardd       0.0  20M  
+12956  RemindersWidgetE 0.0  19M  
+12867  chronod          0.0  19M  
+13018  CalendarWidgetEx 0.0  18M  
+1111   provjobd27761089 0.0  18M  
+164    loginwindow      0.0  18M  
+13042  GeneralMapsWidge 0.0  18M  
+94     logd             0.0  17M  
+12915  DockFolderViewSe 0.0  16M  
+1626   DeviceFS         0.0  15M  
+364    MenuBarAgent     0.0  15M  
+12868  InputUI          0.0  15M  
+432    TextInputMenuAge 0.0  15M  
+12869  callservicesd    0.0  14M  
+6220   assistantd       0.0  14M  
+12964  PhotosReliveWidg 0.0  14M  
+464    chronod          0.0  14M  
+536    siriactionsd     0.0  14M  
+7461   spindump         0.0  14M  
+1588   CoreDeviceServic 0.0  14M  

@@ -1,0 +1,46 @@
+{ 62.58 179.09 146.76 }
+%CPU RSS  %CPU    RSS COMM
+61.4 10656  61.4  10656 launchd_sim
+26.8 12944 logd
+26.5 20672 spotlightknowledged.updater
+21.2 121136 GeneralMapsWidget
+19.5 142192 spindump
+15.0 45440  15.0  45440 (sips)
+13.3 139200 com.apple.MapKit.SnapshotService
+12.9 17248 BiomeAgent
+7.7 27024 apsd
+6.7 29248 iconservicesagent
+4.1 16768 modelcatalogd
+3.1 104112 corespotlightd
+2.3 14144 mobileassetd
+2.2 27536 provjobd2776108952
+2.0 5072 cfprefsd
+1.9 16128 generativeexperiencesd
+1.8 25120 ScreenTimeSettingsAgent
+1.4 1568 bash
+1.4 68752 backboardd
+1.3 1584 bash
+1.1 9472 airportd
+1.1 13856 mds
+1.0 10064 opendirectoryd
+1.0 383200 NoteApp
+1.0 19072 logd
+0.8 39216 trustd
+0.7 25200 securityd
+0.6 3264 notifyd
+0.5 1456   0.5   1456 sleep
+0.5 31488 SimRenderServer
+0.4 1552 bash
+0.4 19168 launchd
+0.3 9520 symptomsd
+0.3 5728 fseventsd
+0.3 8304 cfprefsd
+0.2 8032 trustd
+0.2 315344 SpringBoard
+0.2 3184 notifyd
+0.1 4848 cfprefsd
+0.1 3888 iconservicesd
+0.1 6032 mDNSResponder
+0.1 4016 coreservicesd
+0.1 10512 com.apple.CoreSimulator.CoreSimulatorService
+0.1 35792 Runner.Worker

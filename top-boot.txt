@@ -1,0 +1,57 @@
+Processes: 655 total, 39 running, 41 stuck, 574 sleeping, 1 unknown, 2187 threads 
+2026/12/31 02:02:01
+Load Avg: 223.18, 277.90, 156.49 
+CPU usage: 72.46% user, 27.53% sys, 0.0% idle 
+SharedLibs: 179M resident, 51M data, 53M linkedit.
+MemRegions: 57879 total, 741M resident, 279M private, 550M shared.
+PhysMem: 7059M used (1654M wired, 825M compressor), 99M unused.
+VM: 296T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 384586/525M in, 37139/7227K out.
+Disks: 602478/16G read, 158152/6128M written.
+
+PID    COMMAND          %CPU MEM 
+13569  SimRenderServer  0.0  155M
+13641  SimMetalHost     0.0  153M
+1083   Runner.Worker    0.0  88M 
+1074   Runner.Listener  0.0  78M 
+13744  SpringBoard      0.0  65M 
+166    WindowServer     0.0  65M 
+5547   Siri AI          0.0  51M 
+1426   diskimagesiod    0.0  48M 
+13840  iconservicesagen 0.0  33M 
+123    mds              0.0  32M 
+232    syspolicyd       0.0  31M 
+405    ControlCenter    0.0  28M 
+407    Finder           0.0  27M 
+13849  Spotlight        0.0  24M 
+14023  NewsToday2       0.0  24M 
+277    softwareupdated  0.0  23M 
+1421   diskimagesiod    0.0  22M 
+13848  MercuryPosterExt 0.0  22M 
+1446   diskimagesiod    0.0  22M 
+1434   diskimagesiod    0.0  22M 
+13844  WidgetRenderer_D 0.0  22M 
+1      launchd          0.0  21M 
+404    Dock             0.0  21M 
+13815  PosterBoard      0.0  21M 
+13999  GeneralMapsWidge 0.0  19M 
+13866  RemindersWidgetE 0.0  19M 
+164    loginwindow      0.0  19M 
+13875  CalendarWidgetEx 0.0  18M 
+423    com.apple.dock.e 0.0  18M 
+1066   provjobd37313646 0.0  17M 
+94     logd             0.0  16M 
+13643  SimMetalHost     0.0  16M 
+447    TextInputMenuAge 0.0  16M 
+13749  backboardd       0.0  15M 
+13808  chronod          0.0  15M 
+353    MenuBarAgent     0.0  15M 
+13842  DockFolderViewSe 0.0  15M 
+345    WindowManager    0.0  14M 
+13913  EmojiPosterExten 0.0  14M 
+387    chronod          0.0  14M 
+482    siriactionsd     0.0  14M 
+1543   CoreDeviceServic 0.0  14M 
+466    AccessibilityUIS 0.0  14M 
+368    WallpaperAgent   0.0  13M 
+361    callservicesd    0.0  13M 

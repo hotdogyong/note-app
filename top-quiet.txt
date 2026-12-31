@@ -1,0 +1,57 @@
+Processes: 665 total, 19 running, 84 stuck, 562 sleeping, 2328 threads 
+2026/12/31 04:46:01
+Load Avg: 297.34, 269.46, 168.83 
+CPU usage: 27.63% user, 72.36% sys, 0.0% idle 
+SharedLibs: 120M resident, 20M data, 20M linkedit.
+MemRegions: 60793 total, 313M resident, 71M private, 355M shared.
+PhysMem: 5698M used (3115M wired, 1073M compressor), 1458M unused.
+VM: 300T vsize, 57G framework vsize, 1523(0) swapins, 50920(0) swapouts.
+Networks: packets: 363413/491M in, 39990/7903K out.
+Disks: 686774/19G read, 231313/7718M written.
+
+PID    COMMAND          %CPU MEM  
+12967  SimRenderServer  0.0  3146M
+13043  SimMetalHost     0.0  142M 
+1102   Runner.Worker    0.0  89M  
+13054  SpringBoard      0.0  78M  
+1097   Runner.Listener  0.0  76M  
+166    WindowServer     0.0  59M  
+1417   diskimagesiod    0.0  48M  
+4595   Siri AI          0.0  46M  
+13044  SimMetalHost     0.0  41M  
+227    syspolicyd       0.0  31M  
+13255  NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+368    Finder           0.0  27M  
+366    ControlCenter    0.0  26M  
+13163  Spotlight        0.0  24M  
+13111  PosterBoard      0.0  24M  
+13152  WidgetRenderer_D 0.0  24M  
+267    softwareupdated  0.0  24M  
+1      launchd          0.0  22M  
+1412   diskimagesiod    0.0  22M  
+1444   diskimagesiod    0.0  22M  
+13175  CalendarWidgetEx 0.0  22M  
+13162  MercuryPosterExt 0.0  22M  
+1425   diskimagesiod    0.0  22M  
+13059  backboardd       0.0  21M  
+364    Dock             0.0  20M  
+387    com.apple.dock.e 0.0  19M  
+688    StocksWidget     0.0  19M  
+13102  chronod          0.0  18M  
+94     logd             0.0  18M  
+164    loginwindow      0.0  18M  
+691    NewsToday2       0.0  17M  
+667    NewsTag          0.0  17M  
+1091   provjobd26954286 0.0  17M  
+454    chronod          0.0  16M  
+692    HomeEnergyWidget 0.0  16M  
+13300  ShortcutsWidgetE 0.0  16M  
+13148  DockFolderViewSe 0.0  16M  
+1617   DeviceFS         0.0  15M  
+5040   assistantd       0.0  15M  
+358    MenuBarAgent     0.0  15M  
+13106  callservicesd    0.0  15M  
+522    amsengagementd   0.0  15M  
+13104  InputUI          0.0  15M  
+437    TextInputMenuAge 0.0  14M  

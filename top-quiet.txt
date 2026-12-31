@@ -1,0 +1,57 @@
+Processes: 709 total, 160 running, 21 stuck, 528 sleeping, 2474 threads 
+2026/12/31 02:04:30
+Load Avg: 283.79, 249.80, 160.16 
+CPU usage: 47.55% user, 51.66% sys, 0.77% idle 
+SharedLibs: 44M resident, 9568K data, 7904K linkedit.
+MemRegions: 77113 total, 156M resident, 47M private, 505M shared.
+PhysMem: 7041M used (2128M wired, 1274M compressor), 116M unused.
+VM: 319T vsize, 57G framework vsize, 1623(0) swapins, 37500(0) swapouts.
+Networks: packets: 372918/497M in, 41405/8959K out.
+Disks: 698301/21G read, 207116/7004M written.
+
+PID    COMMAND          %CPU MEM  
+12889  SimRenderServer  0.0  3977M
+12971  SimMetalHost     0.0  190M 
+1078   Runner.Worker    0.0  93M  
+13011  SpringBoard      0.0  92M  
+12973  SimMetalHost     0.0  85M  
+1063   Runner.Listener  0.0  79M  
+170    WindowServer     0.0  65M  
+5228   Siri AI          0.0  49M  
+15105  Unity2025Poster  0.0  48M  
+1410   diskimagesiod    0.0  48M  
+15122  WeatherPoster    0.0  35M  
+224    syspolicyd       0.0  31M  
+13218  NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+362    Finder           0.0  27M  
+360    ControlCenter    0.0  26M  
+14782  PridePosterExten 0.0  25M  
+14765  MercuryPosterExt 0.0  25M  
+14769  MercuryPosterExt 0.0  25M  
+14768  RhizomePoster    0.0  25M  
+14791  RhizomePoster    0.0  25M  
+13114  PosterBoard      0.0  24M  
+15129  Unity2025Poster  0.0  24M  
+15112  Unity2025Poster  0.0  24M  
+13145  Spotlight        0.0  23M  
+13140  WidgetRenderer_D 0.0  23M  
+295    softwareupdated  0.0  23M  
+1405   diskimagesiod    0.0  22M  
+13144  MercuryPosterExt 0.0  22M  
+1430   diskimagesiod    0.0  22M  
+15139  AegirPoster      0.0  22M  
+13235  CalendarWidgetEx 0.0  22M  
+1418   diskimagesiod    0.0  22M  
+15147  AegirPoster      0.0  22M  
+15214  WeatherPoster    0.0  22M  
+1      launchd          0.0  22M  
+15111  EmojiPosterExten 0.0  21M  
+15081  GradientPosterEx 0.0  21M  
+15121  EmojiPosterExten 0.0  21M  
+13016  backboardd       0.0  21M  
+15204  AegirPoster      0.0  21M  
+15078  GradientPosterEx 0.0  21M  
+15086  MercuryPosterExt 0.0  21M  
+14764  EmojiPosterExten 0.0  21M  
+15089  GradientPosterEx 0.0  20M  

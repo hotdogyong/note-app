@@ -1,0 +1,57 @@
+Processes: 671 total, 69 running, 51 stuck, 551 sleeping, 2282 threads 
+2026/12/31 03:10:00
+Load Avg: 211.63, 255.03, 155.82 
+CPU usage: 41.53% user, 58.46% sys, 0.0% idle 
+SharedLibs: 277M resident, 84M data, 64M linkedit.
+MemRegions: 59245 total, 807M resident, 244M private, 591M shared.
+PhysMem: 7047M used (1656M wired, 859M compressor), 110M unused.
+VM: 303T vsize, 57G framework vsize, 0(0) swapins, 92(0) swapouts.
+Networks: packets: 356206/491M in, 29302/5679K out.
+Disks: 629945/16G read, 161172/6340M written.
+
+PID    COMMAND          %CPU MEM 
+12138  SimRenderServer  0.0  158M
+12225  SimMetalHost     0.0  152M
+1060   Runner.Worker    0.0  95M 
+1050   Runner.Listener  0.0  78M 
+12234  SpringBoard      0.0  76M 
+161    WindowServer     0.0  66M 
+4809   Siri AI          0.0  51M 
+1399   diskimagesiod    0.0  48M 
+123    mds              0.0  31M 
+240    syspolicyd       0.0  31M 
+12419  NewsToday2       0.0  30M 
+422    ControlCenter    0.0  28M 
+424    Finder           0.0  27M 
+12347  Spotlight        0.0  23M 
+12340  WidgetRenderer_D 0.0  23M 
+274    softwareupdated  0.0  23M 
+12345  MercuryPosterExt 0.0  22M 
+1393   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+1418   diskimagesiod    0.0  22M 
+1407   diskimagesiod    0.0  22M 
+421    Dock             0.0  21M 
+12341  PosterBoard      0.0  20M 
+5563   sirittsd         0.0  19M 
+165    loginwindow      0.0  19M 
+12239  backboardd       0.0  19M 
+12373  CalendarWidgetEx 0.0  18M 
+12289  chronod          0.0  18M 
+12226  SimMetalHost     0.0  18M 
+12410  RemindersWidgetE 0.0  18M 
+1043   provjobd37097560 0.0  17M 
+12275  UserNotification 0.0  16M 
+437    com.apple.dock.e 0.0  16M 
+94     logd             0.0  16M 
+469    TextInputMenuAge 0.0  16M 
+1462   DeviceFS         0.0  15M 
+12500  GeneralMapsWidge 0.0  15M 
+12339  DockFolderViewSe 0.0  15M 
+386    chronod          0.0  15M 
+362    MenuBarAgent     0.0  15M 
+12291  callservicesd    0.0  14M 
+5528   assistantd       0.0  14M 
+349    WindowManager    0.0  14M 
+12372  PhotosReliveWidg 0.0  14M 
+443    siriactionsd     0.0  14M 

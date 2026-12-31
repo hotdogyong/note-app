@@ -67,3 +67,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: "NO"
+        # 主執行緒的堆疊（v12.17.86）：iPad 沒設就是 1 MB，模擬器是 8 MB，所以「堆疊用完」只有實機會閃退、模擬器測不出來。
+        # 模擬器改成跟 iPad 一樣小；裝到 iPad 上的給 4 MB 當保險。ENABLE_DEBUG_DYLIB 要關掉，不然 Debug 版的主程式只是空殼，這個設定進不去
+        "OTHER_LDFLAGS[sdk=iphoneos*]": ["$(inherited)", "-Wl,-stack_size,0x400000"]
+        "OTHER_LDFLAGS[sdk=iphonesimulator*]": ["$(inherited)", "-Wl,-stack_size,0xFC000"]
+        ENABLE_DEBUG_DYLIB: "NO"

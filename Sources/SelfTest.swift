@@ -47,7 +47,21 @@ enum SelfTest {
     private static func startReadyClock() {
         Task { @MainActor in
             for _ in 0 ..< 64 { try? await Task.sleep(nanoseconds: 250_000_000) }
+            print(StackGauge.text)
             print("[畫面好了]")
+        }
+    }
+
+    /// 照使用者平常的開法打開（v12.17.86）：不給場景名稱，scene 是 nil，所以真的會回到上次那一本、記耗電、排自動備份。
+    /// 以前每個場景都走自動測試的路，實機一打開就閃退沒有測出來。sim.yml 的 plain 場景（排在別的場景後面）用環境變數叫它
+    static func plainLaunch() {
+        guard scene == nil, ProcessInfo.processInfo.environment["NOTEE_PLAIN"] != nil else { return }
+        Task { @MainActor in
+            for _ in 0 ..< 80 { try? await Task.sleep(nanoseconds: 250_000_000) }
+            let open = NotebookView.openViews.allObjects.first { $0.window != nil }
+            print("照平常的開法打開，回到上次那一本：" + (open.map { "\($0.model.isBoard ? "白板" : "筆記本")「\($0.model.meta.title)」：對" } ?? "沒有：不對"))
+            print(StackGauge.text)
+            print("[場景結果]")
         }
     }
 
@@ -1971,6 +1985,7 @@ enum SelfTest {
 
     static func show(_ text: String) {
         print(text)
+        print(StackGauge.text)
         print("[場景結果]")                                  // sim.yml 等到這一行才截圖（v12.17.66）
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
               let window = scene.keyWindow else { return }

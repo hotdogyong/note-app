@@ -71,6 +71,8 @@ jobs:
           APP=build/Build/Products/Release-iphoneos/NoteApp.app
           test -d "$APP"
           test -f "$APP/Frameworks/CTranscribe.framework/CTranscribe"      # 語音的動態程式庫沒跟著進來，一打開就會閃退（v12.17.70）
+          otool -l "$APP/NoteApp" | grep -A4 LC_MAIN
+          otool -l "$APP/NoteApp" | grep -q "stacksize 4194304"            # 主執行緒的堆疊 4 MB（v12.17.86，project.yml）
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry NoteApp.ipa Payload

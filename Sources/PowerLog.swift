@@ -254,6 +254,7 @@ enum PowerLog {
             "backup": BackupManager.shared.tryText,
             "awake": ScreenAwake.text,
             "ink": InkRecognition.text,
+            "stack": StackGauge.text,
             "busyWhenStill": stacks,
             "notes": notes.suffix(all ? keep : 90).map(line)
         ]

@@ -1704,7 +1704,12 @@ struct NotebookEditorView: View {
     }
 
     /// 這一排的內容。gap：膠囊裡按鈕的間隔；titleMax：左上角名稱最多幾個字（0：不顯示名稱）
-    private func toolRowContent(gap: CGFloat, titleMax: Int, extras: RowExtras = .all) -> some View {
+    /// （AnyView：外面有五到八種寬度可以選，型別不要整排抄好幾次；見 body 上面的說明）
+    private func toolRowContent(gap: CGFloat, titleMax: Int, extras: RowExtras = .all) -> AnyView {
+        AnyView(toolRowParts(gap: gap, titleMax: titleMax, extras: extras))
+    }
+
+    private func toolRowParts(gap: CGFloat, titleMax: Int, extras: RowExtras) -> some View {
         HStack(spacing: embedded ? 8 : (gap < 15 ? 8 : 12)) {
             if showsCloseCapsule {
                 if boardCollapsible && leftToolsHidden {
@@ -1811,15 +1816,14 @@ struct NotebookEditorView: View {
     private var hasSplitWindow: Bool { model.isBoard && !embedded && windows.contains(where: { $0.mode == .split }) }
 
     /// 一個膠囊（v12.8.7：符號粗一點；iOS 26 以上用系統的玻璃，跟以前系統工具列的樣子一樣）
-    @ViewBuilder
-    private func toolCapsule<Content: View>(_ gap: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+    private func toolCapsule<Content: View>(_ gap: CGFloat, @ViewBuilder _ content: () -> Content) -> AnyView {
         let row = HStack(spacing: gap) {                           // v12.9.8：筆記本的按鈕比較多，間隔拉開
             content()
         }
         .font(.system(size: embedded ? 16 : 19, weight: .semibold))
         .padding(.horizontal, embedded ? 12 : 18)
         .frame(height: embedded ? 38 : 46)
-        row.modifier(GlassCapsule())
+        return AnyView(row.modifier(GlassCapsule()))
     }
 
     /// 分頁收起來時左上角（v12.8.8，照 GUGA）：× 回首頁，右邊是名稱
@@ -2004,7 +2008,21 @@ struct NotebookEditorView: View {
         )
     }
 
+    /// v12.17.86：一定要像這樣分段，不可以再接成一長串。
+    /// 每接一個 .sheet、.overlay、.onChange，整個畫面的型別就多包一層；第一次顯示時系統要把型別從外往內一層一層解開，
+    /// 一層用掉十幾 KB 的堆疊。實機的主執行緒只有 1 MB（模擬器是 8 MB，所以以前測不出來），包到六十層就用完，一打開筆記本就閃退
+    /// （v12.17.84、v12.17.85）。AnyView 把前面包好的收起來，後面從第一層重新算。用了多少看 StackGauge，每個場景都會印
     var body: some View {
+        let board = AnyView(boardPart)
+        let bars = AnyView(barsPart(board))
+        let sheets = AnyView(sheetsPart(bars))
+        let life = AnyView(lifePart(sheets))
+        let cards = AnyView(cardsPart(life))
+        morePart(cards)
+    }
+
+    /// 一：紙（白板或一頁一頁）、上面兩排、白板上的浮動視窗
+    private var boardPart: some View {
         DocumentRepresentable(model: model)
             // 白板（v12.8）：白板一路鋪到最上面，工具列浮在白板上（上面不要有一條黑色）
             .ignoresSafeArea(edges: embedded ? Edge.Set() : (model.isBoard ? Edge.Set.all : Edge.Set.bottom))
@@ -2014,7 +2032,7 @@ struct NotebookEditorView: View {
                 if drawer.coversBars && !model.isBoard { Color.black.ignoresSafeArea(edges: .top) }
             }
             .overlay(alignment: .top) {
-                if barsUnder { topBars.offset(y: -barsHeight) }
+                if barsUnder { AnyView(topBars).offset(y: -barsHeight) }
             }
             .overlay(alignment: .top) {
                 // 白板上面兩個膠囊都收起來（v12.15.1）：兩顆小圓鈕浮在白板上，點了放回來
@@ -2067,6 +2085,11 @@ struct NotebookEditorView: View {
                                       isInBoard: { library.notebook($0.meta.id)?.boardID != nil })
                 }
             }
+    }
+
+    /// 二：隨手記、筆盒、左邊的面板、上面兩排的位置
+    private func barsPart(_ inner: AnyView) -> some View {
+        inner
             .overlay {
                 // 隨手記（v12.16.0）：右邊緣的小把手、拉出來的抽屜；在筆盒下面
                 if !embedded && model.meta.draftOf == nil {
@@ -2103,8 +2126,13 @@ struct NotebookEditorView: View {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 // 白板（v12.17.84）：這裡只留位置，真的那兩排畫在浮動視窗底下（topBars），視窗才蓋得過去
-                if barsUnder { Color.clear.frame(height: barsHeight).allowsHitTesting(false) } else { topBars }
+                if barsUnder { Color.clear.frame(height: barsHeight).allowsHitTesting(false) } else { AnyView(topBars) }
             }
+    }
+
+    /// 三：跳出來的畫面（概覽、搬頁、匯出、範本、相簿）
+    private func sheetsPart(_ inner: AnyView) -> some View {
+        inner
             .fullScreenCover(isPresented: $showOverview, onDismiss: { model.documentView?.refocus() }) {
                 OverviewSheet(model: model, library: library)
             }
@@ -2153,6 +2181,11 @@ struct NotebookEditorView: View {
                 }
             }
             .modifier(InsertPickers(model: model))               // 相簿、相機、檔案的選取畫面（v12.3）
+    }
+
+    /// 四：打開、關掉時要做的事；筆盒變了
+    private func lifePart(_ inner: AnyView) -> some View {
+        inner
             .onAppear {
                 if let target = jump {
                     // 開視窗時就要跳到某個地方（白板上剪下來的圖的 ‹）：等這一本回到上次的位置之後再跳
@@ -2262,7 +2295,11 @@ struct NotebookEditorView: View {
                 if !embedded { penBox.leaveNotebook(model.meta.id) }
                 if model.meta.deletedAt == nil { library.touchNotebook(model.meta.id) }
             }
-            // 白板上放筆記本（v12.12.0）
+    }
+
+    /// 五：白板上放筆記本（v12.12.0）、浮動視窗、跳到別的地方
+    private func cardsPart(_ inner: AnyView) -> some View {
+        inner
             .onChange(of: model.cardRequest) { _, request in
                 guard let request = request else { return }
                 model.cardRequest = nil
@@ -2303,6 +2340,11 @@ struct NotebookEditorView: View {
                 model.documentView?.flushAll()
                 library.openNotebook = meta
             }
+    }
+
+    /// 六：認字的結果、捷徑、選取文字、選筆記本、選章
+    private func morePart(_ inner: AnyView) -> some View {
+        inner
             .sheet(item: $model.ocrResult) { result in
                 OCRSheet(result: result)
             }

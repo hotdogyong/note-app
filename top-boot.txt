@@ -1,0 +1,57 @@
+Processes: 675 total, 121 running, 7 stuck, 547 sleeping, 2401 threads 
+2026/12/31 16:02:44
+Load Avg: 227.25, 300.39, 181.81 
+CPU usage: 47.52% user, 52.47% sys, 0.0% idle 
+SharedLibs: 223M resident, 59M data, 56M linkedit.
+MemRegions: 60272 total, 758M resident, 238M private, 545M shared.
+PhysMem: 7070M used (1589M wired, 919M compressor), 88M unused.
+VM: 305T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 440463/596M in, 41412/8836K out.
+Disks: 543552/15G read, 151472/6213M written.
+
+PID    COMMAND          %CPU MEM 
+11318  SimRenderServer  0.0  158M
+11360  SimMetalHost     0.0  144M
+1096   Runner.Worker    0.0  95M 
+1091   Runner.Listener  0.0  80M 
+11410  SpringBoard      0.0  77M 
+173    WindowServer     0.0  66M 
+3471   Siri AI          0.0  51M 
+1274   diskimagesiod    0.0  48M 
+123    mds              0.0  32M 
+222    syspolicyd       0.0  31M 
+11569  NewsToday2       0.0  29M 
+357    ControlCenter    0.0  28M 
+360    Finder           0.0  27M 
+1282   diskimagesiod    0.0  24M 
+1294   diskimagesiod    0.0  24M 
+11506  Spotlight        0.0  24M 
+257    softwareupdated  0.0  24M 
+11492  WidgetRenderer_D 0.0  23M 
+11495  MercuryPosterExt 0.0  23M 
+1269   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+11461  PosterBoard      0.0  21M 
+356    Dock             0.0  21M 
+165    loginwindow      0.0  20M 
+11452  chronod          0.0  19M 
+11652  CalendarWidgetEx 0.0  18M 
+11527  RemindersWidgetE 0.0  18M 
+11415  backboardd       0.0  18M 
+384    com.apple.dock.e 0.0  17M 
+94     logd             0.0  17M 
+11614  GeneralMapsWidge 0.0  17M 
+1083   provjobd34660525 0.0  17M 
+469    chronod          0.0  16M 
+11391  SimMetalHost     0.0  16M 
+430    TextInputMenuAge 0.0  16M 
+11489  DockFolderViewSe 0.0  15M 
+346    MenuBarAgent     0.0  15M 
+11451  InputUI          0.0  15M 
+11453  callservicesd    0.0  15M 
+337    WindowManager    0.0  14M 
+470    siriactionsd     0.0  14M 
+11549  EmojiPosterExten 0.0  14M 
+11603  PhotosReliveWidg 0.0  14M 
+451    AccessibilityUIS 0.0  14M 
+533    hybridsearchd    0.0  13M 

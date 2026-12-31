@@ -1,0 +1,57 @@
+Processes: 762 total, 194 running, 72 stuck, 496 sleeping, 2966 threads 
+2026/12/31 05:53:32
+Load Avg: 416.37, 584.27, 489.52 
+CPU usage: 82.19% user, 17.80% sys, 0.0% idle 
+SharedLibs: 142M resident, 33M data, 45M linkedit.
+MemRegions: 71936 total, 653M resident, 208M private, 463M shared.
+PhysMem: 7058M used (1993M wired, 1306M compressor), 99M unused.
+VM: 342T vsize, 57G framework vsize, 39590(0) swapins, 111572(0) swapouts.
+Networks: packets: 444969/620M in, 26288/5330K out.
+Disks: 1184007/46G read, 244838/8445M written.
+
+PID    COMMAND          %CPU MEM  
+0      kernel_task      0.0  1567M
+19072  SimRenderServer  0.0  177M 
+19226  SimMetalHost     0.0  129M 
+1100   Runner.Worker    0.0  95M  
+1093   Runner.Listener  0.0  85M  
+19322  SpringBoard      0.0  77M  
+169    WindowServer     0.0  59M  
+242    syspolicyd       0.0  54M  
+1410   diskimagesiod    0.0  48M  
+16832  Siri AI          0.0  45M  
+19730  MobileCal        0.0  31M  
+123    mds              0.0  28M  
+372    Finder           0.0  27M  
+368    ControlCenter    0.0  26M  
+277    softwareupdated  0.0  24M  
+19872  NewsToday2       0.0  24M  
+19485  Spotlight        0.0  24M  
+19323  logd             0.0  23M  
+1      launchd          0.0  23M  
+19483  WidgetRenderer_D 0.0  22M  
+1404   diskimagesiod    0.0  22M  
+19484  MercuryPosterExt 0.0  22M  
+19463  homed            0.0  22M  
+1429   diskimagesiod    0.0  22M  
+1418   diskimagesiod    0.0  22M  
+19297  launchd_sim      0.0  21M  
+367    Dock             0.0  20M  
+19431  PosterBoard      0.0  20M  
+94     logd             0.0  20M  
+19679  RemindersWidgetE 0.0  20M  
+19419  chronod          0.0  19M  
+19659  GeneralMapsWidge 0.0  19M  
+588    hybridsearchd    0.0  19M  
+1085   provjobd79707703 0.0  18M  
+19348  backboardd       0.0  18M  
+396    iconservicesagen 0.0  17M  
+164    loginwindow      0.0  17M  
+395    com.apple.dock.e 0.0  17M  
+599    HomeEnergyWidget 0.0  17M  
+474    chronod          0.0  16M  
+19482  DockFolderViewSe 0.0  16M  
+19229  SimMetalHost     0.0  16M  
+1508   DeviceFS         0.0  15M  
+19324  assistantd       0.0  15M  
+360    MenuBarAgent     0.0  15M  

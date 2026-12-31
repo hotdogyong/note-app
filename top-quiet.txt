@@ -1,0 +1,57 @@
+Processes: 634 total, 125 running, 42 stuck, 467 sleeping, 2257 threads 
+2026/12/31 03:43:04
+Load Avg: 258.38, 253.36, 161.92 
+CPU usage: 48.0% user, 51.99% sys, 0.0% idle 
+SharedLibs: 90M resident, 17M data, 13M linkedit.
+MemRegions: 59655 total, 320M resident, 73M private, 447M shared.
+PhysMem: 6762M used (2511M wired, 1276M compressor), 395M unused.
+VM: 286T vsize, 57G framework vsize, 2527(0) swapins, 43112(0) swapouts.
+Networks: packets: 373365/496M in, 46931/9562K out.
+Disks: 742260/23G read, 226031/7730M written.
+
+PID    COMMAND          %CPU MEM  
+11550  SimRenderServer  0.0  3619M
+11627  SimMetalHost     0.0  277M 
+1070   Runner.Worker    0.0  90M  
+11668  SpringBoard      0.0  84M  
+1066   Runner.Listener  0.0  79M  
+11628  SimMetalHost     0.0  59M  
+166    WindowServer     0.0  57M  
+13080  MercuryPosterExt 0.0  50M  
+13079  MercuryPosterExt 0.0  50M  
+1389   diskimagesiod    0.0  48M  
+5143   Siri AI          0.0  47M  
+234    syspolicyd       0.0  31M  
+11999  NewsToday2       0.0  31M  
+123    mds              0.0  27M  
+362    Finder           0.0  27M  
+360    ControlCenter    0.0  26M  
+11959  NewsTag          0.0  25M  
+1384   diskimagesiod    0.0  25M  
+11745  PosterBoard      0.0  24M  
+269    softwareupdated  0.0  23M  
+11775  WidgetRenderer_D 0.0  23M  
+11781  Spotlight        0.0  23M  
+11780  MercuryPosterExt 0.0  22M  
+1409   diskimagesiod    0.0  22M  
+1397   diskimagesiod    0.0  22M  
+11824  CalendarWidgetEx 0.0  22M  
+1      launchd          0.0  21M  
+359    Dock             0.0  20M  
+11679  backboardd       0.0  20M  
+11825  RemindersWidgetE 0.0  19M  
+11737  chronod          0.0  19M  
+9835   spindump         0.0  18M  
+1060   provjobd2818849  0.0  18M  
+384    com.apple.dock.e 0.0  18M  
+11946  GeneralMapsWidge 0.0  17M  
+5579   homed            0.0  17M  
+164    loginwindow      0.0  17M  
+13078  MercuryPosterExt 0.0  17M  
+94     logd             0.0  17M  
+1480   DeviceFS         0.0  15M  
+11772  DockFolderViewSe 0.0  15M  
+468    chronod          0.0  15M  
+12026  NewsTodayIntents 0.0  15M  
+5572   assistantd       0.0  15M  
+11734  InputUI          0.0  15M  

@@ -1,0 +1,46 @@
+{ 69.41 180.06 155.34 }
+%CPU RSS  %CPU    RSS COMM
+41.4 10896  41.4  10896 launchd_sim
+36.5 28352 apsd
+32.4 66864 ValidUpdater
+21.4 78560 backboardd
+14.2 394016 NoteApp
+13.4 21744 SimMetalHost
+9.9 17616 logd
+8.8 47456 BackgroundShortcutRunner
+4.6 31824 SimRenderServer
+4.4 40848 trustd
+4.0 21216 launchd
+3.4 18880 runningboardd
+2.9 17984 BiomeAgent
+2.8 21296 securityd
+2.8 32384 siriactionsd
+2.5 70208 corespotlightd
+2.1 8048 symptomsd
+1.9 10240 cfprefsd
+1.8 10976 lsd
+1.8 123184 NewsToday2
+1.7 16352 amsondevicestoraged
+1.6 1568 bash
+1.6 11136 modelcatalogd
+1.6 6656 mDNSResponder
+1.3 22208 AuthenticationServicesAgent
+1.3 10640 com.apple.CoreSimulator.CoreSimulatorService
+1.3 25680 photoanalysisd
+1.2 365360 SpringBoard
+1.0 15616 AppleIntelligenceReportingProcessingService
+1.0 9536 parsec-fbf
+0.9 25184 fileproviderd
+0.8 43184 runningboardd
+0.8 6896 fseventsd
+0.8 115872 NewsTag
+0.8 11920 opendirectoryd
+0.7 13488 mds
+0.6 6816 configd_sim
+0.6 67104 DockFolderViewService
+0.6 26080 mediaremoted
+0.6 51296 InputUI
+0.6 88176 callservicesd
+0.6 16400 SetStoreUpdateService
+0.5 36048 logd
+0.5 4592 notifyd

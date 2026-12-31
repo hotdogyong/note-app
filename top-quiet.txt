@@ -1,0 +1,57 @@
+Processes: 576 total, 106 running, 22 stuck, 448 sleeping, 1991 threads 
+2026/12/31 12:47:34
+Load Avg: 293.81, 273.69, 174.72 
+CPU usage: 17.56% user, 82.43% sys, 0.0% idle 
+SharedLibs: 64M resident, 15M data, 13M linkedit.
+MemRegions: 54814 total, 263M resident, 66M private, 253M shared.
+PhysMem: 7002M used (1939M wired, 636M compressor), 155M unused.
+VM: 260T vsize, 57G framework vsize, 3385(0) swapins, 34368(0) swapouts.
+Networks: packets: 392954/513M in, 54709/12M out.
+Disks: 557798/19G read, 189928/6215M written.
+
+PID   COMMAND          %CPU MEM  
+7630  SimRenderServer  0.0  4039M
+7680  SimMetalHost     0.0  143M 
+1065  Runner.Worker    0.0  89M  
+7690  SpringBoard      0.0  78M  
+1050  Runner.Listener  0.0  75M  
+166   WindowServer     0.0  57M  
+1278  diskimagesiod    0.0  48M  
+1467  Siri AI          0.0  47M  
+233   syspolicyd       0.0  32M  
+7899  NewsToday2       0.0  30M  
+123   mds              0.0  28M  
+419   Finder           0.0  27M  
+417   ControlCenter    0.0  26M  
+1287  diskimagesiod    0.0  24M  
+8421  NewsTag          0.0  24M  
+7813  Spotlight        0.0  24M  
+7682  SimMetalHost     0.0  24M  
+7767  PosterBoard      0.0  23M  
+7803  WidgetRenderer_D 0.0  23M  
+273   softwareupdated  0.0  23M  
+1273  diskimagesiod    0.0  22M  
+1299  diskimagesiod    0.0  22M  
+7811  MercuryPosterExt 0.0  22M  
+7834  CalendarWidgetEx 0.0  22M  
+416   Dock             0.0  20M  
+7695  backboardd       0.0  20M  
+1     launchd          0.0  20M  
+7907  RemindersWidgetE 0.0  19M  
+7760  chronod          0.0  18M  
+1043  provjobd14619245 0.0  18M  
+164   loginwindow      0.0  17M  
+7763  callservicesd    0.0  17M  
+437   com.apple.dock.e 0.0  17M  
+7692  runningboardd    0.0  15M  
+7802  DockFolderViewSe 0.0  15M  
+94    logd             0.0  15M  
+341   MenuBarAgent     0.0  15M  
+7761  InputUI          0.0  15M  
+472   TextInputMenuAge 0.0  15M  
+7830  PhotosReliveWidg 0.0  14M  
+376   chronod          0.0  14M  
+426   siriactionsd     0.0  14M  
+7850  EmojiPosterExten 0.0  14M  
+385   callservicesd    0.0  13M  
+1469  corespotlightd   0.0  13M  

@@ -1,0 +1,46 @@
+{ 44.25 120.79 107.73 }
+%CPU RSS  %CPU    RSS COMM
+100.0 25008 NoteApp
+32.3 35360 apsd
+32.0 12384  32.0  12384 launchd_sim
+16.0 18272 mds
+14.7 27328 provjobd1850152160
+4.3 21840 logd
+3.9 43696 trustd
+3.0 19824 MTLCompilerService
+1.9 31952 securityd
+1.3 13664 cfprefsd
+1.2 32800 iconservicesagent
+1.1 10768 com.apple.CoreSimulator.CoreSimulatorService
+1.0 2672 sysmond
+0.9 1616 bash
+0.8 7360 mDNSResponder
+0.5 93088 callservicesd
+0.5 6272 fseventsd
+0.4 30784 fileproviderd
+0.4 4832 notifyd
+0.4 11184 configd_sim
+0.2 81552 DockFolderViewService
+0.2 18208 runningboardd
+0.2 397600 SpringBoard
+0.2 145296 coreidvd
+0.1 21760 logd
+0.1 1456   0.1   1456 sleep
+0.0 15472 SetStoreUpdateService
+0.0 21360 managedcorespotlightd
+0.0 10560 ExtensibleSSOSubscriber
+0.0 10016 ManagedSettingsSubscriber
+0.0 13296 AssetCacheLocatorService
+0.0 15296 ASConfigurationSubscriber
+0.0 9136 ManagementTestSubscriber
+0.0 10096 NetworkExtensionSubscriber
+0.0 10192 ManagedAppsSubscriber
+0.0 11328 DeviceConfigurationSubscriber
+0.0 16176 ValidUpdater
+0.0 14224 AccountSubscriber
+0.0 13744 PasscodeSettingsSubscriber
+0.0 13760 LegacyProfilesSubscriber
+0.0 15456 ScreenSharingSubscriber
+0.0 13760 InteractiveLegacyProfilesSubscriber
+0.0 9216 SecuritySubscriber
+0.0 17968 SiriSuggestionsBookkeepingService

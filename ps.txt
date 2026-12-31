@@ -1,0 +1,46 @@
+{ 352.95 171.30 79.54 }
+%CPU RSS  %CPU    RSS COMM
+76.7 158464 intelligenceplatformd
+46.7 76912 diagnosticd
+30.4 74288 apsd
+28.6 6896 diagnosticd
+12.4 171888 CalendarWidgetExtension
+4.2 3472 diskarbitrationd
+3.5 55280 trustd
+3.1 15984 launchd
+2.2 90976 securityd
+2.2 9232 storagekitd
+1.9 42416 diskimagesiod
+1.8 568832 SpringBoard
+1.7 5600 authd
+1.5 259488 DockFolderViewService
+1.2 242640 assistantd
+1.2 90160 com.apple.MobileAsset.DownloadService.Builtin
+1.2 13504 simctl
+1.2 24576 cfprefsd
+1.0 1456   1.0   1456 (bash)
+1.0 70384 logd_helper
+1.0 138080 linkd
+1.0 313152 sharingd
+0.9 7488 trustd
+0.9 38976 logd
+0.9 1472   0.9   1472 head
+0.9 7424 mDNSResponder
+0.8 252704 WidgetRenderer_Default
+0.8 11792 tccd
+0.6 132208 identityservicesd
+0.6 25232 configd_sim
+0.6 13824 simctl
+0.5 154064 iconservicesagent
+0.5 3024 backupd-helper
+0.5 13776 simctl
+0.5 13552 simctl
+0.4 7360 notifyd
+0.4 10976 simctl
+0.4 43440 Runner.Listener
+0.4 156224 financed
+0.4 260608 homed
+0.4 10448 com.apple.CoreSimulator.CoreSimulatorService
+0.4 2144   0.4   2144 ps
+0.3 107472 syncdefaultsd
+0.3 154288 mediaremoted

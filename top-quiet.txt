@@ -1,0 +1,57 @@
+Processes: 585 total, 19 running, 113 stuck, 453 sleeping, 2071 threads 
+2026/12/31 12:45:25
+Load Avg: 247.30, 258.67, 161.85 
+CPU usage: 44.44% user, 55.55% sys, 0.0% idle 
+SharedLibs: 72M resident, 18M data, 18M linkedit.
+MemRegions: 55209 total, 283M resident, 58M private, 358M shared.
+PhysMem: 7015M used (5016M wired, 608M compressor), 142M unused.
+VM: 264T vsize, 57G framework vsize, 8535(0) swapins, 68204(0) swapouts.
+Networks: packets: 361108/496M in, 30779/6081K out.
+Disks: 560289/18G read, 212192/7267M written.
+
+PID    COMMAND          %CPU MEM  
+9317   SimRenderServer  0.0  4167M
+9391   SimMetalHost     0.0  472M 
+1071   Runner.Worker    0.0  91M  
+9431   SpringBoard      0.0  78M  
+1062   Runner.Listener  0.0  77M  
+168    WindowServer     0.0  58M  
+10596  MercuryPosterExt 0.0  52M  
+10640  MercuryPosterExt 0.0  52M  
+10576  MercuryPosterExt 0.0  51M  
+1538   Siri AI          0.0  48M  
+1295   diskimagesiod    0.0  48M  
+9393   SimMetalHost     0.0  33M  
+9623   NewsToday2       0.0  32M  
+229    syspolicyd       0.0  31M  
+355    ControlCenter    0.0  27M  
+359    Finder           0.0  27M  
+123    mds              0.0  27M  
+9537   WidgetRenderer_D 0.0  25M  
+9546   Spotlight        0.0  24M  
+270    softwareupdated  0.0  23M  
+9502   PosterBoard      0.0  23M  
+1290   diskimagesiod    0.0  22M  
+9545   MercuryPosterExt 0.0  22M  
+1317   diskimagesiod    0.0  22M  
+1304   diskimagesiod    0.0  22M  
+353    Dock             0.0  21M  
+1      launchd          0.0  20M  
+9436   backboardd       0.0  20M  
+9573   RemindersWidgetE 0.0  19M  
+9493   chronod          0.0  18M  
+9576   CalendarWidgetEx 0.0  18M  
+165    loginwindow      0.0  18M  
+9433   runningboardd    0.0  18M  
+386    com.apple.dock.e 0.0  18M  
+9631   GeneralMapsWidge 0.0  17M  
+1056   provjobd22247921 0.0  17M  
+9535   DockFolderViewSe 0.0  15M  
+356    MenuBarAgent     0.0  15M  
+9492   InputUI          0.0  15M  
+94     logd             0.0  15M  
+435    TextInputMenuAge 0.0  15M  
+9495   callservicesd    0.0  15M  
+9691   PhotosReliveWidg 0.0  14M  
+1537   corespotlightd   0.0  14M  
+474    chronod          0.0  14M  

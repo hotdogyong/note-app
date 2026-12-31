@@ -1,0 +1,46 @@
+{ 95.38 198.96 148.88 }
+%CPU RSS  %CPU    RSS COMM
+56.4 44448 homed
+28.5 20864  28.5  20864 launchd_sim
+26.8 405760 NoteApp
+20.6 14992 AuthenticationServicesAgent
+9.4 27200 logd
+8.8 42512 apsd
+8.2 43856 MTLCompilerService
+7.6 118064 backboardd
+7.1 41920 SimMetalHost
+6.3 54000 siriinferenced
+5.5 242352 GeneralMapsWidget
+5.4 82752 ValidUpdater
+4.6 31344 Runner.Worker
+4.5 164320 com.apple.MapKit.SnapshotService
+3.8 49872 spindump
+3.7 18576 dasd
+3.6 41120 mobileassetd
+2.5 8880 ExtensibleSSOSubscriber
+2.4 1584 bash
+1.4 20656 launchd
+1.4 8912 MTLCompilerService
+1.0 47376 trustd
+0.9 42576 diskimagesiod
+0.9 7456 tccd
+0.9 1536 dirhelper
+0.7 45488 logd
+0.6 1600 bash
+0.6 1760   0.6   1760 xpcproxy
+0.6 15120 mds
+0.6 7840 fseventsd
+0.6 10800 opendirectoryd
+0.6 11232 eligibilityd
+0.5 9728 contactsd
+0.5 12640 privatecloudcomputed
+0.5 7568 symptomsd
+0.5 4448 ManagedSettingsAgent
+0.4 16240 duetexpertd
+0.4 28928 secinitd
+0.4 18112 spotlightknowledged.updater
+0.4 21920 RemoteManagementAgent
+0.4 56288 iconservicesagent
+0.4 8016 amsondevicestoraged
+0.4 55840 swcd
+0.3 4240 coreservicesd

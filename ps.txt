@@ -1,0 +1,46 @@
+{ 78.83 180.56 152.30 }
+%CPU RSS  %CPU    RSS COMM
+31.2 398016 NoteApp
+28.6 45360 iconservicesagent
+23.7 17840 SimMetalHost
+17.3 74032 backboardd
+13.4 17792  13.4  17792 launchd_sim
+11.9 31648 SimRenderServer
+6.6 15872 logd
+6.4 28688 apsd
+6.3 10992   6.3  10992 diskutil
+6.1 32640 SimMetalHost
+5.6 20752 launchd
+4.2 4048 diskarbitrationd
+4.0 25984 secinitd
+3.4 6128 authd
+2.9 138784 com.apple.MapKit.SnapshotService
+2.1 15408 AuthenticationServicesAgent
+1.4 231184 GeneralMapsWidget
+1.3 39216 trustd
+1.3 1568 bash
+1.2 1520 bash
+1.2 11056 trustd
+1.0 1536   1.0   1536 grep
+0.9 1536   0.9   1536 sed
+0.9 5040 cfprefsd
+0.9 17888 dasd
+0.7 20768 runningboardd
+0.7 10416 storagekitd
+0.7 1504 bash
+0.7 12352 symptomsd
+0.6 3344 notifyd
+0.6 7408 containermanagerd
+0.6 6448 mDNSResponder
+0.5 21184 securityd
+0.5 19312 logd
+0.5 1552   0.5   1552 sed
+0.4 6736 fseventsd
+0.4 15856 mlhostd
+0.4 12784 mds
+0.3 4752 timed
+0.3 17376 tipsd
+0.3 20336 mdmclient
+0.3 2160 bash
+0.3 5584 backgroundtaskmanagementd
+0.3 4800 syspolicyd

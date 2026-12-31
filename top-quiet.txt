@@ -1,0 +1,57 @@
+Processes: 657 total, 120 running, 9 stuck, 528 sleeping, 2244 threads 
+2026/12/31 08:17:39
+Load Avg: 238.82, 244.60, 165.11 
+CPU usage: 46.52% user, 53.47% sys, 0.0% idle 
+SharedLibs: 78M resident, 19M data, 18M linkedit.
+MemRegions: 60222 total, 293M resident, 64M private, 301M shared.
+PhysMem: 6628M used (2523M wired, 2226M compressor), 530M unused.
+VM: 297T vsize, 57G framework vsize, 1322(0) swapins, 36164(0) swapouts.
+Networks: packets: 395551/529M in, 43463/9323K out.
+Disks: 712227/21G read, 216071/7585M written.
+
+PID    COMMAND          %CPU MEM  
+13961  SimRenderServer  0.0  4609M
+14145  SimMetalHost     0.0  144M 
+14216  SpringBoard      0.0  92M  
+1079   Runner.Worker    0.0  88M  
+1069   Runner.Listener  0.0  76M  
+165    WindowServer     0.0  57M  
+1400   diskimagesiod    0.0  48M  
+5913   Siri AI          0.0  47M  
+234    syspolicyd       0.0  31M  
+14349  NewsToday2       0.0  30M  
+14148  SimMetalHost     0.0  29M  
+379    ControlCenter    0.0  28M  
+123    mds              0.0  27M  
+382    Finder           0.0  27M  
+1420   diskimagesiod    0.0  24M  
+14277  PosterBoard      0.0  24M  
+14303  WidgetRenderer_D 0.0  23M  
+274    softwareupdated  0.0  23M  
+1395   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+14314  MercuryPosterExt 0.0  22M  
+1409   diskimagesiod    0.0  22M  
+14319  Spotlight        0.0  22M  
+377    Dock             0.0  21M  
+14224  backboardd       0.0  20M  
+164    loginwindow      0.0  18M  
+14403  CalendarWidgetEx 0.0  18M  
+14270  chronod          0.0  18M  
+1062   provjobd36790573 0.0  17M  
+94     logd             0.0  17M  
+402    chronod          0.0  17M  
+590    HomeEnergyWidget 0.0  16M  
+14481  ShortcutsWidgetE 0.0  16M  
+429    com.apple.dock.e 0.0  16M  
+14299  DockFolderViewSe 0.0  16M  
+1498   DeviceFS         0.0  15M  
+14271  InputUI          0.0  15M  
+182    mobileassetd     0.0  15M  
+380    MenuBarAgent     0.0  15M  
+474    TextInputMenuAge 0.0  15M  
+14272  callservicesd    0.0  14M  
+7788   spindump         0.0  14M  
+5897   ValidUpdater     0.0  14M  
+587    siriactionsd     0.0  14M  
+1455   CoreDeviceServic 0.0  14M  

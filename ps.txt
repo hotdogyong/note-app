@@ -1,0 +1,46 @@
+{ 330.95 378.51 290.03 }
+%CPU RSS  %CPU    RSS COMM
+78.3 231216 amsengagementd
+58.4 109744 diagnosticd
+32.6 76992 apsd
+29.5 4704 diagnosticd
+10.5 16064 spindump
+6.9 13984 siriinferenced
+4.7 128992 backboardd
+4.6 9248 com.apple.geod
+4.1 42624 diskimagesiod
+3.2 60416 trustd
+2.7 80704 securityd
+2.5 478672 NoteApp
+2.3 25072 provjobd527611587
+1.3 38272 logd
+1.3 25632 cfprefsd
+1.2 8640 notifyd
+1.2 25104 SimMetalHost
+1.1 11536 com.apple.CoreSimulator.CoreSimulatorService
+1.1 39584 SimRenderServer
+0.9 106976 identityservicesd
+0.7 496976 SpringBoard
+0.7 3920 remindd
+0.7 9056 cfprefsd
+0.6 25232 configd_sim
+0.6 7200 mDNSResponder
+0.4 5680 taskgated
+0.4 82464 managedassetsd
+0.4 246336 sharingd
+0.3 120480 storekitd
+0.3 22560   0.3  22560 launchd_sim
+0.3 120240 parsecd
+0.3 12336 WindowServer
+0.3 99264 syncdefaultsd
+0.3 101248 jetpackassetd
+0.3 294000 PosterBoard
+0.2 126896 AdaptiveMusicWidget
+0.2 133200 financed
+0.2 123824 coreidvd
+0.2 184128 homed
+0.2 105744 amsaccountsd
+0.2 178752 routined
+0.2 129280 itunescloudd
+0.2 32672 HistoricalAnalyzerService
+0.2 129824 ScreenTimeSettingsAgent

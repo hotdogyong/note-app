@@ -1,0 +1,57 @@
+Processes: 665 total, 226 running, 4 stuck, 435 sleeping, 2734 threads 
+2026/12/31 08:01:42
+Load Avg: 444.38, 401.65, 267.32 
+CPU usage: 69.67% user, 30.32% sys, 0.0% idle 
+SharedLibs: 182M resident, 53M data, 55M linkedit.
+MemRegions: 63283 total, 1077M resident, 362M private, 693M shared.
+PhysMem: 7063M used (1744M wired, 379M compressor), 94M unused.
+VM: 298T vsize, 57G framework vsize, 37688(0) swapins, 96324(0) swapouts.
+Networks: packets: 467902/634M in, 45486/9310K out.
+Disks: 1065709/34G read, 252579/8936M written.
+
+PID    COMMAND          %CPU MEM 
+22546  SimRenderServer  0.0  153M
+22805  SimMetalHost     0.0  129M
+1082   Runner.Worker    0.0  91M 
+1073   Runner.Listener  0.0  80M 
+22942  SpringBoard      0.0  77M 
+176    WindowServer     0.0  58M 
+240    syspolicyd       0.0  53M 
+1384   diskimagesiod    0.0  48M 
+18776  Siri AI          0.0  46M 
+123    mds              0.0  32M 
+398    Finder           0.0  26M 
+395    ControlCenter    0.0  26M 
+273    softwareupdated  0.0  25M 
+23171  Spotlight        0.0  23M 
+23169  MercuryPosterExt 0.0  22M 
+1      launchd          0.0  22M 
+1379   diskimagesiod    0.0  22M 
+23143  homed            0.0  22M 
+1405   diskimagesiod    0.0  22M 
+1393   diskimagesiod    0.0  22M 
+23167  WidgetRenderer_D 0.0  21M 
+394    Dock             0.0  20M 
+23105  PosterBoard      0.0  20M 
+94     logd             0.0  20M 
+22883  launchd_sim      0.0  20M 
+23092  chronod          0.0  19M 
+22966  backboardd       0.0  18M 
+617    hybridsearchd    0.0  18M 
+23397  GeneralMapsWidge 0.0  18M 
+163    loginwindow      0.0  17M 
+1064   provjobd52761158 0.0  17M 
+22810  SimMetalHost     0.0  16M 
+420    com.apple.dock.e 0.0  16M 
+23166  DockFolderViewSe 0.0  16M 
+22945  assistantd       0.0  16M 
+1504   DeviceFS         0.0  15M 
+335    MenuBarAgent     0.0  15M 
+23097  callservicesd    0.0  15M 
+461    TextInputMenuAge 0.0  15M 
+23095  InputUI          0.0  14M 
+23295  financed         0.0  14M 
+406    AccessibilityUIS 0.0  14M 
+22952  routined         0.0  14M 
+23824  AdaptiveMusicWid 0.0  14M 
+363    chronod          0.0  14M 

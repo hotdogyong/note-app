@@ -1424,6 +1424,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var u = CGRect.null
         for r in ra where !kb.contains(StrokeRectKey(r)) { u = u.union(r) }
         for r in rb where !ka.contains(StrokeRectKey(r)) { u = u.union(r) }
+        if u.isNull, a.count == b.count {                         // 位置都一樣：換顏色的那一步（v12.17.87）
+            for i in a.indices where a[i].ink.color != b[i].ink.color { u = u.union(rb[i]) }
+        }
         return u
     }
 

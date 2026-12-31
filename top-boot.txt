@@ -1,0 +1,57 @@
+Processes: 678 total, 93 running, 18 stuck, 567 sleeping, 2324 threads 
+2026/12/31 08:15:19
+Load Avg: 190.74, 253.33, 154.27 
+CPU usage: 52.90% user, 47.9% sys, 0.0% idle 
+SharedLibs: 212M resident, 51M data, 52M linkedit.
+MemRegions: 60311 total, 735M resident, 222M private, 542M shared.
+PhysMem: 7069M used (1672M wired, 973M compressor), 88M unused.
+VM: 307T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 392249/527M in, 40645/8694K out.
+Disks: 617879/16G read, 156645/6376M written.
+
+PID    COMMAND          %CPU MEM 
+13961  SimRenderServer  0.0  157M
+14145  SimMetalHost     0.0  152M
+1079   Runner.Worker    0.0  88M 
+1069   Runner.Listener  0.0  81M 
+14216  SpringBoard      0.0  77M 
+165    WindowServer     0.0  65M 
+5913   Siri AI          0.0  53M 
+1400   diskimagesiod    0.0  48M 
+123    mds              0.0  31M 
+234    syspolicyd       0.0  31M 
+14349  NewsToday2       0.0  30M 
+379    ControlCenter    0.0  29M 
+382    Finder           0.0  27M 
+1420   diskimagesiod    0.0  24M 
+14303  WidgetRenderer_D 0.0  24M 
+274    softwareupdated  0.0  23M 
+14314  MercuryPosterExt 0.0  22M 
+1395   diskimagesiod    0.0  22M 
+1      launchd          0.0  22M 
+14319  Spotlight        0.0  22M 
+1409   diskimagesiod    0.0  22M 
+377    Dock             0.0  21M 
+14277  PosterBoard      0.0  21M 
+164    loginwindow      0.0  20M 
+14403  CalendarWidgetEx 0.0  18M 
+14270  chronod          0.0  18M 
+14224  backboardd       0.0  18M 
+1062   provjobd36790573 0.0  17M 
+94     logd             0.0  17M 
+402    chronod          0.0  17M 
+590    HomeEnergyWidget 0.0  16M 
+14148  SimMetalHost     0.0  16M 
+474    TextInputMenuAge 0.0  16M 
+429    com.apple.dock.e 0.0  16M 
+14299  DockFolderViewSe 0.0  16M 
+14481  ShortcutsWidgetE 0.0  16M 
+1498   DeviceFS         0.0  15M 
+380    MenuBarAgent     0.0  15M 
+14272  callservicesd    0.0  15M 
+362    WindowManager    0.0  14M 
+5897   ValidUpdater     0.0  14M 
+1455   CoreDeviceServic 0.0  14M 
+587    siriactionsd     0.0  14M 
+14357  EmojiPosterExten 0.0  14M 
+14271  InputUI          0.0  14M 

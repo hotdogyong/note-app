@@ -1,0 +1,57 @@
+Processes: 639 total, 51 running, 103 stuck, 485 sleeping, 2239 threads 
+2026/12/31 08:41:26
+Load Avg: 291.74, 236.38, 144.24 
+CPU usage: 51.21% user, 48.78% sys, 0.0% idle 
+SharedLibs: 86M resident, 16M data, 15M linkedit.
+MemRegions: 59290 total, 292M resident, 61M private, 405M shared.
+PhysMem: 6733M used (2347M wired, 707M compressor), 424M unused.
+VM: 288T vsize, 57G framework vsize, 1183(0) swapins, 33460(0) swapouts.
+Networks: packets: 378715/507M in, 40034/8677K out.
+Disks: 713830/22G read, 212799/7127M written.
+
+PID    COMMAND          %CPU MEM  
+12410  SimRenderServer  0.0  3108M
+12431  SimMetalHost     0.0  360M 
+1068   Runner.Worker    0.0  89M  
+12502  SpringBoard      0.0  78M  
+1056   Runner.Listener  0.0  76M  
+12432  SimMetalHost     0.0  59M  
+172    WindowServer     0.0  58M  
+14346  MercuryPosterExt 0.0  52M  
+14345  MercuryPosterExt 0.0  52M  
+1418   diskimagesiod    0.0  48M  
+4889   Siri AI          0.0  47M  
+250    syspolicyd       0.0  31M  
+12604  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+368    Finder           0.0  27M  
+365    ControlCenter    0.0  25M  
+12552  PosterBoard      0.0  24M  
+12586  Spotlight        0.0  24M  
+12580  WidgetRenderer_D 0.0  23M  
+280    softwareupdated  0.0  23M  
+1413   diskimagesiod    0.0  22M  
+12582  MercuryPosterExt 0.0  22M  
+1438   diskimagesiod    0.0  22M  
+1426   diskimagesiod    0.0  22M  
+12661  CalendarWidgetEx 0.0  22M  
+1      launchd          0.0  22M  
+363    Dock             0.0  20M  
+12507  backboardd       0.0  20M  
+14347  MercuryPosterExt 0.0  20M  
+12675  RemindersWidgetE 0.0  19M  
+12547  chronod          0.0  19M  
+390    com.apple.dock.e 0.0  18M  
+13140  SleepWidgetExten 0.0  17M  
+164    loginwindow      0.0  17M  
+1049   provjobd39857445 0.0  17M  
+94     logd             0.0  16M  
+12578  DockFolderViewSe 0.0  16M  
+12771  HealthMedication 0.0  16M  
+13259  ShortcutsWidgetE 0.0  16M  
+12850  HealthCycleTrack 0.0  16M  
+1559   DeviceFS         0.0  15M  
+12548  callservicesd    0.0  15M  
+180    mobileassetd     0.0  15M  
+358    MenuBarAgent     0.0  15M  
+12546  InputUI          0.0  15M  

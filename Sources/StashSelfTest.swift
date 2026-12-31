@@ -5,13 +5,14 @@ import UIKit
 // StashSelfTest.swift（v12.18.0）：收進子白板、互相剪貼、虛線。平常使用時什麼都不會做。內容都是程式做的。
 //   stash：假的手指按套索工具列的「收進子白板」、填名稱；兩邊逐項核對；上一步、重做（沒動過、寫過新的、少了東西）；存不進去；改名
 //   stashlook：縮進小標籤的動畫放慢拍幾格，最後打開子白板的視窗
+//   stashask：問名稱的小視窗；stashtag：選取小標籤的工具列、縮到 20% 收的小標籤（畫面）
 //   stashmany：1000、3000、8000 筆，主執行緒停多久
 //   stashclip：主白板和浮動視窗之間互相剪貼（筆跡、圖、方塊、連線、小標籤）
 //   inkdash：虛線、點線、一點一劃：換、拉長、搬、換色、拷貝、存檔讀回來、上一步；最後打開選單
 
 @MainActor
 enum StashSelfTest {
-    static let scenes: Set<String> = ["stash", "stashlook", "stashmany", "stashclip", "inkdash"]
+    static let scenes: Set<String> = ["stash", "stashlook", "stashmany", "stashclip", "stashask", "stashtag", "inkdash"]
 
     private static var lines: [String] = []
     private static func say(_ ok: Bool, _ text: String) {
@@ -34,6 +35,7 @@ enum StashSelfTest {
             case "stashlook": await look(library, v, pv)
             case "stashmany": await many(library, v, pv)
             case "stashclip": await clip(library, v, pv)
+            case "stashask", "stashtag": await still(library, v, pv)
             default: await dash(v, pv)
             }
             let bad = lines.filter { $0.hasPrefix("不對") }
@@ -232,7 +234,7 @@ enum StashSelfTest {
         await settled(v)
         guard let sub = library.library.notebooks.first(where: { $0.title == "推導草稿" }), let after = now(v) else { return say(false, "沒有新的白板：\(StashTest.why)") }
         say(sub.isBoard == true && sub.boardID == v.model.meta.id && !library.items(in: nil).contains(ItemRef.notebook(sub.id)), "新的白板放在這張白板裡，首頁不列")
-        print("　　主執行緒：開始 \(Int(StashTest.prepareMs)) 毫秒、拿掉 \(Int(StashTest.commitMs)) 毫秒，全部 \(Int(StashTest.totalMs)) 毫秒")
+        print("　　主執行緒：開始 \(Int(StashTest.prepareMs)) 毫秒、拿掉 \(Int(StashTest.commitMs)) 毫秒，全部 \(Int(StashTest.totalMs)) 毫秒（\(StashTest.steps)）")
         let tags = after.images.filter(\.isTag)
         say(after.ink.count == 10 && Array(before.ink.suffix(10)) == after.ink, "外面剩 \(after.ink.count) 筆（圈外的 10 筆）")
         say(tags.count == 1 && after.images.count == 1, "原位一個小標籤「\(tags.first?.caption ?? "")」\(Int(tags.first?.width ?? 0))×\(Int(tags.first?.height ?? 0))")
@@ -256,7 +258,7 @@ enum StashSelfTest {
         let g = PaperRenderer.gridUnit
         // 螢光筆存檔讀回來會排到最下面：照寫的時間排好再比
         let saved = ink.sorted { $0.path.creationDate < $1.path.creationDate }
-        say(saved.count == 64 && zip(saved, was).allSatisfy { abs($0.renderBounds.minX - dx - $1.minX) < 0.5 && abs($0.renderBounds.minY - dy - $1.minY) < 0.5 },
+        say(saved.count == 64 && zip(saved, was).allSatisfy { abs($0.renderBounds.minX - dx - $1.minX) <= 1.01 && abs($0.renderBounds.minY - dy - $1.minY) <= 1.01 },
             "子白板 \(ink.count) 筆，相對位置一樣")
         say(abs((dx / g).rounded() - dx / g) < 0.001 && abs((dy / g).rounded() - dy / g) < 0.001, "移了整格（\(Int((dx / g).rounded())),\(Int((dy / g).rounded()))），格線對得上")
         say(Set((page.texts ?? []).map(\.id)) == Set(c.texts.map(\.id)) && Set((page.links ?? []).map(\.id)) == Set(c.links.map(\.id)), "子白板 \(page.texts?.count ?? 0) 個方塊、\(page.links?.count ?? 0) 條連線")
@@ -375,6 +377,26 @@ enum StashSelfTest {
         window.addSubview(sheet)
     }
 
+    /// 停在那個畫面給截圖看
+    private static func still(_ library: LibraryModel, _ v: NotebookView, _ pv: NotePageView) async {
+        guard let window = v.window else { return }
+        let m = await fill(v, pv)
+        PenBoxModel.shared.select(.lasso)
+        v.selfTestLasso(m.ring)
+        await wait(0.5)
+        guard let e = v.shapeEditor, let b = button("收進子白板", in: window) else { return say(false, "套索沒有選到") }
+        if SelfTest.scene == "stashask" {
+            await tap(middle(b), window)
+            return await wait(1.5)
+        }
+        v.stash(e.picked, name: "邊界條件推導")
+        await settled(v)
+        guard let tag = v.model.images(of: pv.page.id).first(where: \.isTag) else { return say(false, "沒有收進去：\(StashTest.why)") }
+        v.selectImage(tag, on: pv)
+        await wait(0.8)
+        say(v.selfTestImageBar.map { window.bounds.contains($0) } ?? false, "選取小標籤：工具列在畫面裡（\(v.selfTestImageBar.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))×\(Int($0.height))" } ?? "沒有")）")
+    }
+
     // MARK: stashmany
 
     /// 主執行緒最久停多久：畫面每一格來一次，隔最久的那一次
@@ -423,7 +445,7 @@ enum StashSelfTest {
             }
             let left = pv.canvas.drawing.strokes.count, there = Store.loadDrawing(page.id).strokes.count
             say(left == outside.count && there == inside.count, "\(inside.count) 筆收進去：外面剩 \(left)、裡面 \(there)")
-            print("　　主執行緒最久停 \(worst) 毫秒（放著不動時 \(idle)）；開始 \(Int(StashTest.prepareMs))、拿掉 \(Int(StashTest.commitMs)) 毫秒，全部 \(Int(StashTest.totalMs)) 毫秒")
+            print("　　主執行緒最久停 \(worst) 毫秒（放著不動時 \(idle)）；開始 \(Int(StashTest.prepareMs))、拿掉 \(Int(StashTest.commitMs)) 毫秒，全部 \(Int(StashTest.totalMs)) 毫秒（\(StashTest.steps)）")
             gap.start()
             let t = CACurrentMediaTime()
             v.history.undo()

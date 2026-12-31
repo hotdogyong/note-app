@@ -59,8 +59,9 @@ struct StashPrint: @unchecked Sendable {
         let holes: Int
         func same(as o: Mark) -> Bool {
             holes == o.holes && ink == o.ink && zip(color, o.color).allSatisfy { abs($0 - $1) < 0.02 }
-                && abs(rect.minX - o.rect.minX) < 1 && abs(rect.minY - o.rect.minY) < 1
-                && abs(rect.maxX - o.rect.maxX) < 1 && abs(rect.maxY - o.rect.maxY) < 1
+                // 系統給的外框是整數：存檔時座標差一點點（0.001）就可能進位，差 1 點不算
+                && abs(rect.minX - o.rect.minX) < 1.6 && abs(rect.minY - o.rect.minY) < 1.6
+                && abs(rect.maxX - o.rect.maxX) < 1.6 && abs(rect.maxY - o.rect.maxY) < 1.6
         }
     }
     private struct Key: Hashable { let time: Int; let points: Int }        // 幾點幾分寫的（毫秒）、幾個點
@@ -212,6 +213,7 @@ private struct StashFailure: Error {
 /// 自動測試：讓「收進去」那一步假裝失敗
 enum StashTest {
     static func fail(_ why: String?) { StashJob.breakForTest = why }
+    @MainActor static var steps = ""                                 // 拿掉那一下，每一步各花多久
     @MainActor static var why = ""                                   // 上一次沒有收進去的原因
     @MainActor static var commitMs: Double = 0                       // 主執行緒：從外面拿掉那一下花多久
     @MainActor static var prepareMs: Double = 0                      // 主執行緒：按確定到開始背景寫檔
@@ -389,6 +391,13 @@ extension NotebookView {
     private func takeOut(_ content: StashContent, into meta: NotebookMeta, page: UUID, print: StashPrint, ghost: UIImage?) -> Bool {
         guard let pv = boardPV else { return false }
         let id = pv.page.id
+        var mark = CFAbsoluteTimeGetCurrent()
+        StashTest.steps = ""
+        func lap(_ name: String) {
+            let now = CFAbsoluteTimeGetCurrent()
+            StashTest.steps += "\(name) \(Int((now - mark) * 1000))、"
+            mark = now
+        }
         // 還是剛剛那些嗎（這段時間擋著觸控，但 Claude 連線、工具列的上一步還是可能改到）
         let all = pv.canvas.drawing.strokes
         guard zip(content.indices, content.strokes).allSatisfy({ all.indices.contains($0) && StrokeKey(all[$0]) == StrokeKey($1) }) else { return false }
@@ -396,6 +405,7 @@ extension NotebookView {
         guard content.images.allSatisfy(images.contains), content.texts.allSatisfy({ t in texts.contains { $0.id == t.id && $0.text == t.text && $0.x == t.x && $0.y == t.y } }),
               content.frames.allSatisfy(boardFrames.contains), content.pins.allSatisfy(boardPins.contains) else { return false }
 
+        lap("核對")
         // 小標籤：高 1.8 格；縮得很小的時候放大一點，不然收完看不到在哪裡（最多三倍）
         let s = max(pv.bounds.width / max(pv.page.spec.width, 1), 0.0001)
         let look = CardCover.tag(meta.title)
@@ -410,6 +420,7 @@ extension NotebookView {
         tag.y = min(max(content.bounds.midY - tag.height / 2, 0), max(pv.page.spec.height - tag.height, 0))
         let spot = CGRect(x: tag.x, y: tag.y, width: tag.width, height: tag.height)
 
+        lap("小標籤")
         // 一頭在裡面、一頭在外面的連線：改接到小標籤。外面那一頭不動；同一個方塊接進來好幾條的併成一條
         let inside = content.boxes
         var rest: [BoxLink] = []
@@ -434,12 +445,15 @@ extension NotebookView {
         }
         let pinIDs = Set(content.pins.map(\.id)), frameIDs = Set(content.frames.map(\.id))
         let ghostView = stashGhost(content, ink: ghost, on: pv)
+        lap("拍照")
 
         dismissShapeEditor()
         deselectLink()
         history.beginUndoGrouping()
         if !content.indices.isEmpty { pv.setDrawingRecorded(pv.canvas.drawing.removingStrokes(content.indices)) }
+        lap("筆跡")
         setImagesRecorded(images.filter { !inside.contains($0.id) } + [tag], pageID: id)
+        lap("圖")
         setTextsRecorded(texts.filter { !inside.contains($0.id) }.map { t in
             // 外面跳到被收走的圖釘、區塊的捷徑：改成打開子白板
             guard let j = t.jump, j.notebook == nil || j.notebook == model.meta.id,
@@ -448,15 +462,19 @@ extension NotebookView {
             n.jump = PageJump(notebook: meta.id, page: page, pin: j.pin, frame: j.frame)
             return n
         }, pageID: id)
+        lap("方塊")
         setLinksRecorded(rest, pageID: id)
+        lap("連線")
         setBoardMarks(frames: boardFrames.filter { !frameIDs.contains($0.id) }, pins: boardPins.filter { !pinIDs.contains($0.id) })
         let record = StashRecord(board: meta.id, page: page, name: meta.title, original: print,
                                  clips: Set(content.images.filter { $0.sourceNotebook != nil }.map(\.id)))
         history.registerUndo(withTarget: self) { $0.unstash(record) }
         history.endUndoGrouping()
+        lap("區塊圖釘")
         ClipSync.update(removed: [], added: record.clips)            // 圖沒有刪掉，只是搬家：筆記本那邊「剪去白板」的框留著
         pv.flush()
         pv.imageViews[tag.id]?.image = look
+        lap("存檔")
         shrink(ghostView, to: tag, on: pv)
         showMessage("tray.and.arrow.down", "收進「\(meta.title)」了，點一下名稱就打開")
         return true
@@ -504,8 +522,11 @@ extension NotebookView {
             return
         }
         ClipSync.update(removed: [], added: r.clips)
-        if let meta = model.library?.notebook(r.board) {
-            DispatchQueue.main.async { [weak self] in self?.updateCards(for: meta, caption: nil) }     // 名稱可能變了（同名的多一個 2）
+        // 從最近刪除拿回來時名稱可能變了（同名的多一個 2）：小標籤跟著換
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let meta = self.model.library?.notebook(r.board), let pv = self.boardPV,
+                  self.model.images(of: pv.page.id).contains(where: { $0.isTag && $0.link == r.board && $0.caption != meta.title }) else { return }
+            self.updateCards(for: meta, caption: nil)
         }
     }
 
@@ -574,17 +595,25 @@ extension NotebookView {
         let origin = CGPoint(x: r.minX * s, y: r.minY * s)
         let screen = pv.convert(bounds, from: self)
         var count = 0
-        func add(_ v: UIView?, like source: UIView) {
-            guard let v, count < 80 else { return }
+        /// 把 source 的 part 那一塊的照片放在原本的位置
+        func add(_ v: UIView?, part: CGRect, of source: UIView) {
+            guard let v, count < 120 else { return }
             count += 1
-            v.bounds = CGRect(origin: .zero, size: source.bounds.size)
-            v.center = CGPoint(x: source.center.x - origin.x, y: source.center.y - origin.y)
+            let c = source.convert(CGPoint(x: part.midX, y: part.midY), to: pv)
+            v.bounds = CGRect(origin: .zero, size: part.size)
+            v.center = CGPoint(x: c.x - origin.x, y: c.y - origin.y)
             v.transform = source.transform
             box.addSubview(v)
         }
+        func shoot(_ v: UIView?, _ part: CGRect? = nil) {
+            guard let v, v.frame.intersects(screen), !v.isHidden else { return }
+            let part = part ?? v.bounds
+            add(v.resizableSnapshotView(from: part, afterScreenUpdates: false, withCapInsets: .zero), part: part, of: v)
+        }
+        for f in content.frames { shoot(pv.frameBodies[f.id]) }
         for b in content.images {
             guard let v = pv.imageViews[b.id], v.frame.intersects(screen), !v.isHidden, let image = v.image else { continue }
-            add(UIImageView(image: image), like: v)
+            add(UIImageView(image: image), part: v.bounds, of: v)
         }
         if let ink {
             let v = UIImageView(image: ink)
@@ -592,9 +621,11 @@ extension NotebookView {
             box.addSubview(v)
         }
         for t in content.texts {
-            guard let v = pv.textViews[t.id], v.frame.intersects(screen), !v.isHidden else { continue }
-            add(v.snapshotView(afterScreenUpdates: false), like: v)
+            guard let v = pv.textViews[t.id] else { continue }
+            shoot(v, v.bounds.union(v.frameRect).insetBy(dx: -2, dy: -2))        // 框畫在方塊外面一點
         }
+        for f in content.frames { shoot(pv.frameTitles[f.id]) }
+        for p in content.pins { shoot(pv.pinViews[p.id]) }
         insertSubview(box, aboveSubview: outer)
         return box
     }

@@ -434,7 +434,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
 
     // MARK: 白板的區塊、圖釘（v12.7）
 
-    private var frameBodies: [UUID: BoardFrameBodyView] = [:]
+    private(set) var frameBodies: [UUID: BoardFrameBodyView] = [:]
     private(set) var frameTitles: [UUID: BoardFrameTitleView] = [:]
     private var frameHandle: BoardFrameHandleView?
     private(set) var pinViews: [UUID: BoardPinView] = [:]

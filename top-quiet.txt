@@ -1,0 +1,57 @@
+Processes: 694 total, 124 running, 33 stuck, 537 sleeping, 2337 threads 
+2026/12/31 09:15:00
+Load Avg: 289.54, 340.02, 231.05 
+CPU usage: 48.42% user, 51.57% sys, 0.0% idle 
+SharedLibs: 56M resident, 15M data, 16M linkedit.
+MemRegions: 70324 total, 185M resident, 34M private, 333M shared.
+PhysMem: 7036M used (5110M wired, 1183M compressor), 121M unused.
+VM: 313T vsize, 57G framework vsize, 4150(0) swapins, 78448(0) swapouts.
+Networks: packets: 417620/564M in, 38908/8493K out.
+Disks: 703981/19G read, 243439/7936M written.
+
+PID    COMMAND          %CPU MEM  
+15287  SimRenderServer  0.0  5502M
+15366  SimMetalHost     0.0  472M 
+15428  SpringBoard      0.0  100M 
+1064   Runner.Worker    0.0  88M  
+6759   ValidUpdater     0.0  82M  
+1053   Runner.Listener  0.0  77M  
+166    WindowServer     0.0  65M  
+17169  MercuryPosterExt 0.0  58M  
+17171  MercuryPosterExt 0.0  58M  
+17100  MercuryPosterExt 0.0  58M  
+1418   diskimagesiod    0.0  48M  
+7514   Siri AI          0.0  47M  
+15435  backboardd       0.0  36M  
+231    syspolicyd       0.0  31M  
+15670  NewsToday2       0.0  30M  
+15367  SimMetalHost     0.0  29M  
+123    mds              0.0  28M  
+372    Finder           0.0  27M  
+17210  WeatherPoster    0.0  27M  
+367    ControlCenter    0.0  26M  
+1410   diskimagesiod    0.0  25M  
+15505  PosterBoard      0.0  25M  
+1426   diskimagesiod    0.0  24M  
+17223  Unity2025Poster  0.0  24M  
+15555  Spotlight        0.0  24M  
+17240  Unity2025Poster  0.0  24M  
+17328  Unity2025Poster  0.0  23M  
+15545  WidgetRenderer_D 0.0  23M  
+268    softwareupdated  0.0  23M  
+1      launchd          0.0  22M  
+15549  MercuryPosterExt 0.0  22M  
+1438   diskimagesiod    0.0  22M  
+15582  CalendarWidgetEx 0.0  21M  
+17080  EmojiPosterExten 0.0  21M  
+17170  EmojiPosterExten 0.0  21M  
+17054  EmojiPosterExten 0.0  21M  
+365    Dock             0.0  20M  
+17327  KaleidoscopePost 0.0  20M  
+17278  PhotosPosterProv 0.0  20M  
+17055  KaleidoscopePost 0.0  20M  
+181    mobileassetd     0.0  20M  
+17199  KaleidoscopePost 0.0  19M  
+17053  UnityPoster      0.0  19M  
+16276  GeneralMapsWidge 0.0  18M  
+15495  chronod          0.0  18M  

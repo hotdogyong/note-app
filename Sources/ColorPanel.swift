@@ -81,26 +81,43 @@ struct ColorPanel: View {
                             .overlay(Circle().stroke(Color.gray.opacity(0.5), lineWidth: 1))
                             .frame(width: 18, height: 18)
                         Text("預設")
-                        if onStandard { Image(systemName: "checkmark").font(.caption.bold()) }
+                        if onStandard { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(Color.accentColor) }
                     }
+                    .modifier(Pill(on: onStandard))
                 }
                 .accessibilityAddTraits(onStandard ? .isSelected : [])
                 Spacer(minLength: 0)
-                Button("設成預設") {
+                Button {
                     flush()
                     guard let c = now else { return }
                     standardColor = c
                     onStandard = true
                     s.save(c)
+                } label: {
+                    Text("設成預設").modifier(Pill(on: false))
                 }
                 .disabled(onStandard || (now ?? pending) == nil)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.plain)
             .font(.callout)
             Text(s.note)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// 看得出來是按鈕的底
+    private struct Pill: ViewModifier {
+        let on: Bool
+        @Environment(\.isEnabled) private var enabled
+        func body(content: Content) -> some View {
+            content
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(on ? Color.accentColor.opacity(0.14) : Color.gray.opacity(0.16), in: Capsule())
+                .contentShape(Capsule())
+                .opacity(enabled ? 1 : 0.4)
         }
     }
 

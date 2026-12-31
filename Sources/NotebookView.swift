@@ -2666,7 +2666,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         inkOnImageCancel()
         let inkU = inkUndo
         inkUndo = nil
-        if let snap = textSnapshot, snap.pageID == tv.pageID, snap.texts != texts || inkU != nil {
+        if let snap = textSnapshot, snap.pageID == tv.pageID, !InkTie.alike(snap.texts, texts) || inkU != nil {
             let pageID = snap.pageID
             let old = snap.texts
             history.registerUndo(withTarget: self) { notebook in
@@ -7553,7 +7553,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     /// 螢幕上 1 點＝頁面上幾點
-    private func pagePerScreenPoint(_ pv: NotePageView) -> CGFloat {
+    func pagePerScreenPoint(_ pv: NotePageView) -> CGFloat {
         let a = screenPoint(.zero, in: pv)
         let b = screenPoint(CGPoint(x: 100, y: 0), in: pv)
         return 100 / max(hypot(b.x - a.x, b.y - a.y), 0.0001)
@@ -8798,7 +8798,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
                 inkPreview = iv
                 inkPreviewRect = rect
                 // 跟著走的亮起來（v12.20.0，使用者選的「時間加按鈕」：看得出來帶走了哪幾筆）
-                let glowRect = rect.insetBy(dx: -10, dy: -10)
+                let glowRect = rect.insetBy(dx: -glowRoom(pv), dy: -glowRoom(pv))
                 let glow = inkGlow(taken, rect: glowRect, on: pv)
                 pv.insertSubview(glow, belowSubview: iv)
                 inkGlowView = glow
@@ -8854,7 +8854,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         guard let snap = imageSnapshot else { return }
         imageSnapshot = nil
         let now = model.images(of: snap.pageID)
-        if now != snap.images || inkU != nil {
+        if !InkTie.alike(now, snap.images) || inkU != nil {
             let pageID = snap.pageID
             let old = snap.images
             history.registerUndo(withTarget: self) { notebook in

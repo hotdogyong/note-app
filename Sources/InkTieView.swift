@@ -313,6 +313,9 @@ extension NotebookView {
 
     // MARK: 亮起來
 
+    /// 光暈要多大的地方（頁面座標；畫面上 14 點，縮放到多少都一樣）
+    func glowRoom(_ pv: NotePageView) -> CGFloat { 14 * pagePerScreenPoint(pv) }
+
     /// 這幾筆外面一圈藍光（背景畫，畫好才淡入）。範圍比筆跡大一圈
     func inkGlow(_ strokes: [PKStroke], rect: CGRect, on pv: NotePageView) -> UIImageView {
         let view = UIImageView()
@@ -320,9 +323,9 @@ extension NotebookView {
         view.alpha = 0
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         let px = min(s * (window?.screen.scale ?? 2) * max(zoom, 1), 1200 / max(rect.width, rect.height, 1))
-        let page = InkPage(drawing: PKDrawing(strokes: strokes))
+        let page = InkPage(drawing: PKDrawing(strokes: strokes)), dot = px * pagePerScreenPoint(pv)
         Task { [weak view] in
-            let image = await Task.detached(priority: .userInitiated) { NotebookView.glowImage(page.drawing, rect: rect, pxPerPt: px) }.value
+            let image = await Task.detached(priority: .userInitiated) { NotebookView.glowImage(page.drawing, rect: rect, pxPerPt: px, dot: dot) }.value
             guard let view else { return }
             view.image = image
             UIView.animate(withDuration: 0.16, delay: 0, options: .allowUserInteraction) { view.alpha = 1 }
@@ -330,21 +333,32 @@ extension NotebookView {
         return view
     }
 
-    nonisolated static func glowImage(_ drawing: PKDrawing, rect: CGRect, pxPerPt: CGFloat) -> UIImage {
+    /// 筆跡外面描一圈亮邊、再加光暈；裡面挖空，不會從半透明的螢光筆底下透出來變色。dot：畫面上一點是幾個像素
+    nonisolated static func glowImage(_ drawing: PKDrawing, rect: CGRect, pxPerPt: CGFloat, dot: CGFloat) -> UIImage {
         let ink = renderInkOffMain(drawing, region: rect, pxPerPt: pxPerPt)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let size = CGSize(width: max(1, (rect.width * pxPerPt).rounded()), height: max(1, (rect.height * pxPerPt).rounded()))
         let all = CGRect(origin: .zero, size: size)
-        let blue = UIColor(red: 0.30, green: 0.66, blue: 1, alpha: 1)
-        let shape = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            ink.draw(in: all)
+        let blue = UIColor(red: 0.36, green: 0.74, blue: 1, alpha: 1)
+        // 整塊填滿的形狀（螢光筆是半透明的，疊幾次變成實心）
+        let solid = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            for _ in 0 ..< 6 { ink.draw(in: all) }
             blue.setFill()
             UIRectFillUsingBlendMode(all, .sourceIn)
         }
+        let edge = max(2.2 * dot, 1)
+        let rim = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            for i in 0 ..< 16 {
+                let a = CGFloat(i) / 16 * 2 * .pi
+                solid.draw(in: all.offsetBy(dx: cos(a) * edge, dy: sin(a) * edge))
+            }
+        }
         return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
-            ctx.cgContext.setShadow(offset: .zero, blur: max(6, min(size.width, size.height) * 0.02 + 6), color: blue.cgColor)
-            for _ in 0 ..< 3 { shape.draw(in: all) }
+            ctx.cgContext.setShadow(offset: .zero, blur: max(8 * dot, 3), color: blue.cgColor)
+            for _ in 0 ..< 2 { rim.draw(in: all) }
+            ctx.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            solid.draw(in: all, blendMode: .destinationOut, alpha: 1)
         }
     }
 
@@ -352,7 +366,7 @@ extension NotebookView {
     private func flashInk(_ marks: [InkMark], on pv: NotePageView, on take: Bool) {
         let all = pv.canvas.drawing.strokes
         let strokes = marks.compactMap { all.indices.contains($0.index) ? all[$0.index] : nil }
-        let rect = marks.reduce(CGRect.null) { $0.union($1.rect) }.insetBy(dx: -10, dy: -10)
+        let rect = marks.reduce(CGRect.null) { $0.union($1.rect) }.insetBy(dx: -glowRoom(pv), dy: -glowRoom(pv))
         guard !strokes.isEmpty, !rect.isNull else { return }
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         let holder = UIView(frame: CGRect(x: rect.minX * s, y: rect.minY * s, width: rect.width * s, height: rect.height * s))

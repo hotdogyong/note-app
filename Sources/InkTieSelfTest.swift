@@ -89,22 +89,31 @@ enum InkTieSelfTest {
         func went(_ k: PKStroke, _ from: CGPoint) -> CGPoint? { place(k).map { CGPoint(x: ($0.x - from.x) * s, y: ($0.y - from.y) * s) } }
 
         /// 手指按住方塊中間拖
-        func drag(_ box: UUID, _ dx: CGFloat, _ dy: CGFloat) async {
+        @discardableResult
+        func drag(_ box: UUID, _ dx: CGFloat, _ dy: CGFloat) async -> CGPoint {
             v.selfTestActivate(box, edit: false)
             await InkTieSelfTest.wait(0.3)
-            guard let tv = pv.textViews[box] else { return }
+            guard let tv = pv.textViews[box], let was = text(box) else { return .zero }
             let r = tv.linkRect, p = screen(CGPoint(x: r.midX, y: r.midY))
             _ = await FakePencil.finger([(p, 0), (CGPoint(x: p.x + dx / 2, y: p.y + dy / 2), 0.15), (CGPoint(x: p.x + dx, y: p.y + dy), 0.15)], in: window)
             await InkTieSelfTest.wait(0.5)
+            return text(box).map { CGPoint(x: ($0.x - was.x) * s, y: ($0.y - was.y) * s) } ?? .zero
         }
-        func dragImage(_ image: UUID, _ dx: CGFloat, _ dy: CGFloat, from corner: Bool = false) async {
-            guard let b = self.image(image) else { return }
+        @discardableResult
+        func dragImage(_ image: UUID, _ dx: CGFloat, _ dy: CGFloat, from corner: Bool = false) async -> CGPoint {
+            guard let b = self.image(image) else { return .zero }
             if v.imageEditor?.box.id != image { v.selectImage(b, on: pv) }
             await InkTieSelfTest.wait(0.3)
-            guard let e = v.imageEditor?.box else { return }
+            guard let e = v.imageEditor?.box else { return .zero }
             let p = screen(corner ? CGPoint(x: e.x + e.width, y: e.y + e.height) : CGPoint(x: e.x + e.width / 2, y: e.y + e.height / 2))
             _ = await FakePencil.finger([(p, 0), (CGPoint(x: p.x + dx / 2, y: p.y + dy / 2), 0.15), (CGPoint(x: p.x + dx, y: p.y + dy), 0.15)], in: window)
             await InkTieSelfTest.wait(0.5)
+            return self.image(image).map { CGPoint(x: ($0.x - b.x) * s, y: ($0.y - b.y) * s) } ?? .zero
+        }
+        /// 套索圈這一塊（跟 at 一樣的座標；白板捲過也對）
+        func lasso(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+            let a = v.convert(screen(at(x, y)), from: nil), b = v.convert(screen(at(x + w, y + h)), from: nil)
+            v.selfTestLasso(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y))
         }
         func clear() async {
             v.endTextSelection()
@@ -125,6 +134,8 @@ enum InkTieSelfTest {
 
     /// 移的量對不對（畫面上差 2 點以內）
     private static func near(_ p: CGPoint?, _ x: CGFloat, _ y: CGFloat) -> Bool { p.map { abs($0.x - x) < 2 && abs($0.y - y) < 2 } ?? false }
+    /// 跟著方塊一起走：移的跟方塊一樣多（而且真的有移）
+    private static func with(_ p: CGPoint?, _ d: CGPoint) -> Bool { hypot(d.x, d.y) > 15 && near(p, d.x, d.y) }
     private static func text(_ p: CGPoint?) -> String { p.map { "(\(Int($0.x.rounded())),\(Int($0.y.rounded())))" } ?? "不見了" }
 
     // MARK: inktie
@@ -147,20 +158,20 @@ enum InkTieSelfTest {
             "螢光筆換成記號之後，還知道真的是什麼時候寫的")
         let from = [old, oldMark, new, newMark].map { t.place($0) ?? .zero }
         var glow: (UIImage?, CGFloat)?
-        Task { await wait(0.62); glow = v.testGlow }
-        await t.drag(b.id, 60, 150)
+        Task { for _ in 0 ..< 60 { await wait(0.03); if let g = v.testGlow, g.0 != nil { glow = g } } }
+        var d = await t.drag(b.id, 60, 150)
         var gone = zip([old, oldMark, new, newMark], from).map { t.went($0, $1) }
         say(near(gone[0], 0, 0) && near(gone[1], 0, 0), "拖方塊：本來就在那裡的字、螢光筆留在原地（\(text(gone[0]))、\(text(gone[1]))）")
-        say(near(gone[2], 60, 150) && near(gone[3], 60, 150), "後來寫上去的字、螢光筆跟著走（\(text(gone[2]))、\(text(gone[3]))）")
+        say(with(gone[2], d) && with(gone[3], d), "後來寫上去的字、螢光筆跟著走（\(text(gone[2]))、\(text(gone[3]))）")
         say(glow?.0 != nil, "拖的時候跟著走的亮起來（圖 \(glow?.0.map { "\(Int($0.size.width))×\(Int($0.size.height))" } ?? "沒有")）")
 
         // 2. 拖到別的舊筆跡上、再拖走：別的留下，自己的還是跟著
         let other = t.ink(190, 560, old: true)
         t.add([other])
         let o0 = t.place(other) ?? .zero, n0 = t.place(new) ?? .zero
-        await t.drag(b.id, 0, 10)
-        await t.drag(b.id, 120, -60)
-        say(near(t.went(other, o0), 0, 0) && near(t.went(new, n0), 120, -50) && near(t.went(old, from[0]), 0, 0),
+        let d1 = await t.drag(b.id, 0, 30), d2 = await t.drag(b.id, 120, -60)
+        d = CGPoint(x: d1.x + d2.x, y: d1.y + d2.y)
+        say(near(t.went(other, o0), 0, 0) && with(t.went(new, n0), d) && near(t.went(old, from[0]), 0, 0),
             "放到別的筆跡上再拖走：別的留著（\(text(t.went(other, o0)))），自己的跟著（\(text(t.went(new, n0)))）")
 
         // 3. 上一步：方塊、筆跡、記錄一起回去；重做
@@ -199,11 +210,20 @@ enum InkTieSelfTest {
         let u0 = t.place(under) ?? .zero
         await S.tap(S.middle(t.inkButton), t.window)
         say(t.inkButton.accessibilityLabel == "寫在上面的筆跡跟著走" && v.selfTestTextBar.superview != nil, "按一下：變成跟著走")
-        await t.drag(c.id, 80, 60)
-        say(near(t.went(under, u0), 80, 60), "拖：一起走了（\(text(t.went(under, u0)))）")
+        d = await t.drag(c.id, 80, 60)
+        let u1 = t.went(under, u0)
+        say(with(u1, d), "拖：一起走了（\(text(t.went(under, u0)))）")
         await S.tap(S.middle(t.inkButton), t.window)
         await t.drag(c.id, 50, 40)
-        say(near(t.went(under, u0), 80, 60) && t.inkButton.accessibilityLabel == "底下的筆跡留在原地", "再按一下再拖：留在原地")
+        say(t.went(under, u0) == u1 && t.inkButton.accessibilityLabel == "底下的筆跡留在原地", "再按一下再拖：留在原地")
+
+        v.endTextSelection()
+        v.clearHistory()
+        v.selfTestActivate(c.id, edit: false)
+        await wait(0.4)
+        await S.tap(S.middle(t.inkButton), t.window)
+        v.endTextSelection()
+        say(!v.history.canUndo && t.text(c.id)?.tie?.mine?.count == 1, "只按「筆跡」沒有搬：記得，也不會多一步沒反應的上一步")
 
         // 6. 真的寫一筆（假的 Pencil），真的橡皮擦
         await t.clear()
@@ -217,8 +237,8 @@ enum InkTieSelfTest {
         guard let wrote = t.pv.canvas.drawing.strokes.last else { return say(false, "假的 Pencil 寫不進去") }
         say(wrote.writtenAt > (t.text(c.id)?.tie?.since ?? .infinity), "真的寫的一筆：時間比方塊晚 \(String(format: "%.2f", wrote.writtenAt - (t.text(c.id)?.tie?.since ?? 0))) 秒")
         let w0 = t.place(wrote) ?? .zero
-        await t.drag(c.id, 40, 90)
-        say(near(t.went(wrote, w0), 40, 90), "拖：寫的那一筆跟著走（\(text(t.went(wrote, w0)))）")
+        d = await t.drag(c.id, 40, 90)
+        say(with(t.went(wrote, w0), d), "拖：寫的那一筆跟著走（\(text(t.went(wrote, w0)))）")
         v.endTextSelection()
         t.pv.canvas.tool = PKEraserTool(.bitmap, width: 8)
         let q = t.screen(t.place(wrote) ?? .zero)
@@ -227,8 +247,8 @@ enum InkTieSelfTest {
         let pieces = t.pv.canvas.drawing.strokes
         say(!pieces.isEmpty && pieces.allSatisfy { $0.tieKey == wrote.tieKey } && (pieces.count > 1 || pieces[0].mask != nil), "橡皮擦擦掉中間：剩 \(pieces.count) 段，都還認得")
         let e0 = pieces.map { $0.renderBounds.minX }
-        await t.drag(c.id, 30, 0)
-        say(zip(t.pv.canvas.drawing.strokes, e0).allSatisfy { abs(($0.renderBounds.minX - $1) * t.s - 30) < 2 }, "擦過的照樣跟著走")
+        d = await t.drag(c.id, 60, 0)
+        say(d.x > 15 && zip(t.pv.canvas.drawing.strokes, e0).allSatisfy { abs(($0.renderBounds.minX - $1) * t.s - d.x) < 2 }, "擦過的照樣跟著走")
         PenBoxModel.shared.select(.lasso)
 
         // 7. 打字變長，蓋到旁邊的筆跡：不算寫在它上面的
@@ -259,14 +279,14 @@ enum InkTieSelfTest {
         await wait(0.3)
         say(t.text(c.id)?.tie == nil, "以前的方塊沒有記錄")
         let a1 = t.place(k1) ?? .zero, a2 = t.place(k2) ?? .zero
-        await t.drag(c.id, 60, 60)
-        say(near(t.went(k1, a1), 60, 60) && near(t.went(k2, a2), 60, 60) && t.text(c.id)?.tie?.mine?.count == 2, "第一次拖：照舊帶著走，也記下來了（\(t.text(c.id)?.tie?.mine?.count ?? 0) 筆）")
+        d = await t.drag(c.id, 60, 60)
+        say(with(t.went(k1, a1), d) && with(t.went(k2, a2), d) && t.text(c.id)?.tie?.mine?.count == 2, "第一次拖：照舊帶著走，也記下來了（\(t.text(c.id)?.tie?.mine?.count ?? 0) 筆）")
         v.endTextSelection()
         v.history.undo()
         await wait(0.5)
         say(t.text(c.id)?.tie == nil && near(t.went(k1, a1), 0, 0), "上一步：回到沒有記錄的樣子")
-        await t.drag(c.id, 40, 60)
-        say(near(t.went(k1, a1), 40, 60), "再拖：照舊帶著走")
+        d = await t.drag(c.id, 40, 60)
+        say(with(t.went(k1, a1), d), "再拖：照舊帶著走")
 
         // 9. 排整齊、Claude 改位置：筆跡沒有跟著，記錄要重新算
         await t.clear()
@@ -305,26 +325,26 @@ enum InkTieSelfTest {
             await wait(0.3)
             return (b, old, new)
         }
-        let ring = CGRect(x: 70, y: 340, width: 320, height: 80)
+        func ring() { t.lasso(70, 340, 320, 80) }
 
         // 1. 套索把方塊、兩筆一起搬：搬完各自還是誰的
         var m = await start()
-        v.selfTestLasso(ring)
+        ring()
         await wait(0.4)
-        guard let e = v.shapeEditor else { return say(false, "套索沒有選到東西") }
-        let c = S.middle(e)
+        guard v.shapeEditor != nil else { return say(false, "套索沒有選到東西") }
+        let c = t.screen(t.place(m.new) ?? .zero)                       // 選取框裡面
         _ = await FakePencil.finger([(c, 0), (CGPoint(x: c.x + 50, y: c.y + 100), 0.3)], in: t.window)
         await wait(0.6)
         v.dismissShapeEditor()
         await wait(0.4)
         var o = t.place(m.old) ?? .zero, n = t.place(m.new) ?? .zero
         say(t.text(m.box.id).map { abs($0.y - m.box.y) * t.s > 60 } ?? false, "套索一起搬了")
-        await t.drag(m.box.id, 40, 60)
-        say(near(t.went(m.new, n), 40, 60) && near(t.went(m.old, o), 0, 0), "搬完再拖方塊：後來寫的跟著（\(text(t.went(m.new, n)))），先寫的留著（\(text(t.went(m.old, o)))）")
+        var d = await t.drag(m.box.id, 40, 60)
+        say(with(t.went(m.new, n), d) && near(t.went(m.old, o), 0, 0), "搬完再拖方塊：後來寫的跟著（\(text(t.went(m.new, n)))），先寫的留著（\(text(t.went(m.old, o)))）")
 
         // 2. 複製一份：拖新的，原本的筆跡不動；拖原本的，新的筆跡不動
         m = await start()
-        v.selfTestLasso(ring)
+        ring()
         await wait(0.4)
         v.shapeEditor?.perform(NSSelectorFromString("duplicateTapped"))
         await wait(0.6)
@@ -332,18 +352,19 @@ enum InkTieSelfTest {
         let twin = v.model.texts(of: t.id).last
         let all = t.pv.canvas.drawing.strokes
         say(all.count == 4 && Set(all.map(\.tieKey)).count == 4 && twin.map { $0.id != m.box.id } ?? false, "複製一份：四筆、鑰匙都不一樣（\(Set(all.map(\.tieKey)).count) 種）")
+        guard all.count == 4 else { return }
         let twinNew = all[3]
         o = t.place(m.old) ?? .zero; n = t.place(m.new) ?? .zero
         let w = t.place(twinNew) ?? .zero
-        if let twin { await t.drag(twin.id, 90, 120) }
-        say(near(t.went(twinNew, w), 90, 120) && near(t.went(m.new, n), 0, 0) && near(t.went(m.old, o), 0, 0), "拖複製出來的：只有它自己那一筆跟著（\(text(t.went(twinNew, w)))、原本的 \(text(t.went(m.new, n)))）")
+        if let twin { d = await t.drag(twin.id, 90, 120) }
+        say(with(t.went(twinNew, w), d) && near(t.went(m.new, n), 0, 0) && near(t.went(m.old, o), 0, 0), "拖複製出來的：只有它自己那一筆跟著（\(text(t.went(twinNew, w)))、原本的 \(text(t.went(m.new, n)))）")
         let w1 = t.place(twinNew) ?? .zero
-        await t.drag(m.box.id, 200, 40)
-        say(near(t.went(m.new, n), 200, 40) && near(t.went(twinNew, w1), 0, 0), "拖原本的：複製的那一筆不動")
+        d = await t.drag(m.box.id, 200, 40)
+        say(with(t.went(m.new, n), d) && near(t.went(twinNew, w1), 0, 0), "拖原本的：複製的那一筆不動")
 
         // 3. 套索拷貝、貼上
         m = await start()
-        v.selfTestLasso(ring)
+        ring()
         await wait(0.4)
         v.shapeEditor?.perform(NSSelectorFromString("copyTapped"))
         await wait(0.3)
@@ -355,13 +376,14 @@ enum InkTieSelfTest {
         say(ink.count == 4 && pasted?.tie?.mine?.count == 1, "貼上：四筆，貼出來的方塊記著 \(pasted?.tie?.mine?.count ?? 0) 筆")
         let pn = ink.last, pw = pn.flatMap { t.place($0) } ?? .zero
         if let pasted, let pn {
-            await t.drag(pasted.id, 30, -80)
-            say(near(t.went(pn, pw), 30, -80) && near(t.went(m.new, n), 0, 0), "拖貼上的：它的那一筆跟著（\(text(t.went(pn, pw)))），原本的不動")
+            n = t.place(m.new) ?? .zero
+            d = await t.drag(pasted.id, 30, -80)
+            say(with(t.went(pn, pw), d) && near(t.went(m.new, n), 0, 0), "拖貼上的：它的那一筆跟著（\(text(t.went(pn, pw)))），原本的不動")
         }
 
         // 4. 收起來、攤回
         m = await start()
-        v.selfTestLasso(ring)
+        ring()
         await wait(0.4)
         if let pick = v.shapeEditor?.picked { say(v.pack(pick, name: "收著"), "收起來") }
         await wait(0.6)
@@ -369,36 +391,37 @@ enum InkTieSelfTest {
         await wait(0.8)
         v.dismissShapeEditor()
         o = t.place(m.old) ?? .zero; n = t.place(m.new) ?? .zero
-        await t.drag(m.box.id, 60, 90)
-        say(near(t.went(m.new, n), 60, 90) && near(t.went(m.old, o), 0, 0), "攤回再拖方塊：後來寫的跟著（\(text(t.went(m.new, n)))），先寫的留著（\(text(t.went(m.old, o)))）")
+        d = await t.drag(m.box.id, 60, 90)
+        say(with(t.went(m.new, n), d) && near(t.went(m.old, o), 0, 0), "攤回再拖方塊：後來寫的跟著（\(text(t.went(m.new, n)))），先寫的留著（\(text(t.went(m.old, o)))）")
 
         // 5. 切成兩塊、合成一塊
         m = await start()
         let ids = v.splitBox(m.box.id, pageID: t.id, into: ["要搬來搬去的方塊", "第二塊"], link: false)
         await wait(0.4)
         n = t.place(m.new) ?? .zero
-        if let first = ids.first { await t.drag(first, 120, -60) }
-        say(near(t.went(m.new, n), 120, -60) && near(t.went(m.old, o), 0, 0) == near(t.went(m.old, o), 0, 0), "切開之後拖第一塊：寫在上面的跟著（\(text(t.went(m.new, n)))）")
+        o = t.place(m.old) ?? .zero
+        if let first = ids.first { d = await t.drag(first, 120, -60) }
+        say(with(t.went(m.new, n), d) && near(t.went(m.old, o), 0, 0), "切開之後拖第一塊：寫在上面的跟著（\(text(t.went(m.new, n)))）")
 
         // 6. 只套索筆跡，搬到方塊上面：之後跟著方塊走
         await t.clear()
         let far = t.ink(420, 640, old: true)
         t.add([far])
-        let d = S.box("把筆跡放上來的方塊", t.at(100, 365), size: 26)
-        t.put(d)
+        let e = S.box("把筆跡放上來的方塊", t.at(100, 365), size: 26)
+        t.put(e)
         await wait(0.3)
-        v.selfTestLasso(CGRect(x: 400, y: 615, width: 110, height: 50))
+        t.lasso(400, 615, 110, 50)
         await wait(0.4)
-        if let e = v.shapeEditor {
-            let c = S.middle(e), r = t.pv.textViews[d.id]?.linkRect ?? .zero, to = t.screen(CGPoint(x: r.midX, y: r.midY)), f = t.screen(t.place(far) ?? .zero)
+        if v.shapeEditor != nil {
+            let c = t.screen(t.place(far) ?? .zero), r = t.pv.textViews[e.id]?.linkRect ?? .zero, to = t.screen(CGPoint(x: r.midX, y: r.midY)), f = t.screen(t.place(far) ?? .zero)
             _ = await FakePencil.finger([(c, 0), (CGPoint(x: c.x + to.x - f.x, y: c.y + to.y - f.y), 0.3)], in: t.window)
             await wait(0.6)
         }
         v.dismissShapeEditor()
         await wait(0.3)
         let f0 = t.place(far) ?? .zero
-        await t.drag(d.id, 60, 70)
-        say(near(t.went(far, f0), 60, 70), "把以前寫的筆跡搬到方塊上，再拖方塊：跟著走（\(text(t.went(far, f0)))）")
+        d = await t.drag(e.id, 60, 70)
+        say(with(t.went(far, f0), d), "把以前寫的筆跡搬到方塊上，再拖方塊：跟著走（\(text(t.went(far, f0)))）")
         await t.clear()
     }
 
@@ -431,8 +454,8 @@ enum InkTieSelfTest {
         t.add([new])
         await wait(0.3)
         let o = t.place(old) ?? .zero, n = t.place(new) ?? .zero
-        await t.dragImage(a.id, 80, 120)
-        say(near(t.went(new, n), 80, 120) && near(t.went(old, o), 0, 0), "拖照片：後來寫的跟著（\(text(t.went(new, n)))），先寫的留著（\(text(t.went(old, o)))）")
+        var d = await t.dragImage(a.id, 80, 120)
+        say(with(t.went(new, n), d) && near(t.went(old, o), 0, 0), "拖照片：後來寫的跟著（\(text(t.went(new, n)))），先寫的留著（\(text(t.went(old, o)))）")
         let wide = t.pv.canvas.drawing.strokes.first { $0.tieKey == new.tieKey }?.renderBounds.width ?? 1
         await t.dragImage(a.id, 100, 55, from: true)
         let k = (t.pv.canvas.drawing.strokes.first { $0.tieKey == new.tieKey }?.renderBounds.width ?? 0) / wide
@@ -466,11 +489,12 @@ enum InkTieSelfTest {
         t.add([on1, on2, seam])
         await wait(0.3)
         let at = [under, on1, on2, seam].map { t.place($0) ?? .zero }
-        await t.dragImage(p1.id, 130, 60)
+        d = await t.dragImage(p1.id, 130, 60)
         var gone = zip([under, on1, on2, seam], at).map { t.went($0, $1) }
-        say(near(gone[0], 0, 0) && gone.dropFirst().allSatisfy { near($0, 130, 60) }, "拖一組裡的一張：三筆（一筆在接縫上）都跟著，先寫的留著（\(gone.map(text).joined(separator: " "))）")
+        say(near(gone[0], 0, 0) && gone.dropFirst().allSatisfy { with($0, d) }, "拖一組裡的一張：三筆（一筆在接縫上）都跟著，先寫的留著（\(gone.map(text).joined(separator: " "))）")
         v.endImageSelection()
         await wait(0.3)
+        let g0 = t.image(p1.id)
         v.selectImageGroup(g, on: t.pv)
         await wait(0.3)
         if let e = v.imageEditor?.box {
@@ -479,7 +503,8 @@ enum InkTieSelfTest {
             await wait(0.6)
         }
         gone = zip([under, on1, on2, seam], at).map { t.went($0, $1) }
-        say(near(gone[0], 0, 0) && gone.dropFirst().allSatisfy { near($0, 190, 110) }, "選整組再拖：一樣（\(gone.map(text).joined(separator: " "))）")
+        if let g0, let g1 = t.image(p1.id) { d = CGPoint(x: d.x + (g1.x - g0.x) * t.s, y: d.y + (g1.y - g0.y) * t.s) }
+        say(d.x > 150 && near(gone[0], 0, 0) && gone.dropFirst().allSatisfy { with($0, d) }, "選整組再拖：一樣（\(gone.map(text).joined(separator: " "))）")
         if v.imageEditor == nil { v.selectImageGroup(g, on: t.pv) }
         v.deleteWholeGroup()
         await wait(0.5)
@@ -503,8 +528,8 @@ enum InkTieSelfTest {
         await wait(0.6)
         let e1 = t.place(note) ?? .zero, e2 = t.place(later) ?? .zero
         v.endImageSelection()
-        await t.dragImage(c.id, 90, 80)
-        say(near(t.went(note, e1), 90, 80) && near(t.went(later, e2), 0, 0), "縮小再放回去：原本的跟著（\(text(t.went(note, e1)))），縮小時寫在那裡的留著（\(text(t.went(later, e2)))）")
+        d = await t.dragImage(c.id, 90, 80)
+        say(with(t.went(note, e1), d) && near(t.went(later, e2), 0, 0), "縮小再放回去：原本的跟著（\(text(t.went(note, e1)))），縮小時寫在那裡的留著（\(text(t.went(later, e2)))）")
         await t.clear()
     }
 
@@ -533,6 +558,12 @@ enum InkTieSelfTest {
 
     private static func many(_ t: Table) async {
         let v = t.v
+        // 第一次選取要建工具列，先做一次，不算在筆跡裡
+        let warm = S.box("暖機", t.at(120, 240), size: 30)
+        t.put(warm)
+        await wait(0.5)
+        v.selfTestActivate(warm.id, edit: false)
+        await wait(1)
         for n in [3000, 12000] {
             await t.clear()
             var strokes: [PKStroke] = []
@@ -540,9 +571,9 @@ enum InkTieSelfTest {
                 let col = CGFloat(i % 120), row = CGFloat(i / 120), p = t.at(col * 14 - 300, row * 14 + 40)
                 strokes.append(S.line(p, CGPoint(x: p.x + 9 / t.s, y: p.y + 4 / t.s), PKInk(.pen, color: .systemOrange), 1.5 / t.s))
             }
-            let b = S.box("很多筆跡上面的方塊", t.at(120, 420), size: 30)
+            let b = S.box("很多筆跡上面的方塊", t.at(120, 240), size: 30)
             t.put(b)
-            strokes.append(t.ink(140, 440, old: false))
+            strokes.append(t.ink(140, 260, old: false))
             t.pv.replaceSilently(t.pv.canvas.drawing.withStrokes(strokes), updateBaseline: true)
             await wait(3)
             let t0 = CACurrentMediaTime()
@@ -656,7 +687,7 @@ enum InkTieSelfTest {
         let a = S.box("對齊的對象，比較寬一點", t.at(120, 330), size: 26), b = S.box("拖這個", t.at(330, 500), size: 26, frame: false)
         t.put(a)
         t.put(b)
-        var pic = photo(t, 420, 640, 160, 90)
+        var pic = photo(t, 500, 640, 160, 90)
         pic.rotation = 0
         v.model.setImages([pic], pageID: t.id)
         t.pv.syncImages([pic])
@@ -679,7 +710,7 @@ enum InkTieSelfTest {
         r = stop(A.midX - w / 2 - 6 * px, open)
         say(close(r.0.midX, A.midX) && r.1 == 1, "中線差 6 點：吸過去")
         r = stop(A.maxX - w + 4 * px, open)
-        say(close(r.0.maxX, A.maxX) && r.1 == 1, "右邊差 4 點：吸過去")
+        say(close(r.0.maxX, A.maxX) && r.1 == 1, "右邊差 4 點：吸過去（還差 \(String(format: "%.1f", (r.0.maxX - A.maxX) * t.s))，\(r.1) 條線）")
         r = stop(A.minX + 14 * px, open)
         say(close(r.0.minX, A.minX + 14 * px) && r.1 == 0, "差 14 點：不吸、沒有線")
         r = stop(A.maxX + 60 * px, A.minY + 5 * px)
@@ -705,7 +736,7 @@ enum InkTieSelfTest {
         say(close(r.0.minX, A.minX + 5 * px), "白板設定關掉：不吸")
         UserDefaults.standard.set(true, forKey: ImageSnap.onKey)
         // 真的用手指拖，停在吸住的地方；手一直按著，截圖看得到線
-        let from = t.screen(CGPoint(x: tv.linkRect.midX, y: tv.linkRect.midY)), dx = (A.minX - tv.linkRect.minX) * t.s + 5, window = t.window
+        let from = t.screen(CGPoint(x: tv.linkRect.midX, y: tv.linkRect.midY)), dx = (A.minX - tv.linkRect.minX) * t.s - 5, window = t.window
         Task { _ = await FakePencil.finger([(from, 0), (CGPoint(x: from.x + dx, y: from.y + 30), 0.4), (CGPoint(x: from.x + dx + 0.5, y: from.y + 30), 60)], in: window) }
         await wait(2)
         say(close(tv.linkRect.minX, A.minX) && v.testGuide != nil, "手指拖過去：左邊對齊、粉紅線畫出來了（差 \(String(format: "%.2f", (tv.linkRect.minX - A.minX) * t.s)) 點）")

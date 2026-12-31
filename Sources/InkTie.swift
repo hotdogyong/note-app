@@ -48,6 +48,15 @@ extension TextBox: InkTied { }
 extension ImageBox: InkTied { }
 
 extension InkTie {
+    /// 除了筆跡是誰的，其他都一樣：只按了「筆跡」鈕，不要多一步按了看不出差別的上一步
+    static func alike<T: InkTied & Equatable>(_ a: [T], _ b: [T]) -> Bool {
+        a.count == b.count && zip(a, b).allSatisfy { p, q in
+            var p = p
+            p.tie = q.tie
+            return p == q
+        }
+    }
+
     /// 沒打開的筆記本裡，Claude 把方塊換了地方：筆跡沒有跟著，時間重新算
     static func moved<T: InkTied>(_ items: [T], from old: [T]) -> [T] {
         let was = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })

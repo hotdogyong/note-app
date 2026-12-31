@@ -1,0 +1,57 @@
+Processes: 754 total, 163 running, 3 stuck, 588 sleeping, 2771 threads 
+2026/12/31 05:47:44
+Load Avg: 367.09, 394.37, 287.11 
+CPU usage: 85.1% user, 14.98% sys, 0.0% idle 
+SharedLibs: 184M resident, 65M data, 53M linkedit.
+MemRegions: 71471 total, 927M resident, 294M private, 714M shared.
+PhysMem: 7067M used (1825M wired, 534M compressor), 90M unused.
+VM: 338T vsize, 57G framework vsize, 6411(0) swapins, 44108(0) swapouts.
+Networks: packets: 508126/703M in, 42502/7837K out.
+Disks: 973964/27G read, 232542/8379M written.
+
+PID    COMMAND          %CPU MEM 
+21610  SimRenderServer  0.0  156M
+21823  SimMetalHost     0.0  126M
+1095   Runner.Worker    0.0  93M 
+1084   Runner.Listener  0.0  84M 
+21923  SpringBoard      0.0  77M 
+166    WindowServer     0.0  59M 
+232    syspolicyd       0.0  54M 
+1423   diskimagesiod    0.0  48M 
+19164  Siri AI          0.0  47M 
+123    mds              0.0  44M 
+16100  spindump         0.0  29M 
+364    Finder           0.0  27M 
+362    ControlCenter    0.0  26M 
+1443   diskimagesiod    0.0  24M 
+280    softwareupdated  0.0  24M 
+22091  Spotlight        0.0  24M 
+1      launchd          0.0  23M 
+22089  WidgetRenderer_D 0.0  23M 
+1418   diskimagesiod    0.0  22M 
+22090  MercuryPosterExt 0.0  22M 
+1431   diskimagesiod    0.0  22M 
+22031  homed            0.0  22M 
+27360  CalendarWidgetEx 0.0  21M 
+21898  launchd_sim      0.0  21M 
+360    Dock             0.0  20M 
+94     logd             0.0  20M 
+22005  PosterBoard      0.0  20M 
+27353  RemindersWidgetE 0.0  20M 
+21998  chronod          0.0  20M 
+27377  GeneralMapsWidge 0.0  19M 
+622    hybridsearchd    0.0  19M 
+163    loginwindow      0.0  18M 
+21945  backboardd       0.0  18M 
+1077   provjobd19130351 0.0  18M 
+389    iconservicesagen 0.0  18M 
+385    com.apple.dock.e 0.0  17M 
+27662  SleepWidgetExten 0.0  17M 
+21825  SimMetalHost     0.0  17M 
+452    chronod          0.0  16M 
+22088  DockFolderViewSe 0.0  16M 
+22001  callservicesd    0.0  15M 
+1542   DeviceFS         0.0  15M 
+21925  assistantd       0.0  15M 
+22073  financed         0.0  15M 
+355    MenuBarAgent     0.0  15M 

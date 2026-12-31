@@ -1,0 +1,46 @@
+{ 225.79 350.45 329.62 }
+%CPU RSS  %CPU    RSS COMM
+56.8 385872 NoteApp
+45.7 56208 diagnosticd
+25.9 4880 diagnosticd
+24.9 50800 apsd
+16.3 27616 provjobd1913035111
+7.0 42432 diskimagesiod
+3.5 42144 trustd
+2.7 90688 backboardd
+2.6 66640 itunesstored
+2.0 39632 securityd
+1.5 50000 amsaccountsd
+1.3 1680 bash
+1.2 21120 cfprefsd
+1.0 5536 symptomsd
+0.9 10640 com.apple.CoreSimulator.CoreSimulatorService
+0.9 33488 logd
+0.9 29872 SimRenderServer
+0.6 126640 accountsd
+0.6 7376 mDNSResponder
+0.5 38432 SimMetalHost
+0.5 10480 mds
+0.5 32384 eligibilityd
+0.5 38896 identityservicesd
+0.4 8768 notifyd
+0.4 1600 bash
+0.4 6336 fseventsd
+0.3 17776 configd_sim
+0.3 53904 sharingd
+0.3 56800 ScreenTimeAgent
+0.3 269072 SpringBoard
+0.3 173392 healthappd
+0.3 57952 appleaccountd
+0.3 10112 lsd
+0.3 36320 SelectPerson_iOS
+0.2 48720 PeopleWidget_iOSExtension
+0.2 45808 syncdefaultsd
+0.2 154896 assistantd
+0.2 120368 suggestd
+0.2 55280 familycircled
+0.2 21632   0.2  21632 launchd_sim
+0.2 124704 passd
+0.2 72368 NewsTag
+0.2 37968 managedassetsd
+0.2 179616 PhotosReliveWidget

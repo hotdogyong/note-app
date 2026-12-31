@@ -1,0 +1,57 @@
+Processes: 727 total, 115 running, 47 stuck, 565 sleeping, 2589 threads 
+2026/12/31 05:45:09
+Load Avg: 271.04, 417.98, 273.15 
+CPU usage: 28.27% user, 71.72% sys, 0.0% idle 
+SharedLibs: 172M resident, 69M data, 53M linkedit.
+MemRegions: 64880 total, 817M resident, 235M private, 610M shared.
+PhysMem: 7033M used (1697M wired, 356M compressor), 124M unused.
+VM: 327T vsize, 57G framework vsize, 4497(0) swapins, 44108(0) swapouts.
+Networks: packets: 493186/692M in, 30830/5367K out.
+Disks: 921475/25G read, 213994/8177M written.
+
+PID    COMMAND          %CPU MEM 
+21610  SimRenderServer  0.0  152M
+21823  SimMetalHost     0.0  119M
+1095   Runner.Worker    0.0  93M 
+1084   Runner.Listener  0.0  81M 
+21923  SpringBoard      0.0  76M 
+166    WindowServer     0.0  59M 
+232    syspolicyd       0.0  54M 
+1423   diskimagesiod    0.0  48M 
+19164  Siri AI          0.0  47M 
+123    mds              0.0  44M 
+16100  spindump         0.0  28M 
+364    Finder           0.0  27M 
+362    ControlCenter    0.0  26M 
+280    softwareupdated  0.0  24M 
+1      launchd          0.0  23M 
+1418   diskimagesiod    0.0  22M 
+22090  MercuryPosterExt 0.0  22M 
+1443   diskimagesiod    0.0  22M 
+22031  homed            0.0  22M 
+1431   diskimagesiod    0.0  22M 
+622    hybridsearchd    0.0  21M 
+360    Dock             0.0  20M 
+94     logd             0.0  20M 
+22089  WidgetRenderer_D 0.0  19M 
+163    loginwindow      0.0  18M 
+389    iconservicesagen 0.0  18M 
+1077   provjobd19130351 0.0  18M 
+385    com.apple.dock.e 0.0  17M 
+21945  backboardd       0.0  17M 
+21998  chronod          0.0  17M 
+452    chronod          0.0  16M 
+22088  DockFolderViewSe 0.0  16M 
+1542   DeviceFS         0.0  15M 
+21898  launchd_sim      0.0  15M 
+21925  assistantd       0.0  15M 
+22001  callservicesd    0.0  15M 
+355    MenuBarAgent     0.0  15M 
+435    TextInputMenuAge 0.0  15M 
+474    AccessibilityUIS 0.0  15M 
+21825  SimMetalHost     0.0  15M 
+485    siriactionsd     0.0  14M 
+22073  financed         0.0  14M 
+21931  routined         0.0  14M 
+1470   CoreDeviceServic 0.0  14M 
+615    NewsToday2       0.0  14M 

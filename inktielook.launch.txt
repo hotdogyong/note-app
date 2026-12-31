@@ -1,0 +1,11 @@
+objc[15015]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x11ed14398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x11ee08310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+對：工具列有「筆跡」
+筆跡預覽：範圍 (8177.0, 5776.0, 228.0, 26.0)、倍數 17.964912280701753
+對：拖到一半，跟著走的亮著
+====== 結果：2 項，不對的 0 項
+
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 15015

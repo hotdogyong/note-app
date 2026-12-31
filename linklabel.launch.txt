@@ -1,0 +1,13 @@
+objc[18393]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1205d8398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1206cc310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+主幹寫字後子方塊往右推了 101 點
+上面三條的轉彎點：1 個（應該 1 個）；主幹字：有；Δ>0：有
+排整齊：樣子變了（不對）；三個都在右邊：是
+左邊 x：8357.5、8357.5、8357.5；間距 49.0、49.0；PDE 中線 6194.9、Neumann 中線 6195.0
+常用「範例」：範例、大小 17、藍色 是、直線 是
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 18393

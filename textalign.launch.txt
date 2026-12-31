@@ -1,0 +1,20 @@
+objc[13972]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1202bc398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1203b0310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+對：左邊差 5 點：吸過去、一條線
+對：中線差 6 點：吸過去
+不對：右邊差 4 點：吸過去（還差 2.4，1 條線）
+對：差 14 點：不吸、沒有線
+對：上下也會吸（2 條線）
+不對：跟照片的左邊對齊
+對：看不到的方塊不會把它吸過去
+對：左邊對方塊、上面對照片：兩條線（2）
+對：有連線：差 10 點也對中線（線會變直）
+對：白板設定關掉：不吸
+對：手指拖過去：左邊對齊、粉紅線畫出來了（差 0.00 點）
+====== 結果：11 項，不對的 2 項
+不對：右邊差 4 點：吸過去（還差 2.4，1 條線）
+不對：跟照片的左邊對齊
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 13972

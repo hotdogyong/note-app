@@ -1,0 +1,57 @@
+Processes: 611 total, 89 running, 51 stuck, 471 sleeping, 2100 threads 
+2026/12/31 17:08:27
+Load Avg: 239.02, 270.56, 192.51 
+CPU usage: 56.32% user, 43.67% sys, 0.0% idle 
+SharedLibs: 75M resident, 19M data, 12M linkedit.
+MemRegions: 62016 total, 350M resident, 102M private, 354M shared.
+PhysMem: 6926M used (1988M wired, 1025M compressor), 230M unused.
+VM: 275T vsize, 57G framework vsize, 609(0) swapins, 27476(0) swapouts.
+Networks: packets: 379467/505M in, 47574/9707K out.
+Disks: 563459/17G read, 198706/6637M written.
+
+PID    COMMAND          %CPU MEM  
+9297   SimRenderServer  0.0  3715M
+9407   SimMetalHost     0.0  164M 
+1067   Runner.Worker    0.0  91M  
+9418   SpringBoard      0.0  79M  
+1060   Runner.Listener  0.0  74M  
+166    WindowServer     0.0  57M  
+1490   Siri AI          0.0  48M  
+1295   diskimagesiod    0.0  48M  
+9411   SimMetalHost     0.0  38M  
+225    syspolicyd       0.0  32M  
+9695   NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+364    Finder           0.0  26M  
+360    ControlCenter    0.0  26M  
+10962  PridePosterExten 0.0  25M  
+10956  PridePosterExten 0.0  25M  
+10931  MercuryPosterExt 0.0  25M  
+1289   diskimagesiod    0.0  25M  
+10779  PridePosterExten 0.0  24M  
+9516   WidgetRenderer_D 0.0  24M  
+9489   PosterBoard      0.0  24M  
+9530   Spotlight        0.0  24M  
+257    softwareupdated  0.0  23M  
+9529   MercuryPosterExt 0.0  22M  
+1303   diskimagesiod    0.0  22M  
+1315   diskimagesiod    0.0  22M  
+10904  GradientPosterEx 0.0  21M  
+10988  GradientPosterEx 0.0  21M  
+10899  EmojiPosterExten 0.0  21M  
+10782  EmojiPosterExten 0.0  21M  
+358    Dock             0.0  20M  
+10897  EmojiPosterExten 0.0  20M  
+10772  GradientPosterEx 0.0  20M  
+9423   backboardd       0.0  20M  
+1      launchd          0.0  20M  
+9613   RemindersWidgetE 0.0  19M  
+9476   chronod          0.0  18M  
+9638   GeneralMapsWidge 0.0  18M  
+9686   CalendarWidgetEx 0.0  18M  
+394    com.apple.dock.e 0.0  17M  
+9871   SleepWidgetExten 0.0  17M  
+164    loginwindow      0.0  17M  
+3019   spindump         0.0  16M  
+1053   provjobd34781846 0.0  16M  
+9513   DockFolderViewSe 0.0  15M  

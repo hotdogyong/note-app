@@ -1,0 +1,57 @@
+Processes: 598 total, 125 running, 2 stuck, 471 sleeping, 2134 threads 
+2026/12/31 17:05:52
+Load Avg: 223.39, 300.93, 186.53 
+CPU usage: 40.76% user, 59.23% sys, 0.0% idle 
+SharedLibs: 236M resident, 54M data, 54M linkedit.
+MemRegions: 54728 total, 771M resident, 298M private, 560M shared.
+PhysMem: 7062M used (1544M wired, 739M compressor), 95M unused.
+VM: 270T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 373225/502M in, 41871/8433K out.
+Disks: 494132/14G read, 143166/5660M written.
+
+PID   COMMAND          %CPU MEM 
+9297  SimRenderServer  0.0  156M
+9407  SimMetalHost     0.0  150M
+1067  Runner.Worker    0.0  97M 
+1060  Runner.Listener  0.0  78M 
+9418  SpringBoard      0.0  77M 
+166   WindowServer     0.0  65M 
+1490  Siri AI          0.0  49M 
+1295  diskimagesiod    0.0  48M 
+225   syspolicyd       0.0  32M 
+360   ControlCenter    0.0  28M 
+364   Finder           0.0  27M 
+123   mds              0.0  27M 
+1289  diskimagesiod    0.0  25M 
+9516  WidgetRenderer_D 0.0  24M 
+9695  NewsToday2       0.0  24M 
+257   softwareupdated  0.0  23M 
+9529  MercuryPosterExt 0.0  22M 
+1303  diskimagesiod    0.0  22M 
+1315  diskimagesiod    0.0  22M 
+358   Dock             0.0  21M 
+9489  PosterBoard      0.0  20M 
+9530  Spotlight        0.0  20M 
+1     launchd          0.0  20M 
+164   loginwindow      0.0  19M 
+9476  chronod          0.0  18M 
+394   com.apple.dock.e 0.0  17M 
+9613  RemindersWidgetE 0.0  17M 
+9423  backboardd       0.0  17M 
+1053  provjobd34781846 0.0  16M 
+9411  SimMetalHost     0.0  16M 
+9686  CalendarWidgetEx 0.0  16M 
+446   TextInputMenuAge 0.0  16M 
+9513  DockFolderViewSe 0.0  15M 
+361   MenuBarAgent     0.0  15M 
+3019  spindump         0.0  15M 
+94    logd             0.0  15M 
+351   WindowManager    0.0  14M 
+478   chronod          0.0  14M 
+9477  callservicesd    0.0  14M 
+472   AccessibilityUIS 0.0  14M 
+583   siriactionsd     0.0  14M 
+9475  InputUI          0.0  14M 
+386   callservicesd    0.0  13M 
+390   WallpaperAgent   0.0  13M 
+437   sharingd         0.0  13M 

@@ -1,0 +1,28 @@
+imageink 第 1 步完成：pv.setDrawingRecorded(d)
+結束圖片選取：筆跡復原紀錄 沒有
+imageink 第 2 步完成：selectImage(b, on: pv)
+imageink 第 3 步完成：inkOnImageBegin(b)
+筆跡預覽：範圍 (8190.0, 5694.0, 261.0, 112.0)、倍數 15.693486590038313
+imageink 第 4 步完成：inkOnImageFollow(m, commit: false)
+imageink 第 5 步完成：imageEdited(m, commit: true)
+imageink 第 6 步完成：inkOnImageFollow(m, commit: true)
+imageink 第 7 步完成：inkOnImageBegin(m)
+筆跡預覽：範圍 (8350.0, 5754.0, 261.0, 112.0)、倍數 15.693486590038313
+imageink 第 8 步完成：inkOnImageFollow(big, commit: false)
+imageink 第 9 步完成：imageEdited(big, commit: true)
+imageink 第 10 步完成：inkOnImageFollow(big, commit: true)
+結束圖片選取：筆跡復原紀錄 有 3 筆
+imageink 第 11 步完成：endImageSelection()
+結束圖片選取：筆跡復原紀錄 沒有
+上一步後筆跡：["(8320,5710)", "(8285,5780)", "(8330,5890)"]；原本 ["(8320,5710)", "(8285,5780)", "(8330,5890)"]；存檔 [8320, 8285, 8330]
+結束圖片選取：筆跡復原紀錄 沒有
+拖的時候：拿出來變成圖跟著動 是
+紅線中心 (8558, 5795)，應該 (8558, 5795)
+紅線長度 386（原本 257，×1.5 ≈ 386）
+圖外的白線沒動：是
+上一步一次：圖回去 是、紅線回去 是
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 15149

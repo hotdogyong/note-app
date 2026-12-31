@@ -1,0 +1,57 @@
+Processes: 691 total, 171 running, 7 stuck, 513 sleeping, 2752 threads 
+2026/12/31 02:55:09
+Load Avg: 517.07, 518.41, 502.42 
+CPU usage: 29.93% user, 69.82% sys, 0.24% idle 
+SharedLibs: 96M resident, 22M data, 17M linkedit.
+MemRegions: 67411 total, 259M resident, 47M private, 410M shared.
+PhysMem: 6792M used (2873M wired, 2135M compressor), 365M unused.
+VM: 309T vsize, 57G framework vsize, 56473(0) swapins, 120552(0) swapouts.
+Networks: packets: 521274/709M in, 66886/11M out.
+Disks: 1537444/60G read, 293464/9434M written.
+
+PID    COMMAND          %CPU MEM  
+19585  SimRenderServer  0.0  3495M
+19770  SimMetalHost     0.0  405M 
+1095   Runner.Worker    0.0  94M  
+19830  SpringBoard      0.0  92M  
+1088   Runner.Listener  0.0  81M  
+173    WindowServer     0.0  59M  
+19772  SimMetalHost     0.0  57M  
+228    syspolicyd       0.0  53M  
+19851  backboardd       0.0  50M  
+17245  Siri AI          0.0  49M  
+1415   diskimagesiod    0.0  48M  
+123    mds              0.0  33M  
+19833  runningboardd    0.0  30M  
+372    Finder           0.0  27M  
+368    ControlCenter    0.0  26M  
+19937  PosterBoard      0.0  25M  
+271    softwareupdated  0.0  24M  
+1435   diskimagesiod    0.0  24M  
+1423   diskimagesiod    0.0  24M  
+19802  launchd_sim      0.0  24M  
+1      launchd          0.0  23M  
+19976  Spotlight        0.0  22M  
+19955  homed            0.0  22M  
+1410   diskimagesiod    0.0  22M  
+19975  MercuryPosterExt 0.0  22M  
+19974  WidgetRenderer_D 0.0  21M  
+20757  CalendarWidgetEx 0.0  21M  
+23805  spindump         0.0  21M  
+366    Dock             0.0  20M  
+94     logd             0.0  20M  
+25587  healthappd       0.0  20M  
+19926  chronod          0.0  20M  
+19969  amsengagementd   0.0  20M  
+591    StocksWidget     0.0  19M  
+397    com.apple.dock.e 0.0  19M  
+19840  healthd          0.0  19M  
+164    loginwindow      0.0  18M  
+19832  assistantd       0.0  18M  
+20756  GeneralMapsWidge 0.0  17M  
+1078   provjobd77949046 0.0  17M  
+603    NewsToday2       0.0  17M  
+20334  SleepWidgetExten 0.0  17M  
+20527  PeopleWidget_iOS 0.0  17M  
+612    NewsTag          0.0  17M  
+20070  assetsd          0.0  17M  

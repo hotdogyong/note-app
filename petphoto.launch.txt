@@ -1,0 +1,8 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+輝夜姬：動作圖 467 KB，加進來了
+小夜曲：動作圖 480 KB，加進來了
+合照 1080×1440：對
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 32927

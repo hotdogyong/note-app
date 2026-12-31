@@ -109,7 +109,7 @@ enum ColorSelfTest {
             let p = cell(i, vc), a = "\(inks())\(words())"
             await tap(p, window)
             guard a == "\(inks())\(words())" else { return }
-            print("　　第 \(i) 格 \(p) 沒反應：" + FakePencil.under(p, in: window))
+            print("　　第 \(i) 格 \(p) 沒反應，交給：" + FakePencil.gestures + "\n" + FakePencil.under(p, in: window))
             for (name, hold, d) in [("按 0.25 秒", 0.25, 0.0), ("按 0.25 秒、動一點點", 0.25, 2.0), ("很快", 0.01, 0.0)] {
                 _ = await FakePencil.finger([(p, 0)], in: window, holding: hold) { d > 0 ? [(CGPoint(x: p.x + d, y: p.y), 0.05)] : [] }
                 await wait(0.8)
@@ -133,6 +133,8 @@ enum ColorSelfTest {
         guard let vc = panel(window) else { return SelfTest.show("不對：按顏色鈕沒有打開面板（碰到 \(FakePencil.touched)）") }
         let frame = vc.view.convert(vc.view.bounds, to: nil)
         say(vc.modalPresentationStyle == .popover && window.bounds.contains(frame) && frame.width >= ColorPanel.width, "按顏色鈕：跳出面板 \(Int(frame.width))×\(Int(frame.height))")
+
+        print("　　這個面板：" + FakePencil.targets(in: frame, window))
 
         // 2. 點色格：馬上換、面板留著
         let swatches = PenSettingsView.swatches
@@ -194,9 +196,25 @@ enum ColorSelfTest {
         v.dismissShapeEditor()
         still("只圈文字方塊")
 
+        // 對照：平常就在用的「卡片樣式」面板，假的手指碰得到裡面的按鈕嗎
+        v.selfTestActivate(plain.id, edit: false)
+        v.showTextStyle()
+        await wait(1)
+        if let p = panel(window) { print("　　卡片樣式的面板：" + FakePencil.targets(in: p.view.convert(p.view.bounds, to: nil), window)) }
+        await tap(CGPoint(x: 60, y: window.bounds.height - 200), window)
+
+        // 白板自己左右移動的時候，是誰叫它動的
+        let row = pv.superview as? UIScrollView
+        let watch = row?.observe(\.contentOffset, options: [.old, .new]) { _, c in
+            guard let a = c.oldValue, let b = c.newValue, abs(a.x - b.x) > 1 else { return }
+            print("　　白板左右移動 \(a.x) → \(b.x)：\n" + Thread.callStackSymbols.dropFirst(2).prefix(34).joined(separator: "\n"))
+        }
+        defer { watch?.invalidate() }
+
         // 6. 文字方塊自己的顏色鈕；正在打字的時候換，游標不可以不見
         for edit in [false, true] {
-            v.selfTestActivate(plain.id, edit: edit)
+            if edit, let tv = pv.textViews[plain.id] { v.singleTap(at: tv.convert(CGPoint(x: tv.bounds.midX, y: tv.bounds.midY), to: v)) }     // 選取之後再點一下＝打字
+            else { v.selfTestActivate(plain.id, edit: false) }
             await wait(edit ? 1.5 : 0.5)
             still(edit ? "開始打字" : "選取方塊")
             await tap(middle(v.selfTestTextBar.colorButton), window)

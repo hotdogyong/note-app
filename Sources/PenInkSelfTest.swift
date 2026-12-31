@@ -370,7 +370,7 @@ enum PenInkSelfTest {
         _ = await FakePencil.finger([(flag, 0)], in: window, holding: 0.7) { [] }
         await wait(0.8)
         say(v.model.placeMarkListShown && v.model.placeMarks.isEmpty, "長按旗子：清單出來，沒有順便插旗（碰到 \(FakePencil.touched)）")
-        if !v.model.placeMarkListShown { print("　　旗子那裡：" + FakePencil.under(flag, in: window)) }
+        if !v.model.placeMarkListShown { print("　　旗子交給：" + FakePencil.gestures + "\n　　旗子那裡：" + FakePencil.under(flag, in: window)) }
         await closePopover(window)
         await tap(flag, window)
         say(!v.model.placeMarkListShown && v.model.placeMarks.count == 1, "清單收起來之後點一下旗子：插了一面（\(v.model.placeMarks.count)）")
@@ -408,7 +408,7 @@ enum PenInkSelfTest {
             let moving = box.presets[want].id
             _ = await FakePencil.finger([(cell(2), 0)], in: window, holding: 0.6) { [(CGPoint(x: cell(2).x, y: cell(2).y + 46), 0.3)] }
             await wait(0.6)
-            if box.presets.firstIndex(where: { $0.id == moving }) == want { print("　　筆那裡：" + FakePencil.under(cell(2), in: window)) }
+            if box.presets.firstIndex(where: { $0.id == moving }) == want { print("　　筆交給：" + FakePencil.gestures + "\n　　筆那裡：" + FakePencil.under(cell(2), in: window)) }
             say(box.presets.firstIndex { $0.id == moving } == want + 1, "\(name)：長按往下拖一格：從第 \(want + 1) 支換到第 \((box.presets.firstIndex { $0.id == moving } ?? -1) + 1) 支")
             say(still() && box.selection == .preset(moving), "\(name)：放開沒有打開設定")
             // 長按不動、放開：什麼都不做

@@ -171,17 +171,29 @@ enum FakePencil {
         let make = NSSelectorFromString("contextWithPoint:radius:"), ask = "_hitTestWithContext:"
         guard let c: AnyClass = NSClassFromString("_UIHitTestContext"), let m = class_getClassMethod(c, make) else { missing.insert("_UIHitTestContext"); return hit }
         let create = unsafeBitCast(method_getImplementation(m), to: (@convention(c) (AnyClass, Selector, CGPoint, CGFloat) -> AnyObject?).self)
-        var v: UIView? = hit
+        // SwiftUI 的捲動區自己不知道裡面的按鈕（會說「就是我」），要再往外問到裝整個畫面的那一層（v12.17.87）
+        func inside(_ x: UIView) -> Bool {
+            let name = NSStringFromClass(type(of: x))
+            return name.contains("PlatformGroupContainer") || name.contains("HostingScrollView") || name.contains("PlatformContainer") || name.contains("_UIInheritedView")
+        }
+        var v: UIView? = hit, first: NSObject?
         while let now = v {
             if let (f, s) = imp(now, ask, (@convention(c) (AnyObject, Selector, AnyObject) -> AnyObject?).self),
-               let context = create(c, make, window.convert(p, to: now), 0), let found = f(now, s, context) as? NSObject { return found }
+               let context = create(c, make, window.convert(p, to: now), 0), let found = f(now, s, context) as? NSObject {
+                if !(found is UIView) { return found }
+                first = first ?? found
+            }
+            if !inside(now) { break }
             v = now.superview
         }
-        return hit
+        return first ?? hit
     }
 
     /// 上一次手指碰到的是誰（寫進測試結果用）
     static private(set) var touched = ""
+
+    /// 上一次按住的時候，系統把觸控交給了哪些手勢、各到什麼狀態（0 還在看、1 開始、2 有動、3 完成、5 失敗）
+    static private(set) var gestures = ""
 
     /// 手指按下、滑、放開（點是視窗座標，後面的數字是走到那一點之前等幾秒），走系統真正的手勢判斷（v12.17.86）。
     /// holding：按下去之後停多久；then：停完才決定要滑到哪裡（例如等東西出現）；cancel：最後是被系統打斷，不是放開
@@ -201,6 +213,7 @@ enum FakePencil {
         poke(t, "_type", "q", Int(UITouch.TouchType.direct.rawValue))
         guard send(t, .began, first, to: nil) else { return false }
         try? await Task.sleep(for: .seconds(holding))
+        gestures = (t.gestureRecognizers ?? []).map { "\(type(of: $0)) \($0.state.rawValue)" }.joined(separator: "、")
         var last = first
         for (p, after) in path.dropFirst() + then() {
             // 一段分成幾小步走，跟手指一樣
@@ -251,12 +264,34 @@ enum FakePencil {
         return out
     }
 
+    /// 這一塊裡面每隔 12 點問一次，有幾個地方碰得到 SwiftUI 的按鈕
+    static func targets(in r: CGRect, _ window: UIWindow) -> String {
+        var hit = 0, all = 0
+        for x in stride(from: r.minX + 6, to: r.maxX, by: 12) {
+            for y in stride(from: r.minY + 6, to: r.maxY, by: 12) {
+                let p = CGPoint(x: x, y: y)
+                guard let v = window.hitTest(p, with: nil) else { continue }
+                all += 1
+                if !(receiver(v, p, in: window) is UIView) { hit += 1 }
+            }
+        }
+        return "\(all) 個點裡 \(hit) 個碰得到"
+    }
+
     /// 這個位置碰到誰、一層一層往外各掛了哪些手勢（點了沒反應的時候印出來看）
     static func under(_ p: CGPoint, in window: UIWindow) -> String {
         guard let hit = window.hitTest(p, with: nil) else { return "什麼都沒碰到" }
         let r = receiver(hit, p, in: window)
         let own = (r.responds(to: NSSelectorFromString("gestureRecognizers")) ? r.value(forKey: "gestureRecognizers") as? [UIGestureRecognizer] ?? [] : []).map { "\(type(of: $0))" }.joined(separator: "、")
-        return "\(type(of: hit)) → \(type(of: r))（\(own)）\n" + tree(hit).joined(separator: "\n")
+        // SwiftUI 的手勢掛在一層一層的「容器」上，不在 UIView 上
+        var chain: [String] = [], c: NSObject? = r
+        let up = NSSelectorFromString("_parentGestureRecognizerContainer")
+        while let x = c, chain.count < 14 {
+            let list = x.responds(to: NSSelectorFromString("gestureRecognizers")) ? x.value(forKey: "gestureRecognizers") as? [UIGestureRecognizer] ?? [] : []
+            chain.append("   容器 \(type(of: x))：" + list.map { "\(type(of: $0))" }.joined(separator: "、"))
+            c = x.responds(to: up) ? x.perform(up)?.takeUnretainedValue() as? NSObject : (x as? UIResponder)?.next
+        }
+        return "\(type(of: hit)) → \(type(of: r))（\(own)）\n" + chain.joined(separator: "\n") + "\n" + tree(hit).joined(separator: "\n")
     }
 
     /// 一種一種試，寫得進去的就用它；試的過程都印出來
@@ -307,6 +342,8 @@ enum FakePencil {
     #else
     static func write(_ points: [CGPoint], on canvas: PKCanvasView, look: ((String, UITouch) -> Void)? = nil) async -> Bool { false }
     static let touched = "只有模擬器能用"
+    static let gestures = ""
+    static func targets(in r: CGRect, _ window: UIWindow) -> String { "" }
     static func under(_ p: CGPoint, in window: UIWindow) -> String { "" }
     static func finger(_ path: [(CGPoint, Double)], in window: UIWindow, holding: Double = 0.05, cancel: Bool = false,
                        then: () -> [(CGPoint, Double)] = { [] }) async -> Bool { false }

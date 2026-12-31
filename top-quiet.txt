@@ -1,0 +1,57 @@
+Processes: 584 total, 116 running, 18 stuck, 450 sleeping, 2036 threads 
+2026/12/31 12:47:13
+Load Avg: 275.23, 273.17, 180.90 
+CPU usage: 37.59% user, 62.40% sys, 0.0% idle 
+SharedLibs: 84M resident, 19M data, 21M linkedit.
+MemRegions: 55482 total, 261M resident, 54M private, 325M shared.
+PhysMem: 6347M used (2019M wired, 1604M compressor), 810M unused.
+VM: 264T vsize, 57G framework vsize, 734(0) swapins, 23024(0) swapouts.
+Networks: packets: 375430/502M in, 43933/9000K out.
+Disks: 604650/20G read, 192218/6673M written.
+
+PID   COMMAND          %CPU MEM  
+7950  SimRenderServer  0.0  3982M
+7989  SimMetalHost     0.0  141M 
+8067  SpringBoard      0.0  94M  
+1054  Runner.Worker    0.0  92M  
+7990  SimMetalHost     0.0  84M  
+1051  Runner.Listener  0.0  78M  
+168   WindowServer     0.0  64M  
+1284  diskimagesiod    0.0  48M  
+1537  Siri AI          0.0  46M  
+224   syspolicyd       0.0  31M  
+8338  NewsToday2       0.0  30M  
+123   mds              0.0  27M  
+404   Finder           0.0  27M  
+402   ControlCenter    0.0  26M  
+8140  PosterBoard      0.0  24M  
+8179  WidgetRenderer_D 0.0  24M  
+273   softwareupdated  0.0  23M  
+8182  Spotlight        0.0  23M  
+1279  diskimagesiod    0.0  22M  
+8180  MercuryPosterExt 0.0  22M  
+1305  diskimagesiod    0.0  22M  
+1292  diskimagesiod    0.0  22M  
+8262  CalendarWidgetEx 0.0  21M  
+401   Dock             0.0  20M  
+1     launchd          0.0  20M  
+8072  backboardd       0.0  20M  
+8228  RemindersWidgetE 0.0  19M  
+8350  GeneralMapsWidge 0.0  19M  
+8133  chronod          0.0  18M  
+608   hybridsearchd    0.0  18M  
+164   loginwindow      0.0  18M  
+1045  provjobd39623600 0.0  18M  
+416   com.apple.dock.e 0.0  18M  
+8069  runningboardd    0.0  16M  
+94    logd             0.0  15M  
+8178  DockFolderViewSe 0.0  15M  
+1593  assistantd       0.0  15M  
+8132  InputUI          0.0  15M  
+348   MenuBarAgent     0.0  15M  
+8135  callservicesd    0.0  14M  
+446   TextInputMenuAge 0.0  14M  
+1539  corespotlightd   0.0  14M  
+376   chronod          0.0  14M  
+484   siriactionsd     0.0  14M  
+437   systemsettingsag 0.0  14M  

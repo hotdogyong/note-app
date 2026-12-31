@@ -1,0 +1,46 @@
+{ 17.84 121.86 138.15 }
+%CPU RSS  %CPU    RSS COMM
+98.8 10448  98.8  10448 launchd_sim
+48.5 15600 logd
+31.9 108032 GeneralMapsWidget
+25.5 51856 com.apple.MapKit.SnapshotService
+9.4 69728 helpd
+7.0 59872 corespotlightd
+5.5 27472 apsd
+1.9 1632 bash
+0.9 3280 notifyd
+0.9 43552 suggestd
+0.9 468736 NoteApp
+0.7 20880 SetStoreUpdateService
+0.7 37680 trustd
+0.6 28000 provjobd396236001
+0.5 41520 Runner.Worker
+0.5 6944 fseventsd
+0.5 11760 mds
+0.3 24064 securityd
+0.3 1600 bash
+0.3 12144 symptomsd
+0.2 4592 coreservicesd
+0.2 15296 spotlightknowledged.updater
+0.2 343248 SpringBoard
+0.1 6784 mDNSResponder
+0.1 18224 dasd
+0.1 8640 cfprefsd
+0.1 12816 com.apple.CoreSimulator.CoreSimulatorService
+0.1 17216 BiomeAgent
+0.1 21600 logd
+0.1 15696 runningboardd
+0.1 3104 configd_sim
+0.0 14592 LegacyProfilesSubscriber
+0.0 15600 ScreenSharingSubscriber
+0.0 14592 InteractiveLegacyProfilesSubscriber
+0.0 9248 SecuritySubscriber
+0.0 14448 SafariConfigurationSubscriber
+0.0 16576 RemoteManagementAgent
+0.0 21744 facetimemessagestored
+0.0 14720 swtransparencyd
+0.0 18000 inputanalyticsd
+0.0 16304 stickersd
+0.0 45616 ShortcutsViewService
+0.0 14576 SetStoreUpdateService
+0.0 17488 ValidUpdater

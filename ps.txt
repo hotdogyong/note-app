@@ -1,0 +1,46 @@
+{ 34.38 145.27 132.99 }
+%CPU RSS  %CPU    RSS COMM
+66.7 12944  66.7  12944 launchd_sim
+30.4 17120 logd
+26.2 29056 provjobd783417298
+22.7 222656 GeneralMapsWidget
+15.2 134784 com.apple.MapKit.SnapshotService
+8.8 29616 apsd
+4.1 404272 NoteApp
+1.5 1600 bash
+1.4 65776 backboardd
+1.2 23312 SimMetalHost
+1.0 39648 Runner.Listener
+0.9 39040 trustd
+0.7 4464 notifyd
+0.6 26016 securityd
+0.4 10528 cfprefsd
+0.4 15120 symptomsd-diag
+0.4 1616 bash
+0.4 14160 symptomsd
+0.3 12544 mds
+0.3 5424 fseventsd
+0.2 6752 mDNSResponder
+0.2 12784 com.apple.CoreSimulator.CoreSimulatorService
+0.2 17920 logd
+0.2 34864 SimRenderServer
+0.2 359792 SpringBoard
+0.1 21616 fileproviderd
+0.1 85424 callservicesd
+0.1 1440   0.1   1440 sleep
+0.1 7872 configd_sim
+0.1 4224 coreservicesd
+0.0 14976 mapssyncd
+0.0 15424 com.apple.Safari.SafeBrowsing.Service
+0.0 19824 facetimemessagestored
+0.0 10576 ExtensibleSSOSubscriber
+0.0 10080 ManagedSettingsSubscriber
+0.0 15312 ASConfigurationSubscriber
+0.0 9152 ManagementTestSubscriber
+0.0 10000 NetworkExtensionSubscriber
+0.0 10192 ManagedAppsSubscriber
+0.0 11360 DeviceConfigurationSubscriber
+0.0 14144 AccountSubscriber
+0.0 12080 AppleIntelligenceReportingProcessingService
+0.0 13648 PasscodeSettingsSubscriber
+0.0 13664 LegacyProfilesSubscriber

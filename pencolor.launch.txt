@@ -1,0 +1,7 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+對：還沒有常用顏色，點一下：打開挑顏色的視窗
+　　按的地方 (784.0, 726.5)，碰到 _TtCGC7SwiftUI32NavigationStackHostingControllerVS_7AnyView_P10$1ca66e02c11HostingView → _TtC5UIKitP33_16E38C3EF9606AC9561890FE936F72FF33SwiftUIGestureRecognizerContainer；找不到的：[]
+對：現在的顏色自動放在第一個
+對：點旁邊：視窗收起來
+對：萬用：深色紙上拿的是白色（[255, 255, 255]）
+對：點一下：換成紅，畫布上拿的也是（[255, 107, 107]）

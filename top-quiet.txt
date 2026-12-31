@@ -1,0 +1,57 @@
+Processes: 668 total, 96 running, 52 stuck, 520 sleeping, 2302 threads 
+2026/12/31 03:42:30
+Load Avg: 274.78, 248.54, 157.29 
+CPU usage: 57.87% user, 42.1% sys, 0.10% idle 
+SharedLibs: 54M resident, 14M data, 13M linkedit.
+MemRegions: 60904 total, 153M resident, 28M private, 252M shared.
+PhysMem: 6756M used (5066M wired, 664M compressor), 400M unused.
+VM: 302T vsize, 57G framework vsize, 1191(0) swapins, 40792(0) swapouts.
+Networks: packets: 370460/494M in, 47258/9351K out.
+Disks: 672127/19G read, 221525/7483M written.
+
+PID    COMMAND          %CPU MEM  
+12255  SimRenderServer  0.0  3885M
+12276  SimMetalHost     0.0  143M 
+12278  SimMetalHost     0.0  126M 
+12321  SpringBoard      0.0  93M  
+1097   Runner.Worker    0.0  92M  
+1090   Runner.Listener  0.0  79M  
+166    WindowServer     0.0  57M  
+1399   diskimagesiod    0.0  48M  
+4676   Siri AI          0.0  47M  
+246    syspolicyd       0.0  32M  
+12445  NewsToday2       0.0  30M  
+123    mds              0.0  28M  
+373    ControlCenter    0.0  27M  
+377    Finder           0.0  27M  
+12414  Spotlight        0.0  24M  
+12377  PosterBoard      0.0  24M  
+12409  WidgetRenderer_D 0.0  23M  
+284    softwareupdated  0.0  23M  
+1394   diskimagesiod    0.0  22M  
+1      launchd          0.0  22M  
+1408   diskimagesiod    0.0  22M  
+1419   diskimagesiod    0.0  22M  
+12413  MercuryPosterExt 0.0  22M  
+12490  CalendarWidgetEx 0.0  22M  
+371    Dock             0.0  20M  
+12326  backboardd       0.0  20M  
+12495  RemindersWidgetE 0.0  19M  
+12371  chronod          0.0  19M  
+167    loginwindow      0.0  18M  
+1081   provjobd78341729 0.0  18M  
+398    com.apple.dock.e 0.0  18M  
+12552  GeneralMapsWidge 0.0  17M  
+94     logd             0.0  17M  
+13078  SleepWidgetExten 0.0  17M  
+4939   homed            0.0  17M  
+12401  DockFolderViewSe 0.0  16M  
+12978  ShortcutsWidgetE 0.0  16M  
+446    chronod          0.0  16M  
+1498   DeviceFS         0.0  15M  
+12370  InputUI          0.0  15M  
+13070  PassbookLockedWi 0.0  15M  
+4932   assistantd       0.0  15M  
+375    MenuBarAgent     0.0  15M  
+12372  callservicesd    0.0  15M  
+13082  HealthMentalHeal 0.0  15M  

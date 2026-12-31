@@ -1,0 +1,7 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+對：整排後面的 ＋：打開挑顏色的視窗
+對：整排後面的 ＋：打開挑顏色的視窗
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 18269

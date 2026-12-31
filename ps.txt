@@ -1,0 +1,46 @@
+{ 412.82 416.65 366.50 }
+%CPU RSS  %CPU    RSS COMM
+61.6 31216 apsd
+56.8 51552 amsengagementd
+34.9 34800 promotedcontentd
+24.7 46608 coreidvd
+20.7 30688 itunescloudd
+20.6 71488 chronod
+20.4 40688 healthd
+18.9 22224 searchd
+18.8 26880 trustd
+11.9 19984 rapportd
+2.2 149856 SpringBoard
+1.8 38032 cloudd
+0.6 117888 diagnosticd
+0.3 1984   0.3   1984 xcrun
+0.3 11648 diagnosticd
+0.1 3616 com.apple.geod
+0.1 102176 PosterBoard
+0.1 55840 runningboardd
+0.1 30528 mediaremoted
+0.1 22448 Runner.Worker
+0.0 25248 parsec-fbf
+0.0 40816 nanotimekitcompaniond
+0.0 21520 videosubscriptionsd
+0.0 25920 mapssyncd
+0.0 22608 tvremoted
+0.0 19472 com.apple.StreamingUnzipService
+0.0 36224 voicebankingd
+0.0 169184 BackgroundShortcutRunner
+0.0 19584 SetStoreUpdateService
+0.0 1952 MTLCompilerService
+0.0 16752 MTLCompilerService
+0.0 992 distnoted
+0.0 2112 com.apple.fpsd.arcadeservice
+0.0 53968 NewsTodayIntents
+0.0 16192 STExtractionService
+0.0 55664 healthappd
+0.0 23920 FitnessIntelligenceSnapshotService
+0.0 16464 HistoricalAnalyzerService
+0.0 16592 DayStreamProcessorService
+0.0 32976 PromotedContentJetService
+0.0 22176 homeeventsd
+0.0 17024 AssetCacheLocatorService
+0.0 5664 SeymourAppStoreService
+0.0 25776 storekitd

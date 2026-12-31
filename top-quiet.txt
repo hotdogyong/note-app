@@ -1,0 +1,57 @@
+Processes: 575 total, 59 running, 82 stuck, 434 sleeping, 2005 threads 
+2026/12/31 09:42:06
+Load Avg: 270.03, 266.49, 171.94 
+CPU usage: 50.8% user, 49.91% sys, 0.0% idle 
+SharedLibs: 82M resident, 18M data, 16M linkedit.
+MemRegions: 55670 total, 183M resident, 40M private, 259M shared.
+PhysMem: 6757M used (5156M wired, 559M compressor), 400M unused.
+VM: 259T vsize, 57G framework vsize, 1536(0) swapins, 34508(0) swapouts.
+Networks: packets: 357949/489M in, 32130/6345K out.
+Disks: 545200/18G read, 197380/6688M written.
+
+PID   COMMAND          %CPU MEM  
+7442  SimRenderServer  0.0  3986M
+7460  SimMetalHost     0.0  142M 
+7531  SpringBoard      0.0  92M  
+1068  Runner.Worker    0.0  90M  
+1058  Runner.Listener  0.0  79M  
+7482  SimMetalHost     0.0  66M  
+166   WindowServer     0.0  57M  
+1290  diskimagesiod    0.0  48M  
+1470  Siri AI          0.0  47M  
+7536  backboardd       0.0  38M  
+247   syspolicyd       0.0  32M  
+7928  NewsToday2       0.0  30M  
+123   mds              0.0  27M  
+9060  WeatherPoster    0.0  27M  
+422   Finder           0.0  27M  
+7585  PosterBoard      0.0  26M  
+420   ControlCenter    0.0  26M  
+9063  PridePosterExten 0.0  26M  
+9059  PridePosterExten 0.0  25M  
+9028  PridePosterExten 0.0  25M  
+7842  NewsTag          0.0  25M  
+7612  WidgetRenderer_D 0.0  24M  
+7617  Spotlight        0.0  24M  
+274   softwareupdated  0.0  23M  
+1285  diskimagesiod    0.0  22M  
+7616  MercuryPosterExt 0.0  22M  
+1312  diskimagesiod    0.0  22M  
+1298  diskimagesiod    0.0  22M  
+7769  CalendarWidgetEx 0.0  22M  
+419   Dock             0.0  20M  
+1     launchd          0.0  20M  
+7644  RemindersWidgetE 0.0  19M  
+7575  chronod          0.0  19M  
+7843  GeneralMapsWidge 0.0  17M  
+165   loginwindow      0.0  17M  
+432   com.apple.dock.e 0.0  16M  
+7611  DockFolderViewSe 0.0  16M  
+1053  provjobd28948774 0.0  16M  
+7576  InputUI          0.0  15M  
+7945  NewsTodayIntents 0.0  15M  
+94    logd             0.0  15M  
+350   MenuBarAgent     0.0  15M  
+7578  callservicesd    0.0  15M  
+469   TextInputMenuAge 0.0  14M  
+7806  PhotosReliveWidg 0.0  14M  

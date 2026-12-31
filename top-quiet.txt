@@ -1,0 +1,57 @@
+Processes: 627 total, 117 running, 99 stuck, 411 sleeping, 2353 threads 
+2026/12/31 14:16:30
+Load Avg: 420.49, 327.97, 192.48 
+CPU usage: 37.87% user, 62.12% sys, 0.0% idle 
+SharedLibs: 82M resident, 23M data, 15M linkedit.
+MemRegions: 71559 total, 274M resident, 58M private, 277M shared.
+PhysMem: 7049M used (5166M wired, 838M compressor), 108M unused.
+VM: 282T vsize, 57G framework vsize, 2730(0) swapins, 40544(0) swapouts.
+Networks: packets: 369510/500M in, 35542/7518K out.
+Disks: 535330/17G read, 193896/6385M written.
+
+PID    COMMAND          %CPU MEM  
+8894   SimRenderServer  0.0  4025M
+8915   SimMetalHost     0.0  267M 
+8956   SpringBoard      0.0  98M  
+1100   Runner.Worker    0.0  87M  
+1084   Runner.Listener  0.0  77M  
+10309  MercuryPosterExt 0.0  58M  
+168    WindowServer     0.0  57M  
+1691   Siri AI          0.0  50M  
+10144  Unity2025Poster  0.0  48M  
+1304   diskimagesiod    0.0  48M  
+10223  AegirPoster      0.0  37M  
+221    syspolicyd       0.0  31M  
+9235   NewsToday2       0.0  31M  
+8916   SimMetalHost     0.0  29M  
+123    mds              0.0  28M  
+371    Finder           0.0  26M  
+10037  WeatherPoster    0.0  26M  
+10303  WeatherPoster    0.0  26M  
+369    ControlCenter    0.0  26M  
+10165  PridePosterExten 0.0  26M  
+10188  PridePosterExten 0.0  26M  
+10035  MercuryPosterExt 0.0  25M  
+10196  RhizomePoster    0.0  25M  
+9026   PosterBoard      0.0  25M  
+10267  RhizomePoster    0.0  25M  
+10017  Unity2025Poster  0.0  25M  
+10142  MercuryPosterExt 0.0  25M  
+10252  PridePosterExten 0.0  24M  
+9064   Spotlight        0.0  24M  
+9057   WidgetRenderer_D 0.0  24M  
+281    softwareupdated  0.0  23M  
+10016  Unity2025Poster  0.0  23M  
+10015  EmojiPosterExten 0.0  22M  
+1299   diskimagesiod    0.0  22M  
+9061   MercuryPosterExt 0.0  22M  
+10031  AegirPoster      0.0  22M  
+1324   diskimagesiod    0.0  22M  
+9158   CalendarWidgetEx 0.0  22M  
+1313   diskimagesiod    0.0  22M  
+8962   backboardd       0.0  21M  
+10150  GradientPosterEx 0.0  21M  
+10024  EmojiPosterExten 0.0  21M  
+10189  GradientPosterEx 0.0  21M  
+1      launchd          0.0  21M  
+368    Dock             0.0  20M  

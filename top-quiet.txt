@@ -1,0 +1,57 @@
+Processes: 742 total, 142 running, 4 stuck, 596 sleeping, 2463 threads 
+2026/12/31 08:19:10
+Load Avg: 268.94, 268.43, 192.61 
+CPU usage: 59.62% user, 40.37% sys, 0.0% idle 
+SharedLibs: 30M resident, 5648K data, 4288K linkedit.
+MemRegions: 77440 total, 234M resident, 62M private, 356M shared.
+PhysMem: 7062M used (5238M wired, 1078M compressor), 94M unused.
+VM: 335T vsize, 57G framework vsize, 236(0) swapins, 32080(0) swapouts.
+Networks: packets: 423301/548M in, 63439/13M out.
+Disks: 717013/19G read, 225178/7156M written.
+
+PID    COMMAND          %CPU MEM  
+15833  SimRenderServer  0.0  3591M
+15981  SimMetalHost     0.0  193M 
+16016  SpringBoard      0.0  91M  
+1077   Runner.Worker    0.0  90M  
+1067   Runner.Listener  0.0  78M  
+164    WindowServer     0.0  65M  
+6560   Siri AI          0.0  50M  
+1410   diskimagesiod    0.0  48M  
+15983  SimMetalHost     0.0  42M  
+18242  WeatherPoster    0.0  35M  
+222    syspolicyd       0.0  31M  
+6576   ValidUpdater     0.0  31M  
+16219  NewsToday2       0.0  30M  
+7511   sirittsd         0.0  30M  
+347    ControlCenter    0.0  28M  
+123    mds              0.0  28M  
+18370  MercuryPosterExt 0.0  28M  
+352    Finder           0.0  27M  
+18376  PridePosterExten 0.0  27M  
+18419  RhizomePoster    0.0  26M  
+16097  PosterBoard      0.0  25M  
+18363  Unity2025Poster  0.0  25M  
+18262  EmojiPosterExten 0.0  25M  
+1405   diskimagesiod    0.0  25M  
+16261  NewsTag          0.0  25M  
+18410  Unity2025Poster  0.0  24M  
+18409  RhizomePoster    0.0  24M  
+16128  Spotlight        0.0  24M  
+18250  AegirPoster      0.0  24M  
+16122  WidgetRenderer_D 0.0  24M  
+266    softwareupdated  0.0  24M  
+18255  EmojiPosterExten 0.0  23M  
+18348  KaleidoscopePost 0.0  23M  
+18254  GradientPosterEx 0.0  22M  
+18244  EmojiPosterExten 0.0  22M  
+18264  GradientPosterEx 0.0  22M  
+1      launchd          0.0  22M  
+16124  MercuryPosterExt 0.0  22M  
+1430   diskimagesiod    0.0  22M  
+1419   diskimagesiod    0.0  22M  
+16021  backboardd       0.0  21M  
+18359  KaleidoscopePost 0.0  21M  
+346    Dock             0.0  21M  
+18240  GradientPosterEx 0.0  21M  
+18391  KaleidoscopePost 0.0  21M  

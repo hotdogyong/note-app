@@ -1,0 +1,46 @@
+{ 81.18 201.07 177.99 }
+%CPU RSS  %CPU    RSS COMM
+36.0 17904  36.0  17904 launchd_sim
+30.1 22208 AuthenticationServicesAgent
+20.6 27120 provjobd3048554705
+14.5 20448 logd
+9.9 28736 GeneralMapsWidget
+7.1 12448 com.apple.MapKit.SnapshotService
+6.7 13360 ASPCarryLog
+6.3 29632 apsd
+6.1 11552 betaenrollmentd
+6.0 17808 betaenrollmentagent
+5.1 18288 dasd
+3.5 14464 mobileassetd
+3.2 11504 exchangesyncd
+2.4 16912 backgroundassets.user
+2.2 20496 launchd
+1.7 82416 backboardd
+1.6 1584 bash
+1.4 407344 NoteApp
+1.1 20448 logd
+1.1 5056 cfprefsd
+0.7 5504 cfprefsd
+0.6 7200 UserEventAgent
+0.6 37344 SimMetalHost
+0.6 40592 trustd
+0.6 1584 bash
+0.5 18560 ControlCenter
+0.5 13120 mlhostd
+0.5 4288 coreservicesd
+0.4 22352 spotlightknowledged.updater
+0.4 928 distnoted
+0.4 31472 SimRenderServer
+0.4 1456   0.4   1456 sleep
+0.4 160 seputil
+0.4 33376 Runner.Worker
+0.3 17680 generativeexperiencesd
+0.3 7568 fseventsd
+0.3 396832 SpringBoard
+0.3 4896 callservicesd
+0.3 22976 securityd
+0.3 5200 notifyd
+0.3 3360 notifyd
+0.3 6400 analyticsagent
+0.3 13536 mds
+0.3 7424 bluetoothd

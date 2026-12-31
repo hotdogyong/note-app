@@ -66,7 +66,8 @@
 - **commit 的身分**：repo 是公開的，用 `git -c user.name=Yuan -c user.email=100113296+hotdogyong@users.noreply.github.com commit …`，不要用這台 Mac 的 git 設定（那是使用者的 gmail）。這個 repo 的 `.git/config` 2026-12-24 已設成隱藏信箱；新 clone 的資料夾要自己再設。
 - **2026-12-24 改寫過整個歷史**（把 gmail 和名字拿掉）：更早的 commit 編號全部換了，對不上是正常的。改寫前的備份在 `../repo備份-改寫歷史前-20261224.bundle`，裡面有 gmail，只能留在本機，**不可以把舊歷史推回去**。
 - 偶爾會是 GitHub 自己的問題（例如「Upload full log」失敗但編譯成功）：看 `gh run view <id>` 每一步的結果再判斷，必要時重跑 `gh run rerun <id>`。
-- 等結果、檢查安裝檔的腳本（v12.17.84）：`tools/waitfor.sh <結果分支> <commit>`、`tools/ipacheck.sh 12.x.y`（下載、驗 zip、版本、語音程式庫）。
+- 等結果、檢查安裝檔的腳本（v12.17.84）：`tools/waitfor.sh <結果分支> <commit> [<結果分支> <commit> …]`（一個程式可以等好幾批，不要每批各開一個）、`tools/ipacheck.sh 12.x.y`（下載、驗 zip、版本、語音程式庫）。
+- 雲端機器偶爾整台停住：`progress.txt` 停在「先開一次，登記 149 個不要開的服務」超過 15 分鐘就 `gh run cancel`、重開（不是 App 的問題）。
 - 安裝檔：`gh release download latest -p NoteApp.ipa -O ../安裝檔/NoteApp-v12.x.y.ipa --clobber`（`安裝檔` 資料夾在這個 repo 的上一層；舊的不要刪）。
 
 ### 4.4 模擬器截圖（自動測試）
@@ -90,8 +91,10 @@
 - 影片（v12.17.80，影片都是程式畫的）：`movie`（放進來、同一部一份、直的、播不了的、拖進來、播放、時間戳記、壓小、取消、備份 zip 不含影片、從備份拿回來、壞的不收）、`movielook`、`movieask`、`moviepage`、`moviebusy`（畫面）。
 - 選檔畫面（v12.17.84，`BrowserSelfTest.swift`）：`browser`（圖示）、`browserlist`、`browsercolumns`、`browsergallery`、`browsermove`、`browserjump`、`browserfiles`、`browserpick`（沒有大綱的選章）；`backupbusy`（一直存檔、刪檔的時候真的備份）；`winover`、`winovertabs`（浮動視窗拖到最上面）；`undojump`（上一步每一格都拍，看沒動到的筆跡有沒有變，舊新做法各跑一輪）。
 - `samename`（v12.17.76：筆記本、白板、資料夾同名）。
-- 效能、耗電（v12.17.85）：`petpower`（同一張很滿的白板：停著、寫、捲、縮放、關掉再打開、首頁停著，每段用掉幾毫秒處理器、畫面系統花多少、背景做了什麼，最後 App 自己取樣印出停在哪些函式）、`petlayers`（822 個方塊，遠的藏起來前後）、`petsleep`（寵物站著、睡著的時候真的有停）、`textsame`（同一串動作，舊新做法排出來的位置、像素要完全一樣；不一樣時會列出是哪幾個方塊、哪一種做法造成的）、`screenset`（設定裡的「螢幕」「省電」）、`undospin`（寫過一筆之後放著要真的閒下來；上一步、重做的按鈕；關掉筆記本之後畫面要放掉）、`inkrec`（系統背景的手寫辨識關掉省多少，前面列出系統的方法名單）、`inkpen`（假的 Pencil 真的寫 24 筆：筆數、上一步、橡皮擦、存檔）。比快慢一律用 `-f config=Release -f device="iPad (A16)"`，兩版各跑兩台以上。要在 iOS 27.2 的模擬器上跑：`-f device="iPad mini (A20 Pro)"`（只有 27.2 有這一台）。
+- 效能、耗電（v12.17.85）：`petpower`（同一張很滿的白板：停著、寫、捲、縮放、關掉再打開、首頁停著，每段用掉幾毫秒處理器、畫面系統花多少、背景做了什麼，最後 App 自己取樣印出停在哪些函式）、`petlayers`（822 個方塊，遠的藏起來前後）、`petsleep`（寵物站著、睡著的時候真的有停）、`textsame`（同一串動作，舊新做法排出來的位置、像素要完全一樣；不一樣時會列出是哪幾個方塊、哪一種做法造成的）、`screenset`（設定裡的「螢幕」「省電」）、`undospin`（寫過一筆之後放著要真的閒下來；上一步、重做的按鈕；關掉筆記本之後畫面要放掉）、`inkrec`（系統背景的手寫辨識關掉省多少，前面列出系統的方法名單）、`inkpen`（假的 Pencil 真的寫 24 筆：筆數、上一步、橡皮擦、存檔）、`inkback`（上一步、重做、刪掉、搬走、換過新畫布、便利貼之後再寫一筆：收回的筆跡不可以跑回來）。比快慢一律用 `-f config=Release -f device="iPad (A16)"`，兩版各跑兩台以上。要在 iOS 27.2 的模擬器上跑：`-f device="iPad mini (A20 Pro)"`（只有 27.2 有這一台）。
 - 左下角「收起視窗」（v12.17.85）：`windock`（那一排多一顆、少一顆的動畫）、`wintuck`（視窗縮進按鈕、從按鈕長出來），都是放慢拍連續幾格；最後看關掉白板之後畫面有沒有放掉。
+- `winflag`（v12.17.85：視窗全螢幕、分屏、四種寬度，上面那一排放得下的有沒有旗子、匯出）。
+- `copypage`（v12.17.85：縮略圖 ⋯ 的「拷貝這頁」：拷貝後把原頁改掉再貼、上一步、課本頁、旁頁、貼到別本、存不進去、原本那一本刪掉、剪貼簿的圖；最後把真的選單打開給截圖看）。動到 `Store.cloneRows`、`transferRows` 要跑它加 `sidemove`、`filesafe`。
 - `groupmini`、`groupminiview`（v12.17.85：整組照片縮成一張小圖）。
 - v12.17.76：`imageboard` 最後多量「捏下去」「放手」主執行緒停多久（舊、新做法輪流，兩個開關 `cullImages`、`spreadTexts`）；`tallbox` 測點一下才滑。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
@@ -130,6 +133,7 @@
 | `InsertMenu.swift` | 長按空白處的一圈按鈕、照片／相機／檔案 |
 | `ExportPlan.swift`（只用 Foundation，可在 Mac 上單獨編譯測試）、`Exporter.swift`、`ExportSheet.swift` | 匯出（v12.17.79）：頁數怎麼讀「1-5, 8, 12-」、順序、目錄、換白底的顏色；一頁一頁做（可取消）、進度和分享 `ExportCenter`；面板、外面的選單 `ExportMenuItems`、`QuickExport`。測試在 `ExportSelfTest.swift` |
 | `NotebookSheets.swift` | 概覽、搬移／複製頁面（`MovePagesSheet`、`PagePositionPicker`、`WithinMoveSheet`） |
+| `PageCopy.swift` | 縮略圖、旁頁、書籤、概覽 ⋯ 的「拷貝這頁」和貼上（v12.17.85）：`PageClipboard` 記下那一刻的內容，貼上時編號全部換新；檔案由 `Store.cloneRows` 複製（搬頁到別本也用它），插進去用 `NotebookView.placeRow`。測試在 `PageCopySelfTest.swift` |
 | `PageTools.swift` | 跳轉捷徑的選擇畫面、OCR（`TextRecognizer`、`OCRSheet`） |
 | `Logbook.swift` | 日誌面板（照 GUGA 的 My Logbook）、自己寫的日誌條 `LogNotes` |
 | `ActivityLog.swift` | 修改紀錄（每天改了哪些頁；只打開看不算） |
@@ -167,6 +171,7 @@
 ## 5.1 直接讀寫使用者 iPad 上的筆記（v12.17.0 起）
 
 - 使用者在 iPad「首頁 → 設定 → 讓 Claude 連進來」打開，筆記軟體開在前景、跟 Mac 同一個 Wi-Fi。第一次：`python3 tools/noteapp.py pair <iPad 上的 6 位數配對碼>`（找不到就加 `--host <設定畫面上的位址>`）。鑰匙存在 `~/.config/noteapp/config.json`，**不要放進 repo**。
+- 查燙、耗電（v12.17.85）：`python3 tools/noteapp.py raw GET "/perf"` 的 `power`（每分鐘一筆：溫度、處理器、亮度、在做什麼；`?power=all` 全部）、`busyWhenStill`（停著卻在忙的時候停在哪裡）、`ink`（背景認字擋掉了沒）；`?stack=5` 當場取樣 5 秒、`?metric=1` 系統每天給的帳。
 - 常用：`list`、`current`（現在開著哪本、哪頁、看得到的範圍）、`show <本> --from 3 --to 5`、`image <本> --page 3 -o /tmp/p.jpg`（再讀圖看排版）、`add <本> <json>`、`pages <本> <json>`、`edit`、`delete`、`outline`、`new`。JSON 格式寫在 `tools/noteapp.py` 開頭。
 - 座標是頁面座標（A4 595×842；白板是整張大頁面，`current` 的 visible 是畫面看得到的那塊）；`size` 跟工具列上的字級一樣。沒給 x、y 會自動往下排。
 - 打開中的那本走畫面改（可以按上一步復原；加頁會清掉復原紀錄）。刪方塊、改別人寫的東西之前先問使用者。
@@ -214,16 +219,31 @@
 - 被取消的 `Task` 裡 `try? await Task.sleep` 會馬上回來：`while` 迴圈一定要看 `Task.isCancelled`，不然主執行緒一直空轉。
 - 每一格、每次重排都會叫到的地方不要用 `String.contains("…")`（很慢）、不要重複量同一段字：用 `TextScan`、`TextSizes`。
 - 本機的 `main` 常常是舊的：看這一版改了什麼用 `git diff origin/main`。
-- 模擬器沒辦法用 Pencil，手寫相關的只能測資料流程（例如 `undoink` 場景照 PencilKit 的順序假裝呼叫代理）。
+- 模擬器沒有 Pencil，但可以用 `FakePencil.write`（v12.17.85）做假的觸控照系統的順序送進 App，PencilKit 會真的收成一筆。寫不進去時叫 `FakePencil.choose`，會一步一步印出卡在哪裡、自己換別的送法。兩個一定要的：觸控要交給「真的掛著寫字手勢的那一層」（`drawingGestureRecognizer.view`，不是 hitTest 到的）、要用視窗自己的事件（`_touchesEventForWindow:`）。壓力、傾斜、手感還是只能實機測。
+- PencilKit 會在背景把看得到的筆跡一直拿去認字（給備忘錄搜尋手寫用的），停著都吃半顆核心，沒有公開的開關：`InkRecognition` 把 `PKAttachmentView _initializeRecognition…` 換成不做事（擋 `PKRecognitionController`、`PKDrawing` 的方法沒有用）。iPadOS 改版後 `/perf` 的 `ink` 寫「找不到」、或設定 → 省電 那一排不能按：跑 `inkrec`，看它印的方法名單找新的名字。
+- **不可以把以前留著的 `PKDrawing` 直接放回同一張畫布**：放回去之後再寫一筆，已經收回的筆跡全部跑回來（v12.17.84 的上一步就是這樣壞的，v12.17.85 修好）。要用「現在這一份換成那些筆」（`NotePageView.putBack`、`canvas.drawing.withStrokes(舊的.strokes)`），或換一張新畫布。改上一步、拖動取消、選取框取消之後都要跑 `inkback`。
+- 頁面上任何能寫字的畫布都要用 `QuietCanvas`（或它的子類 `NoteCanvas`）：系統原本的 `PKCanvasView` 每寫一筆就把自己的復原登記進筆記本的 `history`（它會沿著 responder 往上找 `undoManager`），上一步就多出一步按了沒反應（便利貼手寫從 v12.15.12 到 v12.17.84 都這樣）。
+- SwiftUI 的 `.animation(_:body:)` 裡寫 `.scaleEffect(…).offset(…)`，只有縮放會慢慢變，位移一下就跳到最後的位置：兩個合成一個 `GeometryEffect`（`TuckShape`）。動畫一定要看中間幾格，停下來的位置對不代表路上是對的（v12.17.85 差點漏掉）。
+- SwiftUI 用 `.scaleEffect` 縮小、藏起來的視窗，看不到之後要把大小放回來（`WindowTuck`）：裡面的 UIKit 用 `convert(_, to: nil)` 算圖片要多清楚，縮著就會算成很小、圖變糊。
+- 新加的設定（UserDefaults）要記得放進 `Store.settingsPrefixes`，不然備份、還原都帶不到（v12.17.85 補了 11 個漏掉的）。
+- 文字方塊的高度跟在哪個倍率排的有關（同一塊字 100% 是 130.0、45% 是 126.5 點），遠的方塊沿用上次排的大小：兩次操作順序不同，方塊、連線的位置就會差一點點，這不是壞掉。比對排版要等 `unrefinedTexts == 0`。
 
 ## 7. 目前狀態（2026-12-30）
 
-- **v12.17.85 做到一半（分支 `wip/12.17.85`；還沒推 main、還沒有安裝檔）**：
-  - 寫好的：整組照片縮成小圖（截圖看過）；寫過一筆就一直空轉的修正（Mac 上的小程式驗證過，**模擬器還沒驗證**）；停著不更新畫面、寵物休息時動畫拿掉、備份失敗隔久再試、溫度和耗電紀錄、白板的指紋分到好幾個核心算。
-  - 雲端在跑、結果還沒看（先核對 `status.txt` 的 commit）：新版 6eef464 的 `ci-shots-u1`（undospin、inkrec）、`-n1`（petpower）、`-u2`（petsleep、petlayers、textsame、screenset）；舊版 64172ce（遠端分支 `diag/power-old`，量完刪掉）的 `-o1`、`-o2`（petpower）。
-  - `inkrec`：PencilKit 在背景把整頁手寫拿去辨識，寫字、捲動時除了主執行緒以外多半花在這裡；看關掉省多少。有用才裝 `Sources/InkRecognition.swift`（**草稿，還沒接上**：要在 `MyApp.init` 叫 `install()`、設定加開關），沒用就連 `InkProbe.swift` 一起刪。
-  - `undospin`：關掉筆記本之後畫面還留著幾個，有的話看 `trace-N.txt` 是誰抓著。
-  - 之後：文字、白板、寵物、首頁、匯出那些舊場景分批重跑確認功能沒變 → 推 main → 安裝檔 → 補這份說明的場景和檔案表。
+- **v12.17.85 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.85.ipa`**：
+  - iPad 燙、螢幕自己變暗（使用者）。查到四件事：(1) 主因：寫過一筆之後主執行緒一直空轉（上一步、重做的按鈕，看「踩過的雷」），回首頁也停不下來；(2) PencilKit 一直在背景認字（`InkRecognition`，設定 → 省電）；(3) 停著也一直更新畫面：寵物休息時動畫沒拿掉、卡頓紀錄每一格都在看 → 都改成真的停；(4) 自動備份失敗後，每次打開都重壓一次 → 6 小時後才再試，很熱時先不做。
+  - 看筆記時螢幕不要自己變暗（`ScreenAwake`，設定 → 螢幕；10 分鐘內有碰過，低耗電模式 4 分鐘）。iPad 真的太熱時系統調暗，App 擋不了。
+  - 溫度、耗電每分鐘記一筆（`PowerLog.swift`，Caches 裡的 `耗電紀錄.json`，900 筆，不跟著備份）；`/perf` 多 `power`（`?power=all` 全部）、`busyWhenStill`（停著卻在忙的時候主執行緒停在哪裡）、`ink`、`?metric=1`（系統每天給的帳）。使用者用一兩天之後讀它看有沒有真的變涼。
+  - 量到的（雲端模擬器 Release，同一張很滿的白板，場景 `petpower`；％＝一顆處理器核心，改之前一台、改之後兩台，每台兩輪的平均）：停著 83% → 0.2%、寫字 128% → 36%、捲動 155% → 16%、縮放 139% → 52%、關掉再打開 141% → 40%、首頁停著 118% → 4%。顯示卡模擬器量不到，實機數字等使用者用一兩天再讀 `/perf`。
+  - 排版重做的事變少：量過的字記起來（`TextSizes`）、找數學式一次掃完（`TextScan`）、樣子沒變不重設、沒變的線不重畫、遠的方塊畫面系統整個跳過（`conceal`）、縮放墊的筆跡圖改四條拼起來（`PinchInkView`）、白板分區的指紋分到好幾個核心算。
+  - 縮略圖、旁頁、書籤、概覽每一頁的 ⋯ 多「拷貝這頁」（使用者；主頁有旁頁時多一項連旁頁一起）。拷貝過之後同一個選單和右上角「新增頁面」多三項：貼在這一頁上面、下面、右邊的旁頁；換到別本也能貼。記的是拷貝那一刻的內容，貼出來編號全新、按一次上一步就拿掉。那一頁的圖也放進剪貼簿（長按 →「貼上」、別的 App）。順便修：搬／複製頁到別本時，跳轉捷徑會改指到一起過去的新頁，或記得是原本那一本（以前到了別本找不到）。
+  - 浮動視窗的旗子（使用者：flag 不見了）：v12.16.0 起浮動視窗一直沒有放旗子，放到全螢幕也沒有。現在放得下就有旗子、匯出，窄的視窗先收匯出、再收旗子，都在 ⋯ 裡（`RowExtras`）。
+  - 上一步之後再寫一筆，收回的筆跡會跑回來：**v12.17.84 弄壞的**，這版修好（看「踩過的雷」）。便利貼手寫按上一步有一步沒反應（v12.15.12 起）也修好。
+  - 整組照片可以縮成一張小圖（使用者：一組照片的不能縮小嗎）：選整組 → 工具列「縮成小圖」，點小圖放大看（兩指放大、一指移動），再按變回整組。
+  - 左下角「收起視窗」（使用者：收起出現的動畫可不可以順一點）：視窗縮進那顆按鈕、再從按鈕長出來（`WindowTuck`），可以按到一半反悔；那一排多一顆、少一顆的時候慢慢變長、變短，不再用跳的。
+  - 寵物：站著看起來一樣；睡著改成呼吸一陣子、靜靜睡一陣子，輪流。
+  - 設定的備份補上 11 個漏掉的（`Store.settingsPrefixes`）。
+  - 實機要測：用一陣子還燙不燙、會不會變暗；寫字、上一步之後馬上再寫、橡皮擦、選取正不正常（背景認字關掉之後）；便利貼手寫的上一步；拷貝這頁（同一本、別本、貼到別的 App）；全螢幕視窗的旗子；收起視窗的動畫；整組縮小、放大看；縮放時最外圍的筆跡。
 - **v12.17.84 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.17.84.ipa`**：
   - 自動備份「壓縮失敗：無法打開檔案」（使用者截圖）：先抄一份再壓；真的有檔案讀不出來會講是哪一個。
   - 選檔案的畫面重做（使用者：感覺都純文字，參考 Mac、iPad 的檔案，至少可以選風格）：`NoteBrowser`，四種看法、排序、大小都記住、全部共用。用在白板匯入現有的（一次可以選好幾本，選一本時可以只放幾章）、白板裡的檔案、移出／複製頁面、跳轉捷徑；選章是每章第一頁的縮圖，沒有大綱就看著兩頁選範圍；從備份還原是一天一張月曆、裡面是那一天的封面。系統的檔案選取畫面是 iPad 的，不能改。首頁沒動。

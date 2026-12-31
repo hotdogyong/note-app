@@ -80,10 +80,10 @@ struct StashPrint: @unchecked Sendable {
             var holes = 0                                            // 橡皮擦擦掉一部分：遮罩的點數會變
             stroke.mask?.cgPath.applyWithBlock { _ in holes += 1 }
             // 顏色比 RGB 差多少：系統色、廣色域的顏色存檔讀回來就不是同一個物件，用 == 比會說不一樣
-            var c: [CGFloat] = [0, 0, 0, 0]
-            stroke.ink.color.resolvedColor(with: Self.light).getRed(&c[0], green: &c[1], blue: &c[2], alpha: &c[3])
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            stroke.ink.color.resolvedColor(with: Self.light).getRed(&r, green: &g, blue: &b, alpha: &a)
             strokes[Key(time: Int((stroke.path.creationDate.timeIntervalSinceReferenceDate * 1000).rounded()), points: stroke.path.count), default: []]
-                .append(Mark(rect: stroke.renderBounds, ink: stroke.ink.inkType.rawValue, color: c, holes: holes))
+                .append(Mark(rect: stroke.renderBounds, ink: stroke.ink.inkType.rawValue, color: [r, g, b, a], holes: holes))
         }
         let page = notebook.rows.first?.pages.first
         for var t in page?.texts ?? [] {

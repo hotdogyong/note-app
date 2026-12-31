@@ -141,7 +141,8 @@ extension PenBoxModel {
         }
     }
 
-    /// 筆盒或整排顏色換了地方：左下角的百分比、右下角的位置預覽跟著讓開。
+    /// 筆盒或整排顏色換了地方：左下角的百分比、右下角的位置預覽要不要動，重算一次
+    /// （v12.17.87：平常是筆盒讓百分比；視窗很小放不下的時候才是它讓）。
     /// 換邊的時候按鈕的位置會分兩次更新，等這一輪都排好再一起算
     func coversMoved() {
         guard !clearingCorners else { return }
@@ -151,6 +152,7 @@ extension PenBoxModel {
             UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
                 for v in NotebookView.openViews.allObjects where v.window != nil { v.layoutBoardHUD() }
             }
+            for v in NotebookView.openViews.allObjects where v.window != nil { v.settleBars() }
         }
     }
 
@@ -192,6 +194,7 @@ extension PenBoxModel {
 struct InkButton: View {
     @ObservedObject var box: PenBoxModel
     let containerSize: CGSize
+    let corner: CGFloat                                  // 停在兩邊的時候，最下面留多少給角落的百分比、位置預覽
     let origin: CGPoint                                  // 筆盒那一層在螢幕上的左上角
     let moving: Bool                                     // 筆盒正被拖著走
 
@@ -380,10 +383,10 @@ struct InkButton: View {
     /// 整排佔哪裡（筆盒的座標）：在筆盒靠畫面裡面那一邊，中間對著這顆鈕，太靠邊就往裡面移；放不下就短一點、裡面用滑的
     private func tray(_ count: Int) -> CGRect {
         let vertical = box.dock.isVertical
-        let room = (vertical ? containerSize.height : containerSize.width) - 16
-        let length = max(min(Self.full(count), room), 120)
+        let last = vertical ? containerSize.height - corner : containerSize.width - 8      // 最遠排到哪裡（v12.17.87：不擋到角落的百分比）
+        let length = max(min(Self.full(count), last - 8), 120)
         let middle = vertical ? spot.midY : spot.midX
-        let start = max(min(middle - length / 2, 8 + room - length), 8)
+        let start = max(min(middle - length / 2, last - length), 8)
         let off = 6 + Self.between                       // 6：筆盒自己的留白
         switch box.dock {
         case .trailing: return CGRect(x: spot.minX - off - Self.across, y: start, width: Self.across, height: length)

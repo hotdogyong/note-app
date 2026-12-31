@@ -6,11 +6,12 @@ import UIKit
 //   pencolor：假的手指真的按（點、按住滑過去、往外拉、按住放開、被系統打斷），假的 Pencil 真的寫，看寫出來是什麼顏色；存檔、別本；最後是動畫拍幾格
 //   pencolordock：停在右、左、上、下，整排拿出來的樣子；十二個顏色；反過來排
 //   pencolorpick：挑顏色的視窗、筆的設定（截圖停在挑顏色的視窗）
-//   pencolorwide：iPad 橫放，九支以上的筆、整排拿出來（截圖是橫的）
+//   pencolorwide：iPad 橫放，十一支筆、整排拿出來（截圖是橫的）
+//   penstrip（v12.17.87）：十支筆、工具真的用手指滑，點看得到的那一支、長按換順序，直放和橫放；百分比留在左下角；旗子的長按
 
 @MainActor
 enum PenInkSelfTest {
-    static let scenes = ["pencolor", "pencolordock", "pencolorpick", "pencolorwide"]
+    static let scenes = ["pencolor", "pencolordock", "pencolorpick", "pencolorwide", "penstrip"]
 
     private static var lines: [String] = []
     private static func say(_ ok: Bool, _ text: String) {
@@ -41,6 +42,7 @@ enum PenInkSelfTest {
             case "pencolordock": await docks(window)
             case "pencolorpick": await pick(window)
             case "pencolorwide": await wide(window)
+            case "penstrip": await strip(v, window)
             default: await steps(v, window, library, first, other)
             }
         }
@@ -266,7 +268,7 @@ enum PenInkSelfTest {
         }
     }
 
-    /// 左下角的百分比沒有被筆盒、整排顏色蓋住
+    /// 左下角的百分比沒有被筆盒、整排顏色蓋住，也沒有被擠走（v12.17.87，使用者：百分比要留在左下角）
     private static func corners(_ name: String, _ window: UIWindow) {
         let box = PenBoxModel.shared
         let r = InkButton.trayOnScreen
@@ -274,8 +276,9 @@ enum PenInkSelfTest {
         say(!box.showsInkTray || hypot(r.midX - known.midX, r.midY - known.midY) < 2, "\(name)：算的位置跟畫面上一樣（\(Int(known.minX)),\(Int(known.minY))）")
         let covers = [box.boxCover.rect, box.showsInkTray ? r : .zero].filter { !$0.isEmpty }
         for v in NotebookView.openViews.allObjects where v.window != nil {
-            for c in v.cornerFrames {
-                say(window.bounds.contains(c) && !covers.contains { $0.intersects(c) }, "\(name)：角落那一顆沒有被蓋住（\(Int(c.minX)),\(Int(c.minY))）")
+            for (i, c) in v.cornerFrames.enumerated() {
+                let home = i > 0 || (abs(c.minX - 16) < 1 && abs(c.maxY - (window.bounds.height - 28)) < 1)      // 第一個是百分比
+                say(home && !covers.contains { $0.intersects(c) }, "\(name)：\(i == 0 ? "百分比在左下角" : "位置預覽")，沒有被蓋住（\(Int(c.minX)),\(Int(c.minY))）")
             }
         }
     }
@@ -342,6 +345,110 @@ enum PenInkSelfTest {
         v.layer.borderColor = UIColor.systemOrange.cgColor
         window.addSubview(v)
         print("[場景結果]")
+    }
+
+    // MARK: 用滑的（v12.17.87）
+
+    /// 筆盒裡用滑的那一段（照長度找：六支筆 286、三個工具 154）
+    private static func scroller(_ window: UIWindow, _ cells: Int) -> UIScrollView? {
+        let length = CGFloat(cells) * PenCell.step - 4 + PenCell.peek
+        func look(_ v: UIView) -> UIScrollView? {
+            if let s = v as? UIScrollView, abs(max(s.bounds.width, s.bounds.height) - length) < 2, min(s.bounds.width, s.bounds.height) < 70 { return s }
+            for x in v.subviews.reversed() { if let s = look(x) { return s } }
+            return nil
+        }
+        return look(window)
+    }
+
+    private static func strip(_ v: NotebookView, _ window: UIWindow) async {
+        let box = PenBoxModel.shared
+        // 旗子：長按出清單；清單收起來之後點一下要馬上有反應
+        let flag = CGPoint(x: 215, y: 152)
+        _ = await FakePencil.finger([(flag, 0)], in: window, holding: 0.7) { [] }
+        await wait(0.8)
+        say(v.model.placeMarkListShown && v.model.placeMarks.isEmpty, "長按旗子：清單出來，沒有順便插旗（碰到 \(FakePencil.touched)）")
+        await closePopover(window)
+        await tap(flag, window)
+        say(!v.model.placeMarkListShown && v.model.placeMarks.count == 1, "清單收起來之後點一下旗子：插了一面（\(v.model.placeMarks.count)）")
+
+        while box.presets.count < 10 { box.add(.pen) }
+        for i in box.presets.indices { box.presets[i].rgba = PenSettingsView.swatches[(i + 3) % 15] + [1] }
+        var shots: [UIImage] = []
+        let old = window.frame
+        for wide in [false, true] {
+            let name = wide ? "橫放" : "直放"
+            if wide { window.frame = CGRect(x: 0, y: 0, width: 1180, height: 820) }
+            box.dock = .trailing
+            box.select(.preset(box.presets[0].id))
+            await wait(1.5)
+            guard let s = scroller(window, 6) else { say(false, "\(name)：找不到六支筆那一段"); continue }
+            func top() -> CGPoint { let r = s.convert(s.bounds, to: nil); return CGPoint(x: r.midX, y: r.minY + 20) }      // 第一格的中間
+            func cell(_ k: Int) -> CGPoint { CGPoint(x: top().x, y: top().y + CGFloat(k) * 44) }
+            func still() -> Bool { window.rootViewController?.presentedViewController == nil }
+            say(abs(s.contentOffset.y) < 1, "\(name)：十支筆，看得到六支，停在最前面（裡面全長 \(Int(s.contentSize.height))）")
+            corners(name, window)
+            shots.append(shot(window, window.bounds, 0.33))
+            // 往上滑
+            _ = await FakePencil.finger([(cell(4), 0), (CGPoint(x: cell(4).x, y: cell(4).y - 120), 0.25)], in: window)
+            await wait(1)
+            let first = Int((s.contentOffset.y / 44).rounded())
+            say(first > 0 && abs(s.contentOffset.y - CGFloat(first) * 44) < 1.5, "\(name)：在筆上面往上滑：捲到第 \(first + 1) 支，停在整格（\(s.contentOffset.y)）")
+            say(box.selection == .preset(box.presets[0].id) && still(), "\(name)：滑的時候沒有選到別支、沒有打開設定")
+            shots.append(shot(window, window.bounds, 0.33))
+            // 點看得到的第三支
+            let want = min(first + 2, 9)
+            await tap(cell(2), window)
+            say(box.selection == .preset(box.presets[want].id), "\(name)：點看得到的第三支：選到第 \(want + 1) 支（現在是第 \((box.presets.firstIndex { .preset($0.id) == box.selection } ?? -1) + 1) 支）")
+            say(Int((s.contentOffset.y / 44).rounded()) == first, "\(name)：看得到的筆點了不會再捲")
+            // 長按拖一格
+            let moving = box.presets[want].id
+            _ = await FakePencil.finger([(cell(2), 0)], in: window, holding: 0.6) { [(CGPoint(x: cell(2).x, y: cell(2).y + 46), 0.3)] }
+            await wait(0.6)
+            say(box.presets.firstIndex { $0.id == moving } == want + 1, "\(name)：長按往下拖一格：從第 \(want + 1) 支換到第 \((box.presets.firstIndex { $0.id == moving } ?? -1) + 1) 支")
+            say(still() && box.selection == .preset(moving), "\(name)：放開沒有打開設定")
+            // 長按不動、放開：什麼都不做
+            let order = box.presets.map(\.id)
+            _ = await FakePencil.finger([(cell(3), 0)], in: window, holding: 0.6) { [] }
+            await wait(0.6)
+            say(still() && box.presets.map(\.id) == order, "\(name)：長按不動再放開：順序沒變、沒有打開設定")
+            await tap(cell(3), window)
+            await wait(0.5)
+            say(!still(), "\(name)：再點一下選中的那支：打開設定")
+            await closePopover(window)
+            // 選到看不到的：自己捲過去
+            box.select(.preset(box.presets[9].id))
+            await wait(0.8)
+            say(abs(s.contentOffset.y - 176) < 1.5, "\(name)：選最後一支：捲到最後（\(s.contentOffset.y)）")
+            shots.append(shot(window, window.bounds, 0.33))
+            box.select(.preset(box.presets[0].id))
+            await wait(0.8)
+            say(abs(s.contentOffset.y) < 1.5, "\(name)：選第一支：捲回最前面（\(s.contentOffset.y)）")
+            // 工具
+            if let t = scroller(window, 3) {
+                let r = t.convert(t.bounds, to: nil)
+                _ = await FakePencil.finger([(CGPoint(x: r.midX, y: r.maxY - 40), 0), (CGPoint(x: r.midX, y: r.maxY - 110), 0.2)], in: window)
+                await wait(0.8)
+                say(abs(t.contentOffset.y - 44) < 1.5, "\(name)：工具往上滑：看得到第四個（\(t.contentOffset.y)）")
+            } else { say(false, "\(name)：找不到三個工具那一段") }
+        }
+        // 縮在左下角：圓鈕在百分比上面，百分比不動
+        window.frame = old
+        await wait(1)
+        box.corner = .bottomLeading
+        box.minimized = true
+        await wait(1)
+        corners("縮在左下角", window)
+        shots.append(shot(window, CGRect(x: 0, y: window.bounds.height - 300, width: 300, height: 300), 0.8))
+        box.minimized = false
+        await wait(0.8)
+        let bad = lines.filter { $0.hasPrefix("不對") }
+        paste([("直放：六支筆、往上滑、選最後一支", Array(shots.prefix(3))), ("橫放", Array(shots.dropFirst(3).prefix(3)))], on: window, from: 260)
+        if let last = shots.last {
+            let i = UIImageView(image: last)
+            i.frame = CGRect(origin: CGPoint(x: 200, y: window.bounds.height - last.size.height - 20), size: last.size)
+            window.addSubview(i)
+        }
+        SelfTest.show("筆盒用滑的（v12.17.87）：\(lines.count) 項，不對的 \(bad.count) 項" + bad.map { "\n" + $0 }.joined())
     }
 
     private static func wide(_ window: UIWindow) async {

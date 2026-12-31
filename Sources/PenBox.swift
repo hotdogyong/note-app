@@ -734,12 +734,14 @@ final class PenBoxModel: ObservableObject {
 struct PenBoxView: View {
     @ObservedObject var box: PenBoxModel
     let containerSize: CGSize
+    var bottomInset: CGFloat = 0                   // 這一層的下緣離螢幕最下面多遠（系統留給橫條的位置；不含鍵盤）
+    var leftCorner: CGFloat = 170                  // 停在下面的時候，左邊留多少給百分比那一顆
     @GestureState private var dragOffset: CGSize = .zero   // v12.17.69：拖到一半被系統打斷會自己歸位（以前筆盒會停在半路）
-    @GestureState private var holdingPen = false
     @State private var editing: PenSelection?
     @State private var showSwitcher = false
     @State private var movingPen: UUID?            // 長按拖曳中的那支筆（v12.1）
     @State private var movingFrom = 0              // 開始拖的時候它排第幾個
+    @State private var heldAt = Date.distantPast   // 長按放開的時間：那一下不要又算成點筆
     @State private var askResetPens = false        // 「回到預設」先問一次（v12.4）
     @State private var askDefaultPens = false      // 「設成預設」先問一次
     @State private var origin = CGPoint.zero       // 這一層在螢幕上的左上角
@@ -756,8 +758,22 @@ struct PenBoxView: View {
         let w = max(containerSize.width, 1), h = max(containerSize.height, 1)
         let left = corner == .topLeading || corner == .bottomLeading
         let top = corner == .topLeading || corner == .topTrailing
-        return UnitPoint(x: left ? 43 / w : 1 - 43 / w, y: top ? 39 / h : 1 - 55 / h)
+        return UnitPoint(x: left ? 43 / w : 1 - 43 / w, y: top ? 39 / h : 1 - (bubbleBottom(corner) + 27) / h)
     }
+
+    /// 停在左右兩邊的時候，最下面留多少給角落那幾顆（左下角的百分比、右下角的位置預覽）。
+    /// v12.17.87（使用者：百分比要留在左下角，不要被擠過去）：百分比不動，筆盒、整排顏色讓它。84＝離螢幕下緣 28＋按鈕 48＋隔 8
+    private var corner: CGFloat { max(84 - bottomInset, 8) }
+
+    /// 平常在那一邊的正中間；有一頭會碰到角落那幾顆，就往另一頭移這麼多：停在左右往上移、停在下面往右移
+    /// （length 筆盒多長、room 那一邊多長、corner 那一頭要留多少）
+    private nonisolated static func nudge(_ length: CGFloat, room: CGFloat, corner: CGFloat) -> CGFloat {
+        let free = (room - length) / 2
+        return min(max(corner - free, 0), max(free - 8, 0))
+    }
+
+    /// 圓鈕離下緣多遠：縮在左下角的時候放在百分比的正上方
+    private func bubbleBottom(_ place: PenCorner) -> CGFloat { place == .bottomLeading ? corner : 28 }
 
     var body: some View {
         // v12.17.79（使用者：收的時候那個圓不要從中心點出現）：以前圓鈕和筆盒共用一個框，收起來時對齊的方向一起變，
@@ -772,6 +788,12 @@ struct PenBoxView: View {
                     .id(box.tucks)
             } else {
                 fullBox
+                    .alignmentGuide(VerticalAlignment.center) { [on = box.dock.isVertical, room = containerSize.height, corner] d in
+                        d[VerticalAlignment.center] + (on ? Self.nudge(d.height, room: room, corner: corner) : 0)
+                    }
+                    .alignmentGuide(HorizontalAlignment.center) { [on = box.dock == .bottom, room = containerSize.width, leftCorner] d in
+                        d[HorizontalAlignment.center] - (on ? Self.nudge(d.width, room: room, corner: leftCorner) : 0)
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: box.dock.alignment)
                     // 收的時候要往哪個角落縮，在還沒收之前就要知道（離三條線最近的那個）
                     .transition(.asymmetric(insertion: .scale(scale: 0.08, anchor: bubbleCenter(box.corner)).combined(with: .opacity),
@@ -780,10 +802,8 @@ struct PenBoxView: View {
         }
         .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin = $0 }
         .onChange(of: cover, initial: true) { _, c in box.boxCover = c }
-        .onChange(of: holdingPen) { _, on in
-            guard !on, movingPen != nil else { return }     // 沒有正常放開（被系統打斷）：筆縮回來、順序存起來
-            movingPen = nil
-            box.save()
+        .onChange(of: box.presets.map(\.id)) { _, ids in
+            if let id = movingPen, !ids.contains(id) { movingPen = nil }      // 拖到一半換成別的筆盒：不要一直停在「拖著」
         }
         .onChange(of: box.settingsRequest) { _, _ in
             if box.minimized { box.minimized = false }
@@ -795,12 +815,14 @@ struct PenBoxView: View {
     private var cover: PenCover {
         guard !box.minimized, boxSize.width > 0 else { return PenCover(dock: box.dock) }
         let pad = edgePadding, size = boxSize, room = containerSize
+        let side = (room.height - size.height) / 2 - Self.nudge(size.height, room: room.height, corner: corner)
+        let middle = (room.width - size.width) / 2
         let x: CGFloat, y: CGFloat
         switch box.dock {
-        case .leading: (x, y) = (pad.leading, (room.height - size.height) / 2)
-        case .trailing: (x, y) = (room.width - pad.trailing - size.width, (room.height - size.height) / 2)
-        case .top: (x, y) = ((room.width - size.width) / 2, pad.top)
-        case .bottom: (x, y) = ((room.width - size.width) / 2, room.height - pad.bottom - size.height)
+        case .leading: (x, y) = (pad.leading, side)
+        case .trailing: (x, y) = (room.width - pad.trailing - size.width, side)
+        case .top: (x, y) = (middle, pad.top)
+        case .bottom: (x, y) = (middle + Self.nudge(size.width, room: room.width, corner: leftCorner), room.height - pad.bottom - size.height)
         }
         return PenCover(dock: box.dock, rect: CGRect(origin: CGPoint(x: x + origin.x, y: y + origin.y), size: size))
     }
@@ -838,7 +860,7 @@ struct PenBoxView: View {
         }
         .gesture(dragToDock)
         .offset(dragOffset)
-        .padding(EdgeInsets(top: 12, leading: 16, bottom: 28, trailing: 16))
+        .padding(EdgeInsets(top: 12, leading: 16, bottom: bubbleBottom(box.corner), trailing: 16))
     }
 
     private var fullBox: some View {
@@ -872,7 +894,7 @@ struct PenBoxView: View {
 
     /// 顏色鈕（v12.17.86，PenInk.swift）：點一下換下一個常用顏色，整排可以拿出來放在筆盒旁邊
     private var inkButton: some View {
-        InkButton(box: box, containerSize: containerSize, origin: origin, moving: dragOffset != .zero)
+        InkButton(box: box, containerSize: containerSize, corner: corner, origin: origin, moving: dragOffset != .zero)
             .zIndex(2)                                 // 整排從這顆鈕長出來的時候，畫在旁邊的筆上面
     }
 
@@ -882,18 +904,21 @@ struct PenBoxView: View {
             .frame(width: box.dock.isVertical ? 30 : 1, height: box.dock.isVertical ? 1 : 30)
     }
 
-    /// 筆盒上最多直接排幾支筆；超過的用滑的（v12.11.0：以前筆越加筆盒越長）。v12.17.86 多了顏色鈕，10 → 9，整條還是一樣長
-    static let visiblePens = 9
-    /// 現在這個畫面直接排得下幾支（iPad 橫放、視窗比較小的時候少一點；以前橫放放滿會比畫面高）
+    /// 上半段直接看得到六支筆、下半段三個工具（橡皮擦、套索、紙膠帶），其他用滑的
+    /// （v12.17.87，使用者：上半六支、下半三個。以前筆是九支，橫放時會長到左下角的百分比那裡）
+    static let visiblePens = 6
+    static let visibleTools = 3
+
+    /// 現在這個畫面真的看得到幾支（視窗比較小的時候少一點）
     private var shownPens: Int {
         let vertical = box.dock.isVertical
-        let room = (vertical ? containerSize.height : containerSize.width) - 16
-        let rest: CGFloat = vertical ? 323 : 343                       // 筆以外的：三條線、＋、顏色、粗細、工具、留白
-        return min(Self.visiblePens, max(3, Int((room - rest + 4) / 44)))
+        let room = vertical ? containerSize.height - corner - 8 : containerSize.width - 8 - (box.dock == .bottom ? leftCorner : 8)
+        // 筆以外的：三條線、＋、顏色、粗細、工具、留白。筆排不完的時候那一段也會多露一截
+        let rest: CGFloat = (vertical ? 301 : 321) + PenCell.peek
+        let all = box.presets.count
+        if all <= Self.visiblePens, CGFloat(all) * PenCell.step + rest <= room { return all }
+        return min(Self.visiblePens, max(3, Int((room - rest - PenCell.peek) / PenCell.step)))
     }
-    /// 下面那一段工具（橡皮擦、套索、紙膠帶、割刀、區塊）直接排 3 個，其他用滑的
-    /// （v12.17.30，使用者：工具列太長把左下角的 100% 遮住了）
-    static let visibleTools = 3
 
     @ViewBuilder
     private var toolButtons: some View {
@@ -905,21 +930,8 @@ struct PenBoxView: View {
     }
 
     private var toolScroller: some View {
-        let vertical = box.dock.isVertical
-        let length = CGFloat(Self.visibleTools) * 44 - 4 + 18          // 露出第 4 個的一小截，看得出來可以滑
-        let cross: Edge.Set = vertical ? .horizontal : .vertical
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-        return ScrollViewReader { proxy in
-            ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
-                layout { toolButtons }
-                    .padding(cross, 8)
-            }
-            .frame(width: vertical ? 56 : length, height: vertical ? length : 56)
-            .padding(cross, -8)
-            .onChange(of: box.selection) { _, selection in               // 選到下面看不到的工具：捲過去
-                withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(selection) }
-            }
-        }
+        PenStrip(vertical: box.dock.isVertical, ids: [.eraser, .lasso, .tape, .cutter] + (box.onBoard ? [.frame] : []),
+                 shown: Self.visibleTools, chosen: box.selection) { toolButtons }
     }
 
     @ViewBuilder
@@ -928,33 +940,14 @@ struct PenBoxView: View {
             penButton(preset)
                 .scaleEffect(movingPen == preset.id ? 1.22 : 1)       // 拖曳中的那支筆放大一點
                 .zIndex(movingPen == preset.id ? 1 : 0)
-                .simultaneousGesture(penMoveGesture(preset.id))
+                .gesture(penHold(preset.id))
         }
     }
 
-    /// 排不下的時候：筆的那一段固定長度，沿著筆盒的方向滑；選到畫面外的筆會自己捲過去
+    /// 排不下的時候：筆的那一段固定長度，沿著筆盒的方向滑
     private var penScroller: some View {
-        let vertical = box.dock.isVertical
-        let length = CGFloat(shownPens) * 44 - 4                      // 一格 = 筆 40 點 + 間距 4 點
-        let cross: Edge.Set = vertical ? .horizontal : .vertical
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-        return ScrollViewReader { proxy in
-            ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
-                layout { penButtons }
-                    .padding(cross, 8)                                // 選中的筆會往內側突出 6 點：留位置，不會被切掉
-            }
-            .scrollDisabled(movingPen != nil)                         // 長按拖曳換順序的時候不要跟著捲
-            .frame(width: vertical ? 56 : length, height: vertical ? length : 56)
-            .padding(cross, -8)
-            .onAppear {                                               // 剛變成要用滑的（或剛打開）：先捲到正在用的那支
-                if case .preset(let id) = box.selection { proxy.scrollTo(id) }
-            }
-            .onChange(of: box.selection) { _, selection in
-                if case .preset(let id) = selection {
-                    withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id) }
-                }
-            }
-        }
+        PenStrip(vertical: box.dock.isVertical, ids: box.presets.map(\.id), shown: shownPens,
+                 chosen: box.currentPreset?.id, moving: movingPen) { penButtons }
     }
 
     /// 所有的筆，加上最後面的 ＋
@@ -989,30 +982,23 @@ struct PenBoxView: View {
     }
 
     /// 調整筆的順序（v12.1）：長按一支筆約 0.35 秒（筆會放大），再沿著筆盒的方向拖，每經過一格就跟旁邊的筆換位置
-    private func penMoveGesture(_ id: UUID) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("penbox")))
-            .updating($holdingPen) { value, state, _ in
-                if case .second(true, _) = value { state = true }
+    private func penHold(_ id: UUID) -> PenHold {
+        PenHold { moved in
+            if movingPen != id {
+                movingPen = id
+                movingFrom = box.presets.firstIndex(where: { $0.id == id }) ?? 0
             }
-            .onChanged { value in
-                guard case .second(true, let drag) = value else { return }
-                if movingPen != id {
-                    movingPen = id
-                    movingFrom = box.presets.firstIndex(where: { $0.id == id }) ?? 0
-                }
-                guard let d = drag else { return }
-                let along: CGFloat = box.dock.isVertical ? d.translation.height : d.translation.width
-                let steps = Int((along / 44).rounded())          // 一格 = 筆 40 點 + 間距 4 點
-                let target = movingFrom + steps
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    box.movePen(id, to: target)
-                }
+            let along = box.dock.isVertical ? moved.height : moved.width
+            let target = movingFrom + Int((along / PenCell.step).rounded())
+            withAnimation(.easeInOut(duration: 0.15)) {
+                box.movePen(id, to: target)
             }
-            .onEnded { _ in
-                movingPen = nil
-                box.save()
-            }
+        } ended: {
+            guard movingPen != nil else { return }
+            movingPen = nil                                       // 放開、被系統打斷都會來這裡：筆縮回來、順序存起來
+            heldAt = Date()
+            box.save()
+        }
     }
 
     /// 粗細鈕：顯示目前這支筆的粗細，點一下換下一個常用粗細；還沒設常用粗細時，點一下打開這支筆的設定
@@ -1253,6 +1239,7 @@ struct PenBoxView: View {
     private func penButton(_ preset: PenPreset) -> some View {
         let selected = box.selection == .preset(preset.id)
         return Button {
+            guard movingPen == nil, Date().timeIntervalSince(heldAt) > 0.3 else { return }     // 長按換完順序放開
             if selected {
                 editing = .preset(preset.id)          // 已選中的再點一次：打開設定
             } else {

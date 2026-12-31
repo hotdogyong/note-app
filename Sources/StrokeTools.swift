@@ -682,7 +682,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         var box: TextBox
         var rect: CGRect
     }
-    private let baseTexts: [PickedText]       // 剛選取時的樣子。跟著移動、等比例縮放；文字方塊不能旋轉，旋轉時只有位置跟著轉
+    private var baseTexts: [PickedText]       // 剛選取時的樣子。跟著移動、等比例縮放；文字方塊不能旋轉，旋轉時只有位置跟著轉
     private var textAnchors: [UUID: CGRect] = [:]   // 每個文字方塊在畫面上實際的範圍（上次放手時）；拖曳中的預覽以它為準
     private let baseRect: CGRect              // 剛選取時的外框（頁面座標）
 
@@ -724,7 +724,8 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     private let frameLayer = CAShapeLayer()
     private let handleLayer = CAShapeLayer()
     private let contentLayer = CAShapeLayer()           // 框裡的小虛線：實際選到的範圍
-    private weak var colorSwatch: UIButton?
+    private(set) weak var colorSwatch: UIButton?
+    private var recoloring = false                      // 正在換顏色（其他時候不動文字方塊的顏色）
     private var baseOutline: CGPath?                    // 選到的筆跡外形（頁面座標，剛選取時）
 
     /// 沿著每一筆的形狀畫一圈，全部合併成一個不規則的輪廓（沒選到的筆跡不會被框進去）
@@ -748,23 +749,28 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         return all.isEmpty ? nil : all.normalized()
     }
 
+    /// 選到的筆跡、文字都是同一個顏色就是那個顏色；不只一種就沒有
+    private var oneColor: [Double]? {
+        var found: [Double]?
+        func fits(_ c: [Double]) -> Bool {
+            guard let f = found else { found = c; return true }
+            return (0 ..< 3).allSatisfy { abs(f[$0] - c[$0]) < 0.03 }
+        }
+        for stroke in baseStrokes {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+            stroke.ink.color.getRed(&r, green: &g, blue: &b, alpha: nil)
+            if !fits([Double(r), Double(g), Double(b)]) { return nil }
+        }
+        for item in baseTexts where item.box.rgba.count >= 3 {
+            if !fits(Array(item.box.rgba.prefix(3))) { return nil }
+        }
+        return found
+    }
+
     /// 操作列的顏色鈕：選到的都是同一個顏色就顯示那個顏色；不只一種顏色就顯示灰色
     private func updateColorSwatch() {
         guard let button = colorSwatch else { return }
-        var found: [(CGFloat, CGFloat, CGFloat)] = []
-        for stroke in baseStrokes {
-            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-            stroke.ink.color.getRed(&r, green: &g, blue: &b, alpha: &a)
-            let same = found.contains { abs($0.0 - r) < 0.03 && abs($0.1 - g) < 0.03 && abs($0.2 - b) < 0.03 }
-            if !same { found.append((r, g, b)) }
-            if found.count > 1 { break }
-        }
-        let fill: UIColor
-        if found.count == 1, let c = found.first {
-            fill = UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
-        } else {
-            fill = .systemGray
-        }
+        let fill = oneColor.map { PenPreset.color($0) } ?? .systemGray
         let size = CGSize(width: 26, height: 26)
         let image = UIGraphicsImageRenderer(size: size).image { _ in
             let circle = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1.5, dy: 1.5))
@@ -829,6 +835,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
     private let rotateIcon = UIImageView(image: UIImage(systemName: "arrow.triangle.2.circlepath"))
     private let bar = UIView()
     private var barButtons: [UIButton] = []
+    var testBar: CGRect { bar.convert(bar.bounds, to: nil) }             // 自動測試用：工具列在螢幕的哪裡
 
     /// images、texts：套索一起圈到的圖片、文字方塊（可以沒有筆跡）
     init?(pageView: NotePageView, host: NotebookView, indices: [Int], allowLine: Bool = false,
@@ -932,20 +939,13 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         bar.layer.cornerRadius = 22
         addSubview(bar)
 
-        let colors: [(String, UIColor)] = [
-            ("白", .white), ("黑", .black),
-            ("紅", UIColor(red: 1.0, green: 0.45, blue: 0.45, alpha: 1)),
-            ("藍", UIColor(red: 0.45, green: 0.72, blue: 1.0, alpha: 1)),
-            ("黃", .systemYellow), ("綠", .systemGreen)
-        ]
-        let colorButton = makeButton("circle.fill")
-        colorSwatch = colorButton
-        updateColorSwatch()
-        colorButton.menu = UIMenu(title: "顏色", children: colors.map { item in
-            let swatch = UIImage(systemName: "circle.fill")?.withTintColor(item.1, renderingMode: .alwaysOriginal)
-            return UIAction(title: item.0, image: swatch) { [weak self] _ in self?.setColor(item.1) }
-        })
-        colorButton.showsMenuAsPrimaryAction = true
+        // v12.17.87（使用者：套索後改顏色要跟平常一樣什麼顏色都可以）：以前是六個顏色的選單。只圈到圖片就沒有這顆
+        if !baseStrokes.isEmpty || !baseTexts.isEmpty {
+            let colorButton = makeButton("circle.fill")
+            colorSwatch = colorButton
+            updateColorSwatch()
+            colorButton.addTarget(self, action: #selector(colorTapped), for: .touchUpInside)
+        }
 
         // 剪下、拷貝（放進剪貼簿，之後到別處貼上）、複製（直接在旁邊多一份）、刪除
         makeButton("scissors").addTarget(self, action: #selector(cutTapped), for: .touchUpInside)
@@ -994,6 +994,14 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             let moreButton = makeButton("ellipsis.circle")
             moreButton.menu = UIMenu(children: more)
             moreButton.showsMenuAsPrimaryAction = true
+        }
+    }
+
+    @objc private func colorTapped() {
+        guard let button = colorSwatch, let pv = pageView else { return }
+        ColorPanel.show(from: button, now: oneColor, dark: pv.page.isDarkBackground) { [weak self] rgb in
+            guard let self, self.superview != nil else { return }      // 選取框已經收起來了
+            self.setColor(rgb)
         }
     }
 
@@ -1172,7 +1180,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         let ys = hs.map { $0.y }
         let minX = xs.min() ?? 0, maxX = xs.max() ?? 0
         let minY = ys.min() ?? 0, maxY = ys.max() ?? 0
-        let barSize = CGSize(width: 300, height: 44)
+        let barSize = CGSize(width: max(300, CGFloat(barButtons.count) * 42), height: 44)      // 按鈕多的時候寬一點，不要擠在一起
         var y = maxY + 40
         if y + barSize.height > bounds.height - 4 { y = minY - 40 - barSize.height }
         // v12.9.8：會被下面的筆盒（或畫面底）擋住時，改放在框的上面
@@ -1182,6 +1190,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
         }
         let x = min(max((minX + maxX) / 2 - barSize.width / 2, 4), max(4, bounds.width - barSize.width - 4))
         bar.frame = CGRect(x: x, y: max(4, y), width: barSize.width, height: barSize.height)
+        if let host = host { bar.frame = host.keepBar(bar.frame, in: self) }       // 不要跑出畫面、壓在筆盒底下（v12.17.87）
         let w = barSize.width / CGFloat(max(barButtons.count, 1))
         for (i, button) in barButtons.enumerated() {
             button.frame = CGRect(x: CGFloat(i) * w, y: 0, width: w, height: barSize.height)
@@ -1656,6 +1665,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             all[i].viewHeight = item.box.viewHeight
             all[i].viewOver = item.box.viewOver
             all[i].airy = item.box.airy
+            if recoloring { all[i].rgba = item.box.rgba }
         }
         host.setTextsRecorded(all, pageID: pv.page.id)
         // 重新排版後實際的範圍（字級變了，寬度是重新量的）：下次拖曳的預覽以它為準
@@ -1805,7 +1815,8 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
 
     // MARK: 操作列的功能
 
-    private func setColor(_ color: UIColor) {
+    private func setColor(_ rgb: [Double]) {
+        let color = PenPreset.color(rgb)
         // 只換色相，每一筆保留自己原本的透明度（螢光筆還是半透明，字還是不透明）
         baseStrokes = baseStrokes.map { stroke in
             var alpha: CGFloat = 1
@@ -1814,8 +1825,16 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             colored.ink = PKInk(stroke.ink.inkType, color: color.withAlphaComponent(alpha))
             return colored
         }
+        // 一起圈到的文字方塊也換（v12.17.87；以前只圈到文字方塊的時候按了沒反應）。跟筆跡同一步上一步
+        baseTexts = baseTexts.map { item in
+            var next = item
+            next.box.rgba = [rgb[0], rgb[1], rgb[2], 1]
+            return next
+        }
+        recoloring = true
         startDrawing = pageView?.canvas.drawing ?? PKDrawing()
         apply(commit: true)
+        recoloring = false
         updateColorSwatch()
     }
 

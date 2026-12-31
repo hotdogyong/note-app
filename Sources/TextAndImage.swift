@@ -22,6 +22,7 @@ final class ImageEditorView: UIView, EdgeDragging {
     private let cropShade = CAShapeLayer()              // 裁剪中：框外面變暗
     private let cropBorder = CAShapeLayer()
     private let bar = UIView()
+    var testBar: CGRect { bar.convert(bar.bounds, to: nil) }             // 自動測試用：工具列在螢幕的哪裡
     private var barItems: [UIView] = []
     private let cropBar = UIView()                      // 裁剪中：取消、完成
     private let press = UILongPressGestureRecognizer()
@@ -516,27 +517,28 @@ final class ImageEditorView: UIView, EdgeDragging {
             midX = g.midX
             maxY = g.maxY + 4
             barY = maxY + 14
-            if let win = window {
-                let bottom = convert(CGPoint(x: 0, y: barY + 44), to: nil).y
-                if bottom > win.bounds.height - 20 { barY = g.minY - 4 - 14 - 44 }
+            if let host = host, host.window != nil {
+                let low = host.bounds.height - host.bottomObstruction
+                let bottom = convert(CGPoint(x: 0, y: barY + 44), to: host).y
+                if bottom > low - 20 { barY = g.minY - 4 - 14 - 44 }
                 // 整組比畫面還大（上下都放不下）：放在畫面下緣上面，至少看得到
-                let top = convert(CGPoint(x: 0, y: barY), to: nil).y
-                if top < 70 || top > win.bounds.height - 64 {
-                    barY = convert(CGPoint(x: 0, y: win.bounds.height - 120), from: nil).y
+                let top = convert(CGPoint(x: 0, y: barY), to: host).y
+                if top < host.topReserved + 8 || top > low - 64 {
+                    barY = convert(CGPoint(x: 0, y: low - 120), from: host).y
                 }
             }
         }
-        var barX = midX - w / 2
-        if isHTML || isGroupProxy, !cropping, let win = window, w < win.bounds.width - 16 {     // 按鈕比較多：靠近畫面邊邊時往裡面挪，不要跑出去
-            let left = convert(CGPoint(x: barX, y: barY), to: nil).x
-            barX += min(max(left, 8), win.bounds.width - 8 - w) - left
-        }
-        bar.frame = CGRect(x: barX, y: barY, width: w, height: 44)
+        // 靠近畫面邊邊、筆盒的時候往裡面挪，不要跑出去、不要壓在筆盒底下（v12.17.87；以前只有按鈕多的那幾種會挪）
+        let pill = groupRect != nil && hasToolPill ? 10 + Self.pillSize.width : 0      // 成組的圖：裁剪那一顆接在右邊，一起算
+        var place = CGRect(x: midX - w / 2, y: barY, width: w + pill, height: 44)
+        if let host = host { place = host.keepBar(place, in: self) }
+        bar.frame = CGRect(x: place.minX, y: place.minY, width: w, height: 44)
         for (i, b) in barItems.enumerated() {
             b.frame = CGRect(x: CGFloat(i) * 50, y: 0, width: 50, height: 44)
         }
         cropBar.isHidden = !cropping
         cropBar.frame = CGRect(x: midX - 80, y: maxY + 14, width: 160, height: 44)
+        if cropping, let host = host { cropBar.frame = host.keepBar(cropBar.frame, in: self) }
         // 卡片的按鈕
         let visible = cropping ? 0 : cardButtonCount
         for (i, button) in cardButtons.enumerated() {
@@ -3622,7 +3624,7 @@ final class TextBar: UIView {
     private weak var host: NotebookView?
     private var items: [UIView] = []
     private let sizeButton = UIButton(type: .system)      // 字級：點了選常用的、或輸入數字（v12.16.6）
-    private let colorButton = UIButton(type: .system)
+    let colorButton = UIButton(type: .system)
     private let boldButton = UIButton(type: .system)
     private let underlineButton = UIButton(type: .system)
     private let alignButton = UIButton(type: .system)
@@ -3651,17 +3653,10 @@ final class TextBar: UIView {
         // 貼上（v12.17.10，使用者：點兩下方塊後工具列就要有貼上，不用等出現游標再長按）：貼在游標的位置，沒在輸入就接在最後面
         items.append(button("doc.on.clipboard") { [weak host] in host?.pasteIntoActiveText() })
 
-        let colors: [(String, UIColor)] = [
-            ("白", .white), ("黑", .black),
-            ("紅", UIColor(red: 1.0, green: 0.45, blue: 0.45, alpha: 1)),
-            ("藍", UIColor(red: 0.45, green: 0.72, blue: 1.0, alpha: 1)),
-            ("黃", .systemYellow), ("綠", .systemGreen)
-        ]
-        colorButton.menu = UIMenu(title: "顏色", children: colors.map { item in
-            let swatch = UIImage(systemName: "circle.fill")?.withTintColor(item.1, renderingMode: .alwaysOriginal)
-            return UIAction(title: item.0, image: swatch) { [weak host] _ in host?.setTextColor(item.1) }
-        })
-        colorButton.showsMenuAsPrimaryAction = true
+        // 顏色（v12.17.87）：跟套索一樣的面板，什麼顏色都可以選（以前是六個顏色的選單）
+        colorButton.addAction(UIAction { [weak host, weak colorButton] _ in
+            if let colorButton { host?.showTextColors(from: colorButton) }
+        }, for: .touchUpInside)
         items.append(colorButton)
 
         items.append(button("textformat.size.smaller") { [weak host] in host?.changeTextSize(-2) })

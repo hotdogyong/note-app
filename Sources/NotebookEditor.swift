@@ -67,7 +67,8 @@ struct CropButton: View {
 /// 點一下＝插旗子／跳回最新的旗子（再點跳回來）；長按＝全部記號。筆記本在左上，白板在右上
 struct PlaceMarkButton: View {
     @ObservedObject var model: NotebookModel
-    @State private var longFired = false
+    @State private var holding = false
+    @State private var heldAt = Date.distantPast             // 長按放開的時間
 
     var body: some View {
         let marks = model.placeMarks
@@ -78,7 +79,8 @@ struct PlaceMarkButton: View {
             if board {
                 model.placeMarkListShown = true
             } else {
-                if longFired { longFired = false; return }      // 長按放開時不要再算一次點
+                // 長按放開時不要再算一次點（v12.17.87 改成看時間：以前記一個「長按過」，系統沒有把放開算成點的時候會吃掉下一次點）
+                guard !holding, Date().timeIntervalSince(heldAt) > 0.3 else { return }
                 model.documentView?.placeMarkTapped()
             }
         } label: {
@@ -93,10 +95,15 @@ struct PlaceMarkButton: View {
             .foregroundStyle(marks.isEmpty ? Color.primary : Color.orange)
         }
         .gesture(OutlineLongPress { state, _ in
-            guard !board, state == .began else { return }
-            longFired = true
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            model.placeMarkListShown = true
+            guard !board else { return }
+            if state == .began {
+                holding = true
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                model.placeMarkListShown = true
+            } else if state != .changed {
+                holding = false
+                heldAt = Date()
+            }
         })
         .popover(isPresented: $model.placeMarkListShown) {
             PlaceMarkList(model: model)
@@ -2100,7 +2107,10 @@ struct NotebookEditorView: View {
                 // 筆盒：拖把手可以停靠在上下左右（浮動視窗裡不放：用白板的那一個）
                 if !embedded {
                     GeometryReader { geo in
-                        PenBoxView(box: penBox, containerSize: geo.size)
+                        // 下面留多少問視窗：GeometryReader 的會把鍵盤也算進去，筆盒就會跟著鍵盤動
+                        PenBoxView(box: penBox, containerSize: geo.size,
+                                   bottomInset: model.documentView?.window?.safeAreaInsets.bottom ?? geo.safeAreaInsets.bottom,
+                                   leftCorner: model.isBoard && !windows.isEmpty ? 220 : 170)      // 開著浮動視窗：左下角多一顆「收起視窗」
                             .frame(width: geo.size.width, height: geo.size.height)
                     }
                     .coordinateSpace(name: "penbox")

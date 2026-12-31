@@ -1396,7 +1396,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             // 回來的那幾筆重新選起來。v12.17.69：以前迴圈裡每一筆都把整頁的筆跡重新轉一次（筆數的平方），
             // 幾千筆的白板搬完東西按上一步要等好幾秒
             let old = Set(was.map { StrokeRectKey($0) })
-            let back = now.indices.filter { !old.contains(StrokeRectKey(now[$0])) }
+            var back = now.indices.filter { !old.contains(StrokeRectKey(now[$0])) }
+            if back.isEmpty, was.count == now.count {             // 位置都一樣：換顏色的那一步（v12.17.87；以前選取框不會回來）
+                back = now.indices.filter { was[$0].ink.color != now[$0].ink.color }
+            }
             guard let last = back.last else { return }
             let single = back.count == 1 && isHighlighter(now[back[0]])
             let select: () -> Bool = { [weak self] in
@@ -3386,7 +3389,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var y = p.y - 26 - size.height
         if y < 8 { y = p.y + 26 }
         let x = min(max(p.x - size.width / 2, 8), max(8, bounds.width - size.width - 8))
-        linkBar.frame = CGRect(x: x, y: y, width: size.width, height: size.height)
+        linkBar.frame = clearOfPens(CGRect(x: x, y: y, width: size.width, height: size.height))
     }
 
     /// 改連線並登記一步復原
@@ -4716,10 +4719,14 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     // 工具列的功能
 
-    func setTextColor(_ color: UIColor) {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        color.getRed(&r, green: &g, blue: &b, alpha: &a)
-        updateActive { $0.rgba = [Double(r), Double(g), Double(b), 1] }
+    /// 文字工具列的顏色鈕：跟套索一樣的面板（v12.17.87）
+    func showTextColors(from button: UIView) {
+        guard let tv = activeText else { return }
+        let id = tv.box.id
+        ColorPanel.show(from: button, now: tv.box.rgba, dark: pageViews[tv.pageID]?.page.isDarkBackground ?? false) { [weak self] rgb in
+            guard let self, self.activeText?.box.id == id else { return }      // 已經換成別的方塊了
+            self.updateActive { $0.rgba = [rgb[0], rgb[1], rgb[2], 1] }
+        }
     }
 
     /// 文字工具列的「貼上」（v12.17.10）：還沒在輸入就先進入輸入、游標放最後面，再照輸入框的貼上（條列補編號、表格變 Markdown）
@@ -9498,24 +9505,19 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     private func layoutPageZoomHUD() {
         guard pageZoomHUD.superview != nil else { return }
-        let box = PenBoxModel.shared
-        var penBelow = box.dock == .bottom && !box.minimized
-        if penBelow {
-            let count = CGFloat(min(box.presets.count, PenBoxView.visiblePens) + 8)      // 超過的用滑的，不會更長（v12.17.86）
-            if (bounds.width - (count * 44 + 16)) / 2 > 16 + 140 + 12 { penBelow = false }
-        }
-        let y = bounds.height - 44 - (penBelow ? 112 : 28)
-        let bubble: CGFloat = box.minimized && box.corner == .bottomLeading ? 66 : 0      // 筆盒縮在左下角：讓開（v12.17.74）
-        pageZoomHUD.frame = clearOfPens(CGRect(x: 16 + bubble, y: y, width: 140, height: 44))
+        // v12.17.87（使用者：百分比要留在左下角，不要被擠過去）：筆盒停在哪一邊、縮在左下角，都是筆盒讓它（PenBoxView.corner、leftCorner）
+        pageZoomHUD.frame = clearOfPens(CGRect(x: 16, y: bounds.height - 28 - 44, width: 140, height: 44))
         pageZoomButton.frame = CGRect(x: 4, y: 0, width: 88, height: 44)
         pageLockButton.frame = CGRect(x: 90, y: 0, width: 46, height: 44)
         bringSubviewToFront(pageZoomHUD)
         raiseBars()
     }
 
-    /// 左下角、右下角那幾顆碰到筆盒、或拿出來的整排顏色（v12.17.86）：停在下面的往上讓，停在兩邊的往裡面讓。
-    /// iPad 橫放、筆盒停在左邊時，以前也會蓋到左下角的百分比
-    private func clearOfPens(_ r: CGRect) -> CGRect {
+    /// 碰到筆盒、或拿出來的整排顏色（v12.17.86）：停在下面的往上讓，停在兩邊的往裡面讓。
+    /// 跟著東西走的工具列（線、圖釘、區塊、套索、圖片）也用它，最後面的按鈕才按得到（v12.17.87）。
+    /// 角落的百分比平常不會碰到（筆盒往上、往右移）：分屏、視窗很小放不下，才輪到它讓。
+    /// 右下角的位置預覽在 iPad 直放、筆盒停在下面的時候會往上一排
+    func clearOfPens(_ r: CGRect) -> CGRect {
         let pens = PenBoxModel.shared
         guard window != nil, !pens.minimized else { return r }
         var out = r
@@ -9524,12 +9526,32 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             guard c.intersects(out) else { continue }
             switch pens.dock {
             case .bottom: out.origin.y = c.minY - out.height
-            case .leading: out.origin.x = c.maxX
+            case .leading: out.origin.x = max(8, min(c.maxX, bounds.width - 8 - out.width))
             case .trailing: out.origin.x = max(8, c.minX - out.width)
-            case .top: break
+            case .top: out.origin.y = c.maxY
             }
         }
         return out
+    }
+
+    /// 套索、圖片的工具列（它們在頁面裡面，r 是 view 的座標）：留在看得到的範圍裡、讓開筆盒（v12.17.87）
+    func keepBar(_ r: CGRect, in view: UIView) -> CGRect {
+        guard window != nil, view.window != nil, r.width < bounds.width - 16 else { return r }
+        var out = view.convert(r, to: self)
+        out.origin.x = min(max(out.minX, 8), bounds.width - 8 - out.width)
+        return view.convert(clearOfPens(out), from: self)
+    }
+
+    /// 捲動停下來、筆盒換了地方：套索、圖片的工具列重新擺一次，不然會壓在筆盒底下、或留在畫面外面
+    func settleBars() {
+        let open: [UIView] = [shapeEditor, imageEditor].compactMap { $0 }
+        guard !open.isEmpty else { return }
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            for v in open {
+                v.setNeedsLayout()
+                v.layoutIfNeeded()
+            }
+        }
     }
 
     /// 左下角的百分比、右下角的位置預覽（有放的那幾個）
@@ -9671,19 +9693,11 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         layoutPageZoomHUD()                                    // 筆記本的百分比（v12.8.4）也一起
         guard hud.superview != nil else { return }
         let box = PenBoxModel.shared
-        var penBelow = box.dock == .bottom && !box.minimized
-        if penBelow {
-            // 筆盒停在下面、在畫面中間：估計它的寬度（每個按鈕約 44 點），擋不到左下角就不用讓開
-            let count = CGFloat(min(box.presets.count, PenBoxView.visiblePens) + 8)      // 超過的用滑的，不會更長（v12.17.86）
-            let penWidth = count * 44 + 16
-            if (bounds.width - penWidth) / 2 > 16 + 196 + 12 { penBelow = false }
-        }
-        let y = bounds.height - 48 - (penBelow ? 112 : 28)
+        let y = bounds.height - 28 - 48                                // 筆盒會讓開；真的放不下才往上（clearOfPens）
         // 左下角：［收起視窗］百分比　鎖頭（收起視窗只有開著浮動視窗時才有）
         let lead: CGFloat = boardWindowCount > 0 ? 50 : 0
         windowsButton.alpha = boardWindowCount == 0 ? 0 : 1            // 0 就點不到；不用 isHidden，才能淡出來（v12.17.85）
-        let bubble: CGFloat = box.minimized && box.corner == .bottomLeading ? 66 : 0      // 筆盒縮在左下角：讓開（v12.17.74）
-        hud.frame = clearOfPens(CGRect(x: 16 + boardLeftInset + bubble, y: y, width: 146 + lead, height: 48))
+        hud.frame = clearOfPens(CGRect(x: 16 + boardLeftInset, y: y, width: 146 + lead, height: 48))
         windowsButton.transform = boardWindowCount == 0 ? CGAffineTransform(scaleX: 0.4, y: 0.4) : .identity
         windowsButton.bounds.size = CGSize(width: 50, height: 48)
         windowsButton.center = CGPoint(x: 31, y: 24)
@@ -10261,7 +10275,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var y = r.minY - 8 - pinBar.bounds.height
         if y < topReserved + 8 { y = r.maxY + 8 }
         let x = min(max(r.midX - pinBar.bounds.width / 2, 8), max(8, bounds.width - pinBar.bounds.width - 8))
-        pinBar.frame.origin = CGPoint(x: x, y: y)
+        pinBar.frame.origin = clearOfPens(CGRect(origin: CGPoint(x: x, y: y), size: pinBar.bounds.size)).origin
     }
 
     /// 按住圖釘拖：移動（放手才寫進資料，可以復原）
@@ -10930,7 +10944,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             y = min(bottom + 16, bounds.height - 60)
         }
         let x = min(max(t.minX, 8), max(8, bounds.width - frameBar.bounds.width - 8))
-        frameBar.frame.origin = CGPoint(x: x, y: max(y, topReserved + 8))
+        frameBar.frame.origin = clearOfPens(CGRect(origin: CGPoint(x: x, y: max(y, topReserved + 8)), size: frameBar.bounds.size)).origin
     }
 
     private func renameSelectedFrame() {
@@ -11807,6 +11821,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 捲動停下來（v12.17.48）：記錄用的狀態換回來；白板先準備好縮放要用的筆跡圖
     private func scrollSettled() {
         PerfLog.activity = isBoard ? "白板" : "筆記本"
+        settleBars()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.preparePinchInk() }
     }
 
@@ -13216,6 +13231,18 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             }
         }
     }
+
+    // 場景 lassocolor（v12.17.87，ColorSelfTest.swift）用的
+    /// 沿著這個範圍（這個畫面的座標）畫一圈套索
+    func selfTestLasso(_ r: CGRect) {
+        lassoPoints = [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)]
+        finishLasso()
+    }
+    func selfTestActivate(_ id: UUID, edit: Bool) {
+        for pv in pageViews.values { if let tv = pv.textViews[id] { activate(tv, edit: edit) } }
+    }
+    var selfTestTextBar: TextBar { textBar }
+    var selfTestImageBar: CGRect? { imageEditor?.testBar }
 
     /// 場景 selresize：選畫面中間一小塊的筆跡，假裝拖右下角放大 1.6 倍
     func selfTestSelectionResize(_ done: @escaping (String) -> Void) {

@@ -215,7 +215,7 @@ private struct BesidePens: ViewModifier {
         var y = max(size.height * 0.6, size.height - 150)
         let pens = spot.cover
         if pens.dock == .trailing, !pens.rect.isEmpty {
-            y = min(max(y, pens.rect.maxY - top + 8 + 32), size.height - 36)
+            y = min(max(y, pens.rect.maxY - top + 8 + 32), size.height - 24)      // 筆盒最低停在離這一層下緣 64 點（PenBoxView.corner）
         }
         return content
             .position(x: size.width - 13, y: y)

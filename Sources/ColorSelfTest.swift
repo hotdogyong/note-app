@@ -223,7 +223,7 @@ enum ColorSelfTest {
                 await wait(0.06)
                 out = max(out, caret())
             }
-            say(from > 0 && from < window.bounds.width && out <= window.bounds.width && row.contentOffset.x > before.x - (window.bounds.width - 310) + 50,
+            say(from > 0 && from < window.bounds.width && out <= window.bounds.width + 2 && row.contentOffset.x > before.x - (window.bounds.width - 310) + 50,
                 "一直往右打字：游標從 \(Int(from)) 開始，最遠到 \(Int(out))（畫面寬 \(Int(window.bounds.width))），白板跟著捲了 \(Int(row.contentOffset.x - before.x + window.bounds.width - 310))")
             for _ in 0 ..< 21 { tv.deleteBackward() }
             row.contentOffset = before

@@ -5,5 +5,5 @@ winsplit
 plain2
 plaindie
 plainhome
-copypage
-groupmini
+penstrip
+lassocolor

@@ -1,0 +1,46 @@
+{ 33.49 118.56 123.88 }
+%CPU RSS  %CPU    RSS COMM
+105.0 18000 105.0  18000 launchd_sim
+49.7 21328 logd
+37.3 195616 GeneralMapsWidget
+23.3 113312 com.apple.MapKit.SnapshotService
+12.5 33552 apsd
+2.5 14144 hosted-compute-agent
+2.2 15120 trustd
+1.6 1664 bash
+1.6 41296 trustd
+1.0 5536 notifyd
+0.9 481472 NoteApp
+0.8 32288 securityd
+0.7 12864 mds
+0.6 10864 symptomsd
+0.6 6624 mDNSResponder
+0.5 12480 cfprefsd
+0.5 6784 fseventsd
+0.4 248464 PosterBoard
+0.3 25312 provjobd4116444990
+0.3 10688 com.apple.CoreSimulator.CoreSimulatorService
+0.2 36144 Runner.Worker
+0.2 463408 SpringBoard
+0.2 34032 fileproviderd
+0.2 10288 configd_sim
+0.1 1600 bash
+0.1 85872 callservicesd
+0.1 4128 coreservicesd
+0.1 42752 jetpackassetd
+0.0 14944 LegacyProfilesSubscriber
+0.0 15520 ScreenSharingSubscriber
+0.0 14944 InteractiveLegacyProfilesSubscriber
+0.0 9200 SecuritySubscriber
+0.0 14512 SafariConfigurationSubscriber
+0.0 32736 tipsd
+0.0 14400 RemoteManagementAgent
+0.0 22016 facetimemessagestored
+0.0 44880 ShortcutsViewService
+0.0 17440 IntelligencePlatformComputeService
+0.0 15424 SetStoreUpdateService
+0.0 22176 accessoryupdaterd
+0.0 17232 SetStoreUpdateService
+0.0 25760 sirittsd
+0.0 10384 ExtensibleSSOSubscriber
+0.0 18128 SiriSuggestionsBookkeepingService

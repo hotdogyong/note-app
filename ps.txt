@@ -1,0 +1,46 @@
+{ 64.56 187.85 166.34 }
+%CPU RSS  %CPU    RSS COMM
+55.5 12672  55.5  12672 launchd_sim
+46.6 22992 AuthenticationServicesAgent
+22.3 13904 logd
+14.8 13840 GeneralMapsWidget
+12.6 24016 stickersd
+11.3 5616 com.apple.MapKit.SnapshotService
+9.4 27456 apsd
+5.6 62192 spindump
+5.5 43040 diskimagesiod
+4.6 26400 cloudd
+3.9 9392 tccd
+3.4 17040 SiriUploadWorker
+2.5 36704 corespotlightd
+2.4 21728 inputanalyticsd
+2.2 72896 backboardd
+1.9 1568 bash
+1.9 17584 runningboardd
+1.8 16656 BiomeAgent
+1.6 10080 trustd
+1.6 10864 lsd
+1.5 19264 launchd
+1.5 242592 kbd
+1.5 6768 tccd
+1.4 454512 NoteApp
+1.0 6416 chronod
+0.9 38736 trustd
+0.9 4848 cfprefsd
+0.8 16368 ScreenTimeSettingsAgent
+0.8 8368 familycircled
+0.8 21264 tipsd
+0.7 15792 AppleIntelligenceReportingProcessingService
+0.7 5088 cfprefsd
+0.7 20448 Spotlight
+0.7 18048 dasd
+0.7 26368 managedcorespotlightd
+0.7 19920 securityd
+0.7 20384 secinitd
+0.7 6064 symptomsd
+0.6 18880 duetexpertd
+0.5 4912 timed
+0.5 8256 cfprefsd
+0.5 11248 mds
+0.5 2544 modelcatalogd
+0.5 28912 SimRenderServer

@@ -2028,7 +2028,7 @@ final class SelectionEditorView: UIView, UIGestureRecognizerDelegate, EdgeDraggi
             host.setTextsRecorded(host.textsNow(pv.page.id) + newTexts.map { $0.box }, pageID: pv.page.id)
         }
         // 兩頭都複製到的連線也多一條（v12.18.0）
-        let fresh = Dictionary(uniqueKeysWithValues: zip(baseImages.map(\.id) + baseTexts.map(\.box.id), newImages.map(\.id) + newTexts.map(\.box.id)))
+        let fresh = Dictionary(zip(baseImages.map(\.id) + baseTexts.map(\.box.id), newImages.map(\.id) + newTexts.map(\.box.id)), uniquingKeysWith: { a, _ in a })
         let links = host.model.links(of: pv.page.id)
         let newLinks = links.compactMap { $0.between(fresh) }
         if !newLinks.isEmpty { host.setLinksRecorded(links + newLinks, pageID: pv.page.id) }

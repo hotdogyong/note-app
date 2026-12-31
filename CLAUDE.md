@@ -105,6 +105,7 @@
 - 筆盒用滑的（v12.17.87）：`penstrip`（十支筆，直放、橫放：真的滑、點看得到的那一支、長按換順序、工具那一段；百分比的位置；旗子的長按）。
 - 顏色鈕（v12.17.86，`PenInkSelfTest.swift`）：`pencolor`（假的手指真的點、按住滑、拉、打斷；五個顏色；縮在角落；換一本；用假的 Pencil 寫一筆看顏色；整排拿出來、收回去放慢拍幾格）、`pencolordock`（筆盒停四邊、十二個顏色，左下角的百分比有沒有讓開）、`pencolorpick`（挑顏色的視窗、筆的設定）、`pencolorwide`（橫放、11 支筆；iPadOS 26 的視窗模式不讓程式轉向，測橫放就把 `window.frame` 撐成 1180×820）。動到筆盒要跑這幾個加 `manypens`、`tuckanim`。假的手指用 `FakePencil.finger`（只有模擬器能用）。
 - v12.17.76：`imageboard` 最後多量「捏下去」「放手」主執行緒停多久（舊、新做法輪流，兩個開關 `cullImages`、`spreadTexts`）；`tallbox` 測點一下才滑。
+- 收進子白板、虛線（v12.18.0，`StashSelfTest.swift`）：`stash`（假的手指按工具列、填名稱；兩邊逐項核對、上一步、重做、存不進去、裡面寫過新的、裡面少了東西、改名、存檔讀回來）、`stashlook`（縮進標籤的動畫放慢拍幾格）、`stashmany`（1000、3000、8000 筆，主執行緒停多久；用 Release）、`stashclip`（主白板和浮動視窗互相剪貼，連線也帶著）、`inkdash`。動到 `BoardStash`、剪貼、連線、`PKStroke` 重建的地方都要跑，加 `subboard cards linkdrop inkback fracmerge selresize`。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
 ### 4.5 做完一版
@@ -131,6 +132,7 @@
 | `Movies.swift`、`MovieImporter.swift`、`MoviePanel.swift`、`MovieCloud.swift` | 自己的影片（v12.17.80）：檔案放哪裡、壓小、卡片的圖；從相簿、檔案、拖進來（一部一部排隊、進度膠囊）；浮動播放視窗；雲端一部一份、拿回來、設定 → 影片。測試在 `MovieSelfTest.swift` |
 | `BoxReel.swift` | 很長的文字方塊固定高度、點一下在裡面滑（v12.17.74、.76） |
 | `BoardCards.swift` | 白板上的筆記本卡片 `CardCover`、浮動視窗 `BoardWindowView`／`BoardWindowsLayer`；收起視窗的動畫 `WindowTuck`／`TuckFlight`（v12.17.85） |
+| `BoardStash.swift` | 套索「收進子白板」（v12.18.0）：抄到新的子白板 → 從磁碟讀回來核對 → 才從外面拿掉；上一步、重做；名稱小標籤（`ImageBox.slim`／`isTag`，圖是 `CardCover.tag`）；縮進去的動畫。測試在 `StashSelfTest.swift` |
 | `BoardMarks.swift`、`BoardSettings.swift` | 白板的圖釘、區塊；白板設定面板 |
 | `BoardTileStore.swift`、`BoardTileCheck.swift` | 白板分區儲存 |
 | `PenBox.swift` | 筆盒（停靠、收起、切換筆盒） |
@@ -138,6 +140,7 @@
 | `PenStrip.swift` | 筆盒裡用滑的那一段（v12.17.87）：直接看得到六支筆、三個工具，後面還有就露出一截、淡掉；長按換順序的手勢 `PenHold` |
 | `ColorPanel.swift` | 換顏色的面板（v12.17.87）：套索、文字工具列共用；筆盒裡的顏色＋筆設定的色格＋自訂＋色碼 |
 | `StrokeTools.swift` | 選取框、變形、圖形校正 |
+| `InkDash.swift` | 一筆的樣子：實線、虛線、點線、一點一劃（v12.18.0）：用 `PKStroke.mask` 遮出來，種類記在 `randomSeed`；橡皮擦擦掉的地方換樣子之後照樣空著。跟筆的設定裡的虛線（`DashMaker`，切成很多筆）不一樣 |
 | `FrameSnap.swift` | 手畫的框拉直、左上角的缺口留給標題（v12.17.82；可在 Mac 上單獨編譯測試） |
 | `StrokeBatch.swift` | 一次改很多筆（刪、移、換色、加）：整頁筆跡只讀一次、只寫一次 |
 | `SelectionOutline.swift` | 選很多筆時的外框（先畫成一格一格的再描邊） |
@@ -247,6 +250,9 @@
 - GeometryReader 的 `safeAreaInsets.bottom` 會把鍵盤也算進去：要知道離螢幕下緣多遠，問視窗的 `safeAreaInsets`。
 - 左下角的百分比要留在左下角，筆盒讓它（使用者，v12.17.87；`PenBoxView.corner`、`leftCorner`）：不要再把百分比往旁邊、往上推。跟著東西走的工具列用 `clearOfPens`／`keepBar` 讓開筆盒。
 - 左下角的百分比、右下角的位置預覽每次排版都會被放到最上層（`layoutBoardHUD`）：新加會停在畫面下面的工具列，要放進 `raiseBars`，不然兩邊的按鈕會被蓋住、按不到。
+- **重新做一筆（移動、烘焙、接長、讀檔）一定要帶著 `randomSeed`**：用 `PKStroke.moved(by:)`，不要自己 `PKStroke(ink:path:transform:mask:)`，不然虛線會變成「擦過的實線」（v12.18.0）。PencilKit 一收下遮罩就把曲線換成很多小直線，點數跟給它的不一樣：要「收下之後再數」。
+- 用到 PencilKit 的小程式在這台 Mac 上單獨跑，要包一份 Info.plist（`-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist`），不然一跑就當掉；深色模式下黑色筆跡會畫成白的，測試用彩色。
+- 一件事會動到兩張白板時（收進子白板）：另一張先存好、從磁碟讀回來核對過，才動眼前這一張；上一步要先看另一張有沒有被改過，改過就留著、講一聲。
 - 新加的設定（UserDefaults）要記得放進 `Store.settingsPrefixes`，不然備份、還原都帶不到（v12.17.85 補了 11 個漏掉的）。
 - 文字方塊的高度跟在哪個倍率排的有關（同一塊字 100% 是 130.0、45% 是 126.5 點），遠的方塊沿用上次排的大小：兩次操作順序不同，方塊、連線的位置就會差一點點，這不是壞掉。比對排版要等 `unrefinedTexts == 0`。
 

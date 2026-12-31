@@ -146,12 +146,14 @@ private struct StashJob: @unchecked Sendable {
     let from: UUID                        // 原本那一頁
     let board: UUID
     let page: UUID
-    let ink: PKDrawing
+    let strokes: [PKStroke]               // 還在原本的位置
+    let move: CGAffineTransform           // 搬到子白板的哪裡
     let files: Set<String>
     let data: NotebookData
 
     /// 全部存好、核對過：回傳子白板現在的樣子；不對：回傳原因
     func write() -> Result<StashPrint, StashFailure> {
+        let ink = PKDrawing(strokes: strokes.map { $0.moved(by: move) })
         if let why = Self.breakForTest { return .failure(StashFailure(why)) }
         let fm = FileManager.default
         Store.finishPendingSaves()                                   // 剛放上去的圖可能還在排隊存檔
@@ -172,9 +174,8 @@ private struct StashJob: @unchecked Sendable {
         // 從磁碟讀回來，跟要收的比對
         guard let saved = try? Data(contentsOf: Store.notebookURL(board)), let back = try? JSONDecoder().decode(NotebookData.self, from: saved),
               let there = back.rows.first?.pages.first, there.id == page else { return .failure(StashFailure("子白板存不進去")) }
-        let ink = Store.loadDrawing(page)
-        let now = StashPrint(back, ink: ink)
-        guard now.strokeCount == self.ink.strokes.count, now.covers(StashPrint(data, ink: self.ink)) else {
+        let now = StashPrint(back, ink: Store.loadDrawing(page))
+        guard now.strokeCount == strokes.count, now.covers(StashPrint(data, ink: ink)) else {
             return .failure(StashFailure("子白板存好之後核對不過"))
         }
         return .success(now)
@@ -326,14 +327,14 @@ extension NotebookView {
         let region = content.bounds
         let clear = min(s * max(traitCollection.displayScale, 1), 2600 / max(region.width, region.height, 1))
         let from = pv.page.id
+        let job = StashJob(from: from, board: meta.id, page: page.id, strokes: content.strokes, move: move, files: content.files, data: data)
+        let pageID = page.id
         StashTest.prepareMs = (CFAbsoluteTimeGetCurrent() - started) * 1000
         Task { @MainActor [weak self] in
             let (result, ghost) = await Task.detached(priority: .userInitiated) { () -> (Result<StashPrint, StashFailure>, UIImage?) in
-                let ink = PKDrawing(strokes: content.strokes.map { $0.moved(by: move) })
-                let job = StashJob(from: from, board: meta.id, page: page.id, ink: ink, files: content.files, data: data)
                 let done = job.write()
-                guard case .success = done, !content.strokes.isEmpty else { return (done, nil) }
-                return (done, NotebookView.renderInkOffMain(PKDrawing(strokes: content.strokes), region: region, pxPerPt: clear))
+                guard case .success = done, !job.strokes.isEmpty else { return (done, nil) }
+                return (done, NotebookView.renderInkOffMain(PKDrawing(strokes: job.strokes), region: region, pxPerPt: clear))
             }.value
             var why: String?
             switch result {
@@ -341,7 +342,7 @@ extension NotebookView {
             case .success(let print):
                 if let self, await self.stillOpen() {
                     let begin = CFAbsoluteTimeGetCurrent()
-                    if self.takeOut(content, into: meta, page: page.id, print: print, ghost: ghost) {
+                    if self.takeOut(content, into: meta, page: pageID, print: print, ghost: ghost) {
                         StashTest.commitMs = (CFAbsoluteTimeGetCurrent() - begin) * 1000
                     } else {
                         why = "這中間東西又動過了，再圈一次就好"

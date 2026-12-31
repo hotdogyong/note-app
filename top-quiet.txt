@@ -1,0 +1,57 @@
+Processes: 636 total, 4 running, 632 sleeping, 1968 threads 
+2026/12/31 02:11:15
+Load Avg: 79.05, 177.39, 129.39 
+CPU usage: 24.59% user, 65.57% sys, 9.83% idle 
+SharedLibs: 322M resident, 97M data, 162M linkedit.
+MemRegions: 61706 total, 950M resident, 326M private, 513M shared.
+PhysMem: 6408M used (1656M wired, 339M compressor), 749M unused.
+VM: 287T vsize, 57G framework vsize, 34279(0) swapins, 78424(0) swapouts.
+Networks: packets: 540113/746M in, 40997/7655K out.
+Disks: 1070038/33G read, 273586/9889M written.
+
+PID    COMMAND          %CPU MEM 
+24869  SimRenderServer  0.0  154M
+25056  SimMetalHost     0.0  145M
+1067   Runner.Worker    0.0  86M 
+1059   Runner.Listener  0.0  79M 
+25064  SpringBoard      0.0  77M 
+166    WindowServer     0.0  59M 
+230    syspolicyd       0.0  53M 
+16432  Siri AI          0.0  50M 
+1382   diskimagesiod    0.0  48M 
+123    mds              0.0  31M 
+16882  sirittsd         0.0  27M 
+374    Finder           0.0  27M 
+371    ControlCenter    0.0  26M 
+267    softwareupdated  0.0  24M 
+25167  Spotlight        0.0  23M 
+25127  PosterBoard      0.0  23M 
+1      launchd          0.0  23M 
+25163  WidgetRenderer_D 0.0  23M 
+1376   diskimagesiod    0.0  22M 
+25269  MercuryPosterExt 0.0  22M 
+1402   diskimagesiod    0.0  22M 
+1391   diskimagesiod    0.0  22M 
+25071  backboardd       0.0  20M 
+369    Dock             0.0  20M 
+94     logd             0.0  20M 
+397    iconservicesagen 0.0  19M 
+25119  chronod          0.0  18M 
+165    loginwindow      0.0  17M 
+16878  homed            0.0  17M 
+1052   provjobd40904552 0.0  17M 
+26309  HealthBalanceWid 0.0  17M 
+392    com.apple.dock.e 0.0  17M 
+25058  SimMetalHost     0.0  17M 
+26552  SleepWidgetExten 0.0  16M 
+26506  ShortcutsWidgetE 0.0  16M 
+1444   DeviceFS         0.0  16M 
+16430  siriinferenced   0.0  16M 
+26501  AdaptiveMusicWid 0.0  15M 
+26349  HealthMedication 0.0  15M 
+25161  DockFolderViewSe 0.0  15M 
+26319  HealthCycleTrack 0.0  15M 
+16848  assistantd       0.0  15M 
+364    MenuBarAgent     0.0  15M 
+26502  PeopleWidget_iOS 0.0  15M 
+26403  PassbookLockedWi 0.0  15M 

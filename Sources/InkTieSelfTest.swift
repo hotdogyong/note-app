@@ -170,11 +170,14 @@ enum InkTieSelfTest {
         t.add([other])
         let o0 = t.place(other) ?? .zero, n0 = t.place(new) ?? .zero
         d = .zero
+        var typed = false
         for (x, y) in [(0, 40), (120, -60), (-70, 50), (0, 40), (60, -30)] as [(CGFloat, CGFloat)] {      // 連著拖
             let one = await t.drag(b.id, x, y)
-            print("　　拖 (\(Int(x)),\(Int(y)))：方塊 \(text(one))、筆跡 \(text(t.went(new, n0)))、碰到 \(FakePencil.touched)、手勢 \(FakePencil.gestures)")
+            print("　　拖 (\(Int(x)),\(Int(y)))：方塊 \(text(one))、筆跡 \(text(t.went(new, n0)))")
+            typed = typed || t.pv.textViews[b.id]?.textView.isFirstResponder == true || hypot(one.x, one.y) < 8
             d = CGPoint(x: d.x + one.x, y: d.y + one.y)
         }
+        say(!typed, "只拖一小段（30、40 點）：有動，也不會放開就跳進打字")
         say(near(t.went(other, o0), 0, 0) && with(t.went(new, n0), d) && near(t.went(old, from[0]), 0, 0),
             "放到別的筆跡上再拖走：別的留著（\(text(t.went(other, o0)))），自己的跟著（\(text(t.went(new, n0)))）")
 

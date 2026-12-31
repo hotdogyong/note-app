@@ -1675,8 +1675,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if isBoard, gestureRecognizer === pinchGesture, other is UIPanGestureRecognizer {
             return true
         }
-        // 文字框自己的點擊（手寫轉文字後系統會加回來）不能搶走「點旁邊退出」
-        if gestureRecognizer === dismissTap, let v = other.view,
+        // 文字框自己的點擊（手寫轉文字後系統會加回來）不能搶走「點旁邊退出」。
+        // 拖曳不算（v12.20.0）：以前也放行，方塊只拖一小段（不到 45 點）放開時又算成點一下，跳進打字、方塊停在半路
+        if gestureRecognizer === dismissTap, !(other is UIPanGestureRecognizer), let v = other.view,
            sequence(first: v, next: { $0.superview }).contains(where: { $0 is TextBoxView }) {
             return true
         }

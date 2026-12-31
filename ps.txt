@@ -1,0 +1,46 @@
+{ 378.85 229.10 109.12 }
+%CPU RSS  %CPU    RSS COMM
+67.2 16768 AegirPoster
+55.6 42272 diskimagesiod
+15.2 186816 KaleidoscopePoster
+9.4 57600 diagnosticd
+6.4 183712 EmojiPosterExtension
+6.1 207824 PridePosterExtension
+4.6 56368 runningboardd
+4.2 24640 MTLCompilerService
+4.2 24640 MTLCompilerService
+3.3 3648 diagnosticd
+2.9 173280 SpringBoard
+2.6 138672 PosterBoard
+2.5 243632 KaleidoscopePoster
+2.5 101712 InputUI
+2.2 6320 bluetoothd
+2.1 213200 KaleidoscopePoster
+1.8 177456 EmojiPosterExtension
+1.4 61904 backboardd
+1.2 58736 locationd
+0.9 3120 securityd
+0.6 98592 SimMetalHost
+0.4 8256 ReportCrashService
+0.4 37488 apsd
+0.3 15424 Runner.Listener
+0.3 113632 intents_helper
+0.2 3424 contextstored
+0.2 1296 simctl
+0.2 3408   0.2   3408 diskutil
+0.2 8416 SimRenderServer
+0.1 126416 healthappd
+0.1 480   0.1    480 awk
+0.1 2864 PlistBuddy
+0.1 4512 fseventsd
+0.1 11280 logd
+0.1 173232 GradientPosterExtension
+0.1 29440 MTLCompilerService
+0.1 1296 simctl
+0.1 880   0.1    880 ps
+0.1 59488 promotedcontentd
+0.1 5200 notifyd
+0.1 2672 PlistBuddy
+0.0 18672 MTLCompilerService
+0.0 172720 AegirPoster
+0.0 3280 ReportMemoryException

@@ -1,0 +1,57 @@
+Processes: 688 total, 148 running, 20 stuck, 520 sleeping, 2501 threads 
+2026/12/31 02:38:53
+Load Avg: 360.21, 386.33, 318.70 
+CPU usage: 3.47% user, 96.52% sys, 0.0% idle 
+SharedLibs: 160M resident, 43M data, 53M linkedit.
+MemRegions: 63226 total, 649M resident, 172M private, 486M shared.
+PhysMem: 5869M used (1701M wired, 473M compressor), 1288M unused.
+VM: 310T vsize, 57G framework vsize, 27737(0) swapins, 114416(0) swapouts.
+Networks: packets: 504316/696M in, 57613/8829K out.
+Disks: 1048801/33G read, 254557/9226M written.
+
+PID    COMMAND          %CPU MEM 
+20992  SimRenderServer  0.0  152M
+21218  SimMetalHost     0.0  120M
+1076   Runner.Worker    0.0  93M 
+1070   Runner.Listener  0.0  84M 
+21226  SpringBoard      0.0  78M 
+172    WindowServer     0.0  58M 
+224    syspolicyd       0.0  54M 
+1414   diskimagesiod    0.0  48M 
+17985  Siri AI          0.0  47M 
+123    mds              0.0  41M 
+418    Finder           0.0  27M 
+415    ControlCenter    0.0  26M 
+251    softwareupdated  0.0  24M 
+1      launchd          0.0  23M 
+1408   diskimagesiod    0.0  22M 
+21367  MercuryPosterExt 0.0  22M 
+1434   diskimagesiod    0.0  22M 
+1422   diskimagesiod    0.0  22M 
+21339  homed            0.0  22M 
+414    Dock             0.0  20M 
+94     logd             0.0  20M 
+21366  WidgetRenderer_D 0.0  19M 
+21222  launchd_sim      0.0  19M 
+557    hybridsearchd    0.0  19M 
+1060   provjobd11823414 0.0  18M 
+21247  backboardd       0.0  18M 
+431    iconservicesagen 0.0  18M 
+21296  chronod          0.0  17M 
+434    com.apple.dock.e 0.0  17M 
+165    loginwindow      0.0  17M 
+21365  DockFolderViewSe 0.0  16M 
+1469   DeviceFS         0.0  15M 
+21228  assistantd       0.0  15M 
+21220  SimMetalHost     0.0  15M 
+483    AccessibilityUIS 0.0  15M 
+352    MenuBarAgent     0.0  15M 
+21299  callservicesd    0.0  15M 
+461    TextInputMenuAge 0.0  15M 
+376    chronod          0.0  14M 
+21384  financed         0.0  14M 
+21234  routined         0.0  14M 
+490    siriactionsd     0.0  14M 
+1458   CoreDeviceServic 0.0  14M 
+360    callservicesd    0.0  14M 
+21605  fitcored         0.0  14M 

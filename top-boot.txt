@@ -1,0 +1,57 @@
+Processes: 686 total, 113 running, 80 stuck, 493 sleeping, 2539 threads 
+2026/12/31 02:32:03
+Load Avg: 321.56, 445.54, 292.24 
+CPU usage: 38.37% user, 61.62% sys, 0.0% idle 
+SharedLibs: 102M resident, 25M data, 44M linkedit.
+MemRegions: 63052 total, 588M resident, 159M private, 455M shared.
+PhysMem: 6888M used (1721M wired, 1030M compressor), 269M unused.
+VM: 309T vsize, 57G framework vsize, 24205(0) swapins, 114416(0) swapouts.
+Networks: packets: 496209/692M in, 50277/7205K out.
+Disks: 1001344/32G read, 245565/8041M written.
+
+PID    COMMAND          %CPU MEM  
+0      kernel_task      0.0  2244M
+20992  SimRenderServer  0.0  167M 
+21218  SimMetalHost     0.0  120M 
+1076   Runner.Worker    0.0  93M  
+1070   Runner.Listener  0.0  81M  
+21226  SpringBoard      0.0  77M  
+172    WindowServer     0.0  58M  
+224    syspolicyd       0.0  54M  
+1414   diskimagesiod    0.0  48M  
+17985  Siri AI          0.0  47M  
+123    mds              0.0  41M  
+418    Finder           0.0  27M  
+415    ControlCenter    0.0  26M  
+251    softwareupdated  0.0  24M  
+1      launchd          0.0  23M  
+1408   diskimagesiod    0.0  22M  
+21339  homed            0.0  22M  
+21367  MercuryPosterExt 0.0  22M  
+1434   diskimagesiod    0.0  22M  
+1422   diskimagesiod    0.0  22M  
+557    hybridsearchd    0.0  21M  
+414    Dock             0.0  20M  
+94     logd             0.0  20M  
+21366  WidgetRenderer_D 0.0  19M  
+21222  launchd_sim      0.0  19M  
+1060   provjobd11823414 0.0  18M  
+21247  backboardd       0.0  18M  
+431    iconservicesagen 0.0  18M  
+21296  chronod          0.0  17M  
+434    com.apple.dock.e 0.0  17M  
+165    loginwindow      0.0  17M  
+21365  DockFolderViewSe 0.0  16M  
+21227  logd             0.0  16M  
+1469   DeviceFS         0.0  15M  
+21228  assistantd       0.0  15M  
+21220  SimMetalHost     0.0  15M  
+21299  callservicesd    0.0  15M  
+483    AccessibilityUIS 0.0  15M  
+352    MenuBarAgent     0.0  15M  
+461    TextInputMenuAge 0.0  15M  
+21384  financed         0.0  14M  
+376    chronod          0.0  14M  
+21234  routined         0.0  14M  
+21605  fitcored         0.0  14M  
+490    siriactionsd     0.0  14M  

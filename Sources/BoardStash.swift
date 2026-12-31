@@ -595,6 +595,8 @@ extension NotebookView {
         let origin = CGPoint(x: r.minX * s, y: r.minY * s)
         let screen = pv.convert(bounds, from: self)
         var count = 0
+        // 一個東西拍一次：東西很多時最多拍 0.1 秒，剩下的直接不見（只有動畫少幾個，內容不受影響）
+        let began = CFAbsoluteTimeGetCurrent()
         /// 把 source 的 part 那一塊的照片放在原本的位置
         func add(_ v: UIView?, part: CGRect, of source: UIView) {
             guard let v, count < 120 else { return }
@@ -606,7 +608,8 @@ extension NotebookView {
             box.addSubview(v)
         }
         func shoot(_ v: UIView?, _ part: CGRect? = nil) {
-            guard let v, v.frame.intersects(screen), !v.isHidden else { return }
+            guard let v, v.frame.intersects(screen), !v.isHidden,
+                  StashTest.slow > 1 || CFAbsoluteTimeGetCurrent() - began < 0.1 else { return }
             let part = part ?? v.bounds
             add(v.resizableSnapshotView(from: part, afterScreenUpdates: false, withCapInsets: .zero), part: part, of: v)
         }

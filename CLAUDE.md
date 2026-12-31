@@ -105,7 +105,7 @@
 - 筆盒用滑的（v12.17.87）：`penstrip`（十支筆，直放、橫放：真的滑、點看得到的那一支、長按換順序、工具那一段；百分比的位置；旗子的長按）。
 - 顏色鈕（v12.17.86，`PenInkSelfTest.swift`）：`pencolor`（假的手指真的點、按住滑、拉、打斷；五個顏色；縮在角落；換一本；用假的 Pencil 寫一筆看顏色；整排拿出來、收回去放慢拍幾格）、`pencolordock`（筆盒停四邊、十二個顏色，左下角的百分比有沒有讓開）、`pencolorpick`（挑顏色的視窗、筆的設定）、`pencolorwide`（橫放、11 支筆；iPadOS 26 的視窗模式不讓程式轉向，測橫放就把 `window.frame` 撐成 1180×820）。動到筆盒要跑這幾個加 `manypens`、`tuckanim`。假的手指用 `FakePencil.finger`（只有模擬器能用）。
 - v12.17.76：`imageboard` 最後多量「捏下去」「放手」主執行緒停多久（舊、新做法輪流，兩個開關 `cullImages`、`spreadTexts`）；`tallbox` 測點一下才滑。
-- 收進子白板、虛線（v12.18.0，`StashSelfTest.swift`）：`stash`（假的手指按工具列、填名稱；兩邊逐項核對、上一步、重做、存不進去、裡面寫過新的、裡面少了東西、改名、存檔讀回來）、`stashlook`（縮進標籤的動畫放慢拍幾格）、`stashmany`（1000、3000、8000 筆，主執行緒停多久；用 Release）、`stashclip`（主白板和浮動視窗互相剪貼，連線也帶著）、`inkdash`。動到 `BoardStash`、剪貼、連線、`PKStroke` 重建的地方都要跑，加 `subboard cards linkdrop inkback fracmerge selresize`。
+- 收進子白板、虛線（v12.18.0，`StashSelfTest.swift`）：`stash`（假的手指按工具列、填名稱；兩邊逐項核對、上一步、重做、存不進去、裡面寫過新的、裡面少了東西、改名、存檔讀回來）、`stashlook`（縮進標籤的動畫放慢拍幾格）、`stashmany`（1000、3000、8000 筆，主執行緒停多久；用 Release）、`stashask`（問名稱的小視窗）、`stashtag`（選取小標籤的工具列）、`stashclip`（主白板和浮動視窗互相剪貼，連線也帶著）、`inkdash`。動到 `BoardStash`、剪貼、連線、`PKStroke` 重建的地方都要跑，加 `subboard cards linkdrop inkback fracmerge selresize`。
 - 新功能盡量加一個場景，把要看的狀態直接做出來（例如畫面右下角放一張縮圖看匯出的樣子）。
 
 ### 4.5 做完一版
@@ -253,6 +253,8 @@
 - **重新做一筆（移動、烘焙、接長、讀檔）一定要帶著 `randomSeed`**：用 `PKStroke.moved(by:)`，不要自己 `PKStroke(ink:path:transform:mask:)`，不然虛線會變成「擦過的實線」（v12.18.0）。PencilKit 一收下遮罩就把曲線換成很多小直線，點數跟給它的不一樣：要「收下之後再數」。
 - 用到 PencilKit 的小程式在這台 Mac 上單獨跑，要包一份 Info.plist（`-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist`），不然一跑就當掉；深色模式下黑色筆跡會畫成白的，測試用彩色。
 - 一件事會動到兩張白板時（收進子白板）：另一張先存好、從磁碟讀回來核對過，才動眼前這一張；上一步要先看另一張有沒有被改過，改過就留著、講一聲。
+- 比對「存檔前、讀回來」的筆跡時：顏色不可以用 `==`（系統色、廣色域的顏色存過就不相等，要比 RGB 差多少）；外框是整數，差 1 點是進位；白板分區存檔讀回來的順序會變（螢光筆排到最下面、其他照寫的時間），要照時間排好再比（v12.18.0 第一次「收進子白板」全部被自己的核對擋掉，就是顏色比太死）。
+- `resizableSnapshotView` 只拍方塊自己的範圍：文字方塊的框畫在外面一點，要用 `bounds.union(frameRect)`，不然動畫裡框會先不見（v12.18.0）。
 - 新加的設定（UserDefaults）要記得放進 `Store.settingsPrefixes`，不然備份、還原都帶不到（v12.17.85 補了 11 個漏掉的）。
 - 文字方塊的高度跟在哪個倍率排的有關（同一塊字 100% 是 130.0、45% 是 126.5 點），遠的方塊沿用上次排的大小：兩次操作順序不同，方塊、連線的位置就會差一點點，這不是壞掉。比對排版要等 `unrefinedTexts == 0`。
 

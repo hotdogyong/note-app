@@ -269,9 +269,17 @@ enum PackSelfTest {
         // 12. 連小標籤一起收進子白板
         v.dismissShapeEditor()
         v.endImageSelection()
+        // 只圈到一張小標籤是選取那一張（不會出現收進子白板），所以旁邊放一個方塊一起圈
         let q = spot(v, two)
-        v.selfTestLasso(CGRect(x: q.x - 160, y: q.y - 60, width: 320, height: 120))
+        var beside = S.box("跟小標籤一起收", CGPoint(x: two.x + 10, y: two.y + two.height + 14), size: 16)
+        beside.jump = PageJump(notebook: nil, page: id, pin: m.ids["in"])
+        let outside = v.model.texts(of: id)
+        v.model.setTexts(outside + [beside], pageID: id)
+        pv.syncTexts(outside + [beside])
+        await wait(0.3)
+        v.selfTestLasso(CGRect(x: q.x - 160, y: q.y - 40, width: 320, height: 120))
         await wait(0.4)
+        if v.shapeEditor == nil { say(false, "小標籤和旁邊的方塊沒有圈到") }
         if let e = v.shapeEditor { v.stash(e.picked, name: "裝著小標籤") }
         await S.settled(v)
         let book = library.library.notebooks.first { $0.title == "裝著小標籤" }
@@ -280,6 +288,8 @@ enum PackSelfTest {
         let inner = ImageBox.everything(page?.images ?? [])
         say(inner.count == 4 && inner.allSatisfy { x in page.map { Store.exists(Store.imagesDir($0.id).appendingPathComponent(x.file)) } ?? false } && inner.first?.pack?.texts.count == 5,
             "小標籤收進子白板：裡面的東西和圖檔（\(inner.count) 個）都帶著")
+        let link = page?.texts?.first { $0.id == beside.id }?.jump
+        say(link != nil && link?.notebook == nil && link?.page == page?.id, "跳到小標籤裡面圖釘的捷徑：跟著改指到新的白板")
         v.history.undo()
         await wait(1)
 
@@ -320,7 +330,7 @@ enum PackSelfTest {
             long.viewHeight = 160
             var small = S.box("先看邊界是不是齊次", at(120, 480), size: 18)
             small.fill = [1, 0.8, 0.4]
-            let third = S.box("例題 3：棒子兩端 0 度", at(340, 480), size: 18)
+            let third = S.box("例題 3：棒子兩端 0 度", at(400, 480), size: 18)
             let texts = [long, small, third], links = [BoxLink(from: small.id, fromSide: 1, to: third.id, toSide: 3)]
             v.model.setTexts(texts, pageID: id)
             pv.syncTexts(texts)
@@ -340,7 +350,7 @@ enum PackSelfTest {
             v.peek(tag.id)
             let p = await ready(v)
             await wait(3)
-            return say(p?.isReady == true, "打開了：\(Int(p?.panel.bounds.width ?? 0))×\(Int(p?.panel.bounds.height ?? 0))，內容 \(Int(p?.scroll.contentSize.height ?? 0)) 點高")
+            return say(p?.isReady == true && p?.isTypeset == true, "打開了、數學式排好了：\(Int(p?.panel.bounds.width ?? 0))×\(Int(p?.panel.bounds.height ?? 0))，內容 \(Int(p?.scroll.contentSize.height ?? 0)) 點高")
         }
         // 收進去、打開、收回去，放慢拍
         var shots: [UIImage] = []

@@ -337,6 +337,7 @@ struct PackLayout {
         var tall: [(rect: CGRect, more: CGFloat)] = []
         for i in texts.indices where texts[i].viewHeight != nil {
             var full = texts[i]
+            full.airy = texts[i].isAiry                       // 攤開也用在裡面滑的時候那種寬鬆的排版
             full.viewHeight = nil
             full.viewOver = nil
             let now = PageRenderer.textFrameRect(texts[i], page: page), all = PageRenderer.textFrameRect(full, page: page)
@@ -400,6 +401,7 @@ final class PackPeek: UIView, UIScrollViewDelegate {
     private var layout: PackLayout
     private var k: CGFloat = 1                       // 頁面上一點畫成幾點
     private(set) var isReady = false                 // 內容畫好了（自動測試看）
+    private(set) var isTypeset = true                // 數學式、Markdown 都排好了；沒排好的（逾時）不留著，下次打開再排
     private var work: Task<Void, Never>?
     static let head: CGFloat = 44
     static let edge: CGFloat = 16                    // 內容四邊留白
@@ -579,12 +581,14 @@ final class PackPeek: UIView, UIScrollViewDelegate {
 
     private func make() async {
         // 數學式還沒排好的先排；排好之後才知道真的多高，框跟著變
-        await RemoteAPI.renderMath(pack.texts, wrap: textWrapWidth(page.spec))
+        await RemoteAPI.renderMath(layout.texts, wrap: textWrapWidth(page.spec))
         let now = PackLayout(pack, page: page)
         if Task.isCancelled { return }
-        if abs(now.area.height - layout.area.height) > 1 || abs(now.area.width - layout.area.width) > 1 {
-            layout = now
-            UIView.animate(withDuration: 0.2) { self.place() }
+        let resized = abs(now.area.height - layout.area.height) > 1 || abs(now.area.width - layout.area.width) > 1
+        layout = now
+        if resized { UIView.animate(withDuration: 0.2) { self.place() } }
+        isTypeset = layout.texts.allSatisfy {
+            $0.text.isEmpty || !MathRenderer.needsRender($0) || MathRenderer.shared.available(MathRenderer.request(for: $0, pageWidth: textWrapWidth(page.spec)))
         }
         var p = page
         p.id = UUID()                                    // 不是真的那一頁：不要去讀整張白板的筆跡
@@ -629,7 +633,7 @@ final class PackPeek: UIView, UIScrollViewDelegate {
             await Task.yield()                           // 很長的：一段畫完先讓畫面動一下
             if Task.isCancelled { return }
         }
-        Self.made.setObject(images as NSArray, forKey: key(px), cost: Int(layout.area.width * layout.area.height * px * px * 4))
+        if isTypeset { Self.made.setObject(images as NSArray, forKey: key(px), cost: Int(layout.area.width * layout.area.height * px * px * 4)) }
         show(images, parts)
     }
 

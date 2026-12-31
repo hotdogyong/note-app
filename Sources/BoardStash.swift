@@ -32,6 +32,21 @@ struct StashContent: @unchecked Sendable {
     var boxes: Set<UUID> { Set(images.map(\.id)).union(texts.map(\.id)) }
     var isEmpty: Bool { strokes.isEmpty && images.isEmpty && texts.isEmpty }
 
+    /// 跟著一起走的區塊和圖釘（收合的區塊、小標籤裡面的也算）：跳到它們的捷徑要改指到新的地方
+    var landmarks: Set<UUID> {
+        var out = Set<UUID>()
+        func add(_ frames: [BoardFrame], _ pins: [BoardPin], _ images: [ImageBox]) {
+            out.formUnion(pins.map(\.id))
+            for f in frames {
+                out.insert(f.id)
+                if let s = f.stash { add(s.frames, s.pins, s.images) }
+            }
+            for p in images.compactMap(\.pack) { add(p.frames, p.pins, p.images) }
+        }
+        add(frames, pins, images)
+        return out
+    }
+
     /// 「126 筆筆跡、3 張圖、2 個方塊」
     var summary: String {
         var parts: [String] = []
@@ -330,20 +345,15 @@ extension NotebookView {
         var spec = PageSpec(width: size.width, height: size.height)
         spec.flat = true
         var page = NotePage(spec: spec, paper: pv.page.paperStyle)
-        page.images = content.images.map { var n = $0; n.x += dx; n.y += dy; return n }
         page.links = content.links
-        let pinIDs = Set(content.pins.map(\.id)), frameIDs = Set(content.frames.map(\.id))
-        page.texts = content.texts.map { t in
-            var n = t
-            n.x += dx
-            n.y += dy
-            if let j = t.jump, j.notebook == nil || j.notebook == model.meta.id {      // 跳到同一張白板的捷徑
-                let along = j.pin.map(pinIDs.contains) ?? j.frame.map(frameIDs.contains) ?? false
-                n.jump = along ? PageJump(notebook: nil, page: page.id, pin: j.pin, frame: j.frame)
-                               : PageJump(notebook: model.meta.id, page: j.page, pin: j.pin, frame: j.frame)
-            }
-            return n
+        let along = content.landmarks, newPage = page.id, main = model.meta.id
+        let redirect: (inout TextBox) -> Void = { n in
+            guard let j = n.jump, j.notebook == nil || j.notebook == main else { return }      // 跳到同一張白板的捷徑
+            n.jump = (j.pin ?? j.frame).map(along.contains) ?? false ? PageJump(notebook: nil, page: newPage, pin: j.pin, frame: j.frame)
+                                                                     : PageJump(notebook: main, page: j.page, pin: j.pin, frame: j.frame)
         }
+        page.images = content.images.map { var n = $0; n.x += dx; n.y += dy; n.eachPacked(text: redirect); return n }      // 收在小標籤裡的捷徑也要改（v12.19.0）
+        page.texts = content.texts.map { var n = $0; n.x += dx; n.y += dy; redirect(&n); return n }
         var data = NotebookData(rows: [PageRow(pages: [page])])
         data.board = true
         data.frames = content.frames.map { var n = $0; n.x += dx; n.y += dy; return n }
@@ -428,7 +438,7 @@ extension NotebookView {
         lap("小標籤")
         let inside = content.boxes
         let rest = linksOntoLabel(tag.id, spot, inside: inside, on: pv).links
-        let pinIDs = Set(content.pins.map(\.id)), frameIDs = Set(content.frames.map(\.id))
+        let pinIDs = Set(content.pins.map(\.id)), frameIDs = Set(content.frames.map(\.id)), along = content.landmarks
         let ghostView = stashGhost(content, ink: ghost, on: pv)
         lap("拍照")
 
@@ -442,7 +452,7 @@ extension NotebookView {
         setTextsRecorded(texts.filter { !inside.contains($0.id) }.map { t in
             // 外面跳到被收走的圖釘、區塊的捷徑：改成打開子白板
             guard let j = t.jump, j.notebook == nil || j.notebook == model.meta.id,
-                  j.pin.map(pinIDs.contains) ?? j.frame.map(frameIDs.contains) ?? false else { return t }
+                  (j.pin ?? j.frame).map(along.contains) ?? false else { return t }
             var n = t
             n.jump = PageJump(notebook: meta.id, page: page, pin: j.pin, frame: j.frame)
             return n
@@ -452,7 +462,7 @@ extension NotebookView {
         lap("連線")
         setBoardMarks(frames: boardFrames.filter { !frameIDs.contains($0.id) }, pins: boardPins.filter { !pinIDs.contains($0.id) })
         let record = StashRecord(board: meta.id, page: page, name: meta.title, original: print,
-                                 clips: Set(content.images.filter { $0.sourceNotebook != nil }.map(\.id)))
+                                 clips: Set(ImageBox.everything(content.images).filter { $0.sourceNotebook != nil }.map(\.id)))
         history.registerUndo(withTarget: self) { $0.unstash(record) }
         history.endUndoGrouping()
         lap("區塊圖釘")

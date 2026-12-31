@@ -1,0 +1,57 @@
+Processes: 661 total, 84 running, 11 stuck, 566 sleeping, 2313 threads 
+2026/12/31 07:50:16
+Load Avg: 187.53, 248.82, 146.33 
+CPU usage: 52.85% user, 47.14% sys, 0.0% idle 
+SharedLibs: 222M resident, 57M data, 53M linkedit.
+MemRegions: 58276 total, 746M resident, 232M private, 568M shared.
+PhysMem: 7047M used (1662M wired, 852M compressor), 110M unused.
+VM: 299T vsize, 57G framework vsize, 0(0) swapins, 12(0) swapouts.
+Networks: packets: 342588/480M in, 16991/3565K out.
+Disks: 617451/16G read, 152254/6276M written.
+
+PID    COMMAND          %CPU MEM 
+12721  SimRenderServer  0.0  159M
+12804  SimMetalHost     0.0  156M
+1126   Runner.Worker    0.0  93M 
+1116   Runner.Listener  0.0  78M 
+12814  SpringBoard      0.0  77M 
+168    WindowServer     0.0  65M 
+1469   diskimagesiod    0.0  48M 
+5933   Siri AI          0.0  47M 
+123    mds              0.0  31M 
+230    syspolicyd       0.0  31M 
+12958  NewsToday2       0.0  30M 
+361    ControlCenter    0.0  28M 
+366    Finder           0.0  27M 
+1489   diskimagesiod    0.0  24M 
+12926  Spotlight        0.0  24M 
+12918  WidgetRenderer_D 0.0  24M 
+260    softwareupdated  0.0  23M 
+1464   diskimagesiod    0.0  22M 
+12925  MercuryPosterExt 0.0  22M 
+1478   diskimagesiod    0.0  22M 
+1      launchd          0.0  21M 
+359    Dock             0.0  21M 
+12878  PosterBoard      0.0  21M 
+383    com.apple.dock.e 0.0  20M 
+164    loginwindow      0.0  20M 
+12956  RemindersWidgetE 0.0  18M 
+12867  chronod          0.0  18M 
+13018  CalendarWidgetEx 0.0  18M 
+12819  backboardd       0.0  18M 
+1111   provjobd27761089 0.0  17M 
+94     logd             0.0  17M 
+13042  GeneralMapsWidge 0.0  17M 
+12806  SimMetalHost     0.0  16M 
+432    TextInputMenuAge 0.0  16M 
+12915  DockFolderViewSe 0.0  16M 
+1626   DeviceFS         0.0  15M 
+364    MenuBarAgent     0.0  15M 
+12869  callservicesd    0.0  15M 
+6220   assistantd       0.0  14M 
+464    chronod          0.0  14M 
+350    WindowManager    0.0  14M 
+12964  PhotosReliveWidg 0.0  14M 
+579    hybridsearchd    0.0  14M 
+536    siriactionsd     0.0  14M 
+1588   CoreDeviceServic 0.0  14M 

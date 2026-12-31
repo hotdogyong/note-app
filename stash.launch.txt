@@ -1,0 +1,19 @@
+結束圖片選取：筆跡復原紀錄 沒有
+對：工具列有「收進子白板」，在畫面裡（520,814）
+不對：圈到的：64 筆筆跡、2 張圖、6 個方塊、2 個區塊、1 個圖釘、3 條連線（收起來的分支也在，固定住的方塊、鎖住的區塊不在）
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+2026-12-31 07:53:59.785 NoteApp[16856:50007] CoreText note: Client requested name ".SFCompact", it will get TimesNewRomanPSMT rather than the intended font. All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:].
+2026-12-31 07:53:59.785 NoteApp[16856:50007] CoreText note: Set a breakpoint on CTFontLogSystemFontNameRequest to debug.
+對：問名稱，先填好「草稿區」
+對：按取消：什麼都沒變，選取框還在
+對：沒有區塊時先填標題那一行：「邊界條件推導」
+　　都沒有時：「草稿 12-31 07:54」
+對：存不進去：外面完全沒變，沒有多一張白板
+不對：沒有新的白板
+====== 結果：7 項，不對的 2 項
+不對：圈到的：64 筆筆跡、2 張圖、6 個方塊、2 個區塊、1 個圖釘、3 條連線（收起來的分支也在，固定住的方塊、鎖住的區塊不在）
+不對：沒有新的白板
+[場景結果]
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 16856

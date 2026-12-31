@@ -1,0 +1,57 @@
+Processes: 609 total, 95 running, 9 stuck, 505 sleeping, 2117 threads 
+2026/12/31 12:47:06
+Load Avg: 199.45, 216.64, 114.60 
+CPU usage: 75.32% user, 24.67% sys, 0.0% idle 
+SharedLibs: 206M resident, 55M data, 57M linkedit.
+MemRegions: 54340 total, 778M resident, 326M private, 544M shared.
+PhysMem: 7070M used (1543M wired, 713M compressor), 87M unused.
+VM: 275T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 346877/484M in, 18881/3961K out.
+Disks: 461064/14G read, 134654/5358M written.
+
+PID   COMMAND          %CPU MEM 
+8279  SimRenderServer  0.0  157M
+8419  SimMetalHost     0.0  132M
+1082  Runner.Worker    0.0  95M 
+1070  Runner.Listener  0.0  76M 
+8447  SpringBoard      0.0  66M 
+166   WindowServer     0.0  65M 
+1514  Siri AI          0.0  53M 
+1291  diskimagesiod    0.0  48M 
+233   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+421   ControlCenter    0.0  28M 
+423   Finder           0.0  27M 
+280   softwareupdated  0.0  24M 
+8597  NewsToday2       0.0  24M 
+8544  WidgetRenderer_D 0.0  22M 
+1284  diskimagesiod    0.0  22M 
+8546  MercuryPosterExt 0.0  22M 
+1300  diskimagesiod    0.0  22M 
+1311  diskimagesiod    0.0  22M 
+8552  Spotlight        0.0  21M 
+420   Dock             0.0  21M 
+1     launchd          0.0  20M 
+164   loginwindow      0.0  20M 
+8517  PosterBoard      0.0  20M 
+435   com.apple.dock.e 0.0  18M 
+8424  SimMetalHost     0.0  17M 
+8664  RemindersWidgetE 0.0  17M 
+8615  CalendarWidgetEx 0.0  16M 
+489   TextInputMenuAge 0.0  16M 
+1061  provjobd18501521 0.0  16M 
+8452  backboardd       0.0  15M 
+8509  chronod          0.0  15M 
+378   MenuBarAgent     0.0  15M 
+8711  NewsTag          0.0  15M 
+8536  DockFolderViewSe 0.0  15M 
+94    logd             0.0  15M 
+1516  corespotlightd   0.0  15M 
+354   WindowManager    0.0  14M 
+399   chronod          0.0  14M 
+462   AccessibilityUIS 0.0  14M 
+374   callservicesd    0.0  14M 
+8512  callservicesd    0.0  14M 
+366   WallpaperAgent   0.0  13M 
+8607  EmojiPosterExten 0.0  13M 
+8601  PhotosReliveWidg 0.0  13M 

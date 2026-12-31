@@ -1,0 +1,46 @@
+{ 59.67 159.70 139.40 }
+%CPU RSS  %CPU    RSS COMM
+27.9 69136 ValidUpdater
+21.3 12656  21.3  12656 launchd_sim
+17.1 37344 apsd
+17.1 26864 provjobd2224792103
+16.0 423968 SpringBoard
+8.9 38528 diskimagesiod
+8.6 15120 cfprefsd
+7.3 114304 backboardd
+5.7 44304 BackgroundShortcutRunner
+4.6 20704 systemstatusd
+3.8 21648 spotlightknowledged.updater
+3.6 21664 logd
+3.2 51712 donotdisturbd
+3.2 487776 NoteApp
+3.0 131904 chronod
+2.8 97088 callservicesd
+2.2 44032 trustd
+2.1 171040 UnityPoster
+1.8 14400 generativeexperiencesd
+1.8 23328 SimMetalHost
+1.6 31392 SimRenderServer
+1.6 46768 jetpackassetd
+1.6 169504 PhotosPosterProvider
+1.5 203696 AccessibilityUIServer
+1.5 13328 mds
+1.4 178368 MercuryPosterExtension
+1.4 35664 voicebankingd
+1.3 5424 fseventsd
+1.2 23312 AuthenticationServicesAgent
+1.1 30896 siriactionsd
+1.1 1584 bash
+1.1 38320 securityd
+1.0 171392 AegirPoster
+1.0 69936 iconservicesagent
+0.9 13760 calaccessd
+0.9 17248 transparencyd
+0.9 176528 PridePosterExtension
+0.9 167264 CollectionsPoster
+0.8 4880 cfprefsd
+0.8 177136 Unity2025Poster
+0.8 96128 profiled
+0.8 16720 BiomeAgent
+0.7 21440 UserEventAgent
+0.7 128288 GradientPosterExtension

@@ -1,0 +1,46 @@
+{ 202.19 143.44 73.62 }
+%CPU RSS  %CPU    RSS COMM
+38.0 79872 BatteriesWidgetIntentsExtension
+23.2 71680 apsd
+20.8 21728 Spotlight
+19.9 14368 RemindersWidgetExtension
+19.3 11216 GeneralMapsWidget
+18.3 24528  18.3  24528 launchd_sim
+18.3 9968 ScreenTimeWidgetExtension
+18.3 21536 usernotificationsd
+18.2 18128 NewsToday2
+18.1 14528 CalendarWidgetExtension
+17.5 334832 PosterBoard
+6.8 602704 SpringBoard
+3.7 32448 logd
+3.6 9680 fseventsd
+3.4 51136 trustd
+3.0 244208 chronod
+1.9 92496 securityd
+1.5 25024 cfprefsd
+1.5 253056 WidgetRenderer_Default
+1.4 260000 DockFolderViewService
+1.2 43248 diskimagesiod
+1.2 114816 BatteriesWidgetExtension
+1.2 82464 runningboardd
+1.1 8656 trustd
+0.9 37344 containermanagerd
+0.7 210480 GradientPosterExtension
+0.7 2096   0.7   2096 ps
+0.7 14528 com.apple.CoreSimulator.CoreSimulatorService
+0.6 1472   0.6   1472 head
+0.5 20368 provjobd941918293
+0.5 14768 mds
+0.4 6672 notifyd
+0.4 26512 configd_sim
+0.4 14496 simctl
+0.4 1616 bash
+0.4 768 ManagedSettingsAgent
+0.3 592 com.apple.MobileSoftwareUpdate.CleanupPreparePathService
+0.3 1024 localspeechrecognition
+0.2 248976 callservicesd
+0.2 7120 mDNSResponder
+0.2 672 dmd
+0.2 156240 locationd
+0.2 1456 localizationswitcherd
+0.1 1344   0.1   1344 awk

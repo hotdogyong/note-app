@@ -1,0 +1,57 @@
+Processes: 632 total, 6 running, 3 stuck, 623 sleeping, 2071 threads 
+2026/12/31 07:54:29
+Load Avg: 84.25, 192.09, 141.92 
+CPU usage: 29.48% user, 66.66% sys, 3.84% idle 
+SharedLibs: 341M resident, 100M data, 256M linkedit.
+MemRegions: 60760 total, 776M resident, 266M private, 550M shared.
+PhysMem: 6936M used (1657M wired, 573M compressor), 221M unused.
+VM: 285T vsize, 57G framework vsize, 45354(0) swapins, 68276(0) swapouts.
+Networks: packets: 379431/516M in, 36396/7415K out.
+Disks: 901358/29G read, 244203/8391M written.
+
+PID    COMMAND          %CPU MEM 
+12989  SimRenderServer  0.0  154M
+13007  SimMetalHost     0.0  144M
+1068   Runner.Worker    0.0  89M 
+1058   Runner.Listener  0.0  78M 
+13128  SpringBoard      0.0  77M 
+169    WindowServer     0.0  59M 
+6026   Siri AI          0.0  48M 
+1415   diskimagesiod    0.0  48M 
+12385  spindump         0.0  47M 
+223    syspolicyd       0.0  31M 
+6778   sirittsd         0.0  30M 
+123    mds              0.0  27M 
+362    Finder           0.0  27M 
+357    ControlCenter    0.0  26M 
+265    softwareupdated  0.0  24M 
+13199  Spotlight        0.0  24M 
+13178  PosterBoard      0.0  23M 
+13196  WidgetRenderer_D 0.0  23M 
+1409   diskimagesiod    0.0  22M 
+13291  MercuryPosterExt 0.0  22M 
+1434   diskimagesiod    0.0  22M 
+1423   diskimagesiod    0.0  22M 
+1      launchd          0.0  21M 
+386    iconservicesagen 0.0  21M 
+13133  backboardd       0.0  21M 
+356    Dock             0.0  21M 
+94     logd             0.0  18M 
+13171  chronod          0.0  18M 
+165    loginwindow      0.0  18M 
+388    com.apple.dock.e 0.0  18M 
+6775   homed            0.0  17M 
+13009  SimMetalHost     0.0  17M 
+17396  GeneralMapsWidge 0.0  17M 
+14972  RemindersWidgetE 0.0  16M 
+1048   provjobd24601452 0.0  16M 
+6025   siriinferenced   0.0  16M 
+14052  AdaptiveMusicWid 0.0  16M 
+1506   DeviceFS         0.0  15M 
+6769   assistantd       0.0  15M 
+13195  DockFolderViewSe 0.0  15M 
+358    MenuBarAgent     0.0  15M 
+13174  callservicesd    0.0  15M 
+14106  HealthMedication 0.0  15M 
+437    TextInputMenuAge 0.0  14M 
+13172  InputUI          0.0  14M 

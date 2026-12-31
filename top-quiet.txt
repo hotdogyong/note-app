@@ -1,0 +1,57 @@
+Processes: 682 total, 179 running, 5 stuck, 498 sleeping, 2480 threads 
+2026/12/31 16:02:31
+Load Avg: 345.61, 289.92, 180.46 
+CPU usage: 59.33% user, 40.66% sys, 0.0% idle 
+SharedLibs: 14M resident, 2848K data, 1024K linkedit.
+MemRegions: 70214 total, 182M resident, 40M private, 331M shared.
+PhysMem: 7063M used (5622M wired, 913M compressor), 93M unused.
+VM: 308T vsize, 57G framework vsize, 294(0) swapins, 32464(0) swapouts.
+Networks: packets: 371512/502M in, 35530/7719K out.
+Disks: 621036/19G read, 208275/6892M written.
+
+PID    COMMAND          %CPU MEM  
+8819   SimRenderServer  0.0  3782M
+8869   SimMetalHost     0.0  141M 
+1073   Runner.Worker    0.0  93M  
+8951   SpringBoard      0.0  92M  
+1066   Runner.Listener  0.0  77M  
+173    WindowServer     0.0  66M  
+10058  MercuryPosterExt 0.0  58M  
+10116  MercuryPosterExt 0.0  58M  
+10146  MercuryPosterExt 0.0  57M  
+1276   diskimagesiod    0.0  48M  
+10247  Unity2025Poster  0.0  48M  
+2796   Siri AI          0.0  48M  
+235    syspolicyd       0.0  32M  
+10279  WeatherPoster    0.0  31M  
+9202   NewsToday2       0.0  30M  
+8888   SimMetalHost     0.0  29M  
+123    mds              0.0  27M  
+375    Finder           0.0  26M  
+372    ControlCenter    0.0  26M  
+10127  WeatherPoster    0.0  26M  
+10214  PridePosterExten 0.0  26M  
+9004   PosterBoard      0.0  24M  
+273    softwareupdated  0.0  24M  
+9038   WidgetRenderer_D 0.0  24M  
+10045  Unity2025Poster  0.0  23M  
+10245  Unity2025Poster  0.0  23M  
+9049   Spotlight        0.0  23M  
+10144  EmojiPosterExten 0.0  22M  
+1271   diskimagesiod    0.0  22M  
+9046   MercuryPosterExt 0.0  22M  
+1298   diskimagesiod    0.0  22M  
+1285   diskimagesiod    0.0  22M  
+10280  WeatherPoster    0.0  22M  
+1      launchd          0.0  21M  
+9059   CalendarWidgetEx 0.0  21M  
+10070  GradientPosterEx 0.0  21M  
+10068  GradientPosterEx 0.0  21M  
+10150  EmojiPosterExten 0.0  21M  
+10128  GradientPosterEx 0.0  21M  
+10099  EmojiPosterExten 0.0  21M  
+8956   backboardd       0.0  21M  
+10192  PridePosterExten 0.0  21M  
+370    Dock             0.0  20M  
+9118   RemindersWidgetE 0.0  19M  
+8998   chronod          0.0  19M  

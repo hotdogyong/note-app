@@ -1,0 +1,57 @@
+Processes: 592 total, 48 running, 31 stuck, 513 sleeping, 2118 threads 
+2026/12/31 03:41:06
+Load Avg: 196.38, 190.35, 111.31 
+CPU usage: 32.55% user, 67.44% sys, 0.0% idle 
+SharedLibs: 164M resident, 27M data, 31M linkedit.
+MemRegions: 56261 total, 387M resident, 100M private, 340M shared.
+PhysMem: 3672M used (1627M wired, 202M compressor), 3486M unused.
+VM: 267T vsize, 57G framework vsize, 18761(0) swapins, 101724(0) swapouts.
+Networks: packets: 334114/461M in, 24599/5053K out.
+Disks: 766921/25G read, 235011/8237M written.
+
+PID    COMMAND          %CPU MEM 
+12784  SimRenderServer  0.0  152M
+12939  SimMetalHost     0.0  144M
+1065   Runner.Worker    0.0  87M 
+12949  SpringBoard      0.0  78M 
+1063   Runner.Listener  0.0  77M 
+166    WindowServer     0.0  59M 
+242    syspolicyd       0.0  53M 
+1385   diskimagesiod    0.0  48M 
+4928   Siri AI          0.0  47M 
+123    mds              0.0  32M 
+13068  NewsToday2       0.0  31M 
+375    Finder           0.0  27M 
+373    ControlCenter    0.0  26M 
+277    softwareupdated  0.0  25M 
+13051  WidgetRenderer_D 0.0  24M 
+13058  Spotlight        0.0  24M 
+4944   corespotlightd   0.0  24M 
+13020  PosterBoard      0.0  24M 
+1394   diskimagesiod    0.0  23M 
+1378   diskimagesiod    0.0  22M 
+13055  MercuryPosterExt 0.0  22M 
+1      launchd          0.0  22M 
+1409   diskimagesiod    0.0  22M 
+372    Dock             0.0  20M 
+12954  backboardd       0.0  20M 
+13085  CalendarWidgetEx 0.0  18M 
+13004  chronod          0.0  18M 
+94     logd             0.0  18M 
+164    loginwindow      0.0  18M 
+1057   provjobd30210320 0.0  17M 
+371    chronod          0.0  17M 
+395    com.apple.dock.e 0.0  16M 
+601    HomeEnergyWidget 0.0  16M 
+13044  DockFolderViewSe 0.0  16M 
+1464   DeviceFS         0.0  15M 
+330    MenuBarAgent     0.0  15M 
+13007  callservicesd    0.0  15M 
+452    TextInputMenuAge 0.0  15M 
+13071  PhotosReliveWidg 0.0  14M 
+13005  InputUI          0.0  14M 
+12940  SimMetalHost     0.0  14M 
+8823   spindump         0.0  14M 
+1453   CoreDeviceServic 0.0  14M 
+13138  EmojiPosterExten 0.0  14M 
+599    NewsToday2       0.0  14M 

@@ -1,0 +1,57 @@
+Processes: 592 total, 68 running, 45 stuck, 479 sleeping, 2116 threads 
+2026/12/31 16:36:58
+Load Avg: 187.31, 219.48, 121.70 
+CPU usage: 54.90% user, 45.9% sys, 0.0% idle 
+SharedLibs: 211M resident, 52M data, 54M linkedit.
+MemRegions: 53943 total, 770M resident, 300M private, 550M shared.
+PhysMem: 7053M used (1528M wired, 703M compressor), 105M unused.
+VM: 267T vsize, 57G framework vsize, 0(0) swapins, 96(0) swapouts.
+Networks: packets: 342119/470M in, 27307/5598K out.
+Disks: 473866/14G read, 127068/5633M written.
+
+PID   COMMAND          %CPU MEM 
+7285  SimRenderServer  0.0  158M
+7351  SimMetalHost     0.0  157M
+1074  Runner.Worker    0.0  98M 
+1067  Runner.Listener  0.0  76M 
+7392  SpringBoard      0.0  76M 
+167   WindowServer     0.0  65M 
+1493  Siri AI          0.0  52M 
+1277  diskimagesiod    0.0  48M 
+218   syspolicyd       0.0  32M 
+123   mds              0.0  31M 
+369   ControlCenter    0.0  28M 
+371   Finder           0.0  27M 
+7567  NewsToday2       0.0  23M 
+273   softwareupdated  0.0  23M 
+7486  WidgetRenderer_D 0.0  22M 
+1271  diskimagesiod    0.0  22M 
+7487  MercuryPosterExt 0.0  22M 
+1297  diskimagesiod    0.0  22M 
+1286  diskimagesiod    0.0  22M 
+7488  Spotlight        0.0  21M 
+368   Dock             0.0  21M 
+165   loginwindow      0.0  20M 
+1     launchd          0.0  20M 
+7444  chronod          0.0  18M 
+7397  backboardd       0.0  18M 
+398   com.apple.dock.e 0.0  18M 
+7452  PosterBoard      0.0  17M 
+7513  RemindersWidgetE 0.0  17M 
+7577  CalendarWidgetEx 0.0  17M 
+7353  SimMetalHost     0.0  16M 
+7483  DockFolderViewSe 0.0  16M 
+1059  provjobd12301940 0.0  16M 
+446   TextInputMenuAge 0.0  16M 
+363   MenuBarAgent     0.0  15M 
+7447  callservicesd    0.0  15M 
+507   amsengagementd   0.0  14M 
+94    logd             0.0  14M 
+352   WindowManager    0.0  14M 
+471   chronod          0.0  14M 
+415   AccessibilityUIS 0.0  14M 
+7445  InputUI          0.0  14M 
+423   routined         0.0  14M 
+391   callservicesd    0.0  13M 
+7516  PhotosReliveWidg 0.0  13M 
+7399  locationd        0.0  13M 

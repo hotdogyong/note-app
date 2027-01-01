@@ -1,0 +1,57 @@
+Processes: 637 total, 149 running, 4 stuck, 484 sleeping, 2238 threads 
+2027/01/01 10:07:42
+Load Avg: 282.26, 249.92, 156.22 
+CPU usage: 53.54% user, 46.45% sys, 0.0% idle 
+SharedLibs: 67M resident, 16M data, 14M linkedit.
+MemRegions: 68817 total, 592M resident, 148M private, 412M shared.
+PhysMem: 6246M used (2553M wired, 2165M compressor), 911M unused.
+VM: 287T vsize, 57G framework vsize, 492(0) swapins, 27296(0) swapouts.
+Networks: packets: 348811/473M in, 32830/6933K out.
+Disks: 609040/20G read, 195830/6838M written.
+
+PID    COMMAND          %CPU MEM  
+9187   SimRenderServer  0.0  4272M
+9195   SimMetalHost     0.0  360M 
+1092   Runner.Worker    0.0  89M  
+9204   SpringBoard      0.0  79M  
+1083   Runner.Listener  0.0  74M  
+9196   SimMetalHost     0.0  59M  
+10295  MercuryPosterExt 0.0  58M  
+173    WindowServer     0.0  58M  
+10304  MercuryPosterExt 0.0  57M  
+1361   Siri AI          0.0  50M  
+1289   diskimagesiod    0.0  48M  
+228    syspolicyd       0.0  32M  
+9294   NewsToday2       0.0  30M  
+10285  WeatherPoster    0.0  27M  
+357    Finder           0.0  27M  
+123    mds              0.0  27M  
+10268  WeatherPoster    0.0  26M  
+355    ControlCenter    0.0  26M  
+10306  PridePosterExten 0.0  26M  
+10194  PridePosterExten 0.0  25M  
+10338  MercuryPosterExt 0.0  25M  
+10209  RhizomePoster    0.0  25M  
+10182  RhizomePoster    0.0  25M  
+510    amsengagementd   0.0  24M  
+9254   PosterBoard      0.0  24M  
+9274   WidgetRenderer_D 0.0  23M  
+9277   Spotlight        0.0  23M  
+260    softwareupdated  0.0  23M  
+10323  WeatherPoster    0.0  22M  
+1283   diskimagesiod    0.0  22M  
+9276   MercuryPosterExt 0.0  22M  
+1311   diskimagesiod    0.0  22M  
+1299   diskimagesiod    0.0  22M  
+9357   CalendarWidgetEx 0.0  21M  
+10179  EmojiPosterExten 0.0  21M  
+10180  EmojiPosterExten 0.0  21M  
+1      launchd          0.0  21M  
+10187  EmojiPosterExten 0.0  20M  
+354    Dock             0.0  20M  
+9209   backboardd       0.0  20M  
+10264  KaleidoscopePost 0.0  20M  
+380    com.apple.dock.e 0.0  20M  
+10197  ExtragalacticPos 0.0  20M  
+10251  KaleidoscopePost 0.0  20M  
+10327  KaleidoscopePost 0.0  20M  

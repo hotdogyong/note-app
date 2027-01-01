@@ -1,0 +1,57 @@
+Processes: 618 total, 86 running, 43 stuck, 489 sleeping, 2257 threads 
+2027/01/01 10:05:24
+Load Avg: 224.95, 237.32, 137.13 
+CPU usage: 42.46% user, 57.53% sys, 0.0% idle 
+SharedLibs: 237M resident, 54M data, 52M linkedit.
+MemRegions: 57266 total, 803M resident, 261M private, 563M shared.
+PhysMem: 7048M used (1563M wired, 834M compressor), 110M unused.
+VM: 279T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 344921/471M in, 29301/6120K out.
+Disks: 510936/15G read, 136914/5752M written.
+
+PID   COMMAND          %CPU MEM 
+9187  SimRenderServer  0.0  157M
+9195  SimMetalHost     0.0  151M
+1092  Runner.Worker    0.0  97M 
+1083  Runner.Listener  0.0  78M 
+9204  SpringBoard      0.0  75M 
+173   WindowServer     0.0  65M 
+1361  Siri AI          0.0  54M 
+1289  diskimagesiod    0.0  48M 
+228   syspolicyd       0.0  32M 
+123   mds              0.0  30M 
+355   ControlCenter    0.0  28M 
+357   Finder           0.0  27M 
+510   amsengagementd   0.0  24M 
+9294  NewsToday2       0.0  23M 
+260   softwareupdated  0.0  23M 
+9274  WidgetRenderer_D 0.0  23M 
+9276  MercuryPosterExt 0.0  22M 
+1283  diskimagesiod    0.0  22M 
+1299  diskimagesiod    0.0  22M 
+1311  diskimagesiod    0.0  22M 
+354   Dock             0.0  21M 
+1     launchd          0.0  21M 
+9254  PosterBoard      0.0  21M 
+165   loginwindow      0.0  20M 
+9277  Spotlight        0.0  20M 
+380   com.apple.dock.e 0.0  20M 
+9248  chronod          0.0  18M 
+1363  corespotlightd   0.0  18M 
+9290  RemindersWidgetE 0.0  17M 
+1075  provjobd14879784 0.0  17M 
+9209  backboardd       0.0  17M 
+1671  homed            0.0  17M 
+9196  SimMetalHost     0.0  16M 
+428   TextInputMenuAge 0.0  16M 
+9357  CalendarWidgetEx 0.0  16M 
+462   chronod          0.0  16M 
+9273  DockFolderViewSe 0.0  15M 
+94    logd             0.0  15M 
+348   MenuBarAgent     0.0  15M 
+9249  callservicesd    0.0  15M 
+1757  assistantd       0.0  14M 
+339   WindowManager    0.0  14M 
+9331  EmojiPosterExten 0.0  14M 
+3944  spindump         0.0  14M 
+477   AccessibilityUIS 0.0  14M 

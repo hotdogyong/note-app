@@ -1,0 +1,46 @@
+{ 48.57 175.92 133.72 }
+%CPU RSS  %CPU    RSS COMM
+99.7 9584  99.7   9584 launchd_sim
+48.5 13312 logd
+34.8 123344 GeneralMapsWidget
+23.2 50720 com.apple.MapKit.SnapshotService
+8.8 26368 apsd
+8.3 701488 NoteApp
+1.9 1568 bash
+1.1 38624 trustd
+1.1 100864 ValidUpdater
+1.1 1568 bash
+0.9 2576 notifyd
+0.8 31664 Runner.Worker
+0.6 23456 securityd
+0.5 14368 trustd
+0.5 10432 cloudtelemetryd
+0.5 6224 fseventsd
+0.5 7760 cfprefsd
+0.4 18992 cloudd
+0.4 13856 mds
+0.4 8928 rtcreportingd
+0.3 291184 SpringBoard
+0.3 4320 coreservicesd
+0.3 173072 backboardd
+0.3 8336 com.apple.CoreSimulator.CoreSimulatorService
+0.3 10560 symptomsd
+0.3 26608 provjobd299200107
+0.2 6768 appstoreagent
+0.1 16672 fileproviderd
+0.1 6544 mDNSResponder
+0.1 28896 SimRenderServer
+0.1 61040 SimMetalHost
+0.1 2528 configd_sim
+0.0 13968 PasscodeSettingsSubscriber
+0.0 14000 LegacyProfilesSubscriber
+0.0 15456 ScreenSharingSubscriber
+0.0 14000 InteractiveLegacyProfilesSubscriber
+0.0 9168 SecuritySubscriber
+0.0 13904 SafariConfigurationSubscriber
+0.0 16688 mdmclient
+0.0 15360 SetStoreUpdateService
+0.0 19072 TrackpadIntentsExtension
+0.0 18272 SpotlightSettingsIntentsExtension
+0.0 20112 MouseIntentsExtension
+0.0 17936 PrefPaneSearchIntent

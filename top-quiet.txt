@@ -1,0 +1,57 @@
+Processes: 644 total, 283 running, 361 sleeping, 2275 threads 
+2027/01/01 10:03:25
+Load Avg: 290.96, 208.67, 115.05 
+CPU usage: 75.87% user, 24.12% sys, 0.0% idle 
+SharedLibs: 240M resident, 59M data, 58M linkedit.
+MemRegions: 66344 total, 678M resident, 195M private, 581M shared.
+PhysMem: 7082M used (2866M wired, 1238M compressor), 75M unused.
+VM: 290T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 357491/491M in, 31420/5910K out.
+Disks: 468058/13G read, 158459/5621M written.
+
+PID   COMMAND          %CPU MEM  
+7096  SimRenderServer  0.0  1161M
+7141  SimMetalHost     0.0  176M 
+1066  Runner.Worker    0.0  101M 
+7170  SpringBoard      0.0  79M  
+1059  Runner.Listener  0.0  76M  
+166   WindowServer     0.0  64M  
+1444  Siri AI          0.0  51M  
+9231  AegirPoster      0.0  51M  
+1276  diskimagesiod    0.0  48M  
+7143  SimMetalHost     0.0  35M  
+7305  NewsToday2       0.0  31M  
+248   syspolicyd       0.0  31M  
+123   mds              0.0  31M  
+362   ControlCenter    0.0  28M  
+364   Finder           0.0  27M  
+7238  PosterBoard      0.0  25M  
+9205  RhizomePoster    0.0  25M  
+1271  diskimagesiod    0.0  25M  
+9315  RhizomePoster    0.0  25M  
+7473  NewsTag          0.0  24M  
+7273  Spotlight        0.0  24M  
+9224  Unity2025Poster  0.0  24M  
+273   softwareupdated  0.0  23M  
+7272  WidgetRenderer_D 0.0  23M  
+9332  Unity2025Poster  0.0  23M  
+9210  MercuryPosterExt 0.0  23M  
+7351  MercuryPosterExt 0.0  22M  
+1284  diskimagesiod    0.0  22M  
+1296  diskimagesiod    0.0  22M  
+9321  AegirPoster      0.0  22M  
+8643  CalendarWidgetEx 0.0  21M  
+360   Dock             0.0  21M  
+9123  EmojiPosterExten 0.0  21M  
+9254  EmojiPosterExten 0.0  21M  
+7175  backboardd       0.0  21M  
+9311  GradientPosterEx 0.0  20M  
+9313  EmojiPosterExten 0.0  20M  
+9328  GradientPosterEx 0.0  20M  
+9229  KaleidoscopePost 0.0  20M  
+9217  ExtragalacticPos 0.0  20M  
+1     launchd          0.0  20M  
+9318  GradientPosterEx 0.0  19M  
+7352  RemindersWidgetE 0.0  19M  
+7229  chronod          0.0  19M  
+165   loginwindow      0.0  19M  

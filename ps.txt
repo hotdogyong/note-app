@@ -1,0 +1,46 @@
+{ 93.40 161.52 118.39 }
+%CPU RSS  %CPU    RSS COMM
+44.1 15760  44.1  15760 launchd_sim
+33.0 42464 diskimagesiod
+31.3 27456 apsd
+20.0 145600 RemindersWidgetExtension
+19.6 14992 logd
+13.4 95248 backboardd
+12.0 27248 provjobd4233948189
+4.5 118400 chronod
+4.0 74112 com.apple.MapKit.SnapshotService
+3.9 45344 SimMetalHost
+3.5 38640 trustd
+3.5 29408 ValidUpdater
+3.2 16160 runningboardd
+2.5 5168 taskgated
+2.1 546848 NoteApp
+2.1 18928 securityd
+1.9 28848 SimRenderServer
+1.8 43328 runningboardd
+1.5 54960 homed
+1.4 1552 bash
+1.4 43088 siriinferenced
+1.3 7936 cfprefsd
+1.2 1616 bash
+1.2 8288 promotedcontentd
+1.1 8528 com.apple.CoreSimulator.CoreSimulatorService
+1.1 418064 SpringBoard
+1.0 6240 mDNSResponder
+0.9 2880 notifyd
+0.9 10384 trustd
+0.8 7984 accountsd
+0.7 109888 GeneralMapsWidget
+0.5 4160 configd_sim
+0.4 30608 MTLCompilerService
+0.4 20224 mediaremoted
+0.4 3632 symptomsd
+0.3 12208 mds
+0.3 60304 assistantd
+0.3 11280 secd
+0.3 41744 locationd
+0.3 17056 dasd
+0.2 40848 Runner.Listener
+0.2 44944 duetexpertd
+0.2 16080 launchd
+0.2 6944 MTLCompilerService

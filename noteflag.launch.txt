@@ -1,0 +1,15 @@
+對：旗子在右邊（619,105，畫面寬 820）
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+對：點一下旗子：插了一面
+結束圖片選取：筆跡復原紀錄 沒有
+不對：圓盤上有「插旗子」、沒有「圖釘」：[]
+不對：滑到右上那一格放開：又插了一面（共 1）
+對：以前釘的還在、沒有多出圖釘
+不對：⋯ 裡有「以前的圖釘」（按到 沒有）
+====== 結果：6 項，不對的 3 項
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+objc[13502]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1217e8398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x123a6c310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 13502

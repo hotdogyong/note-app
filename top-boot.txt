@@ -1,0 +1,57 @@
+Processes: 607 total, 101 running, 19 stuck, 487 sleeping, 2175 threads 
+2027/01/01 08:36:28
+Load Avg: 231.45, 217.69, 116.64 
+CPU usage: 62.14% user, 37.85% sys, 0.0% idle 
+SharedLibs: 255M resident, 53M data, 58M linkedit.
+MemRegions: 54680 total, 813M resident, 322M private, 556M shared.
+PhysMem: 7024M used (1513M wired, 743M compressor), 134M unused.
+VM: 274T vsize, 57G framework vsize, 0(0) swapins, 24(0) swapouts.
+Networks: packets: 355762/493M in, 25632/4928K out.
+Disks: 496561/14G read, 135440/5550M written.
+
+PID   COMMAND          %CPU MEM 
+8492  SimMetalHost     0.0  156M
+8445  SimRenderServer  0.0  155M
+1039  Runner.Worker    0.0  98M 
+1023  Runner.Listener  0.0  76M 
+8501  SpringBoard      0.0  75M 
+174   WindowServer     0.0  65M 
+1630  Siri AI          0.0  52M 
+1267  diskimagesiod    0.0  48M 
+244   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+412   ControlCenter    0.0  28M 
+414   Finder           0.0  27M 
+1275  diskimagesiod    0.0  24M 
+8650  NewsToday2       0.0  23M 
+275   softwareupdated  0.0  23M 
+1261  diskimagesiod    0.0  22M 
+1288  diskimagesiod    0.0  22M 
+8620  WidgetRenderer_D 0.0  22M 
+8624  MercuryPosterExt 0.0  21M 
+8625  Spotlight        0.0  21M 
+411   Dock             0.0  21M 
+8739  NewsTag          0.0  21M 
+164   loginwindow      0.0  20M 
+1     launchd          0.0  20M 
+8563  PosterBoard      0.0  20M 
+8641  CalendarWidgetEx 0.0  19M 
+592   hybridsearchd    0.0  18M 
+8554  chronod          0.0  18M 
+425   com.apple.dock.e 0.0  18M 
+8506  backboardd       0.0  17M 
+1632  corespotlightd   0.0  17M 
+8651  RemindersWidgetE 0.0  16M 
+457   TextInputMenuAge 0.0  16M 
+1014  provjobd15464055 0.0  16M 
+8494  SimMetalHost     0.0  16M 
+399   chronod          0.0  16M 
+383   callservicesd    0.0  15M 
+359   MenuBarAgent     0.0  15M 
+94    logd             0.0  15M 
+8619  DockFolderViewSe 0.0  15M 
+8556  callservicesd    0.0  15M 
+351   WindowManager    0.0  14M 
+492   AccessibilityUIS 0.0  14M 
+568   NewsToday2       0.0  14M 
+578   NewsTag          0.0  13M 

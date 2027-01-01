@@ -1,0 +1,46 @@
+{ 57.04 163.34 149.51 }
+%CPU RSS  %CPU    RSS COMM
+44.1 10320  44.1  10320 launchd_sim
+27.7 49008 ShortcutsViewService
+20.3 26944 provjobd2381325540
+16.6 14816 logd
+14.1 224928 GeneralMapsWidget
+13.0 29504 apsd
+12.3 14512 MenuBarAgent
+8.7 134144 com.apple.MapKit.SnapshotService
+7.5 9584 WindowManager
+2.5 20592 launchd
+2.5 10176 tccd
+2.1 8640 liveactivitiesd
+1.6 405536 NoteApp
+1.3 40128 trustd
+1.2 1568 bash
+1.1 16016 WindowServer
+1.1 9392 trustd
+0.9 5184 appleeventsd
+0.8 26752 securityd
+0.7 25120 linkd
+0.7 18688 runningboardd
+0.7 7760 launchservicesd
+0.7 6176 fseventsd
+0.6 9056 cfprefsd
+0.6 12704 mds
+0.6 34928 BackgroundShortcutRunner
+0.5 24048 photoanalysisd
+0.5 32496 siriactionsd
+0.4 11488 symptomsd
+0.4 15760 SetStoreUpdateService
+0.4 3920 notifyd
+0.4 36160 logd
+0.3 10080 financed
+0.3 16496 spotlightknowledged.updater
+0.3 6656 mDNSResponder
+0.3 3152 distnoted
+0.2 8288 loginwindow
+0.2 10704 com.apple.CoreSimulator.CoreSimulatorService
+0.2 4864 cfprefsd
+0.2 5184 cfprefsd
+0.2 354544 SpringBoard
+0.2 44912 duetexpertd
+0.2 2704 AMPDeviceDiscoveryAgent
+0.2 2352 com.apple.hiservices-xpcservice

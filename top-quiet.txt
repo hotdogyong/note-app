@@ -1,0 +1,57 @@
+Processes: 577 total, 59 running, 64 stuck, 454 sleeping, 1943 threads 
+2027/01/01 08:15:15
+Load Avg: 243.43, 265.26, 174.22 
+CPU usage: 49.69% user, 50.30% sys, 0.0% idle 
+SharedLibs: 101M resident, 19M data, 19M linkedit.
+MemRegions: 55072 total, 266M resident, 55M private, 341M shared.
+PhysMem: 6450M used (2250M wired, 1951M compressor), 707M unused.
+VM: 260T vsize, 57G framework vsize, 517(0) swapins, 19108(0) swapouts.
+Networks: packets: 367556/501M in, 33861/6782K out.
+Disks: 536391/17G read, 191007/6303M written.
+
+PID   COMMAND          %CPU MEM  
+8750  SimRenderServer  0.0  4173M
+8785  SimMetalHost     0.0  144M 
+8836  SpringBoard      0.0  90M  
+1070  Runner.Worker    0.0  89M  
+1057  Runner.Listener  0.0  77M  
+163   WindowServer     0.0  58M  
+1523  Siri AI          0.0  48M  
+1307  diskimagesiod    0.0  48M  
+8786  SimMetalHost     0.0  44M  
+227   syspolicyd       0.0  32M  
+8998  NewsToday2       0.0  30M  
+123   mds              0.0  28M  
+394   Finder           0.0  26M  
+392   ControlCenter    0.0  26M  
+8920  Spotlight        0.0  24M  
+8898  PosterBoard      0.0  23M  
+8914  WidgetRenderer_D 0.0  23M  
+280   softwareupdated  0.0  23M  
+1301  diskimagesiod    0.0  22M  
+8916  MercuryPosterExt 0.0  22M  
+1327  diskimagesiod    0.0  22M  
+1315  diskimagesiod    0.0  22M  
+8934  CalendarWidgetEx 0.0  21M  
+391   Dock             0.0  20M  
+1     launchd          0.0  20M  
+8841  backboardd       0.0  20M  
+8985  RemindersWidgetE 0.0  19M  
+8892  chronod          0.0  18M  
+166   loginwindow      0.0  18M  
+409   com.apple.dock.e 0.0  18M  
+9172  SleepWidgetExten 0.0  17M  
+8838  runningboardd    0.0  16M  
+9183  ShortcutsWidgetE 0.0  16M  
+1050  provjobd23813255 0.0  16M  
+8913  DockFolderViewSe 0.0  15M  
+354   MenuBarAgent     0.0  15M  
+94    logd             0.0  15M  
+8894  InputUI          0.0  15M  
+461   TextInputMenuAge 0.0  15M  
+8895  callservicesd    0.0  14M  
+380   chronod          0.0  14M  
+8957  EmojiPosterExten 0.0  14M  
+1526  corespotlightd   0.0  14M  
+484   AccessibilityUIS 0.0  14M  
+419   callservicesd    0.0  13M  

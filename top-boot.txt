@@ -1,0 +1,57 @@
+Processes: 619 total, 106 running, 6 stuck, 507 sleeping, 2199 threads 
+2027/01/01 10:32:16
+Load Avg: 168.21, 200.67, 110.22 
+CPU usage: 52.23% user, 47.76% sys, 0.0% idle 
+SharedLibs: 212M resident, 57M data, 56M linkedit.
+MemRegions: 55060 total, 793M resident, 304M private, 529M shared.
+PhysMem: 7071M used (1526M wired, 797M compressor), 86M unused.
+VM: 280T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 349349/491M in, 20231/3577K out.
+Disks: 487228/14G read, 139087/5524M written.
+
+PID   COMMAND          %CPU MEM 
+8971  SimRenderServer  0.0  156M
+8977  SimMetalHost     0.0  133M
+1090  Runner.Worker    0.0  98M 
+1081  Runner.Listener  0.0  79M 
+8988  SpringBoard      0.0  66M 
+166   WindowServer     0.0  65M 
+1492  Siri AI          0.0  53M 
+1290  diskimagesiod    0.0  48M 
+246   syspolicyd       0.0  32M 
+123   mds              0.0  30M 
+361   ControlCenter    0.0  28M 
+365   Finder           0.0  27M 
+1310  diskimagesiod    0.0  24M 
+275   softwareupdated  0.0  23M 
+1258  diskimagesiod    0.0  22M 
+1299  diskimagesiod    0.0  22M 
+1     launchd          0.0  21M 
+360   Dock             0.0  21M 
+9068  PosterBoard      0.0  21M 
+9103  MercuryPosterExt 0.0  21M 
+9099  WidgetRenderer_D 0.0  20M 
+165   loginwindow      0.0  20M 
+9109  Spotlight        0.0  20M 
+9312  NewsToday2       0.0  20M 
+390   com.apple.dock.e 0.0  18M 
+1076  provjobd42056784 0.0  17M 
+9151  CalendarWidgetEx 0.0  17M 
+9150  RemindersWidgetE 0.0  17M 
+8978  SimMetalHost     0.0  16M 
+464   chronod          0.0  16M 
+448   TextInputMenuAge 0.0  16M 
+8993  backboardd       0.0  16M 
+9058  chronod          0.0  15M 
+94    logd             0.0  15M 
+353   MenuBarAgent     0.0  15M 
+344   WindowManager    0.0  14M 
+9161  EmojiPosterExten 0.0  14M 
+9094  DockFolderViewSe 0.0  14M 
+421   AccessibilityUIS 0.0  14M 
+567   NewsToday2       0.0  13M 
+1491  corespotlightd   0.0  13M 
+352   WallpaperAgent   0.0  13M 
+583   NewsTag          0.0  13M 
+9059  callservicesd    0.0  13M 
+380   callservicesd    0.0  13M 

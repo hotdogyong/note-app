@@ -366,7 +366,7 @@ enum PenInkSelfTest {
     private static func strip(_ v: NotebookView, _ window: UIWindow) async {
         let box = PenBoxModel.shared
         // 旗子：長按出清單；清單收起來之後點一下要馬上有反應
-        let flag = CGPoint(x: 203, y: 105)
+        let flag = CGPoint(x: PlaceMarkButton.place.midX, y: PlaceMarkButton.place.midY)
         _ = await FakePencil.finger([(flag, 0)], in: window, holding: 0.7) { [] }
         await wait(0.8)
         say(v.model.placeMarkListShown && v.model.placeMarks.isEmpty, "長按旗子：清單出來，沒有順便插旗（碰到 \(FakePencil.touched)）")

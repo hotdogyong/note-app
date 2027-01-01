@@ -2,6 +2,7 @@ import UIKit
 
 // TabSelfTest.swift（v12.20.1）：最上面那排分頁真的用手指滑。平常使用時什麼都不會做。
 //   tabscroll：十個分頁，在分頁上面左右滑、點最後面的、換了之後這一排留在原地、長按換位置、滑的時候不會換到別本
+//   noteflag：筆記本的工具列、長按圓盤沒有圖釘，那個位子是旗子；以前釘的還在、從 ⋯ 打開清單；截圖左下角是圓盤的樣子
 @MainActor
 enum TabSelfTest {
     private static var lines: [String] = []
@@ -37,7 +38,7 @@ enum TabSelfTest {
 
     static func run(_ library: LibraryModel) {
         Task { @MainActor in
-            await steps(library)
+            if SelfTest.scene == "noteflag" { await flags(library) } else { await steps(library) }
             print("====== 結果：\(lines.count) 項，不對的 \(lines.filter { $0.hasPrefix("不對") }.count) 項")
             print(StackGauge.text)
             print("[場景結果]")
@@ -104,5 +105,73 @@ enum TabSelfTest {
         _ = await FakePencil.finger([(CGPoint(x: r.maxX - 60, y: y), 0), (CGPoint(x: r.minX + 200, y: y), 0.25)], in: window)
         let after = await still(window)
         say(after > parked + 50, "換完位置還是滑得動（\(Int(after))）")
+    }
+
+    // MARK: noteflag
+
+    private static func find(_ root: UIView, _ ok: (UIView) -> Bool) -> UIView? {
+        if ok(root) { return root }
+        for v in root.subviews { if let hit = find(v, ok) { return hit } }
+        return nil
+    }
+
+    private static func titles(_ root: UIView) -> [String] {
+        var out = [(root as? UILabel)?.text].compactMap { $0 }
+        for v in root.subviews { out += titles(v) }
+        return out
+    }
+
+    private static func flags(_ library: LibraryModel) async {
+        var data = NotebookData(rows: [PageRow(), PageRow()])
+        var pin = BoardPin(name: "以前釘的", x: 300, y: 300, percent: 1)
+        pin.pageID = data.rows[0].pages[0].id
+        data.pins = [pin]
+        let meta = library.addNotebook(in: nil, title: "旗子測試", data: data)
+        library.openNotebook = library.notebook(meta.id) ?? meta
+        await wait(4)
+        guard let v = NotebookView.openViews.allObjects.first(where: { $0.window != nil && $0.model.meta.id == meta.id }), let window = v.window else { return say(false, "筆記本沒有打開") }
+        let flag = PlaceMarkButton.place
+        say(flag.midX > window.bounds.midX && flag.width > 10, "旗子在右邊（\(Int(flag.midX)),\(Int(flag.midY))，畫面寬 \(Int(window.bounds.width))）")
+        _ = await FakePencil.finger([(CGPoint(x: flag.midX, y: flag.midY), 0)], in: window)
+        await wait(0.6)
+        say(v.model.placeMarks.count == 1, "點一下旗子：插了一面")
+
+        // 長按空白處 → 圓盤右上那一格
+        let p = CGPoint(x: window.bounds.midX, y: window.bounds.height * 0.62)
+        var wheel: UIImage?
+        _ = await FakePencil.finger([(p, 0)], in: window, holding: 1.0) {
+            if let menu = find(window, { $0 is RadialMenuView }) {
+                let r = CGRect(x: p.x - 190, y: p.y - 190, width: 380, height: 380)
+                wheel = UIGraphicsImageRenderer(size: r.size).image { _ in
+                    window.drawHierarchy(in: CGRect(x: -r.minX, y: -r.minY, width: window.bounds.width, height: window.bounds.height), afterScreenUpdates: false)
+                }
+                let words = titles(menu)
+                say(words.contains("插旗子") && !words.contains("圖釘"), "圓盤上有「插旗子」、沒有「圖釘」：\(words)")
+            } else {
+                say(false, "圓盤沒有出來（\(FakePencil.touched)）")
+            }
+            return [(CGPoint(x: p.x + 69, y: p.y - 69), 0.3)]
+        }
+        await wait(0.8)
+        say(v.model.placeMarks.count == 2, "滑到右上那一格放開：又插了一面（共 \(v.model.placeMarks.count)）")
+        say(v.model.notebook.pins == [pin], "以前釘的還在、沒有多出圖釘")
+
+        // ⋯ → 以前的圖釘
+        let more = FakePencil.activate(CGPoint(x: window.bounds.width - 30, y: flag.midY), in: window)
+        await wait(1.2)
+        let row = find(window, { ($0 as? UILabel)?.text?.hasPrefix("以前的圖釘") == true })
+        say(row != nil, "⋯ 裡有「以前的圖釘」（按到 \(more ?? "沒有")）")
+        if let row {
+            let r = row.convert(row.bounds, to: nil)
+            _ = await FakePencil.finger([(CGPoint(x: r.midX, y: r.midY), 0)], in: window)
+            await wait(1.5)
+            say(window.rootViewController?.presentedViewController != nil, "按了打開圖釘的清單")
+        }
+        if let wheel {
+            let view = UIImageView(image: wheel)
+            view.frame = CGRect(x: 20, y: window.bounds.height - 420, width: 380, height: 380)
+            view.layer.borderWidth = 2
+            window.addSubview(view)
+        }
     }
 }

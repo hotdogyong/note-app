@@ -918,7 +918,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return nil
     }
 
-    /// 長按圓盤 → 圖釘外圈「插旗子」：插在按的地方
+    /// 長按圓盤的「插旗子」（白板在圖釘外圈）：插在按的地方
     func addPlaceMark(at p: CGPoint) {
         guard let here = place(at: p) ?? currentPlace() else { return }
         addPlaceMark(here, auto: false)
@@ -5302,11 +5302,17 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         var items: [RadialMenuView.Item?] = []
         items.append(RadialMenuView.Item(symbol: "doc.on.clipboard.fill", title: "貼上", tint: UIColor.black,
                                          action: { [weak self] in self?.pasteFromMenu(at: p) }))
-        let pinAction: () -> Void = { [weak self] in self?.createPin(at: p) }        // 筆記本也有圖釘（v12.9）
-        // 外圈：在這裡插旗子（v12.17.35，使用者要求）
-        items.append(RadialMenuView.Item(symbol: "mappin.circle.fill", title: "圖釘", tint: pinBlue, action: pinAction,
-                                         outerSymbol: "flag.fill", outerTitle: "插旗子", outerTint: UIColor.systemOrange,
-                                         outerAction: { [weak self] in self?.addPlaceMark(at: p) }))
+        let flagAction: () -> Void = { [weak self] in self?.addPlaceMark(at: p) }
+        if isBoard {
+            // 外圈：在這裡插旗子（v12.17.35，使用者要求）
+            items.append(RadialMenuView.Item(symbol: "mappin.circle.fill", title: "圖釘", tint: pinBlue,
+                                             action: { [weak self] in self?.createPin(at: p) },
+                                             outerSymbol: "flag.fill", outerTitle: "插旗子", outerTint: UIColor.systemOrange,
+                                             outerAction: flagAction))
+        } else {
+            // 筆記本不放圖釘了，這一格就是旗子（v12.20.1，使用者）
+            items.append(RadialMenuView.Item(symbol: "flag.fill", title: "插旗子", tint: UIColor.systemOrange, action: flagAction))
+        }
         items.append(RadialMenuView.Item(symbol: "folder.fill", title: "文件", tint: filesBlue,
                                          action: { [weak self] in self?.requestInsert(InsertKind.files) }))
         items.append(RadialMenuView.Item(symbol: "photo.fill", title: "相冊", tint: UIColor.systemPink,

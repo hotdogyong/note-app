@@ -64,7 +64,7 @@ struct CropButton: View {
 }
 
 /// 跳回記號 🚩（v12.16.0；v12.16.1 換成旗子，使用者：↩︎ 看起來像上一步）：
-/// 點一下＝插旗子／跳回最新的旗子（再點跳回來）；長按＝全部記號。筆記本在左上，白板在右上
+/// 點一下＝插旗子／跳回最新的旗子（再點跳回來）；長按＝全部記號。都在右上（筆記本 v12.20.1 起在以前圖釘的位子）
 struct PlaceMarkButton: View {
     @ObservedObject var model: NotebookModel
     @State private var holding = false
@@ -105,10 +105,13 @@ struct PlaceMarkButton: View {
                 heldAt = Date()
             }
         })
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { Self.place = $0 }
         .popover(isPresented: $model.placeMarkListShown) {
             PlaceMarkList(model: model)
         }
     }
+
+    static var place = CGRect.zero                           // 自動測試用：這顆在螢幕上的哪裡
 }
 
 /// ⋯ 裡的旗子（v12.17.85）：浮動視窗太窄、工具列放不下 🚩 的時候
@@ -663,6 +666,7 @@ struct ClipboardInfoView: View {
 struct NotebookMoreMenu: View {
     @ObservedObject var model: NotebookModel
     var flags = false                                        // 工具列放不下旗子：放在這裡（v12.17.85）
+    @Binding var showPins: Bool
     @Binding var showDeleteConfirm: Bool
     @Binding var showTemplate: Bool
     @Binding var moveRequest: MoveRequest?
@@ -722,6 +726,14 @@ struct NotebookMoreMenu: View {
     var body: some View {
         Menu {
             if flags { PlaceMarkMenu(model: model) }
+            if let n = model.notebook.pins?.count, n > 0 {       // 以前釘的還在頁面上：清單留在這裡，都刪掉就不出現（v12.20.1）
+                Button {
+                    model.documentView?.flushAll()
+                    showPins = true
+                } label: {
+                    Label("以前的圖釘（\(n)）", systemImage: "mappin.and.ellipse")
+                }
+            }
             if let ref = model.chapter {
                 // 章節分冊（v12.17.36）：範圍前後加減一頁
                 Section("分冊範圍：\(ref.title)") {
@@ -1931,14 +1943,11 @@ struct NotebookEditorView: View {
         } label: {
             Image(systemName: "rectangle.split.3x3")
         }
-        if !model.isBoard && extras != .none {
-            PlaceMarkButton(model: model)                      // 跳回記號（v12.16.0；浮動視窗裡放得下也有，v12.17.85）
-        }
         CropButton(model: model)
         if !model.isBoard { TextSelectButton(model: model) }
     }
 
-    /// 右邊：復原、重做；白板：圖釘、區塊、＋；筆記本：書籤、新增頁面；最後是 ⋯
+    /// 右邊：復原、重做；白板：旗子、圖釘、區塊、＋；筆記本：反相、書籤、旗子、新增頁面；最後是 ⋯
     @ViewBuilder
     private func trailingTools(_ extras: RowExtras) -> some View {
         Button {
@@ -1965,17 +1974,8 @@ struct NotebookEditorView: View {
                 Image(systemName: model.isBookmarked ? "bookmark.fill" : "bookmark")
                     .foregroundStyle(model.isBookmarked ? Color.orange : Color.primary)
             }
-            // 筆記本的圖釘清單（v12.9）
-            Button {
-                model.documentView?.flushAll()
-                showPins = true
-            } label: {
-                Image(uiImage: PinStyle.toolbarIcon)
-                    .renderingMode(.template)
-            }
-            .popover(isPresented: $showPins) {
-                PinListView(model: model, close: { showPins = false })
-            }
+            // 筆記本不放圖釘了，這個位子放旗子（v12.20.1，使用者）；浮動視窗太窄的時候旗子在 ⋯ 裡（v12.17.85）
+            if extras != .none { PlaceMarkButton(model: model) }
             NewPageMenu(model: model)
             expandTabsButton
         }
@@ -1983,9 +1983,12 @@ struct NotebookEditorView: View {
         if model.isBoard {
             BoardSettingsButton(model: model)                 // 白板：齒輪 → 白板樣式的面板（v12.9.1，照 GUGA）
         } else {
-            NotebookMoreMenu(model: model, flags: extras == .none,
+            NotebookMoreMenu(model: model, flags: extras == .none, showPins: $showPins,
                              showDeleteConfirm: $showDeleteConfirm, showTemplate: $showTemplate,
                              moveRequest: $moveRequest)
+            .popover(isPresented: $showPins) {
+                PinListView(model: model, close: { showPins = false })
+            }
         }
     }
 

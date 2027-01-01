@@ -636,19 +636,23 @@ struct PinListView: View {
                 Text("圖釘")
                     .font(.headline)
                 Spacer()
-                Button {
-                    close()
-                    // 等清單收好再跳出圖釘的卡片（不然卡片會跟著清單一起被關掉）
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.documentView?.addPinAtCenter() }
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.title3)
+                if model.isBoard {
+                    Button {
+                        close()
+                        // 等清單收好再跳出圖釘的卡片（不然卡片會跟著清單一起被關掉）
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.documentView?.addPinAtCenter() }
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.title3)
+                    }
+                } else {
+                    Color.clear.frame(width: 24, height: 1)          // 筆記本只看以前的，不再新增（v12.20.1）
                 }
             }
             .padding(14)
             Divider()
             if pins.isEmpty {
-                Text("還沒有圖釘。長按空白處 → 圖釘，或按這裡右上角的 ＋（釘在畫面中間）。")
+                Text(!model.isBoard ? "這一本沒有圖釘了。要記住位置可以用旗子。" : "還沒有圖釘。長按空白處 → 圖釘，或按這裡右上角的 ＋（釘在畫面中間）。")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .padding(24)

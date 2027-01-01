@@ -357,7 +357,7 @@ enum SelfTest {
                 let a = library.addNotebook(in: nil, title: "電磁學 Griffiths 筆記")
                 if scene == "draftend" { otherNotebook = library.addNotebook(in: nil, title: "工數習題") }
                 library.openNotebook = a
-            case "tabscroll":
+            case "tabscroll", "noteflag":
                 TabSelfTest.run(library)                             // v12.20.1：最上面那排分頁滑得動
             case "invert":
                 InvertSelfTest.run(library)                          // v12.19.0：反相有好幾種

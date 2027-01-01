@@ -1,0 +1,57 @@
+Processes: 614 total, 128 running, 1 stuck, 485 sleeping, 2177 threads 
+2027/01/01 07:46:59
+Load Avg: 201.06, 163.58, 86.94 
+CPU usage: 36.72% user, 63.27% sys, 0.0% idle 
+SharedLibs: 268M resident, 63M data, 63M linkedit.
+MemRegions: 56396 total, 791M resident, 309M private, 533M shared.
+PhysMem: 7080M used (1521M wired, 766M compressor), 77M unused.
+VM: 277T vsize, 57G framework vsize, 0(0) swapins, 16(0) swapouts.
+Networks: packets: 343683/480M in, 21688/4074K out.
+Disks: 433911/13G read, 121987/5247M written.
+
+PID   COMMAND          %CPU MEM 
+7956  SimRenderServer  0.0  155M
+7958  SimMetalHost     0.0  130M
+1096  Runner.Worker    0.0  97M 
+1089  Runner.Listener  0.0  78M 
+7967  SpringBoard      0.0  66M 
+170   WindowServer     0.0  65M 
+1445  Siri AI          0.0  52M 
+1294  diskimagesiod    0.0  48M 
+211   syspolicyd       0.0  32M 
+123   mds              0.0  31M 
+368   ControlCenter    0.0  28M 
+8183  NewsToday2       0.0  28M 
+371   Finder           0.0  27M 
+262   softwareupdated  0.0  23M 
+8174  MercuryPosterExt 0.0  22M 
+1288  diskimagesiod    0.0  22M 
+1302  diskimagesiod    0.0  22M 
+1314  diskimagesiod    0.0  22M 
+8090  Spotlight        0.0  22M 
+8087  WidgetRenderer_D 0.0  21M 
+366   Dock             0.0  21M 
+1     launchd          0.0  20M 
+164   loginwindow      0.0  20M 
+8268  GeneralMapsWidge 0.0  19M 
+8133  CalendarWidgetEx 0.0  18M 
+8169  RemindersWidgetE 0.0  18M 
+8057  PosterBoard      0.0  18M 
+399   com.apple.dock.e 0.0  17M 
+7959  SimMetalHost     0.0  16M 
+465   TextInputMenuAge 0.0  16M 
+441   chronod          0.0  16M 
+8049  chronod          0.0  15M 
+1078  provjobd22277422 0.0  15M 
+369   MenuBarAgent     0.0  15M 
+7972  backboardd       0.0  15M 
+94    logd             0.0  15M 
+8156  EmojiPosterExten 0.0  14M 
+349   WindowManager    0.0  14M 
+8084  DockFolderViewSe 0.0  14M 
+587   NewsTag          0.0  14M 
+492   AccessibilityUIS 0.0  14M 
+396   callservicesd    0.0  14M 
+586   NewsToday2       0.0  14M 
+1448  corespotlightd   0.0  13M 
+359   WallpaperAgent   0.0  13M 

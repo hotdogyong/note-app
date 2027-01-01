@@ -1,0 +1,46 @@
+{ 141.54 179.83 121.80 }
+%CPU RSS  %CPU    RSS COMM
+108.0 510752 NoteApp
+22.8 82000 backboardd
+22.7 26928 apsd
+22.1 17968  22.1  17968 launchd_sim
+11.6 48224 SimMetalHost
+7.9 26752 provjobd2227742239
+4.9 30160 SimRenderServer
+4.6 16272 logd
+3.5 25312 SimMetalHost
+3.1 38624 trustd
+1.7 15680 securityd
+1.5 1568 bash
+1.4 8208 cfprefsd
+0.7 10880 com.apple.CoreSimulator.CoreSimulatorService
+0.7 1520 bash
+0.6 6432 mDNSResponder
+0.6 15600 dbtelemetryd
+0.4 3600 notifyd
+0.3 3264 configd_sim
+0.3 16848 mds
+0.3 372864 SpringBoard
+0.2 9168 routined
+0.2 7696 fseventsd
+0.2 1456   0.2   1456 sleep
+0.1 49952 Runner.Worker
+0.1 6160 analyticsagent
+0.1 1968 findmylocateagent
+0.0 19200 mdmclient
+0.0 19120 MediaMLExtension
+0.0 17136 recentsd
+0.0 15584 SafariUsageRetentionExtension
+0.0 22848 ODDIMetricsExtension
+0.0 15088 UnilogTelemetryWorker
+0.0 14224 feedbackd
+0.0 7632 online-auth-agent
+0.0 15536 frauddefensed
+0.0 15824 CloudWorker
+0.0 8048 iconservicesd
+0.0 24160 SiriSuggestionsLightHousePlugin
+0.0 19104 InteractiveLegacyProfilesSubscriber
+0.0 12080 fairplaydeviceidentityd
+0.0 5024 distnoted
+0.0 10896 SecuritySubscriber
+0.0 24832 homed

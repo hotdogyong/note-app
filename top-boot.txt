@@ -1,0 +1,57 @@
+Processes: 631 total, 100 running, 26 stuck, 505 sleeping, 2292 threads 
+2027/01/01 08:12:50
+Load Avg: 260.70, 278.92, 159.86 
+CPU usage: 47.47% user, 52.52% sys, 0.0% idle 
+SharedLibs: 262M resident, 58M data, 54M linkedit.
+MemRegions: 56967 total, 739M resident, 242M private, 556M shared.
+PhysMem: 7079M used (1572M wired, 823M compressor), 78M unused.
+VM: 285T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 367693/500M in, 32857/6999K out.
+Disks: 520453/15G read, 135008/5598M written.
+
+PID   COMMAND          %CPU MEM 
+8859  SimRenderServer  0.0  157M
+8942  SimMetalHost     0.0  154M
+1089  Runner.Worker    0.0  95M 
+1077  Runner.Listener  0.0  79M 
+8978  SpringBoard      0.0  77M 
+166   WindowServer     0.0  65M 
+2702  Siri AI          0.0  51M 
+1284  diskimagesiod    0.0  48M 
+218   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+367   ControlCenter    0.0  28M 
+371   Finder           0.0  27M 
+267   softwareupdated  0.0  24M 
+9104  Spotlight        0.0  24M 
+9094  WidgetRenderer_D 0.0  23M 
+9178  NewsToday2       0.0  23M 
+9102  MercuryPosterExt 0.0  23M 
+1279  diskimagesiod    0.0  22M 
+1304  diskimagesiod    0.0  22M 
+1292  diskimagesiod    0.0  22M 
+366   Dock             0.0  21M 
+1     launchd          0.0  21M 
+164   loginwindow      0.0  20M 
+9061  PosterBoard      0.0  20M 
+9180  CalendarWidgetEx 0.0  19M 
+9055  chronod          0.0  19M 
+393   com.apple.dock.e 0.0  18M 
+9182  RemindersWidgetE 0.0  18M 
+9237  GeneralMapsWidge 0.0  18M 
+1070  provjobd15907376 0.0  18M 
+8983  backboardd       0.0  17M 
+2703  corespotlightd   0.0  17M 
+8943  SimMetalHost     0.0  16M 
+94    logd             0.0  16M 
+434   TextInputMenuAge 0.0  16M 
+9090  DockFolderViewSe 0.0  16M 
+360   MenuBarAgent     0.0  15M 
+9056  callservicesd    0.0  15M 
+470   chronod          0.0  14M 
+8352  assistantd       0.0  14M 
+344   WindowManager    0.0  14M 
+9144  PhotosReliveWidg 0.0  14M 
+490   siriactionsd     0.0  14M 
+478   AccessibilityUIS 0.0  14M 
+9054  InputUI          0.0  14M 

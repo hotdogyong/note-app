@@ -1,0 +1,57 @@
+Processes: 597 total, 165 running, 2 stuck, 430 sleeping, 2176 threads 
+2027/01/01 08:12:36
+Load Avg: 284.92, 284.43, 161.46 
+CPU usage: 61.17% user, 38.82% sys, 0.0% idle 
+SharedLibs: 218M resident, 59M data, 56M linkedit.
+MemRegions: 54038 total, 781M resident, 336M private, 573M shared.
+PhysMem: 7051M used (1533M wired, 659M compressor), 106M unused.
+VM: 270T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 362863/499M in, 29607/5802K out.
+Disks: 447967/13G read, 132291/5364M written.
+
+PID   COMMAND          %CPU MEM 
+8750  SimRenderServer  0.0  158M
+8785  SimMetalHost     0.0  149M
+1070  Runner.Worker    0.0  95M 
+1057  Runner.Listener  0.0  77M 
+8836  SpringBoard      0.0  67M 
+163   WindowServer     0.0  65M 
+1523  Siri AI          0.0  53M 
+1307  diskimagesiod    0.0  48M 
+227   syspolicyd       0.0  32M 
+123   mds              0.0  32M 
+392   ControlCenter    0.0  28M 
+394   Finder           0.0  27M 
+8998  NewsToday2       0.0  23M 
+280   softwareupdated  0.0  23M 
+1301  diskimagesiod    0.0  22M 
+1327  diskimagesiod    0.0  22M 
+1315  diskimagesiod    0.0  22M 
+391   Dock             0.0  21M 
+8914  WidgetRenderer_D 0.0  21M 
+8920  Spotlight        0.0  20M 
+166   loginwindow      0.0  20M 
+1     launchd          0.0  20M 
+8916  MercuryPosterExt 0.0  20M 
+409   com.apple.dock.e 0.0  18M 
+8934  CalendarWidgetEx 0.0  17M 
+8898  PosterBoard      0.0  17M 
+8985  RemindersWidgetE 0.0  16M 
+8841  backboardd       0.0  16M 
+8786  SimMetalHost     0.0  16M 
+461   TextInputMenuAge 0.0  16M 
+1050  provjobd23813255 0.0  15M 
+354   MenuBarAgent     0.0  15M 
+8892  chronod          0.0  15M 
+94    logd             0.0  15M 
+540   MTLCompilerServi 0.0  14M 
+341   WindowManager    0.0  14M 
+380   chronod          0.0  14M 
+8913  DockFolderViewSe 0.0  14M 
+8895  callservicesd    0.0  14M 
+1526  corespotlightd   0.0  14M 
+484   AccessibilityUIS 0.0  14M 
+419   callservicesd    0.0  14M 
+513   amsengagementd   0.0  13M 
+438   routined         0.0  13M 
+376   sharingd         0.0  13M 

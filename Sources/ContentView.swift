@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 // 版本：v12.7（首頁最下方也會顯示，用來確認跑的是哪一版）
-let appVersion = "v12.20.0"
+let appVersion = "v12.20.1"
 //
 // v12.0 起，程式拆成下面這些檔案（同一個 App 專案裡，檔案之間可以直接互相使用，不用另外 import）：
 //   ContentView.swift     最外層：版本號、側邊欄＋首頁的外框（ContentView）、側邊欄的資料夾列與排列順序
@@ -152,6 +152,7 @@ struct ContentView: View {
             PerfLog.start()                            // 卡頓紀錄（v12.17.48；Claude 用 GET /perf 讀）
             PowerLog.start()                           // 每分鐘記一次溫度、用了多少電（v12.17.85）
             VoiceModels.wakeIfBusy()                   // 語音模型在背景下載的話，接回來（v12.17.70）
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) { PackPicture.checkAll() }     // 以前收起來的，補一張舊版看得到的圖（v12.20.1）
             HTMLSweep.soon(25)                         // 刪掉的 HTML 卡片：沒人用的原始碼清掉（v12.17.81）
             RestoreLaunch.tell()                       // 剛剛換上備份的話說一聲（v12.17.75）
             SelfTest.run(library)                      // 自動測試的場景（v12.9.9）；平常不會做任何事

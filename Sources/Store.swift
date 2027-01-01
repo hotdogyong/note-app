@@ -374,7 +374,8 @@ enum Store {
             guard let data = contents(of: url), !data.isEmpty else { continue }
             if let notebook = try? JSONDecoder().decode(NotebookData.self, from: data) {
                 clearUnreadable(url)
-                return notebook
+                if notebook.hasUnopened { PackPicture.behind[id] = true }
+                return notebook.folded(imagesFolder(id))       // 收起來的換回小標籤（v12.20.1）
             }
             bad = bad ?? url
         }
@@ -386,11 +387,20 @@ enum Store {
             let saved = historyDir(id).appendingPathComponent(snap.id).appendingPathComponent("notebook.json")
             guard let notebook = decode(NotebookData.self, saved) else { continue }
             tell("「\(name)」的頁面清單讀不出來", "先用最近一份歷史版本（\(snap.displayTitle)）的頁面。手寫的筆跡都還在；那之後新增的頁、打的字可能看不到。壞掉的檔案會改名留著，不會被蓋掉。")
-            return notebook
+            return notebook.folded(imagesFolder(id))
         }
         tell("「\(name)」的頁面清單讀不出來", "也沒有歷史版本可以用，所以先顯示空白。原本的檔案會改名留著，不會被蓋掉；先不要刪這本，跟 Claude 說一聲。")
         return NotebookData()
     }
+
+    /// 檔案裡現在存著的（不看還在排隊的那一份）：存好之後核對用
+    static func diskNotebook(_ id: UUID) -> NotebookData? {
+        guard let data = try? Data(contentsOf: notebookURL(id)) else { return nil }
+        return (try? JSONDecoder().decode(NotebookData.self, from: data))?.folded(imagesFolder(id))
+    }
+
+    /// 那一本放圖檔的資料夾
+    static func imagesFolder(_ id: UUID) -> URL { notebookDir(id).appendingPathComponent("圖片", isDirectory: true) }
 
     /// v12.17.46（使用者：最近什麼都卡卡的）：以前每改一個方塊、拖一張圖，都在主執行緒把整本 JSON 編碼、寫檔
     /// （iEM 白板 18 萬字，一次要一兩百毫秒）。現在跟筆跡一樣排進背景佇列，0.3 秒內連續改只寫最後一份；
@@ -411,6 +421,23 @@ enum Store {
         saveQueue.async { writePendingNotebook(id) }
     }
 
+    /// 內容沒改，只是照現在的存法再寫一次（收起來的補好圖了；v12.20.1）。在存檔的佇列裡做，不會跟正在存的搶
+    static func rewriteNotebook(_ id: UUID) {
+        let url = notebookURL(id), folder = imagesFolder(id)
+        saveQueue.async {
+            saveLock.lock()
+            let waiting = pendingNotebooks[id] != nil
+            saveLock.unlock()
+            // 還有沒寫的：等一下寫的時候就會是新的樣子
+            guard !waiting, let data = contents(of: url), let old = try? JSONDecoder().decode(NotebookData.self, from: data) else { return }
+            let new = old.folded(folder).opened(folder)
+            do {
+                try json(new).write(to: url, options: .atomic)
+                PackPicture.behind[id] = new.hasUnopened ? true : nil
+            } catch { reportWriteFailure(error) }
+        }
+    }
+
     /// 改了多久之後寫檔：平常 0.3 秒；存一次要很久的大白板等久一點、最多 2 秒（v12.17.85：以前打字、拖方塊時不管多大都每 0.3 秒整本重寫一次）
     private static func notebookDelay(_ id: UUID) -> Double {
         min(2, max(0.3, (notebookCost[id] ?? 0) * 20))
@@ -427,7 +454,12 @@ enum Store {
         let started = CFAbsoluteTimeGetCurrent()
         var ok = true
         do {
-            let data = try PowerLog.job("存筆記本") { try json(job.data) }
+            // 收起來的寫成攤開的圖，舊版打開才看得到（v12.20.1；PackPicture.swift）
+            let data = try PowerLog.job("存筆記本") { () -> Data in
+                let out = job.data.opened(job.url.deletingLastPathComponent().appendingPathComponent("圖片", isDirectory: true))
+                PackPicture.behind[id] = out.hasUnopened ? true : nil
+                return try json(out)
+            }
             ensureDir(job.url.deletingLastPathComponent())
             if keepAside(job.url) { try data.write(to: job.url, options: .atomic) } else { ok = false }
         } catch {
@@ -942,7 +974,7 @@ enum Store {
                     break
                 }
             }
-            try json(plan.notebook).write(to: folder.appendingPathComponent("notebook.json"), options: .atomic)
+            try json(plan.notebook.opened(plan.history.deletingLastPathComponent().appendingPathComponent("圖片", isDirectory: true))).write(to: folder.appendingPathComponent("notebook.json"), options: .atomic)
             var info = SnapshotInfo(id: name, date: now, manual: manual, reason: reason, pageCount: plan.pages.count)
             info.fingerprint = known ?? fingerprint(plan)
             try JSONEncoder().encode(info).write(to: folder.appendingPathComponent("info.json"), options: .atomic)
@@ -996,7 +1028,7 @@ enum Store {
     /// 預覽用：讀出那個版本的頁面結構（現在已經刪掉的頁也找得到它的 PDF、圖片）
     static func snapshotNotebook(_ snapshot: SnapshotInfo, notebook id: UUID) -> NotebookData? {
         let url = historyDir(id).appendingPathComponent(snapshot.id).appendingPathComponent("notebook.json")
-        guard let data = decode(NotebookData.self, url) else { return nil }
+        guard let data = decode(NotebookData.self, url)?.folded(imagesFolder(id)) else { return nil }
         register(data, id: id)
         return data
     }
@@ -1021,7 +1053,7 @@ enum Store {
         finishPendingSaves()
         let fm = FileManager.default
         let folder = historyDir(id).appendingPathComponent(snapshot.id)
-        guard let data = decode(NotebookData.self, folder.appendingPathComponent("notebook.json")) else { return nil }
+        guard let data = decode(NotebookData.self, folder.appendingPathComponent("notebook.json"))?.folded(imagesFolder(id)) else { return nil }
         register(data, id: id)
         let saved = folder.appendingPathComponent("筆跡", isDirectory: true)
         var ready: [(temp: URL?, target: URL)] = []            // temp 沒有值：那時候是空白的頁
@@ -1352,11 +1384,11 @@ enum Store {
                 } else if !copyDrawingFiles(from: old, to: new) {
                     return giveUp(CocoaError(.fileWriteUnknown))
                 }
-                for image in ImageBox.everything(row.pages[p].images ?? []) {        // 收在小標籤裡的也要（v12.19.0）
-                    let src = imagesDir(old).appendingPathComponent(image.file)
+                for file in ImageBox.files(row.pages[p].images ?? []) {        // 收在小標籤裡的也要（v12.19.0）
+                    let src = imagesDir(old).appendingPathComponent(file)
                     let folder = imagesDir(new)
                     ensureDir(folder)
-                    let dst = folder.appendingPathComponent(image.file)
+                    let dst = folder.appendingPathComponent(file)
                     guard exists(src) && !exists(dst) else { continue }
                     do { try fm.copyItem(at: src, to: dst) } catch { return giveUp(error) }
                     made.append(dst)

@@ -6707,6 +6707,8 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     /// 一張一張慢慢做，不要卡住畫面
     func refreshCardCovers() {
         guard isBoard, let pv = boardPV else { return }
+        mendPackLabels()
+        if model.images(of: pv.page.id).contains(where: { $0.pack != nil }) || PackPicture.behind[model.meta.id] == true { PackPicture.keep(model.meta.id) }
         // 之前被縮成小圖的卡片（v12.12.2 以前按到「縮成小圖」）：放回原本的大小（v12.12.4）
         var images = model.images(of: pv.page.id)
         var restored = 0

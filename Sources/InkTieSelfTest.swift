@@ -195,7 +195,7 @@ enum InkTieSelfTest {
         // 4. 存檔讀回來
         t.pv.flush()
         Store.finishPendingSaves()
-        let disk = (try? Data(contentsOf: Store.notebookURL(v.model.meta.id))).flatMap { try? JSONDecoder().decode(NotebookData.self, from: $0) }
+        let disk = Store.diskNotebook(v.model.meta.id)
         let kept = disk?.rows.first?.pages.first?.texts?.first { $0.id == b.id }?.tie
         let read = Set(Store.loadDrawing(t.id).strokes.map(\.tieKey))
         say(kept != nil && kept == after?.tie && kept?.mine?.count == 2 && kept?.mine?.allSatisfy(read.contains) == true, "存檔讀回來：記錄一樣，兩筆都還認得（\(kept?.mine?.count ?? 0) 筆）")

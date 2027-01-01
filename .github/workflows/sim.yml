@@ -23,6 +23,9 @@ on:
       config:
         description: "Debug 或 Release（量花多少處理器時間要用 Release，跟裝到 iPad 上的一樣）"
         default: "Debug"
+      old:
+        description: "另外編一個舊版（commit），場景裡寫 @old、@new 換著裝：看新版存的東西舊版打不打得開（v12.20.1；ci/oldlook.swift）"
+        default: ""
 
 permissions:
   contents: write
@@ -65,6 +68,30 @@ jobs:
           [ $code -eq 0 ] || exit $code
           tar -cf simapp.tar -C "simbuild/Build/Products/$CONFIG-iphonesimulator" NoteApp.app
           ls -la simapp.tar
+
+      - uses: actions/checkout@v4
+        if: inputs.old != ''
+        with:
+          ref: ${{ inputs.old }}
+          path: old
+
+      - name: Build the old version
+        if: inputs.old != ''
+        run: |
+          set +e
+          cp ci/oldlook.swift old/Sources/OldLook.swift
+          cd old
+          perl -0pi -e 's/(guard let scene = scene, scene != "home" else \{ return \}\n)/$1        if scene == "oldlook" { OldLook.run(library); return }\n/' Sources/SelfTest.swift
+          grep -n "OldLook.run" Sources/SelfTest.swift || exit 1
+          xcodegen generate
+          xcodebuild -project NoteApp.xcodeproj -scheme NoteApp -configuration "$CONFIG" -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath simbuild \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build > simbuild.log 2>&1
+          code=$?
+          grep -E "error:" simbuild.log | head -n 20
+          [ $code -eq 0 ] || exit $code
+          mkdir -p oldapp && mv "simbuild/Build/Products/$CONFIG-iphonesimulator/NoteApp.app" oldapp/
+          tar -rf ../simapp.tar oldapp
 
       - uses: actions/upload-artifact@v4
         with:
@@ -185,6 +212,11 @@ jobs:
             # plain、plain2…（v12.17.86）：照使用者平常的開法打開，不給場景名稱 → 會回到前一個場景開著的那一本。
             # plaindie：打開後假裝閃退；緊接著的 plainhome：這次要先停在首頁
             # 不截圖：平常的開法會出現網路上抓的寵物，不可以放進公開的分支
+            # @old、@new：換裝另一版，資料留著（v12.20.1）
+            case "$scene" in
+              @old) lim 180 xcrun simctl install "$U" "simbuild/Build/Products/$CONFIG-iphonesimulator/oldapp/NoteApp.app"; continue ;;
+              @new) lim 180 xcrun simctl install "$U" "$APP"; continue ;;
+            esac
             case "$scene" in plain*)
               ( SIMCTL_CHILD_NOTEE_PLAIN="$scene" xcrun simctl launch --console-pty "$U" com.yuan.noteapp > "shots/$scene.launch.txt" 2>&1 & )
               for i in $(seq 1 90); do sleep 2; grep -q "場景結果" "shots/$scene.launch.txt" && break; pgrep -f "NoteApp.app/NoteApp" >/dev/null || [ $i -lt 8 ] || break; done
@@ -235,7 +267,7 @@ jobs:
                 done ;;
               voicefile|voicestop|textsame)                                           # 模型用處理器跑、同樣的話聽兩輪；排版七種做法各跑一輪：最多再等 11 分鐘
                 for i in $(seq 1 330); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 6 ;;
-              petsleep|petlayers|inkrec|inkpen|inkback|winflag|copypage|pencolor*|penstrip|lassocolor|stash*|inkdash|pack*|tabswap|inktie*|linkcolor|textalign)                                                      # 新舊做法各跑兩輪、寵物睡著再醒來：最多 6 分鐘（v12.17.85）
+              petsleep|petlayers|inkrec|inkpen|inkback|winflag|copypage|pencolor*|penstrip|lassocolor|stash*|inkdash|pack*|oldlook|tabswap|inktie*|linkcolor|textalign)                                                      # 新舊做法各跑兩輪、寵物睡著再醒來：最多 6 分鐘（v12.17.85）
                 for i in $(seq 1 180); do grep -q "場景結果" "shots/$scene.launch.txt" && break; sleep 2; done; sleep 4 ;;
               # 會印結果的場景（SelfTest.show）：等結果出來（最多再等 150 秒），再等數學式排好
               tilestore|tiledboard|coverperf|boardcover|widebox|tallbox|tallbar|tallstyle|tallpanel|tablelook|airy|inkhit|inkhitboard|templates|clearall|sidemove|editwrap|cropside|pinchjump|inkheavy|zoom300|pageflip|pdfink|cardperf|bigboard|lod8|lod22|cutmd|cutrow|exportrun|exportpanel|exportpick|exportboard|tuckanim|imagetext|linklabel|inkmore|imageink|imagescale|imagesnap|groupmini|groupminiview|imageboard|imagesharp|boardimage|textsplit|video|voicepolish|voicemath|voice|voicewords|pet*|restore*|browser*|backupbusy|winover|winovertabs|googlefull|htmlcard|htmllook|htmlsweep|framesnap|ringedge|pastehtml|pastetable|selresize|fracmerge|dropfile|dropnote|scroll*|flagcard|undoink|undojump|drafts|draftpull|draftfull|mindfold|mathpaste|textedge|invert|placemarks|wintuck|windock|texttidy|linkedit|frametap|linkdrop|chapters|remote|remoteboard|remotefit|remotemarks|filesafe|outlinedrag|samename|movie*)

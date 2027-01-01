@@ -22,6 +22,7 @@ struct BoardPack: Codable, Hashable, Sendable {
     var outer: [BoxLink] = []             // 一頭在外面的連線原本的樣子（收著的時候改接在小標籤上）
     var frames: [BoardFrame] = []
     var pins: [BoardPin] = []
+    var label: PackLabel? = nil           // 只有檔案裡才有（v12.20.1；PackPicture.swift）：舊版看到攤開的圖，小標籤的樣子記在這裡
 
     /// 全部的編號
     var ids: Set<UUID> {
@@ -300,8 +301,8 @@ extension NotebookView {
         let from = Store.imagesDir(source), to = Store.imagesDir(page)
         Store.finishPendingSaves()                                    // 剛放上去的圖可能還在排隊存檔
         Store.ensureDir(to)
-        for inner in ImageBox.everything([box]).dropFirst() {
-            let a = from.appendingPathComponent(inner.file), b = to.appendingPathComponent(inner.file)
+        for file in ImageBox.files([box]) where file != box.file {
+            let a = from.appendingPathComponent(file), b = to.appendingPathComponent(file)
             guard Store.exists(a), !Store.exists(b) else { continue }
             do { try FileManager.default.copyItem(at: a, to: b) } catch { Store.reportWriteFailure(error) }
         }
@@ -598,6 +599,14 @@ final class PackPeek: UIView, UIScrollViewDelegate {
         isTypeset = layout.texts.allSatisfy {
             $0.text.isEmpty || !MathRenderer.needsRender($0) || MathRenderer.shared.available(MathRenderer.request(for: $0, pageWidth: textWrapWidth(page.spec)))
         }
+        let px = pixels, parts = parts(px)
+        guard let images = await Self.paint(pack, layout, page: page, folder: Store.imagesDir(page.id), parts: parts, px: px) else { return }
+        if isTypeset { Self.made.setObject(images as NSArray, forKey: key(px), cost: Int(layout.area.width * layout.area.height * px * px * 4)) }
+        show(images, parts)
+    }
+
+    /// 照攤開的排法畫成圖，一段一張（存檔時給舊版看的那一張也用它：PackPicture.swift）。被取消了＝nil；edge：外面畫一圈框
+    static func paint(_ pack: BoardPack, _ layout: PackLayout, page: NotePage, folder: URL, parts: [CGRect], px: CGFloat, edge: Bool = false) async -> [UIImage]? {
         var p = page
         p.id = UUID()                                    // 不是真的那一頁：不要去讀整張白板的筆跡
         p.pdf = nil
@@ -605,8 +614,7 @@ final class PackPeek: UIView, UIScrollViewDelegate {
         p.images = layout.images
         p.texts = layout.texts
         p.links = pack.links
-        let px = pixels, parts = parts(px), grown = layout.grown, data = pack.drawing
-        let folder = Store.imagesDir(page.id)
+        let grown = layout.grown, data = pack.drawing
         let boxes = layout.images.map { ($0.file, $0.shownSide) }
         let made = await Task.detached(priority: .userInitiated) { () -> (pictures: [String: UIImage], ink: [UIImage]) in
             var out: [String: UIImage] = [:]
@@ -617,7 +625,7 @@ final class PackPeek: UIView, UIScrollViewDelegate {
             let drawing = grown.moved(saved)
             return (out, parts.map { Exporter.picture(drawing, $0, px: px) })
         }.value
-        if Task.isCancelled { return }
+        if Task.isCancelled { return nil }
         var ready = Exporter.Parts()
         ready.pictures = made.pictures
         ready.ink = zip(parts, made.ink).map { (rect: $0, image: $1) }
@@ -636,13 +644,18 @@ final class PackPeek: UIView, UIScrollViewDelegate {
             let item = ExportItem(id: "pack", page: p, region: r, frames: layout.frames)
             images.append(UIGraphicsImageRenderer(size: r.size, format: format).image { c in
                 Exporter.draw(item, page: p, parts: ready, style: style, in: c.cgContext, rect: CGRect(origin: .zero, size: r.size))
-                for pin in layout.pins { Self.draw(pin, offset: r.origin) }
+                for pin in layout.pins { draw(pin, offset: r.origin) }
+                if edge {
+                    tint.setStroke()
+                    let line = UIBezierPath(rect: CGRect(origin: .zero, size: r.size).insetBy(dx: 1, dy: 1))
+                    line.lineWidth = 2
+                    line.stroke()
+                }
             })
             await Task.yield()                           // 很長的：一段畫完先讓畫面動一下
-            if Task.isCancelled { return }
+            if Task.isCancelled { return nil }
         }
-        if isTypeset { Self.made.setObject(images as NSArray, forKey: key(px), cost: Int(layout.area.width * layout.area.height * px * px * 4)) }
-        show(images, parts)
+        return images
     }
 
     /// 圖釘：一顆圓點加名稱

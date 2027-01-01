@@ -1426,7 +1426,10 @@ final class NotebookModel: ObservableObject {
         save()
         // 剛收起來（或重做、復原攤開）：內容先寫進檔案，外面的筆跡之後才拿掉（v12.19.0；BoardPack.swift）
         let packs = Set(images.filter { $0.pack != nil }.map(\.id))
-        if !packs.isEmpty, !packs.isSubset(of: previous.filter { $0.pack != nil }.map(\.id)) { Store.writeNotebookFirst(meta.id) }
+        if !packs.isEmpty, !packs.isSubset(of: previous.filter { $0.pack != nil }.map(\.id)) {
+            Store.writeNotebookFirst(meta.id)
+            PackPicture.keep(meta.id)                          // 再畫一張給舊版看的（v12.20.1）
+        }
     }
 
     func tapes(of pageID: UUID) -> [TapeBox] {

@@ -60,8 +60,8 @@ struct StashContent: @unchecked Sendable {
 
     /// 用到的圖檔（收合的區塊裡面的也算）
     var files: Set<String> {
-        func inside(_ frames: [BoardFrame]) -> [String] { frames.compactMap(\.stash).flatMap { ImageBox.everything($0.images).map(\.file) + inside($0.frames) } }
-        return Set(ImageBox.everything(images).map(\.file) + inside(frames))         // 收在小標籤裡的也算（v12.19.0）
+        func inside(_ frames: [BoardFrame]) -> [String] { frames.compactMap(\.stash).flatMap { ImageBox.files($0.images) + inside($0.frames) } }
+        return Set(ImageBox.files(images) + inside(frames))         // 收在小標籤裡的也算（v12.19.0）
     }
 }
 
@@ -211,7 +211,7 @@ private struct StashJob: @unchecked Sendable {
         if let why = BoardTiles.enable(page, drawing: ink) { return .failure(StashFailure(why)) }     // 裡面每一格都讀回來核對過筆數
         Store.finishPendingSaves()
         // 從磁碟讀回來，跟要收的比對
-        guard let saved = try? Data(contentsOf: Store.notebookURL(board)), let back = try? JSONDecoder().decode(NotebookData.self, from: saved),
+        guard let back = Store.diskNotebook(board),
               let there = back.rows.first?.pages.first, there.id == page else { return .failure(StashFailure("子白板存不進去")) }
         let now = StashPrint(back, ink: Store.loadDrawing(page))
         if now.strokeCount != strokes.count { return .failure(StashFailure("子白板存好之後少了筆跡")) }
@@ -391,6 +391,7 @@ extension NotebookView {
                 if let self, await self.stillOpen() {
                     let begin = CFAbsoluteTimeGetCurrent()
                     if self.takeOut(content, into: meta, page: pageID, print: print, ghost: ghost) {
+                        PackPicture.keep(meta.id)                 // 裡面有收起來的：舊版看的那張圖也要有（v12.20.1）
                         StashTest.commitMs = (CFAbsoluteTimeGetCurrent() - begin) * 1000
                     } else {
                         why = "這中間東西又動過了，再圈一次就好"

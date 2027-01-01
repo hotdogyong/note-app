@@ -334,7 +334,7 @@ enum StashSelfTest {
             "改名：白板跟著改，小標籤變寬（\(Int(new.width)) → \(Int(long?.width ?? 0))）")
         v.flushAll()
         Store.finishPendingSaves()
-        let disk = (try? Data(contentsOf: Store.notebookURL(v.model.meta.id))).flatMap { try? JSONDecoder().decode(NotebookData.self, from: $0) }
+        let disk = Store.diskNotebook(v.model.meta.id)
         say(disk?.rows.first?.pages.first?.images?.first(where: \.isTag)?.caption == long?.caption && Store.loadDrawing(id).strokes.count == 10, "存檔讀回來：小標籤在、外面 10 筆")
 
         // 9. 太大的：子白板自動加大

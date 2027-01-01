@@ -10,19 +10,20 @@ import UIKit
 
 @MainActor
 enum PackSelfTest {
-    static let scenes: Set<String> = ["pack", "packlook", "packopen", "packmenu", "packmany", "tabswap"]
-    private typealias S = StashSelfTest
+    static let scenes: Set<String> = ["pack", "packlook", "packopen", "packmenu", "packmany", "tabswap", "packdisk", "packsave", "packback"]
+    typealias S = StashSelfTest
 
     private static var lines: [String] = []
-    private static func say(_ ok: Bool, _ text: String) {
+    static func say(_ ok: Bool, _ text: String) {
         lines.append((ok ? "對：" : "不對：") + text)
         print(lines.last ?? "")
     }
-    private static func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+    static func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
 
     static func run(_ library: LibraryModel) {
         Task { @MainActor in
-            let meta = library.addBoard(in: nil, title: "主白板", width: 60 * 842, height: 60 * 595)
+            if SelfTest.scene == "packback" { await back(library); return finish() }          // 裝過舊版再回來（PackDiskSelfTest.swift）
+            let meta = library.addBoard(in: nil, title: SelfTest.scene == "packsave" ? "相容測試" : "主白板", width: 60 * 842, height: 60 * 595)
             library.openNotebook = library.notebook(meta.id) ?? meta
             await wait(4)
             guard let v = S.view(meta.id), let pv = v.boardPV, v.boardVisibleRect() != nil else { return SelfTest.show("不對：白板沒有打開\n[場景結果]") }
@@ -33,19 +34,25 @@ enum PackSelfTest {
             case "pack": await pack(library, v, pv)
             case "packmany": await many(v, pv)
             case "tabswap": await swap(library, meta)
+            case "packdisk": await disk(library, v, pv)
+            case "packsave": await save(library, v, pv)
             default: await look(v, pv)
             }
-            let bad = lines.filter { $0.hasPrefix("不對") }
-            print("====== 結果：\(lines.count) 項，不對的 \(bad.count) 項")
-            print(bad.joined(separator: "\n"))
-            print(StackGauge.text)
-            print("[場景結果]")
+            finish()
         }
+    }
+
+    private static func finish() {
+        let bad = lines.filter { $0.hasPrefix("不對") }
+        print("====== 結果：\(lines.count) 項，不對的 \(bad.count) 項")
+        print(bad.joined(separator: "\n"))
+        print(StackGauge.text)
+        print("[場景結果]")
     }
 
     // MARK: 共用
 
-    private static func label(_ v: NotebookView) -> ImageBox? { v.boardPV.flatMap { pv in v.model.images(of: pv.page.id).last { $0.pack != nil } } }
+    static func label(_ v: NotebookView) -> ImageBox? { v.boardPV.flatMap { pv in v.model.images(of: pv.page.id).last { $0.pack != nil } } }
 
     /// 小標籤中間在畫面的哪裡
     private static func spot(_ v: NotebookView, _ tag: ImageBox) -> CGPoint {
@@ -53,7 +60,7 @@ enum PackSelfTest {
         return S.middle(view)
     }
 
-    private static func ready(_ v: NotebookView) async -> PackPeek? {
+    static func ready(_ v: NotebookView) async -> PackPeek? {
         for _ in 0 ..< 300 {
             if let p = v.packPeek, p.isReady { return p }
             await wait(0.05)
@@ -62,7 +69,7 @@ enum PackSelfTest {
     }
 
     /// 兩邊的東西一不一樣（順序不管；移了多少）。空的＝一樣
-    private static func differ(_ a: S.Board, _ aInk: [PKStroke], _ b: S.Board, _ bInk: [PKStroke], dx: CGFloat = 0, dy: CGFloat = 0) -> String {
+    static func differ(_ a: S.Board, _ aInk: [PKStroke], _ b: S.Board, _ bInk: [PKStroke], dx: CGFloat = 0, dy: CGFloat = 0) -> String {
         var out: [String] = []
         func byTime(_ s: [PKStroke]) -> [PKStroke] { s.sorted { $0.path.creationDate < $1.path.creationDate } }
         let x = byTime(aInk), y = byTime(bInk)
@@ -123,7 +130,7 @@ enum PackSelfTest {
 
         // 2. 存檔讀回來
         Store.finishPendingSaves()
-        let disk = (try? Data(contentsOf: Store.notebookURL(v.model.meta.id))).flatMap { try? JSONDecoder().decode(NotebookData.self, from: $0) }
+        let disk = Store.diskNotebook(v.model.meta.id)
         let saved = disk?.rows.first?.pages.first?.images?.first { $0.pack != nil }
         say(saved?.pack == pack && Store.loadDrawing(id).strokes.count == 10, "存檔讀回來：小標籤裡的每一樣都一樣，外面 \(Store.loadDrawing(id).strokes.count) 筆")
 
@@ -423,6 +430,10 @@ enum PackSelfTest {
                 continue
             }
             let size = tag.pack?.drawing?.count ?? 0
+            gap.start()                                                  // 接著畫給舊版看的那張圖（v12.20.1）
+            let began = CACurrentMediaTime()
+            for _ in 0 ..< 100 where !PackPicture.isIdle { await wait(0.1) }
+            print("　　畫給舊版看的圖：再 \(Int((CACurrentMediaTime() - began) * 1000)) 毫秒畫好，畫面最久停 \(gap.stop()) 毫秒")
             say(left == outside.count, "\(n) 筆收起來：外面剩 \(left)，裡面的資料 \(size / 1024) KB，畫面最久停 \(worst) 毫秒")
             gap.start()
             let t = CACurrentMediaTime()

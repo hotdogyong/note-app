@@ -1,0 +1,46 @@
+{ 41.99 169.11 151.02 }
+%CPU RSS  %CPU    RSS COMM
+68.2 79808 ValidUpdater
+40.4 8176  40.4   8176 launchd_sim
+40.2 49440 BackgroundShortcutRunner
+25.4 599504 NoteApp
+17.2 43840 siriactionsd
+15.2 12528 logd
+11.9 223616 GeneralMapsWidget
+10.4 26880 apsd
+6.8 134560 com.apple.MapKit.SnapshotService
+6.4 27712 linkd
+5.8 17744 intents_helper
+5.5 15632 PCCAgentClientExtension
+1.9 62688 mediaanalysisd
+1.6 1568 bash
+1.6 15904 BiomeAgent
+1.4 37904 trustd
+1.3 5872 com.apple.geod
+1.2 111616 corespotlightd
+0.9 24832 securityd
+0.8 140048 backboardd
+0.6 27632 suggestd
+0.5 6080 fseventsd
+0.5 29456 SimRenderServer
+0.4 7824 cfprefsd
+0.4 18256 runningboardd
+0.4 60400 SimMetalHost
+0.3 3328 notifyd
+0.3 306592 SpringBoard
+0.3 11776 mds
+0.3 15248 symptomsd-diag
+0.3 20352 launchd
+0.2 37392 logd
+0.2 18848 dasd
+0.1 4400 coreservicesd
+0.1 43040 locationd
+0.1 2736 configd_sim
+0.1 6720 mDNSResponder
+0.1 10624 gamepolicyd
+0.1 8608 com.apple.CoreSimulator.CoreSimulatorService
+0.1 16144 SetStoreUpdateService
+0.1 20912 spotlightknowledged.updater
+0.1 15344 modelmanagerd
+0.0 16400 stickersd
+0.0 12720 frauddefensed

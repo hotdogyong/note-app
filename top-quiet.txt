@@ -1,0 +1,57 @@
+Processes: 659 total, 187 running, 14 stuck, 458 sleeping, 2424 threads 
+2027/01/01 11:14:44
+Load Avg: 352.48, 284.83, 175.68 
+CPU usage: 52.45% user, 47.54% sys, 0.0% idle 
+SharedLibs: 15M resident, 3312K data, 784K linkedit.
+MemRegions: 67802 total, 164M resident, 27M private, 376M shared.
+PhysMem: 7057M used (5516M wired, 829M compressor), 99M unused.
+VM: 297T vsize, 57G framework vsize, 774(0) swapins, 48852(0) swapouts.
+Networks: packets: 367149/493M in, 37739/8141K out.
+Disks: 563398/18G read, 201911/7071M written.
+
+PID    COMMAND          %CPU MEM  
+9053   SimRenderServer  0.0  4521M
+9076   SimMetalHost     0.0  467M 
+1091   Runner.Worker    0.0  96M  
+9203   SpringBoard      0.0  95M  
+1077   Runner.Listener  0.0  77M  
+10662  MercuryPosterExt 0.0  58M  
+10438  MercuryPosterExt 0.0  58M  
+10560  MercuryPosterExt 0.0  58M  
+166    WindowServer     0.0  57M  
+1303   diskimagesiod    0.0  48M  
+1617   Siri AI          0.0  47M  
+9081   SimMetalHost     0.0  39M  
+237    syspolicyd       0.0  31M  
+9340   NewsToday2       0.0  30M  
+10739  WeatherPoster    0.0  29M  
+369    ControlCenter    0.0  28M  
+123    mds              0.0  27M  
+374    Finder           0.0  27M  
+10649  WeatherPoster    0.0  26M  
+9286   PosterBoard      0.0  24M  
+1323   diskimagesiod    0.0  24M  
+10661  Unity2025Poster  0.0  24M  
+9322   Spotlight        0.0  24M  
+10640  Unity2025Poster  0.0  24M  
+10639  Unity2025Poster  0.0  23M  
+9319   WidgetRenderer_D 0.0  23M  
+281    softwareupdated  0.0  23M  
+1297   diskimagesiod    0.0  22M  
+9321   MercuryPosterExt 0.0  22M  
+1311   diskimagesiod    0.0  22M  
+10580  GradientPosterEx 0.0  22M  
+9417   CalendarWidgetEx 0.0  21M  
+9208   backboardd       0.0  21M  
+10568  GradientPosterEx 0.0  21M  
+10433  EmojiPosterExten 0.0  21M  
+10446  EmojiPosterExten 0.0  21M  
+1      launchd          0.0  21M  
+10431  EmojiPosterExten 0.0  21M  
+10455  GradientPosterEx 0.0  21M  
+366    Dock             0.0  21M  
+9400   RemindersWidgetE 0.0  19M  
+400    com.apple.dock.e 0.0  19M  
+9278   chronod          0.0  18M  
+164    loginwindow      0.0  17M  
+2059   homed            0.0  17M  

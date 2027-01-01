@@ -1,0 +1,57 @@
+Processes: 643 total, 123 running, 11 stuck, 509 sleeping, 2381 threads 
+2027/01/01 11:12:14
+Load Avg: 247.76, 269.46, 153.38 
+CPU usage: 38.31% user, 61.68% sys, 0.0% idle 
+SharedLibs: 224M resident, 56M data, 53M linkedit.
+MemRegions: 58025 total, 807M resident, 276M private, 538M shared.
+PhysMem: 7072M used (1545M wired, 813M compressor), 85M unused.
+VM: 291T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 361799/491M in, 32899/7055K out.
+Disks: 485313/14G read, 135141/5665M written.
+
+PID   COMMAND          %CPU MEM 
+9053  SimRenderServer  0.0  156M
+9076  SimMetalHost     0.0  131M
+1091  Runner.Worker    0.0  97M 
+1077  Runner.Listener  0.0  77M 
+9203  SpringBoard      0.0  76M 
+166   WindowServer     0.0  65M 
+1617  Siri AI          0.0  49M 
+1303  diskimagesiod    0.0  48M 
+237   syspolicyd       0.0  31M 
+123   mds              0.0  30M 
+369   ControlCenter    0.0  28M 
+374   Finder           0.0  27M 
+1323  diskimagesiod    0.0  24M 
+281   softwareupdated  0.0  23M 
+9340  NewsToday2       0.0  23M 
+9319  WidgetRenderer_D 0.0  22M 
+9321  MercuryPosterExt 0.0  22M 
+1297  diskimagesiod    0.0  22M 
+1311  diskimagesiod    0.0  22M 
+1     launchd          0.0  21M 
+366   Dock             0.0  21M 
+9286  PosterBoard      0.0  21M 
+9322  Spotlight        0.0  20M 
+164   loginwindow      0.0  20M 
+400   com.apple.dock.e 0.0  19M 
+9208  backboardd       0.0  18M 
+9278  chronod          0.0  18M 
+9400  RemindersWidgetE 0.0  17M 
+2059  homed            0.0  17M 
+9081  SimMetalHost     0.0  17M 
+9417  CalendarWidgetEx 0.0  16M 
+9316  DockFolderViewSe 0.0  16M 
+453   TextInputMenuAge 0.0  16M 
+477   chronod          0.0  16M 
+1070  provjobd13277028 0.0  16M 
+9281  callservicesd    0.0  16M 
+94    logd             0.0  15M 
+371   MenuBarAgent     0.0  15M 
+2109  assistantd       0.0  14M 
+358   WindowManager    0.0  14M 
+9354  PhotosReliveWidg 0.0  14M 
+9380  EmojiPosterExten 0.0  14M 
+740   NewsToday2       0.0  14M 
+9279  InputUI          0.0  14M 
+389   callservicesd    0.0  13M 

@@ -1,0 +1,57 @@
+Processes: 647 total, 27 running, 128 stuck, 492 sleeping, 2290 threads 
+2027/01/01 13:22:07
+Load Avg: 268.78, 270.93, 177.80 
+CPU usage: 42.19% user, 57.80% sys, 0.0% idle 
+SharedLibs: 84M resident, 19M data, 14M linkedit.
+MemRegions: 71686 total, 367M resident, 100M private, 345M shared.
+PhysMem: 7033M used (4457M wired, 1281M compressor), 124M unused.
+VM: 291T vsize, 57G framework vsize, 3602(0) swapins, 61760(0) swapouts.
+Networks: packets: 359444/491M in, 33042/6559K out.
+Disks: 533398/16G read, 213283/7256M written.
+
+PID    COMMAND          %CPU MEM  
+8936   SimRenderServer  0.0  5060M
+8963   SimMetalHost     0.0  150M 
+9028   SpringBoard      0.0  100M 
+1097   Runner.Worker    0.0  93M  
+1084   Runner.Listener  0.0  81M  
+166    WindowServer     0.0  58M  
+1809   Siri AI          0.0  49M  
+10356  Unity2025Poster  0.0  48M  
+1299   diskimagesiod    0.0  48M  
+8982   SimMetalHost     0.0  44M  
+228    syspolicyd       0.0  32M  
+9271   NewsToday2       0.0  30M  
+10326  RhizomePoster    0.0  28M  
+123    mds              0.0  27M  
+10362  WeatherPoster    0.0  27M  
+359    Finder           0.0  27M  
+10323  PridePosterExten 0.0  26M  
+355    ControlCenter    0.0  26M  
+10398  MercuryPosterExt 0.0  26M  
+10392  MercuryPosterExt 0.0  25M  
+10245  PridePosterExten 0.0  25M  
+10233  MercuryPosterExt 0.0  24M  
+9087   PosterBoard      0.0  24M  
+10238  RhizomePoster    0.0  24M  
+9118   Spotlight        0.0  24M  
+10322  Unity2025Poster  0.0  24M  
+10382  AegirPoster      0.0  24M  
+255    softwareupdated  0.0  23M  
+9116   WidgetRenderer_D 0.0  23M  
+10420  AegirPoster      0.0  23M  
+10259  EmojiPosterExten 0.0  23M  
+10335  EmojiPosterExten 0.0  23M  
+10422  EmojiPosterExten 0.0  22M  
+9117   MercuryPosterExt 0.0  22M  
+1293   diskimagesiod    0.0  22M  
+10232  GradientPosterEx 0.0  22M  
+10234  GradientPosterEx 0.0  22M  
+1319   diskimagesiod    0.0  22M  
+1307   diskimagesiod    0.0  22M  
+9202   CalendarWidgetEx 0.0  22M  
+9033   backboardd       0.0  21M  
+10423  PhotosPosterProv 0.0  21M  
+1      launchd          0.0  21M  
+352    Dock             0.0  21M  
+10254  ExtragalacticPos 0.0  21M  

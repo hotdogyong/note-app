@@ -1,0 +1,57 @@
+Processes: 611 total, 130 running, 2 stuck, 479 sleeping, 2188 threads 
+2027/01/01 13:19:52
+Load Avg: 235.17, 285.65, 167.15 
+CPU usage: 77.99% user, 22.0% sys, 0.0% idle 
+SharedLibs: 202M resident, 51M data, 53M linkedit.
+MemRegions: 55123 total, 732M resident, 264M private, 545M shared.
+PhysMem: 7065M used (1519M wired, 774M compressor), 92M unused.
+VM: 276T vsize, 57G framework vsize, 0(0) swapins, 72(0) swapouts.
+Networks: packets: 355262/489M in, 29247/5716K out.
+Disks: 480897/14G read, 138307/5638M written.
+
+PID   COMMAND          %CPU MEM 
+8936  SimRenderServer  0.0  155M
+8963  SimMetalHost     0.0  128M
+1097  Runner.Worker    0.0  95M 
+1084  Runner.Listener  0.0  79M 
+9028  SpringBoard      0.0  65M 
+166   WindowServer     0.0  65M 
+1809  Siri AI          0.0  52M 
+1299  diskimagesiod    0.0  48M 
+228   syspolicyd       0.0  32M 
+123   mds              0.0  31M 
+355   ControlCenter    0.0  28M 
+359   Finder           0.0  27M 
+9271  NewsToday2       0.0  24M 
+255   softwareupdated  0.0  23M 
+9118  Spotlight        0.0  23M 
+1293  diskimagesiod    0.0  22M 
+1319  diskimagesiod    0.0  22M 
+1307  diskimagesiod    0.0  22M 
+352   Dock             0.0  21M 
+9087  PosterBoard      0.0  21M 
+1     launchd          0.0  20M 
+9116  WidgetRenderer_D 0.0  20M 
+9117  MercuryPosterExt 0.0  19M 
+8982  SimMetalHost     0.0  19M 
+164   loginwindow      0.0  19M 
+377   com.apple.dock.e 0.0  19M 
+9202  CalendarWidgetEx 0.0  18M 
+1078  provjobd33161359 0.0  18M 
+430   TextInputMenuAge 0.0  16M 
+483   chronod          0.0  16M 
+9033  backboardd       0.0  16M 
+9080  chronod          0.0  15M 
+2881  spindump         0.0  15M 
+354   MenuBarAgent     0.0  15M 
+94    logd             0.0  15M 
+344   WindowManager    0.0  14M 
+9113  DockFolderViewSe 0.0  14M 
+9175  EmojiPosterExten 0.0  14M 
+546   hybridsearchd    0.0  14M 
+455   AccessibilityUIS 0.0  14M 
+762   NewsToday2       0.0  13M 
+738   NewsTag          0.0  13M 
+395   callservicesd    0.0  13M 
+478   siriactionsd     0.0  13M 
+1808  corespotlightd   0.0  13M 

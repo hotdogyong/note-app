@@ -1,0 +1,46 @@
+{ 106.75 163.47 117.51 }
+%CPU RSS  %CPU    RSS COMM
+23.9 27328 provjobd3625903754
+19.5 13808  19.5  13808 launchd_sim
+12.9 40144 ValidUpdater
+9.8 29136 apsd
+6.8 217184 GeneralMapsWidget
+5.1 159984 AegirPoster
+4.8 183248 MercuryPosterExtension
+4.6 14592 logd
+4.4 42704 diskimagesiod
+3.9 159984 Unity2025Poster
+3.8 165328 ExtragalacticPoster
+3.7 168048 GradientPosterExtension
+3.4 156896 UnityPoster
+3.2 215936 WidgetRenderer_Default
+3.1 138704 PridePosterExtension
+2.7 169424 WeatherPoster
+2.4 158784 CollectionsPoster
+2.3 53328 iconservicesagent
+2.2 18368 runningboardd
+2.1 85120 EmojiPosterExtension
+2.1 82528 ImagePlaygroundPosterExtension
+2.1 201424 PosterBoard
+2.1 161648 Spotlight
+1.9 25776 secinitd
+1.8 467296 NoteApp
+1.8 38928 homed
+1.7 157312 PhotosPosterProvider
+1.6 139696 MercuryPosterExtension
+1.6 52192 siriinferenced
+1.5 1552 bash
+1.4 31872 dataaccessd
+1.4 12432 usernoted
+1.3 9904 locationd
+1.2 9984 trustd
+1.1 44160 duetexpertd
+1.0 21760 mlhostd
+0.9 20000 launchd
+0.8 131680 com.apple.MapKit.SnapshotService
+0.8 39648 trustd
+0.8 26144 securityd
+0.7 27696 photoanalysisd
+0.7 1584 bash
+0.7 37040 logd
+0.7 40544 Siri AI

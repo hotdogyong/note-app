@@ -1,0 +1,57 @@
+Processes: 566 total, 77 running, 34 stuck, 455 sleeping, 1951 threads 
+2027/01/01 08:39:26
+Load Avg: 248.27, 198.25, 94.03 
+CPU usage: 85.63% user, 14.36% sys, 0.0% idle 
+SharedLibs: 288M resident, 64M data, 56M linkedit.
+MemRegions: 50948 total, 690M resident, 241M private, 508M shared.
+PhysMem: 7074M used (1503M wired, 739M compressor), 83M unused.
+VM: 256T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 349945/485M in, 27234/5011K out.
+Disks: 456566/14G read, 128807/5248M written.
+
+PID   COMMAND          %CPU MEM 
+8615  SimRenderServer  0.0  153M
+8668  SimMetalHost     0.0  124M
+1046  Runner.Worker    0.0  95M 
+1043  Runner.Listener  0.0  76M 
+8705  SpringBoard      0.0  76M 
+167   WindowServer     0.0  64M 
+1264  Siri AI          0.0  52M 
+1215  diskimagesiod    0.0  48M 
+246   syspolicyd       0.0  31M 
+123   mds              0.0  30M 
+365   ControlCenter    0.0  28M 
+367   Finder           0.0  27M 
+8808  WidgetRenderer_D 0.0  23M 
+274   softwareupdated  0.0  23M 
+1209  diskimagesiod    0.0  22M 
+8815  MercuryPosterExt 0.0  22M 
+1235  diskimagesiod    0.0  22M 
+1223  diskimagesiod    0.0  22M 
+8819  Spotlight        0.0  21M 
+364   Dock             0.0  21M 
+8790  NewsToday2       0.0  20M 
+165   loginwindow      0.0  20M 
+8772  PosterBoard      0.0  20M 
+1     launchd          0.0  19M 
+1039  provjobd19334618 0.0  18M 
+8710  backboardd       0.0  18M 
+8765  chronod          0.0  17M 
+392   com.apple.dock.e 0.0  17M 
+437   TextInputMenuAge 0.0  16M 
+8670  SimMetalHost     0.0  16M 
+8806  DockFolderViewSe 0.0  16M 
+8885  CalendarWidgetEx 0.0  16M 
+357   MenuBarAgent     0.0  15M 
+8768  callservicesd    0.0  15M 
+1266  corespotlightd   0.0  14M 
+351   WindowManager    0.0  14M 
+469   chronod          0.0  14M 
+2062  assistantd       0.0  14M 
+8767  InputUI          0.0  14M 
+94    logd             0.0  14M 
+461   AccessibilityUIS 0.0  14M 
+578   siriactionsd     0.0  14M 
+387   callservicesd    0.0  13M 
+8712  locationd        0.0  13M 
+582   hybridsearchd    0.0  13M 

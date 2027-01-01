@@ -153,10 +153,12 @@ enum TabSelfTest {
         say(v.model.notebook.pins == [pin], "以前釘的還在、沒有多出圖釘")
 
         // ⋯ → 以前的圖釘
-        let more = FakePencil.activate(CGPoint(x: window.bounds.width - 46, y: flag.midY), in: window)
+        let spot = CGPoint(x: window.bounds.width - 46, y: flag.midY)
+        let more = find(window) { $0 is UIControl && $0.interactions.contains { $0 is UIContextMenuInteraction } && $0.convert($0.bounds, to: nil).insetBy(dx: -8, dy: -8).contains(spot) } as? UIControl
+        more?.performPrimaryAction()
         await wait(1.2)
         let row = find(window, { ($0 as? UILabel)?.text?.hasPrefix("以前的圖釘") == true })
-        say(row != nil, "⋯ 裡有「以前的圖釘」（按到 \(more ?? "沒有")）")
+        say(row != nil, "⋯ 裡有「以前的圖釘」（\(more == nil ? "沒有找到 ⋯" : "按到 ⋯")）")
         if let row {
             let r = row.convert(row.bounds, to: nil)
             _ = await FakePencil.finger([(CGPoint(x: r.midX, y: r.midY), 0)], in: window)

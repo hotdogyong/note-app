@@ -253,7 +253,7 @@
 - 選單裡 `Section("標題") { ControlGroup { … } }`：橫排時系統不顯示那行標題，按鈕自己要寫清楚做什麼（v12.17.85 的「貼在上面」）。
 - 測試要假裝手指碰 SwiftUI 的東西：iOS 18 起 SwiftUI 的手勢不掛在 UIView 上，`hitTest` 找到的那一層收不到；要用 `_hitTestWithContext:` 一路往上問（`FakePencil.receiver`，照 KIF 的做法）。
 - SwiftUI 直接對 `.padding` 做動畫，版面一下子就排成最後的樣子，只有前後都在的東西會慢慢移；裡面有 `ViewThatFits`（寬窄用不同的排法）就看起來是用跳的。要每一格照當下的寬度排：做一個 `Animatable` 的 ViewModifier（`SlidingPad`）。
-- SwiftUI 的「長按接著拖」（`LongPressGesture.sequenced`）放在會捲的清單每一項上，捲動會整個被吃掉（大綱 v12.17.2、筆盒 v12.17.87）：用 `UIGestureRecognizerRepresentable` 包 `UILongPressGestureRecognizer`（`OutlineLongPress`、`PenHold`）。放開時不要又算成一次點，要看時間，不要記一個「長按過」的旗標（系統沒有把放開算成點的話，會吃掉下一次點）。**掛在按鈕（Button）上的長按還要用 `ButtonPress` 當 delegate**：手指一按下去按鈕的手勢就開始了，長按會被取消（筆記本的旗子長按從 v12.17.54 到 .86 都叫不出來）。
+- SwiftUI 的「長按接著拖」（`LongPressGesture.sequenced`）放在會捲的清單每一項上，捲動會整個被吃掉，改成 `simultaneousGesture` 也一樣（大綱 v12.17.2、筆盒 v12.17.87、分頁 v12.20.1）：用 `UIGestureRecognizerRepresentable` 包 `UILongPressGestureRecognizer`（`OutlineLongPress`、`PenHold`）。放開時不要又算成一次點，要看時間，不要記一個「長按過」的旗標（系統沒有把放開算成點的話，會吃掉下一次點）。**掛在按鈕（Button）上的長按還要用 `ButtonPress` 當 delegate**：手指一按下去按鈕的手勢就開始了，長按會被取消（筆記本的旗子長按從 v12.17.54 到 .86 都叫不出來）。
 - 開始打字時系統會把游標捲進畫面：方塊排到一半時拿 `layoutManager`，系統當場就排一次、用還沒擺好的位置去捲外面的 `PageRowView`，白板第一次點進某個方塊打字就往旁邊跳（v12.17.52～.86）。`TextBoxView.arranging` 時 `PageRowView.scrollRectToVisible` 先記著，排好再照對的位置看一次（`revealCaret`；不可以整個擋掉，往右一直打字時白板要跟著游標走）。
 - 假的手指碰不到彈出面板（popover）裡捲動區的 SwiftUI 按鈕（平常用得好好的面板也一樣）：用 `FakePencil.activate`（走輔助使用的「啟用」）。
 - GeometryReader 的 `safeAreaInsets.bottom` 會把鍵盤也算進去：要知道離螢幕下緣多遠，問視窗的 `safeAreaInsets`。
@@ -286,6 +286,7 @@
 - **v12.20.1 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.20.1.ipa`**（v12.20.0 的內容都在裡面）：
   - 收起來的東西裝回舊版不會不見（使用者：「去舊版的話是直接打開之類，不要不見」；`PackPicture.swift`）：舊版看到攤開的一整張圖（只能看、可以搬），存過檔再裝回新版，小標籤和裡面的內容照樣回來，舊版裡搬過的位置、改過的名稱都跟著；在舊版刪掉的不會跑回來。
   - 做法：每一坨多存一張 `圖片/pack-<編號>.jpg`，完整內容接在圖檔後面；notebook.json 裡寫的是那張圖（`ImageBox.opened`），讀檔時換回小標籤（`folded`）。收起來約 1 秒後在背景畫。以前收的（v12.19.0、v12.20.0），換新版第一次打開 App 12 秒後自動補（`PackPicture.checkAll`）。
+  - 最上面那排分頁滑得動了（使用者，第二次說；v12.15.1 只改成「同時判斷」，沒有用）：每個分頁上「長按接著拖」把捲動吃掉，換成 `PenHold`。換一本之後這一排留在原地（以前整排重建、跳回最左邊；`NotebookTabBar.lastX`）。場景 `tabscroll`（真的用假的手指滑）。
   - 限制：在舊版裡把那張圖裁剪、或拷貝到別張白板，那一份就只是一般的圖（原本那一份還在）。
 
 - **v12.20.0 已編譯、截圖看過、安裝檔在 `../安裝檔/NoteApp-v12.20.0.ipa`**（v12.19.0 的內容都在裡面）：

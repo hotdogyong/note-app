@@ -762,8 +762,13 @@ enum InkTieSelfTest {
         say(close(r.0.minY, A.minY) || close(r.0.midY, A.midY) || close(r.0.maxY, A.maxY), "上下也會吸（\(r.1) 條線）")
         r = stop(pic.x - 6 * px, pic.y - h - 40 * px)
         say(close(r.0.minX, pic.x), "跟照片的左邊對齊")
-        r = stop(t.at(40, 0).x, fv.linkRect.minY + 3 * px)
-        say(close(r.0.minY, fv.linkRect.minY + 3 * px) && r.1 == 0, "看不到的方塊不會把它吸過去")
+        // 左右放在跟看得到的都差很遠的地方（方塊的寬度每種 iPad 不一樣，寫死位置的話在 13 吋上會剛好吸到別的）
+        let edges = [A.minX, A.midX, A.maxX, pic.x, pic.x + pic.width / 2, pic.x + pic.width]
+        let free = stride(from: CGFloat(10), to: 600, by: 5).map { t.at($0, 0).x }.first { x in
+            [x, x + w / 2, x + w].allSatisfy { p in edges.allSatisfy { abs($0 - p) > 12 * px } }
+        }
+        r = stop(free ?? t.at(40, 0).x, fv.linkRect.minY + 3 * px)
+        say(free != nil && close(r.0.minY, fv.linkRect.minY + 3 * px) && r.1 == 0, "看不到的方塊不會把它吸過去（上下差 \(String(format: "%.1f", (r.0.minY - fv.linkRect.minY) * t.s)) 點、\(r.1) 條線）")
         // 兩個方向一起
         r = stop(A.minX + 4 * px, pic.y + 5 * px)
         say(close(r.0.minX, A.minX) && close(r.0.minY, pic.y) && r.1 == 2, "左邊對方塊、上面對照片：兩條線（\(r.1)）")

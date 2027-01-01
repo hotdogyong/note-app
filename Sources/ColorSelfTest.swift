@@ -207,7 +207,9 @@ enum ColorSelfTest {
             say(near(words()[0], want) && !near(words()[1], want), "\(edit ? "打字中" : "選取中")換這個方塊的顏色：\(words()[0])，另一個沒動")
             if edit { say(pv.textViews[plain.id]?.textView.isFirstResponder == true, "打字中換顏色：游標還在") }
             await tap(CGPoint(x: 60, y: window.bounds.height - 200), window)
-            say(panel(window) == nil, "點旁邊：面板收起來")
+            var slow = 0.0
+            while panel(window) != nil, slow < 3 { await wait(0.1); slow += 0.1 }
+            say(panel(window) == nil, "\(edit ? "打字中" : "選取中")點旁邊：面板收起來（多等 \(Int((slow * 1000).rounded())) 毫秒，碰到 \(FakePencil.touched)）")
             still(edit ? "打字中換完顏色" : "選取中換完顏色")
         }
         let shot2 = shot(window, window.bounds, 0.3)

@@ -164,7 +164,12 @@ extension NotebookView {
                 await time("整個畫面、四分之一") { draw(seen, 0.25) }
                 await time("一小塊") { draw(tiles[0], 1) }
                 await time("四小塊") { tiles.forEach { draw($0, 1) } }
-                await time("整套檢查") { _ = self.inkUndrawn(pv) }
+                InkWatch.worstMs = 0
+                for _ in 0 ..< 5 {
+                    let t = CACurrentMediaTime()
+                    let r = await self.inkUndrawn(pv)
+                    lines.append("　　整套檢查：\(r.gone)/\(r.all)，前後 \(Int((CACurrentMediaTime() - t) * 1000)) ms，一塊最久 \(Int(InkWatch.worstMs)) ms")
+                }
             }
             // 假裝系統沒畫：把畫布裡面的東西藏起來，要自己發現、換一張畫布救回來
             if let pv = current() {

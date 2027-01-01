@@ -5,7 +5,7 @@ import UIKit
 // （筆記 App 的一部分；版本號與檔案清單在 ContentView.swift 開頭）
 //
 // 筆跡的資料一直都在，是系統的手寫畫布（PencilKit）有時候沒有把它畫出來，也不會通知 App。模擬器重現不出來。
-// 所以停手之後自己看一次：挑幾十筆看得到的筆跡，看畫布在那些位置有沒有東西；少了就先動一下（跟手指捲一點點一樣），
+// 所以停手之後自己看一次：挑幾塊有筆跡的地方，看畫布上有沒有東西；少了就先動一下（跟手指捲一點點一樣），
 // 還是沒有就換一張新的畫布。每一次都記下當時剛做了什麼，`/perf` 的 inkGone 讀得到，才查得到是哪個動作造成的。
 // 停手 1.2 秒看一次、6 秒再看一次就停，不會一直耗電；白板不看（畫布自己會跟著畫面換位置）。
 @MainActor
@@ -70,13 +70,10 @@ final class InkWatch {
 
     private func check(idle: Double) async {
         guard let host, UIApplication.shared.applicationState == .active else { return }
+        let start = last
         for pv in host.inkWatchPages() {
-            let t = CACurrentMediaTime()
-            let r = host.inkUndrawn(pv)
-            let ms = (CACurrentMediaTime() - t) * 1000
+            let r = await host.inkUndrawn(pv) { [weak self, weak host] in self?.last == start && host?.inkWatchCalm == true && !pv.isInking }
             Self.checks += 1
-            Self.worstMs = max(Self.worstMs, ms)
-            PerfLog.note("看筆跡有沒有畫出來", ms: ms)
             guard Self.isGone(r) else { continue }
             var n = Note(what: recent.joined(separator: " → "), idle: idle, gone: r.gone, all: r.all, zoom: Double(host.zoom), memory: Int(PerfLog.footprintMB()))
             n.fixed = await heal(pv)
@@ -93,7 +90,7 @@ final class InkWatch {
         print("清殘影的新畫布沒畫好：\(r.gone)/\(r.all)，\(n.fixed)")
     }
 
-    static func isGone(_ r: (all: Int, gone: Int)) -> Bool { r.gone >= 3 && r.gone * 5 >= r.all }
+    static func isGone(_ r: (all: Int, gone: Int)) -> Bool { r.gone >= 2 && r.gone * 5 >= r.all }
 
     /// 先動一下，不行再換一張畫布
     private func heal(_ pv: NotePageView) async -> String {
@@ -106,10 +103,10 @@ final class InkWatch {
         nudging = false
         try? await Task.sleep(for: .milliseconds(700))
         guard last == start, pv.window != nil else { return "又動了" }
-        if !Self.isGone(host.inkUndrawn(pv)) { return "動一下就好" }
+        if !Self.isGone(await host.inkUndrawn(pv)) { return "動一下就好" }
         guard await pv.renewCanvas() else { return "又動了，沒有換" }
         try? await Task.sleep(for: .milliseconds(300))
-        return Self.isGone(host.inkUndrawn(pv)) ? "換了畫布還是沒有" : "換畫布就好"
+        return Self.isGone(await host.inkUndrawn(pv)) ? "換了畫布還是沒有" : "換畫布就好"
     }
 }
 
@@ -128,10 +125,10 @@ extension NotebookView {
         outer.contentOffset.y = y + (dy > 0 && y + dy > outer.contentSize.height - outer.bounds.height && y > 1 ? -dy : dy)
     }
 
-    /// 挑最多 50 筆看得到的筆跡，看畫布在那些位置有沒有東西（只拍畫布那一層，圖片、方塊、紙膠帶蓋住不影響）
-    func inkUndrawn(_ pv: NotePageView, on other: PKCanvasView? = nil) -> (all: Int, gone: Int) {
+    /// 看得到的筆跡有沒有畫出來。畫面分六格，每格挑一小塊有筆跡的地方拍下來看（只拍畫布那一層，圖片、方塊、紙膠帶蓋住不影響）。
+    /// 整個畫面一次拍會停很久（模擬器 60～90 毫秒），所以一次只拍一塊、中間讓畫面先動；carry 回 false 就不看了
+    func inkUndrawn(_ pv: NotePageView, on other: PKCanvasView? = nil, carry: () -> Bool = { true }) async -> (all: Int, gone: Int) {
         let canvas = other ?? pv.canvas
-        let least = UInt8(max(8 * canvas.alpha, 1))                          // 底下準備的那張幾乎透明
         let seen = pv.convert(outer.bounds, from: outer).intersection(pv.bounds)
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
         guard !seen.isNull, seen.width > 20, seen.height > 20, s > 0 else { return (0, 0) }
@@ -144,37 +141,55 @@ extension NotebookView {
             guard p.opacity > 0.3 else { continue }
             let at = p.location.applying(stroke.transform)
             let q = CGPoint(x: at.x * s, y: at.y * s)
-            if inner.contains(q) { spots.append(CGPoint(x: q.x - seen.minX, y: q.y - seen.minY)) }
+            if inner.contains(q) { spots.append(q) }
         }
-        guard spots.count >= 3 else { return (spots.count, 0) }
-        if spots.count > 50 {
-            let step = Double(spots.count) / 50
-            spots = (0 ..< 50).map { spots[Int(Double($0) * step)] }
+        guard spots.count >= 2 else { return (spots.count, 0) }
+        var blocks: [CGRect] = []
+        for k in 0 ..< 6 {
+            let cell = CGRect(x: inner.minX + inner.width / 2 * CGFloat(k % 2), y: inner.minY + inner.height / 3 * CGFloat(k / 2), width: inner.width / 2, height: inner.height / 3)
+            let c = CGPoint(x: cell.midX, y: cell.midY)
+            guard let q = spots.filter({ cell.contains($0) }).min(by: { hypot($0.x - c.x, $0.y - c.y) < hypot($1.x - c.x, $1.y - c.y) }) else { continue }
+            let b = CGRect(x: (q.x - 50).rounded(), y: (q.y - 50).rounded(), width: 100, height: 100)
+            if !blocks.contains(where: { $0.intersects(b) && hypot($0.midX - b.midX, $0.midY - b.midY) < 60 }) { blocks.append(b) }
         }
-        let w = Int(seen.width), h = Int(seen.height)
-        var px = [UInt8](repeating: 0, count: w * h * 4)
+        var all = 0, gone = 0
+        for (k, b) in blocks.enumerated() {
+            if k > 0 { try? await Task.sleep(for: .milliseconds(40)) }
+            guard carry(), canvas.window != nil, !Task.isCancelled else { return (0, 0) }
+            let t = CACurrentMediaTime()
+            let mine = spots.filter { b.insetBy(dx: 4, dy: 4).contains($0) }
+            let missing = inkMissing(mine, in: b, on: canvas)
+            InkWatch.worstMs = max(InkWatch.worstMs, (CACurrentMediaTime() - t) * 1000)
+            all += mine.count
+            gone += missing
+        }
+        return (all, gone)
+    }
+
+    /// 拍畫布的一小塊，看這幾個位置有幾個是空的
+    private func inkMissing(_ spots: [CGPoint], in b: CGRect, on canvas: PKCanvasView) -> Int {
+        let least = UInt8(max(8 * canvas.alpha, 1))                          // 底下準備的那張幾乎透明
+        let w = Int(b.width), h = Int(b.height)
         let f = UIGraphicsImageRendererFormat()
         f.scale = 1
         f.opaque = false
         f.preferredRange = .standard
-        // 畫布自己的座標：frame 就是整頁
-        let image = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: f).image { _ in
-            canvas.drawHierarchy(in: CGRect(x: -seen.minX, y: -seen.minY, width: canvas.bounds.width, height: canvas.bounds.height), afterScreenUpdates: false)
+        let image = UIGraphicsImageRenderer(size: b.size, format: f).image { _ in
+            canvas.drawHierarchy(in: CGRect(x: -b.minX, y: -b.minY, width: canvas.bounds.width, height: canvas.bounds.height), afterScreenUpdates: false)
         }
-        guard let cg = image.cgImage else { return (0, 0) }
+        guard let cg = image.cgImage else { return 0 }
+        var px = [UInt8](repeating: 0, count: w * h * 4)
         px.withUnsafeMutableBytes { raw in
             CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
                 .draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
         }
-        var gone = 0
-        for q in spots {
-            var hit = false
-            for y in max(Int(q.y) - 3, 0) ... min(Int(q.y) + 3, h - 1) where !hit {
-                for x in max(Int(q.x) - 3, 0) ... min(Int(q.x) + 3, w - 1) where px[(y * w + x) * 4 + 3] > least { hit = true; break }
+        return spots.filter { q in
+            let x0 = Int(q.x - b.minX), y0 = Int(q.y - b.minY)
+            for y in max(y0 - 3, 0) ... min(y0 + 3, h - 1) {
+                for x in max(x0 - 3, 0) ... min(x0 + 3, w - 1) where px[(y * w + x) * 4 + 3] > least { return false }
             }
-            if !hit { gone += 1 }
-        }
-        return (spots.count, gone)
+            return true
+        }.count
     }
 }

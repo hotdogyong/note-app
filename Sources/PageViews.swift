@@ -2010,11 +2010,15 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 guard !Task.isCancelled else { return }
                 // v12.20.2（使用者：筆跡有時候突然不見、動一下才回來）：時間到了不代表畫好了。筆記本先看一次，沒畫好再等，還是沒有就不換
                 if let host = self.host, !host.isBoard, self.inkMoves == made, self.spare === fresh {
-                    let r = host.inkUndrawn(self, on: fresh)
+                    let r = await host.inkUndrawn(self, on: fresh) { [weak self] in self?.inkMoves == made }
+                    guard !Task.isCancelled else { return }
                     if InkWatch.isGone(r) {
                         try? await Task.sleep(for: .seconds(2.5))
                         guard !Task.isCancelled else { return }
-                        let ok = self.inkMoves == made && self.spare === fresh && !InkWatch.isGone(host.inkUndrawn(self, on: fresh))
+                        let again = await host.inkUndrawn(self, on: fresh) { [weak self] in self?.inkMoves == made }
+                        guard !Task.isCancelled else { return }
+                        guard self.inkMoves == made, self.spare === fresh else { self.dropSpare(); continue }    // 又寫了：重新等
+                        let ok = !InkWatch.isGone(again)
                         InkWatch.lateSpare(r, swapped: ok)
                         if !ok { self.dropSpare(); return }
                     }

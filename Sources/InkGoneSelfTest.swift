@@ -135,6 +135,37 @@ extension NotebookView {
             await look("假裝退到背景再回來", 4)
             lines.append("自動檢查看了 \(InkWatch.checks) 次，最久 \(String(format: "%.1f", InkWatch.worstMs)) ms，說沒畫出來的 \(InkWatch.notes.count) 次")
             if !InkWatch.notes.isEmpty { bad += 1 }
+            // 時間花在哪裡：數筆跡、整個畫面拍、縮小拍、只拍幾小塊
+            if let pv = current() {
+                let c = pv.canvas
+                let seen = pv.convert(self.outer.bounds, from: self.outer).intersection(pv.bounds)
+                @MainActor func draw(_ area: CGRect, _ scale: CGFloat) {
+                    let f = UIGraphicsImageRendererFormat()
+                    f.scale = scale
+                    f.opaque = false
+                    f.preferredRange = .standard
+                    _ = UIGraphicsImageRenderer(size: area.size, format: f).image { _ in
+                        c.drawHierarchy(in: CGRect(x: -area.minX, y: -area.minY, width: c.bounds.width, height: c.bounds.height), afterScreenUpdates: false)
+                    }
+                }
+                let tiles = (0 ..< 4).map { CGRect(x: seen.minX + seen.width * (0.15 + 0.35 * CGFloat($0 % 2)), y: seen.minY + seen.height * (0.15 + 0.35 * CGFloat($0 / 2)), width: 120, height: 120) }
+                @MainActor func time(_ name: String, _ work: () -> Void) async {
+                    var all: [Double] = []
+                    for _ in 0 ..< 6 {
+                        let t = CACurrentMediaTime()
+                        work()
+                        all.append((CACurrentMediaTime() - t) * 1000)
+                        await wait(0.15)
+                    }
+                    lines.append("　　\(name)：" + all.map { String(format: "%.0f", $0) }.joined(separator: " ") + " ms")
+                }
+                await time("數筆跡") { _ = c.drawing.strokes.map { $0.renderBounds } }
+                await time("整個畫面") { draw(seen, 1) }
+                await time("整個畫面、四分之一") { draw(seen, 0.25) }
+                await time("一小塊") { draw(tiles[0], 1) }
+                await time("四小塊") { tiles.forEach { draw($0, 1) } }
+                await time("整套檢查") { _ = self.inkUndrawn(pv) }
+            }
             // 假裝系統沒畫：把畫布裡面的東西藏起來，要自己發現、換一張畫布救回來
             if let pv = current() {
                 let old = pv.canvas
@@ -144,7 +175,7 @@ extension NotebookView {
                 self.outer.contentOffset.y += 2
                 await wait(6)
                 let now = self.inkMissing()
-                let ok = hidden.gone > 20 && now.gone == 0 && now.all > 20 && pv.canvas !== old
+                let ok = (pv.hasInkOverlay || hidden.gone > 20) && InkWatch.notes.count == 1 && now.gone == 0 && now.all > 20 && pv.canvas !== old
                 if !ok { bad += 1 }
                 lines.append("\(ok ? "對" : "不對")：假裝沒畫出來：\(hidden.gone)/\(hidden.all) → \(now.gone)/\(now.all)；紀錄：\(InkWatch.notes.last.map { "\($0.what)，\($0.gone)/\($0.all)，\($0.fixed)" } ?? "沒有")")
             }

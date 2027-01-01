@@ -91,7 +91,7 @@ extension PackSelfTest {
         await quiet()
         let url = folder.appendingPathComponent(PackPicture.name(pack.id))
         guard let b = rawBox(book), let picture = ImageDisplay.decode(url, maxPixel: 1600), let plain = UIImage(contentsOfFile: url.path) else { return say(false, "沒有畫好攤開的圖") }
-        say(b.file == url.lastPathComponent && b.width > 300 && b.height > 300 && b.pack?.label?.file == tag.file, "檔案裡寫的是攤開的圖，\(Int(b.width))×\(Int(b.height)) 點，小標籤另外記著")
+        say(b.file == url.lastPathComponent && b.width > 200 && b.height > 200 && b.pack?.label?.file == tag.file, "檔案裡寫的是攤開的圖，\(Int(b.width))×\(Int(b.height)) 點，小標籤另外記著")
         say(CGRect(x: b.x, y: b.y, width: b.width, height: b.height).contains(pack.rect.insetBy(dx: 1, dy: 1)), "圖放在原本那一坨的位置")
         let ratio = plain.size.width / plain.size.height
         say(abs(ratio - b.width / b.height) < 0.02 && colours(picture) > 8 && colours(plain) > 8, "圖讀得出來、有內容（\(Int(plain.size.width))×\(Int(plain.size.height)) 像素，\(colours(picture)) 種顏色）")

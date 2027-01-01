@@ -1,0 +1,46 @@
+{ 163.21 70.39 29.46 }
+%CPU RSS  %CPU    RSS COMM
+100.0 22976 MercuryPosterExtension
+87.3 17264 photoanalysisd
+68.6 62016 softwareupdated
+23.4 43392 diskimagesiod
+8.0 15376 MTLCompilerService
+7.5 55712 MTLCompilerService
+6.0 127136 appleaccountd
+5.8 6496 diagnosticd
+5.8 145712 iconservicesagent
+5.6 39824 SimMetalHost
+5.2 159872   5.2 159872 assetsd
+3.7 57728 MTLCompilerService
+3.5 95440 diagnosticd
+2.1 131232 identityservicesd
+2.0 25488 siriactionsd
+1.9 10160 itunesstored
+1.9 26160   1.9  26160 launchd_sim
+1.7 19312 remindd
+1.7 24928 usernotificationsd
+1.6 155936 intelligenceplatformd
+1.4 8960 fseventsd
+1.3 89296 storekitd
+1.2 13536 appstored
+1.2 7648   1.2   7648 (RemindersWidgetE)
+1.2 12240 trustd
+1.2 19456 gamed
+1.2 10016 Spotlight
+1.2 20688 mobileassetd
+1.2 20016 webbookmarksd
+1.0 9456   1.0   9456 (diskutil)
+1.0 336224 PosterBoard
+0.8 58832 ind
+0.8 57728 Runner.Listener
+0.7 19008 maild
+0.7 6672   0.7   6672 (CalendarWidgetEx)
+0.7 18448 searchd
+0.7 11104 ContextService
+0.7 564448 SpringBoard
+0.7 152528 biomed
+0.6 38128 assetsubscriptiond
+0.6 119440 linkd
+0.5 16832 MTLCompilerService
+0.4 9728 NewsToday2
+0.4 20336 nanotimekitcompaniond

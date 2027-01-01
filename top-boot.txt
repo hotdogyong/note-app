@@ -1,0 +1,57 @@
+Processes: 570 total, 96 running, 4 stuck, 470 sleeping, 1939 threads 
+2027/01/01 09:20:59
+Load Avg: 224.22, 222.22, 115.39 
+CPU usage: 90.57% user, 9.42% sys, 0.0% idle 
+SharedLibs: 251M resident, 63M data, 60M linkedit.
+MemRegions: 50353 total, 680M resident, 257M private, 542M shared.
+PhysMem: 7079M used (1515M wired, 651M compressor), 78M unused.
+VM: 258T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 365354/497M in, 32566/6848K out.
+Disks: 439436/13G read, 123935/5069M written.
+
+PID   COMMAND          %CPU MEM 
+7619  SimRenderServer  0.0  155M
+7622  SimMetalHost     0.0  125M
+1058  Runner.Worker    0.0  97M 
+1050  Runner.Listener  0.0  76M 
+7631  SpringBoard      0.0  66M 
+168   WindowServer     0.0  64M 
+1511  Siri AI          0.0  53M 
+1276  diskimagesiod    0.0  48M 
+123   mds              0.0  31M 
+250   syspolicyd       0.0  31M 
+396   ControlCenter    0.0  28M 
+398   Finder           0.0  27M 
+272   softwareupdated  0.0  24M 
+1270  diskimagesiod    0.0  22M 
+1295  diskimagesiod    0.0  22M 
+1284  diskimagesiod    0.0  22M 
+7741  WidgetRenderer_D 0.0  21M 
+394   Dock             0.0  21M 
+165   loginwindow      0.0  20M 
+7770  NewsToday2       0.0  20M 
+1     launchd          0.0  20M 
+7746  MercuryPosterExt 0.0  20M 
+413   com.apple.dock.e 0.0  18M 
+7712  PosterBoard      0.0  16M 
+1043  provjobd26996168 0.0  16M 
+446   TextInputMenuAge 0.0  16M 
+7636  backboardd       0.0  16M 
+7752  Spotlight        0.0  15M 
+354   MenuBarAgent     0.0  15M 
+7739  DockFolderViewSe 0.0  15M 
+7706  chronod          0.0  15M 
+7624  SimMetalHost     0.0  15M 
+94    logd             0.0  14M 
+343   WindowManager    0.0  14M 
+391   chronod          0.0  14M 
+1512  corespotlightd   0.0  14M 
+468   AccessibilityUIS 0.0  14M 
+584   siriactionsd     0.0  14M 
+423   routined         0.0  13M 
+372   callservicesd    0.0  13M 
+353   WallpaperAgent   0.0  13M 
+7708  callservicesd    0.0  13M 
+381   sharingd         0.0  13M 
+376   MTLCompilerServi 0.0  13M 
+1267  com.apple.CoreSi 0.0  12M 

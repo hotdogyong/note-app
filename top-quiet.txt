@@ -1,0 +1,57 @@
+Processes: 580 total, 87 running, 73 stuck, 420 sleeping, 1982 threads 
+2027/01/01 09:24:24
+Load Avg: 282.72, 239.79, 144.99 
+CPU usage: 44.50% user, 55.49% sys, 0.0% idle 
+SharedLibs: 92M resident, 23M data, 15M linkedit.
+MemRegions: 61153 total, 324M resident, 77M private, 264M shared.
+PhysMem: 7043M used (2445M wired, 1628M compressor), 114M unused.
+VM: 261T vsize, 57G framework vsize, 3344(0) swapins, 32028(0) swapouts.
+Networks: packets: 371092/501M in, 37422/7935K out.
+Disks: 562890/19G read, 186572/6175M written.
+
+PID   COMMAND          %CPU MEM  
+7619  SimRenderServer  0.0  4405M
+7622  SimMetalHost     0.0  143M 
+1058  Runner.Worker    0.0  89M  
+7631  SpringBoard      0.0  79M  
+1050  Runner.Listener  0.0  75M  
+168   WindowServer     0.0  57M  
+1276  diskimagesiod    0.0  48M  
+1511  Siri AI          0.0  47M  
+123   mds              0.0  31M  
+250   syspolicyd       0.0  31M  
+7770  NewsToday2       0.0  31M  
+398   Finder           0.0  27M  
+8971  WeatherPoster    0.0  26M  
+396   ControlCenter    0.0  26M  
+9061  PridePosterExten 0.0  26M  
+8913  PridePosterExten 0.0  25M  
+7624  SimMetalHost     0.0  25M  
+7741  WidgetRenderer_D 0.0  25M  
+7712  PosterBoard      0.0  24M  
+7752  Spotlight        0.0  24M  
+272   softwareupdated  0.0  24M  
+8987  AegirPoster      0.0  23M  
+1270  diskimagesiod    0.0  22M  
+7746  MercuryPosterExt 0.0  22M  
+1295  diskimagesiod    0.0  22M  
+1284  diskimagesiod    0.0  22M  
+9095  WeatherPoster    0.0  22M  
+8975  AegirPoster      0.0  21M  
+7636  backboardd       0.0  21M  
+8899  EmojiPosterExten 0.0  21M  
+8880  EmojiPosterExten 0.0  20M  
+394   Dock             0.0  20M  
+9009  PhotosPosterProv 0.0  20M  
+8882  KaleidoscopePost 0.0  20M  
+1     launchd          0.0  20M  
+8980  KaleidoscopePost 0.0  20M  
+7706  chronod          0.0  19M  
+8046  HealthBalanceWid 0.0  19M  
+7912  CalendarWidgetEx 0.0  18M  
+7781  RemindersWidgetE 0.0  18M  
+413   com.apple.dock.e 0.0  18M  
+165   loginwindow      0.0  17M  
+1043  provjobd26996168 0.0  16M  
+8011  SafariWidgetExte 0.0  16M  
+7739  DockFolderViewSe 0.0  16M  

@@ -1,0 +1,46 @@
+{ 99.94 211.08 168.55 }
+%CPU RSS  %CPU    RSS COMM
+93.4 466464 NoteApp
+27.3 27840 apsd
+23.7 14128  23.7  14128 launchd_sim
+13.0 42352 Siri AI
+12.9 56960 corespotlightd
+10.1 26496 systemsettingsagent
+8.9 92272 backboardd
+5.8 41792 SimMetalHost
+4.3 13984 logd
+4.0 38832 trustd
+3.3 53440 homed
+2.3 19120 securityd
+2.2 1584 bash
+2.0 23872 BackgroundShortcutRunner
+1.9 41184 spindump
+1.8 45888 duetexpertd
+1.6 54336 siriinferenced
+1.6 16704 DeviceConfigurationSubscriber
+1.5 1600 bash
+1.4 40832 SimRenderServer
+1.3 20256 cloudd
+1.2 10656 com.apple.CoreSimulator.CoreSimulatorService
+1.2 16576 BiomeAgent
+1.1 8336 cfprefsd
+1.0 15072 mobileassetd
+0.9 17680 CategoriesService
+0.9 28576 dataaccessd
+0.7 19568 launchd
+0.7 6640 tccd
+0.7 13808 mds
+0.7 7600 mDNSResponder
+0.6 92256 profiled
+0.6 4640 frauddefensed
+0.5 4560 SetStoreUpdateService
+0.5 35472 logd
+0.5 4480 configd_sim
+0.4 8480 parsec-fbf
+0.4 5840 fseventsd
+0.4 16800 spotlightknowledged.updater
+0.3 479328 SpringBoard
+0.3 19264 spotlightknowledged
+0.3 2880 notifyd
+0.3 28048 Runner.Worker
+0.3 19968 fileproviderd

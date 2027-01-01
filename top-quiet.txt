@@ -1,0 +1,57 @@
+Processes: 583 total, 134 running, 41 stuck, 408 sleeping, 2089 threads 
+2027/01/01 04:55:36
+Load Avg: 303.18, 293.42, 183.99 
+CPU usage: 48.76% user, 51.23% sys, 0.0% idle 
+SharedLibs: 62M resident, 17M data, 13M linkedit.
+MemRegions: 55313 total, 349M resident, 73M private, 717M shared.
+PhysMem: 7102M used (2953M wired, 1628M compressor), 56M unused.
+VM: 263T vsize, 57G framework vsize, 3775(0) swapins, 46820(0) swapouts.
+Networks: packets: 373317/502M in, 42503/8488K out.
+Disks: 571837/19G read, 191580/7019M written.
+
+PID    COMMAND          %CPU MEM  
+8728   SimRenderServer  0.0  4119M
+8759   SimMetalHost     0.0  630M 
+1067   Runner.Worker    0.0  97M  
+8793   SpringBoard      0.0  85M  
+8760   SimMetalHost     0.0  80M  
+1057   Runner.Listener  0.0  78M  
+10345  MercuryPosterExt 0.0  63M  
+10346  MercuryPosterExt 0.0  63M  
+10348  MercuryPosterExt 0.0  63M  
+166    WindowServer     0.0  58M  
+1527   Siri AI          0.0  49M  
+1285   diskimagesiod    0.0  48M  
+234    syspolicyd       0.0  31M  
+8950   NewsToday2       0.0  30M  
+500    amsengagementd   0.0  30M  
+341    ControlCenter    0.0  27M  
+123    mds              0.0  27M  
+345    Finder           0.0  26M  
+8849   PosterBoard      0.0  23M  
+8882   Spotlight        0.0  23M  
+8877   WidgetRenderer_D 0.0  23M  
+8798   backboardd       0.0  23M  
+278    softwareupdated  0.0  23M  
+1279   diskimagesiod    0.0  22M  
+8879   MercuryPosterExt 0.0  22M  
+8895   CalendarWidgetEx 0.0  22M  
+1305   diskimagesiod    0.0  22M  
+1293   diskimagesiod    0.0  22M  
+339    Dock             0.0  21M  
+1      launchd          0.0  20M  
+8951   RemindersWidgetE 0.0  20M  
+8841   chronod          0.0  19M  
+164    loginwindow      0.0  18M  
+365    com.apple.dock.e 0.0  18M  
+8996   GeneralMapsWidge 0.0  17M  
+1049   provjobd36215411 0.0  17M  
+9435   SafariWidgetExte 0.0  16M  
+9430   HealthCycleTrack 0.0  16M  
+8876   DockFolderViewSe 0.0  15M  
+8843   InputUI          0.0  15M  
+94     logd             0.0  15M  
+342    MenuBarAgent     0.0  15M  
+8844   callservicesd    0.0  15M  
+1528   corespotlightd   0.0  15M  
+414    TextInputMenuAge 0.0  14M  

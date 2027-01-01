@@ -1,0 +1,57 @@
+Processes: 597 total, 116 running, 481 sleeping, 2059 threads 
+2027/01/01 11:38:04
+Load Avg: 148.19, 135.68, 70.47 
+CPU usage: 55.90% user, 44.9% sys, 0.0% idle 
+SharedLibs: 237M resident, 64M data, 65M linkedit.
+MemRegions: 54701 total, 834M resident, 318M private, 556M shared.
+PhysMem: 7055M used (1504M wired, 683M compressor), 102M unused.
+VM: 270T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 339930/478M in, 17841/3332K out.
+Disks: 419975/12G read, 116302/5207M written.
+
+PID   COMMAND          %CPU MEM 
+7500  SimRenderServer  0.0  156M
+7571  SimMetalHost     0.0  125M
+1062  Runner.Worker    0.0  97M 
+1054  Runner.Listener  0.0  76M 
+7612  SpringBoard      0.0  67M 
+166   WindowServer     0.0  65M 
+1380  Siri AI          0.0  50M 
+1243  diskimagesiod    0.0  48M 
+241   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+372   ControlCenter    0.0  28M 
+375   Finder           0.0  27M 
+272   softwareupdated  0.0  24M 
+7717  Spotlight        0.0  24M 
+1235  diskimagesiod    0.0  22M 
+7828  MercuryPosterExt 0.0  22M 
+1306  diskimagesiod    0.0  22M 
+1268  diskimagesiod    0.0  22M 
+371   Dock             0.0  21M 
+7834  NewsToday2       0.0  20M 
+1     launchd          0.0  20M 
+165   loginwindow      0.0  20M 
+7712  WidgetRenderer_D 0.0  19M 
+7689  PosterBoard      0.0  19M 
+555   hybridsearchd    0.0  18M 
+7815  CalendarWidgetEx 0.0  18M 
+395   com.apple.dock.e 0.0  18M 
+1046  provjobd11004258 0.0  17M 
+7877  GeneralMapsWidge 0.0  17M 
+7829  RemindersWidgetE 0.0  17M 
+7573  SimMetalHost     0.0  17M 
+444   TextInputMenuAge 0.0  16M 
+7676  chronod          0.0  15M 
+7617  backboardd       0.0  15M 
+373   MenuBarAgent     0.0  15M 
+357   WindowManager    0.0  14M 
+481   chronod          0.0  14M 
+7801  EmojiPosterExten 0.0  14M 
+94    logd             0.0  14M 
+489   AccessibilityUIS 0.0  14M 
+7710  DockFolderViewSe 0.0  14M 
+7680  callservicesd    0.0  14M 
+419   routined         0.0  14M 
+409   callservicesd    0.0  13M 
+538   siriactionsd     0.0  13M 

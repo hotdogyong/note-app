@@ -1,1 +1,1 @@
-board notebook plain winsplit plain2 plaindie plainhome packdisk tabscroll undojump
+board notebook plain winsplit plain2 plaindie plainhome sidemove overviewlook copypage

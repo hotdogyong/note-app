@@ -1,0 +1,46 @@
+{ 120.80 196.95 140.26 }
+%CPU RSS  %CPU    RSS COMM
+94.0 384160 NoteApp
+33.3 16896  33.3  16896 launchd_sim
+30.1 7008 AuthenticationServicesAgent
+11.4 16480 logd
+10.7 28704 apsd
+9.6 242240 GeneralMapsWidget
+5.9 164704 com.apple.MapKit.SnapshotService
+4.5 14816 ManagedClient
+4.3 20064 launchd
+3.2 1536 bash
+2.2 69488 backboardd
+1.6 4976 cfprefsd
+1.5 29648 homed
+1.4 41200 trustd
+1.4 383936 SpringBoard
+1.3 7392 fseventsd
+1.2 36512 SimMetalHost
+1.0 43024 diskimagesiod
+1.0 10752 routined
+1.0 7776 parsec-fbf
+0.9 1600 bash
+0.9 45232 Siri AI
+0.9 20672 InteractiveLegacyProfilesSubscriber
+0.9 10912 eligibilityd
+0.8 18064 dasd
+0.8 20144 securityd
+0.7 64816 DockFolderViewService
+0.7 18528 mds
+0.7 15728 WindowServer
+0.6 40752 corespotlightd
+0.5 10912 locationd
+0.5 10880 com.apple.CoreSimulator.CoreSimulatorService
+0.5 28816 siriinferenced
+0.4 6576 mDNSResponder
+0.4 33296 duetexpertd
+0.4 5344 networkserviceproxy
+0.4 19664 mdmclient
+0.4 43920 mobileassetd
+0.4 8512 cfprefsd
+0.3 14880 spotlightknowledged.updater
+0.3 19552 cloudd
+0.3 6016 symptomsd
+0.3 3088 notifyd
+0.3 27136 provjobd2699616836

@@ -1,0 +1,46 @@
+{ 18.96 109.81 129.23 }
+%CPU RSS  %CPU    RSS COMM
+81.7 428960 NoteApp
+19.1 16160  19.1  16160 launchd_sim
+17.2 26208 provjobd2925641797
+15.0 108224 backboardd
+14.1 44320 apsd
+11.3 21168 SimMetalHost
+8.4 39360 SimRenderServer
+5.5 20720 SimMetalHost
+2.8 6432 fseventsd
+2.7 29360 logd
+2.2 51936 MTLCompilerService
+1.9 48048 trustd
+1.2 13664 networkserviceproxy
+1.1 1648 bash
+1.0 7984 contextstored
+1.0 5536 com.apple.geod
+0.9 12112 mds
+0.9 18160 dasd
+0.8 49472 securityd
+0.7 21056 cfprefsd
+0.6 5072 cfprefsd
+0.6 36560 diskimagesiod
+0.6 10272 SoftwareUpdateNotificationManager
+0.5 5008 cfprefsd
+0.5 12384 symptomsd
+0.5 12816 com.apple.CoreSimulator.CoreSimulatorService
+0.4 7952 UserEventAgent
+0.4 373616 SpringBoard
+0.4 12896 trustd
+0.3 6864 mDNSResponder
+0.3 19616 launchd
+0.3 5680 ContextService
+0.3 21504 logd
+0.3 38432 Runner.Worker
+0.2 24304 Finder
+0.2 7392 MTLCompilerService
+0.2 17520 remindd
+0.1 18832 configd_sim
+0.1 38432 Runner.Listener
+0.1 24352 AddressBookSourceSync
+0.1 5936 notifyd
+0.1 25472 helpd
+0.1 11696 assetsubscriptiond
+0.0 16608 CDsAndDvDsSettingsIntents

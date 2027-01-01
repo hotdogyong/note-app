@@ -1,0 +1,57 @@
+Processes: 594 total, 47 running, 77 stuck, 470 sleeping, 2038 threads 
+2027/01/01 11:41:31
+Load Avg: 254.56, 254.30, 157.72 
+CPU usage: 71.10% user, 28.28% sys, 0.60% idle 
+SharedLibs: 85M resident, 20M data, 23M linkedit.
+MemRegions: 56189 total, 214M resident, 47M private, 450M shared.
+PhysMem: 6883M used (2841M wired, 675M compressor), 274M unused.
+VM: 268T vsize, 57G framework vsize, 1824(0) swapins, 40148(0) swapouts.
+Networks: packets: 398368/549M in, 32764/6239K out.
+Disks: 565352/18G read, 202862/6823M written.
+
+PID   COMMAND          %CPU MEM  
+7475  SimRenderServer  0.0  3907M
+7484  SimMetalHost     0.0  205M 
+1105  Runner.Worker    0.0  89M  
+7495  SpringBoard      0.0  78M  
+7486  SimMetalHost     0.0  75M  
+1099  Runner.Listener  0.0  73M  
+166   WindowServer     0.0  57M  
+1292  diskimagesiod    0.0  48M  
+1387  Siri AI          0.0  47M  
+123   mds              0.0  31M  
+218   syspolicyd       0.0  31M  
+7655  NewsToday2       0.0  30M  
+407   Finder           0.0  27M  
+405   ControlCenter    0.0  26M  
+7602  PosterBoard      0.0  24M  
+7636  WidgetRenderer_D 0.0  24M  
+7642  Spotlight        0.0  24M  
+250   softwareupdated  0.0  23M  
+1287  diskimagesiod    0.0  22M  
+7638  MercuryPosterExt 0.0  22M  
+1312  diskimagesiod    0.0  22M  
+1301  diskimagesiod    0.0  22M  
+7500  backboardd       0.0  20M  
+404   Dock             0.0  20M  
+1     launchd          0.0  20M  
+7653  RemindersWidgetE 0.0  19M  
+7593  chronod          0.0  18M  
+7657  CalendarWidgetEx 0.0  18M  
+165   loginwindow      0.0  18M  
+426   com.apple.dock.e 0.0  18M  
+1662  homed            0.0  18M  
+7774  GeneralMapsWidge 0.0  17M  
+1093  provjobd10583753 0.0  17M  
+7635  DockFolderViewSe 0.0  16M  
+386   chronod          0.0  16M  
+94    logd             0.0  15M  
+7497  runningboardd    0.0  15M  
+356   MenuBarAgent     0.0  15M  
+7595  InputUI          0.0  15M  
+7596  callservicesd    0.0  15M  
+470   TextInputMenuAge 0.0  14M  
+1758  assistantd       0.0  14M  
+7658  PhotosReliveWidg 0.0  14M  
+7722  EmojiPosterExten 0.0  14M  
+571   siriactionsd     0.0  14M  

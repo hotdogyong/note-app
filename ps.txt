@@ -1,0 +1,46 @@
+{ 42.74 147.97 134.09 }
+%CPU RSS  %CPU    RSS COMM
+58.8 176560 ValidUpdater
+25.6 27120 provjobd28629886
+21.8 9424  21.8   9424 launchd_sim
+13.1 31184 apsd
+12.2 22160 spotlightknowledged.updater
+11.0 83792 corespotlightd
+9.5 385616 NoteApp
+5.2 15728 logd
+4.8 13232 modelcatalogd
+3.1 120640 GeneralMapsWidget
+2.1 134672 com.apple.MapKit.SnapshotService
+1.8 17456 BiomeAgent
+1.7 39568 trustd
+1.4 1552 bash
+1.3 5024 cfprefsd
+1.0 1600 bash
+0.9 29232 securityd
+0.7 11232 symptomsd
+0.6 10384 cfprefsd
+0.4 23664 managedcorespotlightd
+0.4 22896 Runner.Worker
+0.4 5728 fseventsd
+0.3 54720 backboardd
+0.3 8496 com.apple.CoreSimulator.CoreSimulatorService
+0.3 12976 mds
+0.3 6576 mDNSResponder
+0.2 305552 SpringBoard
+0.2 3056 notifyd
+0.2 36880 logd
+0.2 24064 fileproviderd
+0.2 4624 coreservicesd
+0.2 84832 callservicesd
+0.1 66576 DockFolderViewService
+0.1 15600 audioanalyticsd
+0.1 40160 jetpackassetd
+0.1 13648 secd
+0.1 5328 configd_sim
+0.1 1440   0.1   1440 sleep
+0.1 1456 bash
+0.1 6736 WiFiAgent
+0.0 17632 GameCenterSettingsSearchExtension
+0.0 9168 SecuritySubscriber
+0.0 9040 ManagementTestSubscriber
+0.0 14496 SafariConfigurationSubscriber

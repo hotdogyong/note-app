@@ -1,0 +1,57 @@
+Processes: 592 total, 101 running, 34 stuck, 457 sleeping, 2044 threads 
+2027/01/01 08:38:18
+Load Avg: 279.87, 273.29, 179.03 
+CPU usage: 87.95% user, 12.4% sys, 0.0% idle 
+SharedLibs: 67M resident, 18M data, 23M linkedit.
+MemRegions: 55409 total, 237M resident, 43M private, 300M shared.
+PhysMem: 7030M used (4216M wired, 1524M compressor), 127M unused.
+VM: 267T vsize, 57G framework vsize, 4470(0) swapins, 63808(0) swapouts.
+Networks: packets: 378250/508M in, 44960/8935K out.
+Disks: 582594/19G read, 214394/7429M written.
+
+PID   COMMAND          %CPU MEM  
+8785  SimRenderServer  0.0  5570M
+8850  SimMetalHost     0.0  144M 
+8911  SpringBoard      0.0  104M 
+1071  Runner.Worker    0.0  95M  
+1064  Runner.Listener  0.0  79M  
+166   WindowServer     0.0  57M  
+1512  Siri AI          0.0  49M  
+1306  diskimagesiod    0.0  48M  
+243   syspolicyd       0.0  31M  
+9136  NewsToday2       0.0  30M  
+123   mds              0.0  27M  
+377   Finder           0.0  27M  
+372   ControlCenter    0.0  26M  
+8871  SimMetalHost     0.0  26M  
+8998  WidgetRenderer_D 0.0  24M  
+8970  PosterBoard      0.0  23M  
+278   softwareupdated  0.0  23M  
+1301  diskimagesiod    0.0  22M  
+9002  MercuryPosterExt 0.0  22M  
+1327  diskimagesiod    0.0  22M  
+1315  diskimagesiod    0.0  22M  
+9003  Spotlight        0.0  22M  
+9066  CalendarWidgetEx 0.0  22M  
+8916  backboardd       0.0  20M  
+1     launchd          0.0  20M  
+366   Dock             0.0  20M  
+9074  RemindersWidgetE 0.0  19M  
+8964  chronod          0.0  19M  
+165   loginwindow      0.0  18M  
+403   com.apple.dock.e 0.0  18M  
+1055  provjobd33518867 0.0  17M  
+9301  SleepWidgetExten 0.0  17M  
+9335  SafariWidgetExte 0.0  16M  
+8996  DockFolderViewSe 0.0  16M  
+9268  HealthMedication 0.0  16M  
+9271  ShortcutsWidgetE 0.0  16M  
+8913  runningboardd    0.0  15M  
+9273  PassbookLockedWi 0.0  15M  
+94    logd             0.0  15M  
+8965  callservicesd    0.0  15M  
+350   MenuBarAgent     0.0  15M  
+8962  InputUI          0.0  15M  
+9300  HealthMentalHeal 0.0  15M  
+453   TextInputMenuAge 0.0  14M  
+8907  launchd_sim      0.0  14M  

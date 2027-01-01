@@ -1,0 +1,46 @@
+{ 44.66 145.52 146.20 }
+%CPU RSS  %CPU    RSS COMM
+45.4 20352 simctl
+22.8 35264 apsd
+21.3 16208 modelcatalogd
+17.8 69824 ValidUpdater
+16.2 14832  16.2  14832 launchd_sim
+14.9 46272 BackgroundShortcutRunner
+7.3 44592 siriactionsd
+6.1 20192 generativeexperiencesd
+3.1 42480 diskimagesiod
+3.1 20576 logd
+2.8 43792 trustd
+1.5 1632 bash
+1.4 33856 securityd
+1.2 19680 launchd
+1.1 37312 logd
+1.1 16464 BiomeAgent
+1.0 466768 NoteApp
+1.0 16752 intents_helper
+0.9 85904 WeatherPoster
+0.9 13216 cfprefsd
+0.9 193920 Spotlight
+0.9 88944 CollectionsPoster
+0.9 162512 DockFolderViewService
+0.9 76976 ImagePlaygroundPosterExtension
+0.9 176352 PosterBoard
+0.9 88256 Unity2025Poster
+0.9 88480 ExtragalacticPoster
+0.8 5392 fseventsd
+0.8 88592 AegirPoster
+0.8 380800 SpringBoard
+0.8 12736 com.apple.CoreSimulator.CoreSimulatorService
+0.7 29584 linkd
+0.7 52624 corespotlightd
+0.6 75616 PridePosterExtension
+0.6 88080 GradientPosterExtension
+0.6 79616 PhotosPosterProvider
+0.6 71136 MercuryPosterExtension
+0.5 89936 EmojiPosterExtension
+0.5 6656 mDNSResponder
+0.4 88768 UnityPoster
+0.4 88848 MercuryPosterExtension
+0.4 12736 mds
+0.3 10368 configd_sim
+0.3 5200 notifyd

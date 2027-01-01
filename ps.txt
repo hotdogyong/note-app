@@ -1,0 +1,46 @@
+{ 84.30 159.71 108.94 }
+%CPU RSS  %CPU    RSS COMM
+49.1 20064  49.1  20064 launchd_sim
+43.9 16144 AuthenticationServicesAgent
+18.5 22048 logd
+15.8 36576 mobileassetd
+14.2 32576 apsd
+11.7 14592 siriactionsd
+11.1 242464 GeneralMapsWidget
+8.2 164592 com.apple.MapKit.SnapshotService
+4.6 11680 tccd
+4.0 32000 siriinferenced
+3.4 41344 duetexpertd
+3.0 2432 homeenergyd
+2.8 66336 corespotlightd
+2.6 39056 spindump
+2.5 14160 mds
+2.4 435712 NoteApp
+2.2 9856 trustd
+2.2 20944 promotedcontentd
+2.1 9440 linkd
+1.9 21040 launchd
+1.8 1552 bash
+1.8 26432 managedcorespotlightd
+1.6 6560 authd
+1.6 41728 trustd
+1.5 43200 diskimagesiod
+1.3 11072 parsec-fbf
+1.2 17440 deleted
+1.1 6960 triald
+1.0 1616 bash
+1.0 8912 mediaanalysisd
+1.0 8560 fseventsd
+1.0 18864 devicecheckd
+1.0 6112 triald_system
+1.0 19296 remotemanagementd
+1.0 14704 ManagedClient
+0.9 24352 securityd
+0.9 12496 systemsettingsagent
+0.9 5312 cfprefsd
+0.8 13872 biomed
+0.8 20704 runningboardd
+0.8 8432 contextstored
+0.8 17712 amsondevicestoraged
+0.8 27216 provjobd2699202694
+0.7 19104 dasd

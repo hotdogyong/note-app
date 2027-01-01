@@ -1,0 +1,57 @@
+Processes: 598 total, 102 running, 33 stuck, 463 sleeping, 2101 threads 
+2027/01/01 08:38:39
+Load Avg: 257.21, 227.47, 134.27 
+CPU usage: 45.30% user, 54.69% sys, 0.0% idle 
+SharedLibs: 59M resident, 15M data, 13M linkedit.
+MemRegions: 56652 total, 315M resident, 66M private, 410M shared.
+PhysMem: 7020M used (2365M wired, 1109M compressor), 137M unused.
+VM: 270T vsize, 57G framework vsize, 1233(0) swapins, 40600(0) swapouts.
+Networks: packets: 358922/495M in, 28496/5565K out.
+Disks: 576191/19G read, 196126/6745M written.
+
+PID   COMMAND          %CPU MEM  
+8445  SimRenderServer  0.0  3701M
+8492  SimMetalHost     0.0  204M 
+1039  Runner.Worker    0.0  96M  
+1023  Runner.Listener  0.0  78M  
+8501  SpringBoard      0.0  78M  
+174   WindowServer     0.0  57M  
+9902  MercuryPosterExt 0.0  49M  
+9903  MercuryPosterExt 0.0  49M  
+9899  MercuryPosterExt 0.0  49M  
+1267  diskimagesiod    0.0  48M  
+1630  Siri AI          0.0  47M  
+244   syspolicyd       0.0  31M  
+123   mds              0.0  31M  
+8650  NewsToday2       0.0  30M  
+8494  SimMetalHost     0.0  28M  
+414   Finder           0.0  26M  
+412   ControlCenter    0.0  26M  
+8739  NewsTag          0.0  25M  
+8563  PosterBoard      0.0  24M  
+1275  diskimagesiod    0.0  24M  
+8625  Spotlight        0.0  24M  
+8620  WidgetRenderer_D 0.0  23M  
+275   softwareupdated  0.0  23M  
+1261  diskimagesiod    0.0  22M  
+8624  MercuryPosterExt 0.0  22M  
+1288  diskimagesiod    0.0  22M  
+8641  CalendarWidgetEx 0.0  22M  
+1     launchd          0.0  20M  
+8506  backboardd       0.0  20M  
+411   Dock             0.0  20M  
+8554  chronod          0.0  19M  
+8651  RemindersWidgetE 0.0  18M  
+425   com.apple.dock.e 0.0  18M  
+164   loginwindow      0.0  18M  
+1014  provjobd15464055 0.0  16M  
+399   chronod          0.0  16M  
+8619  DockFolderViewSe 0.0  15M  
+94    logd             0.0  15M  
+383   callservicesd    0.0  15M  
+8553  InputUI          0.0  15M  
+359   MenuBarAgent     0.0  15M  
+8795  NewsTodayIntents 0.0  15M  
+8556  callservicesd    0.0  15M  
+457   TextInputMenuAge 0.0  15M  
+8497  launchd_sim      0.0  14M  

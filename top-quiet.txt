@@ -1,0 +1,57 @@
+Processes: 702 total, 115 running, 85 stuck, 502 sleeping, 2462 threads 
+2027/01/01 09:02:05
+Load Avg: 331.11, 290.54, 181.26 
+CPU usage: 49.37% user, 50.62% sys, 0.0% idle 
+SharedLibs: 62M resident, 12M data, 9520K linkedit.
+MemRegions: 78337 total, 223M resident, 52M private, 261M shared.
+PhysMem: 7048M used (5134M wired, 1040M compressor), 109M unused.
+VM: 316T vsize, 57G framework vsize, 611(0) swapins, 37844(0) swapouts.
+Networks: packets: 406609/559M in, 33687/6609K out.
+Disks: 563702/17G read, 202669/6676M written.
+
+PID    COMMAND          %CPU MEM  
+10340  SimRenderServer  0.0  4233M
+10488  SimMetalHost     0.0  144M 
+10535  SpringBoard      0.0  94M  
+1115   Runner.Worker    0.0  89M  
+1107   Runner.Listener  0.0  73M  
+166    WindowServer     0.0  57M  
+2772   Siri AI          0.0  48M  
+11693  Unity2025Poster  0.0  48M  
+1311   diskimagesiod    0.0  48M  
+11533  Unity2025Poster  0.0  48M  
+230    syspolicyd       0.0  31M  
+10671  NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+377    Finder           0.0  27M  
+11615  WeatherPoster    0.0  26M  
+373    ControlCenter    0.0  26M  
+11538  MercuryPosterExt 0.0  25M  
+11699  PridePosterExten 0.0  25M  
+10627  PosterBoard      0.0  25M  
+281    softwareupdated  0.0  25M  
+11510  RhizomePoster    0.0  25M  
+11604  MercuryPosterExt 0.0  25M  
+11612  MercuryPosterExt 0.0  24M  
+11529  RhizomePoster    0.0  24M  
+11509  RhizomePoster    0.0  24M  
+11675  PridePosterExten 0.0  24M  
+10489  SimMetalHost     0.0  24M  
+10656  Spotlight        0.0  24M  
+11626  Unity2025Poster  0.0  23M  
+10652  WidgetRenderer_D 0.0  23M  
+10541  backboardd       0.0  23M  
+11618  EmojiPosterExten 0.0  22M  
+11508  EmojiPosterExten 0.0  22M  
+11678  AegirPoster      0.0  22M  
+1305   diskimagesiod    0.0  22M  
+11558  EmojiPosterExten 0.0  22M  
+10655  MercuryPosterExt 0.0  22M  
+1335   diskimagesiod    0.0  22M  
+1322   diskimagesiod    0.0  22M  
+11602  GradientPosterEx 0.0  22M  
+11835  WeatherPoster    0.0  22M  
+1      launchd          0.0  22M  
+11652  AegirPoster      0.0  21M  
+10713  CalendarWidgetEx 0.0  21M  
+11716  AegirPoster      0.0  21M  

@@ -2235,6 +2235,9 @@ struct NotebookEditorView: View {
                 if SelfTest.scene == "outline" || SelfTest.scene == "pdfoutline" || SelfTest.scene == "outlinedrag" {   // 自動測試：打開左邊面板（NotePanel 會自己切到大綱）
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { showPanel = true }
                 }
+                if SelfTest.scene == "overviewlook", !embedded {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { showOverview = true }
+                }
                 if SelfTest.scene == "copypage", !embedded { PageCopySelfTest.openPanel = { showPanel = true } }
                 if !embedded && model.meta.draftOf == nil {
                     // 隨手記（v12.16.0）：換了一本、或隔很久才進來 → 上一次的主題結束；右邊緣往內滑拉出來

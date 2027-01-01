@@ -14631,6 +14631,88 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return true
     }
 
+    /// 概覽裡把一整列（主頁連同它的旁頁）放到另一頁上：變成那一列的旁頁（v12.20.3，使用者：第二頁放到第一頁要能變成它的旁頁，
+    /// 不是要換位置）。左右順序不變；放的位置跟 moveSidePage 一樣：主頁上＝右 1、某張旁頁上＝換到那張的位置、nil＝最右邊
+    @discardableResult
+    func joinRow(id: UUID, toRow targetRowID: UUID, beside targetPageID: UUID?) -> Bool {
+        guard id != targetRowID, let from = model.notebook.rows.firstIndex(where: { $0.id == id }),
+              model.notebook.rows.contains(where: { $0.id == targetRowID }) else { return false }
+        flushAll()
+        let now = model.notebook.rows.indices.contains(focusRow) ? model.notebook.rows[focusRow] : nil
+        let seeing = now.flatMap { row in
+            rowViews[row.id].flatMap { row.pages.indices.contains($0.currentIndex) ? row.pages[$0.currentIndex].id : nil }
+        }
+        registerStructureUndo(model.notebook, drawings: [:], name: "變成旁頁")
+        let moving = model.notebook.rows.remove(at: from).pages
+        guard let to = model.notebook.rows.firstIndex(where: { $0.id == targetRowID }) else { return false }
+        var row = model.notebook.rows[to].withValidMain
+        let main = row.mainIndex
+        var at = row.pages.count
+        if let targetPageID, let q = row.pages.firstIndex(where: { $0.id == targetPageID }) { at = q <= main ? q + 1 : q }
+        if at <= main { row.mainIndex += moving.count }
+        row.pages.insert(contentsOf: moving, at: at)
+        model.notebook.rows[to] = row
+        model.save()
+        rebuild()
+        focusRow = min(focusRow, max(model.notebook.rows.count - 1, 0))
+        // 本來看著哪一頁，關掉概覽還是看著那一頁（少了一列，不跳回去會變成看著下一頁）
+        if let seeing, let r = model.notebook.rows.firstIndex(where: { $0.pages.contains { $0.id == seeing } }),
+           let p = model.notebook.rows[r].pages.firstIndex(where: { $0.id == seeing }) {
+            jump(toRow: r, page: p)
+        }
+        updateFocus(force: true)
+        publishFocus()
+        return true
+    }
+
+    /// 概覽裡放手的地方：某一張上、那一列的空白處、兩列中間（第幾列前面）
+    enum OverviewSpot: Equatable {
+        case page(UUID), blank(row: UUID), gap(Int)
+    }
+
+    /// 概覽拖曳放手（v12.20.3）。text 是「列 ID|頁 ID」（拖縮圖）或只有「列 ID」（拖左邊的頁碼：整列，只換順序）。
+    /// 回傳要告訴使用者的話；nil＝什麼都沒做
+    func overviewDrop(_ text: String, on spot: OverviewSpot) -> String? {
+        let parts = text.split(separator: "|").compactMap { UUID(uuidString: String($0)) }
+        let rows = model.notebook.rows
+        guard let first = parts.first else { return nil }
+        let pageID = parts.count > 1 ? parts[1] : nil
+        guard let from = rows.firstIndex(where: { row in pageID.map { id in row.pages.contains { $0.id == id } } ?? (row.id == first) }) else { return nil }
+        let side = pageID != nil && rows[from].pages.firstIndex(where: { $0.id == pageID }) != rows[from].mainIndex
+        let to: Int
+        let beside: UUID?
+        switch spot {
+        case .gap(let k):
+            if side, let pageID {
+                return movePagesWithin([pageID], insertAt: k) > 0 ? "變成獨立的一頁了" : nil
+            }
+            let target = k > from ? k - 1 : k
+            guard target != from, rows.indices.contains(target) else { return nil }
+            moveRow(id: rows[from].id, toIndex: target)
+            return "移到第 \(target + 1) 頁了"
+        case .page(let id):
+            guard let r = rows.firstIndex(where: { $0.pages.contains { $0.id == id } }) else { return nil }
+            (to, beside) = (r, id)
+        case .blank(let id):
+            guard let r = rows.firstIndex(where: { $0.id == id }) else { return nil }
+            (to, beside) = (r, nil)
+        }
+        guard let pageID else {                                  // 拖頁碼：換到那一列的位置
+            guard to != from else { return nil }
+            moveRow(id: rows[from].id, toIndex: to)
+            return "移到第 \(to + 1) 頁了"
+        }
+        if to == from {                                          // 同一列：兩張交換（放在主頁上的那張變成主頁）
+            guard let beside, beside != pageID else { return nil }
+            swapPages(rowID: rows[to].id, pageID: pageID, with: beside)
+            return "交換位置了"
+        }
+        let done = side ? moveSidePage(pageID: pageID, toRow: rows[to].id, beside: beside)
+                        : joinRow(id: rows[from].id, toRow: rows[to].id, beside: beside)
+        guard done, let at = model.notebook.rows.firstIndex(where: { $0.id == rows[to].id }) else { return nil }
+        return "變成第 \(at + 1) 頁的旁頁了"
+    }
+
     /// 場景 sidemove：旁頁拖到別列的主頁上、右邊旁頁上、列的空白處；主頁不算旁頁；上一步。
     /// 每一步隔 0.3 秒（同一個事件裡的復原紀錄會併成一步）
     func selfTestSideMove(done: @escaping @MainActor (String) -> Void) {
@@ -14678,6 +14760,58 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
             self.history.undo()
             lines.append("5 上一步：" + shape())
             oks.append(self.model.notebook.rows[1].pages.last?.id == b1 && self.model.notebook.rows[3].pages.count == 1)
+            await pause()
+            // 6.～12. v12.20.3：照概覽放手的判斷，主頁放到別頁上變旁頁
+            func pgs(_ n: Int) -> [NotePage] { (0 ..< n).map { _ in pg() } }
+            let p = pgs(6)
+            let names = Dictionary(uniqueKeysWithValues: zip(p.map(\.id), ["a", "b", "b1", "c0", "c", "d"]))
+            let fresh = [PageRow(pages: [p[0]], mainIndex: 0), PageRow(pages: [p[1], p[2]], mainIndex: 0),
+                         PageRow(pages: [p[3], p[4]], mainIndex: 1), PageRow(pages: [p[5]], mainIndex: 0)]
+            @MainActor func look() -> String {
+                self.model.notebook.rows.map { row in
+                    row.pages.enumerated().map { $0 == row.mainIndex ? "[\(names[$1.id] ?? "?")]" : (names[$1.id] ?? "?") }.joined(separator: " ")
+                }.joined(separator: " | ")
+            }
+            @MainActor func drag(_ i: Int, _ whole: Bool = false) -> String {
+                let row = fresh.first { $0.pages.contains { $0.id == p[i].id } }!
+                return whole ? row.id.uuidString : "\(row.id.uuidString)|\(p[i].id.uuidString)"
+            }
+            let start = "[a] | [b] b1 | c0 [c] | [d]"
+            let cases: [(String, String, OverviewSpot, String, Bool)] = [
+                ("第 2 頁放到第 1 頁上（旁頁一起）", drag(1), .page(p[0].id), "[a] b b1 | c0 [c] | [d]", true),
+                ("第 4 頁放到第 1 頁的空白處", drag(5), .blank(row: fresh[0].id), "[a] d | [b] b1 | c0 [c]", true),
+                ("第 1 頁放到左邊的旁頁上", drag(0), .page(p[3].id), "[b] b1 | c0 a [c] | [d]", true),
+                ("第 3 頁放到右邊的旁頁上", drag(4), .page(p[2].id), "[a] | [b] c0 c b1 | [d]", true),
+                ("第 4 頁放到兩頁中間", drag(5), .gap(1), "[a] | [d] | [b] b1 | c0 [c]", true),
+                ("第 1 頁放到最後面", drag(0), .gap(4), "[b] b1 | c0 [c] | [d] | [a]", true),
+                ("第 1 頁放回原位", drag(0), .gap(1), start, false),
+                ("旁頁放到兩頁中間", drag(2), .gap(1), "[a] | [b1] | [b] | c0 [c] | [d]", true),
+                ("拖頁碼放到別頁上：只換順序", drag(5, true), .page(p[0].id), "[d] | [a] | [b] b1 | c0 [c]", true),
+                ("同一列：交換", drag(2), .page(p[1].id), "[a] | [b1] b | c0 [c] | [d]", true)]
+            for (i, c) in cases.enumerated() {
+                self.model.notebook.rows = fresh
+                self.model.save(); self.rebuild()
+                self.clearHistory()
+                await pause()
+                self.jump(toRow: 3, page: 0)                     // 看著 d
+                let said = self.overviewDrop(c.1, on: c.2)
+                let got = look()
+                // 畫面上每一頁都掛在自己那一列上
+                let hung = self.model.notebook.rows.allSatisfy { row in
+                    self.rowViews[row.id] != nil && row.pages.allSatisfy { self.pageViews[$0.id].map { $0.superview === self.rowViews[row.id] } ?? true }
+                } && self.rowViews.count == self.model.notebook.rows.count
+                let saved = Store.loadNotebook(self.model.meta.id).rows == self.model.notebook.rows
+                let rows = self.model.notebook.rows
+                let kept = !c.0.contains("放到第 1 頁") && !c.0.contains("旁頁上") || (rows.indices.contains(self.focusRow)
+                    && rows[self.focusRow].pages[self.rowViews[rows[self.focusRow].id]?.currentIndex ?? 0].id == p[5].id)
+                await pause()
+                if c.4 { self.history.undo() }
+                let back = look()
+                let ok = got == c.3 && (said != nil) == c.4 && hung && saved && kept && back == start
+                lines.append("\(i + 6) \(c.0)：\(got)「\(said ?? "沒動")」\(ok ? "對" : "不對（應該 \(c.3)；掛對 \(hung)、存檔 \(saved)、還看著那頁 \(kept)、上一步 \(back)）")")
+                oks.append(ok)
+                await pause()
+            }
             let all = oks.allSatisfy { $0 }
             lines.insert("旁頁搬到別列：" + (all ? "全部通過" : "有錯 \(oks)"), at: 0)
             done(lines.joined(separator: "\n"))

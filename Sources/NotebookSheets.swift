@@ -959,29 +959,41 @@ struct OverviewSheet: View {
     @State private var movedMessage: String?
     @State private var pendingDelete: PendingDelete?
     @State private var showDelete = false
-    @State private var dropTarget: UUID?
-    @State private var dropTargetPage: UUID?
+    @State private var dropSpot: NotebookView.OverviewSpot?   // 拖到哪裡了（亮起來給人看）
+    @State private var dropped: [UUID]?                       // 剛拖完的樣子：還是這樣才給「復原」
     @StateObject private var thumbs = OverviewThumbStore()   // 縮圖快取（v12.17.53：拖曳時每經過一列，全部縮圖都在主執行緒重畫，一次 120～700 ms）
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         Text(selecting
                              ? "點縮圖勾選，勾到哪幾張就匯出、搬哪幾張。主頁沒搬走時，搬走的旁頁到了那本會各自變成一頁；主頁搬走、旁頁留下時，最靠近的旁頁變成新的主頁。"
-                             : "長按縮圖拖到同一列的另一張上，兩張會交換位置（拖到主頁上，它就變成主頁）。旁頁拖到別的列：只搬那一張（放在哪張上就換到那張的位置，放在空白處接在最右邊）。主頁拖到別的列：整列一起移動。")
+                             : "長按縮圖拖曳。放到別頁上：變成它的旁頁（自己的旁頁一起過去）。放在兩頁中間：換順序，旁頁會變回獨立的一頁。放到同一列的另一張上：交換位置。只想換順序，也可以拖左邊的頁碼。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
 
                         ForEach(Array(model.notebook.rows.enumerated()), id: \.element.id) { index, row in
-                            rowLine(index: index, row: row)
-                                .id(row.id)
+                            VStack(spacing: 0) {
+                                gapLine(index)
+                                rowLine(index: index, row: row)
+                            }
+                            .id(row.id)
                         }
+                        gapLine(model.notebook.rows.count)
                     }
                     .padding(20)
                 }
                 .onAppear {
+                    if SelfTest.scene == "overviewlook", model.notebook.rows.count > 3 {     // 自動測試：停在剛放完、拖到兩頁中間的樣子
+                        let rows = model.notebook.rows
+                        _ = drop(["\(rows[1].id.uuidString)|\(rows[1].pages[0].id.uuidString)"], on: .page(rows[0].pages[0].id))
+                        dropSpot = .gap(2)
+                        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+                            MainActor.assumeIsolated { movedMessage = "變成第 1 頁的旁頁了" }
+                        }
+                    }
                     // 打開時捲到目前這一頁（等畫面排好再捲，不然會停在第一頁）
                     let rows = model.notebook.rows
                     guard rows.indices.contains(model.focusRow) else { return }
@@ -1101,7 +1113,16 @@ struct OverviewSheet: View {
             .padding(.vertical, 12)
             .background(.regularMaterial)
         } else if let text = movedMessage {
-            Text(text)
+            HStack(spacing: 14) {
+                Text(text)
+                if let dropped, dropped == pageOrder {
+                    Button("復原") {
+                        model.documentView?.history.undo()
+                        movedMessage = nil
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
                 .font(.callout)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
@@ -1140,20 +1161,37 @@ struct OverviewSheet: View {
         }
     }
 
-    /// 拖的是不是旁頁（不是那列的主頁）
-    private func isSidePage(_ pageID: UUID, rowID: UUID) -> Bool {
-        guard let row = model.notebook.rows.first(where: { $0.id == rowID }),
-              let i = row.pages.firstIndex(where: { $0.id == pageID }) else { return false }
-        return i != row.mainIndex
+    /// 每一列、每一頁的順序（看拖完之後有沒有又改過）
+    private var pageOrder: [UUID] { model.notebook.rows.flatMap { [$0.id] + $0.pages.map(\.id) } }
+
+    /// 放手：怎麼搬由 NotebookView.overviewDrop 決定，這裡只講結果、給一顆「復原」
+    private func drop(_ items: [String], on spot: NotebookView.OverviewSpot) -> Bool {
+        dropSpot = nil
+        guard let text = items.first, let said = model.documentView?.overviewDrop(text, on: spot) else { return false }
+        movedMessage = said
+        let order = pageOrder
+        dropped = order
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+            if movedMessage == said, dropped == order { movedMessage = nil }
+        }
+        return true
     }
 
-    /// 拖曳內容的格式是「列 ID|頁 ID」
-    private func parseDrag(_ items: [String]) -> (row: UUID, page: UUID?)? {
-        guard let text = items.first else { return nil }
-        let parts = text.split(separator: "|").map { String($0) }
-        guard let first = parts.first, let rowID = UUID(uuidString: first) else { return nil }
-        let pageID = parts.count > 1 ? UUID(uuidString: parts[1]) : nil
-        return (row: rowID, page: pageID)
+    private func hover(_ on: Bool, _ spot: NotebookView.OverviewSpot) {
+        if on { dropSpot = spot } else if dropSpot == spot { dropSpot = nil }
+    }
+
+    /// 兩列中間：拖到這裡＝換順序，亮一條線
+    private func gapLine(_ k: Int) -> some View {
+        ZStack {
+            Color.clear
+            Capsule()
+                .fill(dropSpot == .gap(k) ? Color.orange : Color.clear)
+                .frame(height: 5)
+        }
+        .frame(height: 30)
+        .contentShape(Rectangle())
+        .dropDestination(for: String.self) { items, _ in drop(items, on: .gap(k)) } isTargeted: { hover($0, .gap(k)) }
     }
 
     private func applyDelete() {
@@ -1185,31 +1223,31 @@ struct OverviewSheet: View {
                 .padding(.vertical, 4)
             }
         }
-        .padding(8)
+        .padding(.horizontal, 8)
         .background(
             RoundedRectangle(cornerRadius: 10)
-                .fill(dropTarget == row.id ? Color.accentColor.opacity(0.15) : Color.clear)
+                .fill(dropSpot == .blank(row: row.id) ? Color.accentColor.opacity(0.2) : Color.clear)
         )
-        .dropDestination(for: String.self) { items, _ in
-            guard let parsed = parseDrag(items) else { return false }
-            if let pageID = parsed.page, isSidePage(pageID, rowID: parsed.row) {
-                // 旁頁拖到別列的空白處：接在那列最右邊（v12.17.53）
-                guard parsed.row != row.id else { return false }
-                model.documentView?.moveSidePage(pageID: pageID, toRow: row.id, beside: nil)
-            } else {
-                model.documentView?.moveRow(id: parsed.row, toIndex: index)
+        .contentShape(Rectangle())
+        .dropDestination(for: String.self) { items, _ in drop(items, on: .blank(row: row.id)) } isTargeted: { hover($0, .blank(row: row.id)) }
+        // 左邊頁碼那一條：拖它＝整列、只換順序；放在它的上半、下半＝放在這一列前面、後面（中間那條縫比較窄，這裡好放）
+        .overlay(alignment: .leading) {
+            VStack(spacing: 0) {
+                ForEach(0 ..< 2, id: \.self) { half in
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .dropDestination(for: String.self) { items, _ in drop(items, on: .gap(index + half)) } isTargeted: { hover($0, .gap(index + half)) }
+                }
             }
-            return true
-        } isTargeted: { targeted in
-            if targeted {
-                dropTarget = row.id
-            } else if dropTarget == row.id {
-                dropTarget = nil
+            .frame(width: 46)
+            .contentShape(Rectangle())
+            .draggable(row.id.uuidString) {
+                if row.pages.indices.contains(row.mainIndex) { OverviewThumb(page: row.pages[row.mainIndex], width: 110, store: thumbs) }
             }
         }
     }
 
-    // 一張縮圖：點一下跳過去；長按拖曳（主頁＝移動整列、旁頁＝只搬這張）；「⋯」是這張頁面的操作
+    // 一張縮圖：點一下跳過去；長按拖曳（放到別頁上＝變成它的旁頁）；「⋯」是這張頁面的操作
     @ViewBuilder
     private func pageCell(rowIndex: Int, row: PageRow, pageIndex: Int, page: NotePage) -> some View {
         let isMain = pageIndex == row.mainIndex
@@ -1225,7 +1263,7 @@ struct OverviewSheet: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 3)
-                        .stroke(dropTargetPage == page.id ? Color.orange : Color.clear, lineWidth: 4)
+                        .stroke(dropSpot == .page(page.id) ? Color.orange : Color.clear, lineWidth: 4)
                 )
                 .overlay { CopiedFlash(pageID: page.id) }
                 .overlay(alignment: .topTrailing) {
@@ -1249,26 +1287,7 @@ struct OverviewSheet: View {
                     }
                 }
                 .draggable("\(row.id.uuidString)|\(page.id.uuidString)")
-                .dropDestination(for: String.self) { items, _ in
-                    guard let parsed = parseDrag(items) else { return false }
-                    if parsed.row == row.id, let pageID = parsed.page {
-                        // 同一列：兩張交換位置（主頁的位置不變，所以拖到主頁上的那張會變成主頁）
-                        model.documentView?.swapPages(rowID: row.id, pageID: pageID, with: page.id)
-                    } else if let pageID = parsed.page, isSidePage(pageID, rowID: parsed.row) {
-                        // 旁頁拖到別列的某張上：只搬這張，換到那張的位置、那張往外推（主頁上＝變成右 1）（v12.17.53）
-                        model.documentView?.moveSidePage(pageID: pageID, toRow: row.id, beside: page.id)
-                    } else {
-                        // 主頁拖到別列：移動整列
-                        model.documentView?.moveRow(id: parsed.row, toIndex: rowIndex)
-                    }
-                    return true
-                } isTargeted: { targeted in
-                    if targeted {
-                        dropTargetPage = page.id
-                    } else if dropTargetPage == page.id {
-                        dropTargetPage = nil
-                    }
-                }
+                .dropDestination(for: String.self) { items, _ in drop(items, on: .page(page.id)) } isTargeted: { hover($0, .page(page.id)) }
 
             HStack(spacing: 2) {
                 Text(caption)

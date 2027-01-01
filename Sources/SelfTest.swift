@@ -214,6 +214,21 @@ enum SelfTest {
                    let meta = library.library.notebooks.last(where: { $0.title.hasPrefix("目錄測試") }) {
                     library.openNotebook = meta
                 }
+            case "overviewlook":
+                // 概覽（v12.20.3）：第 2 頁放到第 1 頁上變成旁頁之後的樣子，同時亮著「放在兩頁中間」那條線
+                let meta = library.addNotebook(in: nil, title: "概覽拖曳")
+                var data = Store.loadNotebook(meta.id)
+                let spec = data.rows[0].pages[0].spec
+                data.rows = (1 ... 5).map { n in
+                    var page = NotePage(spec: spec, paper: data.rows[0].pages[0].paper)
+                    var box = TextBox()
+                    box.text = "第 \(n) 題"
+                    box.x = 60; box.y = 80; box.fontSize = 60
+                    page.texts = [box]
+                    return PageRow(pages: n == 3 ? [page, NotePage(spec: spec, paper: data.rows[0].pages[0].paper)] : [page], mainIndex: 0)
+                }
+                Store.saveNotebook(data, id: meta.id)
+                library.openNotebook = meta
             case "pagepos":
                 // v12.15.10：同一本裡移動頁面的位置選單（六頁的 PDF，選第 4 頁「移到這本的其他位置」）
                 if let url = makeOutlinePDF(), library.importPDF(from: url, into: nil),

@@ -1,0 +1,57 @@
+Processes: 604 total, 12 running, 31 stuck, 561 sleeping, 2035 threads 
+2027/01/01 04:08:06
+Load Avg: 195.19, 208.28, 126.43 
+CPU usage: 39.65% user, 60.34% sys, 0.0% idle 
+SharedLibs: 407M resident, 93M data, 112M linkedit.
+MemRegions: 58470 total, 677M resident, 194M private, 419M shared.
+PhysMem: 4791M used (1547M wired, 481M compressor), 2366M unused.
+VM: 272T vsize, 57G framework vsize, 11869(0) swapins, 37044(0) swapouts.
+Networks: packets: 393135/535M in, 34557/7419K out.
+Disks: 609938/20G read, 198181/6998M written.
+
+PID   COMMAND          %CPU MEM 
+7590  SimRenderServer  0.0  154M
+7595  SimMetalHost     0.0  142M
+1079  Runner.Worker    0.0  94M 
+1062  Runner.Listener  0.0  78M 
+7604  SpringBoard      0.0  77M 
+166   WindowServer     0.0  57M 
+1504  Siri AI          0.0  54M 
+1301  diskimagesiod    0.0  48M 
+7878  NewsToday2       0.0  31M 
+237   syspolicyd       0.0  31M 
+123   mds              0.0  28M 
+361   Finder           0.0  26M 
+351   ControlCenter    0.0  26M 
+7718  Spotlight        0.0  24M 
+7707  WidgetRenderer_D 0.0  24M 
+7683  PosterBoard      0.0  23M 
+273   softwareupdated  0.0  23M 
+1296  diskimagesiod    0.0  22M 
+7711  MercuryPosterExt 0.0  22M 
+1321  diskimagesiod    0.0  22M 
+1310  diskimagesiod    0.0  22M 
+7735  CalendarWidgetEx 0.0  21M 
+7818  GeneralMapsWidge 0.0  21M 
+349   Dock             0.0  20M 
+1     launchd          0.0  20M 
+7609  backboardd       0.0  20M 
+7908  RemindersWidgetE 0.0  19M 
+7675  chronod          0.0  19M 
+8342  HealthBalanceWid 0.0  19M 
+379   com.apple.dock.e 0.0  18M 
+164   loginwindow      0.0  18M 
+8360  SleepWidgetExten 0.0  17M 
+1054  provjobd42339481 0.0  17M 
+8326  AdaptiveMusicWid 0.0  17M 
+8315  SafariWidgetExte 0.0  16M 
+4391  spindump         0.0  16M 
+8333  HealthMedication 0.0  16M 
+8354  ShortcutsWidgetE 0.0  16M 
+8345  HealthCycleTrack 0.0  16M 
+8359  HearingWidgetExt 0.0  16M 
+8350  PeopleWidget_iOS 0.0  15M 
+8338  PassbookLockedWi 0.0  15M 
+7705  DockFolderViewSe 0.0  15M 
+8330  PassbookWidgetsE 0.0  15M 
+352   MenuBarAgent     0.0  15M 

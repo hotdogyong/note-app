@@ -1,0 +1,57 @@
+Processes: 597 total, 126 running, 471 sleeping, 2126 threads 
+2027/01/01 04:51:48
+Load Avg: 219.96, 250.25, 143.04 
+CPU usage: 41.53% user, 58.46% sys, 0.0% idle 
+SharedLibs: 256M resident, 55M data, 56M linkedit.
+MemRegions: 54335 total, 778M resident, 309M private, 559M shared.
+PhysMem: 7050M used (1542M wired, 704M compressor), 107M unused.
+VM: 270T vsize, 57G framework vsize, 0(0) swapins, 116(0) swapouts.
+Networks: packets: 361146/498M in, 28627/5533K out.
+Disks: 466886/14G read, 138327/5505M written.
+
+PID   COMMAND          %CPU MEM 
+8934  SimRenderServer  0.0  158M
+8937  SimMetalHost     0.0  141M
+1068  Runner.Worker    0.0  97M 
+1058  Runner.Listener  0.0  77M 
+8946  SpringBoard      0.0  76M 
+172   WindowServer     0.0  65M 
+1457  Siri AI          0.0  52M 
+1290  diskimagesiod    0.0  48M 
+221   syspolicyd       0.0  31M 
+123   mds              0.0  30M 
+360   ControlCenter    0.0  28M 
+364   Finder           0.0  27M 
+9050  WidgetRenderer_D 0.0  23M 
+284   softwareupdated  0.0  23M 
+9070  NewsToday2       0.0  23M 
+9053  MercuryPosterExt 0.0  22M 
+1283  diskimagesiod    0.0  22M 
+1299  diskimagesiod    0.0  22M 
+1313  diskimagesiod    0.0  22M 
+358   Dock             0.0  21M 
+9054  Spotlight        0.0  21M 
+165   loginwindow      0.0  20M 
+1     launchd          0.0  20M 
+9011  chronod          0.0  18M 
+9025  PosterBoard      0.0  18M 
+8951  backboardd       0.0  18M 
+402   com.apple.dock.e 0.0  18M 
+1049  provjobd16533758 0.0  17M 
+9231  RemindersWidgetE 0.0  17M 
+9206  CalendarWidgetEx 0.0  16M 
+9049  DockFolderViewSe 0.0  16M 
+8938  SimMetalHost     0.0  16M 
+440   TextInputMenuAge 0.0  16M 
+361   MenuBarAgent     0.0  15M 
+9018  callservicesd    0.0  14M 
+487   chronod          0.0  14M 
+349   WindowManager    0.0  14M 
+94    logd             0.0  14M 
+477   AccessibilityUIS 0.0  14M 
+9012  InputUI          0.0  14M 
+383   callservicesd    0.0  14M 
+576   siriactionsd     0.0  13M 
+415   routined         0.0  13M 
+9085  PhotosReliveWidg 0.0  13M 
+1460  corespotlightd   0.0  13M 

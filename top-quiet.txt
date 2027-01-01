@@ -1,0 +1,57 @@
+Processes: 588 total, 98 running, 27 stuck, 463 sleeping, 2025 threads 
+2027/01/01 04:54:01
+Load Avg: 226.81, 238.60, 153.69 
+CPU usage: 43.28% user, 56.71% sys, 0.0% idle 
+SharedLibs: 106M resident, 17M data, 15M linkedit.
+MemRegions: 55638 total, 352M resident, 80M private, 368M shared.
+PhysMem: 6732M used (3835M wired, 564M compressor), 425M unused.
+VM: 265T vsize, 57G framework vsize, 541(0) swapins, 25936(0) swapouts.
+Networks: packets: 364607/500M in, 31746/6252K out.
+Disks: 542603/17G read, 207606/6699M written.
+
+PID    COMMAND          %CPU MEM  
+8934   SimRenderServer  0.0  2537M
+8937   SimMetalHost     0.0  254M 
+1068   Runner.Worker    0.0  96M  
+8946   SpringBoard      0.0  95M  
+1058   Runner.Listener  0.0  77M  
+172    WindowServer     0.0  58M  
+10309  MercuryPosterExt 0.0  49M  
+1290   diskimagesiod    0.0  48M  
+1457   Siri AI          0.0  47M  
+221    syspolicyd       0.0  31M  
+9070   NewsToday2       0.0  30M  
+8938   SimMetalHost     0.0  29M  
+360    ControlCenter    0.0  27M  
+123    mds              0.0  27M  
+364    Finder           0.0  27M  
+9054   Spotlight        0.0  24M  
+9050   WidgetRenderer_D 0.0  24M  
+9025   PosterBoard      0.0  24M  
+284    softwareupdated  0.0  23M  
+1283   diskimagesiod    0.0  22M  
+9053   MercuryPosterExt 0.0  22M  
+1313   diskimagesiod    0.0  22M  
+1299   diskimagesiod    0.0  22M  
+358    Dock             0.0  20M  
+8951   backboardd       0.0  20M  
+1      launchd          0.0  20M  
+9231   RemindersWidgetE 0.0  19M  
+9011   chronod          0.0  19M  
+9206   CalendarWidgetEx 0.0  18M  
+165    loginwindow      0.0  18M  
+402    com.apple.dock.e 0.0  18M  
+10316  MercuryPosterExt 0.0  17M  
+9268   SleepWidgetExten 0.0  17M  
+10326  MercuryPosterExt 0.0  17M  
+1049   provjobd16533758 0.0  17M  
+9049   DockFolderViewSe 0.0  16M  
+9269   ShortcutsWidgetE 0.0  16M  
+361    MenuBarAgent     0.0  15M  
+9012   InputUI          0.0  15M  
+9018   callservicesd    0.0  15M  
+487    chronod          0.0  14M  
+94     logd             0.0  14M  
+9085   PhotosReliveWidg 0.0  14M  
+440    TextInputMenuAge 0.0  14M  
+8948   runningboardd    0.0  14M  

@@ -529,9 +529,13 @@ struct SidebarReorderList: View {
 struct NotebookTabBar: View {
     @EnvironmentObject private var library: LibraryModel
     @State private var draggingID: UUID?
-    @State private var dragX: CGFloat = 0          // 手指移動的距離
-    @State private var consumed: CGFloat = 0       // 已經換過位置的距離（每換一格扣掉一個分頁的寬）
-    @GestureState private var holding = false      // 正按著分頁；手勢被系統打斷時自己變回 false（v12.17.69）
+    @State private var dragX: CGFloat = 0          // 拖著的那一個離它現在那一格多遠
+    @State private var dragFrom = 0                // 開始拖的時候是第幾個
+    @State private var heldAt = Date.distantPast   // 剛換完位置放開：不要又算成點了分頁
+    @State private var position = ScrollPosition(x: Self.lastX)
+    @State private var width: CGFloat = 0          // 這一排看得到多寬
+    /// 這一排捲到哪裡。換一本整個畫面會重建，不記著就會跳回最左邊（v12.20.1）
+    private static var lastX: CGFloat = 0
     @AppStorage("tabsCollapsed") private var collapsed = false
 
     private static let tabWidth: CGFloat = 210
@@ -553,27 +557,25 @@ struct NotebookTabBar: View {
             Rectangle()
                 .fill(Color(white: 0.4))
                 .frame(width: 1, height: 22)
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        ForEach(library.tabMetas, id: \.id) { (meta: NotebookMeta) in
-                            tab(meta)
-                                .id(meta.id)
-                        }
-                        plusButton                                 // v12.9.3：＋ 放在最後一個分頁後面（像 Chrome）
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(library.tabMetas, id: \.id) { (meta: NotebookMeta) in
+                        tab(meta)
+                            .id(meta.id)
                     }
-                    .padding(.horizontal, 6)
-                    .animation(.easeOut(duration: 0.15), value: library.openTabs)
+                    plusButton                                 // v12.9.3：＋ 放在最後一個分頁後面（像 Chrome）
                 }
-                .scrollDisabled(draggingID != nil)                 // 拖分頁換位置時，這一排不要跟著捲
-                .onChange(of: holding) { _, now in
-                    if !now && draggingID != nil { endReorder() }   // 被打斷不會有「放開」：以前這一排會從此捲不動
-                }
-                .onChange(of: library.openNotebook?.id) { _, id in
-                    if let id = id {
-                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id) }
-                    }
-                }
+                .padding(.horizontal, 6)
+                .animation(.easeOut(duration: 0.15), value: library.openTabs)
+            }
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGRect.self) { g in
+                CGRect(x: g.contentOffset.x, y: 0, width: g.containerSize.width, height: 0)
+            } action: { old, now in
+                if now.width > 0 { Self.lastX = max(0, now.minX) }
+                guard old.width != now.width || width == 0 else { return }
+                width = now.width
+                reveal()
             }
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) { collapsed = true }
@@ -591,6 +593,17 @@ struct NotebookTabBar: View {
         .frame(maxWidth: .infinity)
         .background(Self.barColor.ignoresSafeArea(edges: .top))
         .environment(\.colorScheme, .dark)
+    }
+
+    /// 正在看的那一個沒有整個看得到（剛開的、轉了方向）就捲到看得到；看得到就不動
+    private func reveal() {
+        guard width > 0, let i = library.tabMetas.firstIndex(where: { $0.id == library.openNotebook?.id }) else { return }
+        let left = CGFloat(i) * Self.tabStep, right = left + Self.tabWidth + 12
+        if left < Self.lastX {
+            position.scrollTo(x: left)
+        } else if right > Self.lastX + width {
+            position.scrollTo(x: right - width)
+        }
     }
 
     /// ＋：在最後一個分頁後面（v12.9.3）；按了回首頁選要開哪一本，開的放在最後面
@@ -615,7 +628,7 @@ struct NotebookTabBar: View {
             .foregroundStyle(current ? Color.white : Color(white: 0.62))
             .background(RoundedRectangle(cornerRadius: 9).fill(current || dragging ? Color(white: 0.3) : Color.clear))
             .contentShape(Rectangle())
-            .offset(x: dragging ? dragX - consumed : 0)
+            .offset(x: dragging ? dragX : 0)
             .zIndex(dragging ? 1 : 0)
             .scaleEffect(dragging ? 1.04 : 1)
             .shadow(color: Color.black.opacity(dragging ? 0.4 : 0), radius: 6)
@@ -623,11 +636,12 @@ struct NotebookTabBar: View {
                 if dragging { t.animation = nil }              // 拖著的那一個跟著手指，不要動畫（以前會跳）
             }
             .onTapGesture {
+                guard draggingID == nil, Date().timeIntervalSince(heldAt) > 0.3 else { return }
                 library.switchTab(meta.id)
             }
-            // v12.15.1（使用者：分頁多的時候滑不動，最右邊的按不到）：以前用 .gesture，iPadOS 會讓它擋住整排的捲動。
-            // 改成跟捲動同時判斷；按住 0.25 秒開始拖分頁以後，這一排才停止捲動（scrollDisabled）
-            .simultaneousGesture(reorderGesture(meta.id))
+            // 使用者（v12.15.1、v12.20.1）：分頁多的時候滑不動。SwiftUI 的「長按接著拖」會把捲動整個吃掉，換成系統的長按（PenHold）：
+            // 手指先移動就是捲，停住 0.35 秒才是換位置
+            .gesture(reorder(meta.id))
     }
 
     private func tabLabel(_ meta: NotebookMeta, current: Bool) -> some View {
@@ -656,34 +670,29 @@ struct NotebookTabBar: View {
         .padding(.trailing, 8)
     }
 
-    /// 按住 0.25 秒再左右拖：拖過半個分頁就跟旁邊那個交換位置
-    private func reorderGesture(_ id: UUID) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.25)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .updating($holding) { _, on, _ in on = true }
-            .onChanged { value in
-                guard case .second(true, let drag) = value else { return }
-                if draggingID != id {
-                    draggingID = id
-                    dragX = 0
-                    consumed = 0
-                }
-                dragX = drag?.translation.width ?? 0
-                let shown = dragX - consumed
-                if shown > Self.tabStep / 2, library.moveTab(id, by: 1) {
-                    consumed += Self.tabStep
-                } else if shown < -Self.tabStep / 2, library.moveTab(id, by: -1) {
-                    consumed -= Self.tabStep
-                }
+    /// 按住再左右拖：拖過半個分頁就跟旁邊那個交換位置
+    private func reorder(_ id: UUID) -> PenHold {
+        PenHold { moved in
+            guard let now = library.tabMetas.firstIndex(where: { $0.id == id }) else { return }
+            if draggingID != id {
+                draggingID = id
+                dragFrom = now
             }
-            .onEnded { _ in endReorder() }
+            var left = moved.width - CGFloat(now - dragFrom) * Self.tabStep
+            while left > Self.tabStep / 2, library.moveTab(id, by: 1) { left -= Self.tabStep }
+            while left < -Self.tabStep / 2, library.moveTab(id, by: -1) { left += Self.tabStep }
+            dragX = left
+        } ended: {
+            guard draggingID != nil else { return }
+            heldAt = Date()
+            endReorder()
+        }
     }
 
     private func endReorder() {
         withAnimation(.easeOut(duration: 0.15)) {
             draggingID = nil
             dragX = 0
-            consumed = 0
         }
     }
 }

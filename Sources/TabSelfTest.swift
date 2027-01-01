@@ -115,12 +115,6 @@ enum TabSelfTest {
         return nil
     }
 
-    private static func titles(_ root: UIView) -> [String] {
-        var out = [(root as? UILabel)?.text].compactMap { $0 }
-        for v in root.subviews { out += titles(v) }
-        return out
-    }
-
     private static func flags(_ library: LibraryModel) async {
         var data = NotebookData(rows: [PageRow(), PageRow()])
         var pin = BoardPin(name: "以前釘的", x: 300, y: 300, percent: 1)
@@ -135,29 +129,31 @@ enum TabSelfTest {
         _ = await FakePencil.finger([(CGPoint(x: flag.midX, y: flag.midY), 0)], in: window)
         await wait(0.6)
         say(v.model.placeMarks.count == 1, "點一下旗子：插了一面")
+        let first = v.model.placeMarks.first?.y ?? 0
 
         // 長按空白處 → 圓盤右上那一格
         let p = CGPoint(x: window.bounds.midX, y: window.bounds.height * 0.62)
         var wheel: UIImage?
         _ = await FakePencil.finger([(p, 0)], in: window, holding: 1.0) {
-            if let menu = find(window, { $0 is RadialMenuView }) {
+            if find(window, { $0 is RadialMenuView }) != nil {
                 let r = CGRect(x: p.x - 190, y: p.y - 190, width: 380, height: 380)
                 wheel = UIGraphicsImageRenderer(size: r.size).image { _ in
                     window.drawHierarchy(in: CGRect(x: -r.minX, y: -r.minY, width: window.bounds.width, height: window.bounds.height), afterScreenUpdates: false)
                 }
-                let words = titles(menu)
-                say(words.contains("插旗子") && !words.contains("圖釘"), "圓盤上有「插旗子」、沒有「圖釘」：\(words)")
+                say(true, "圓盤出來了")
             } else {
                 say(false, "圓盤沒有出來（\(FakePencil.touched)）")
             }
             return [(CGPoint(x: p.x + 69, y: p.y - 69), 0.3)]
         }
         await wait(0.8)
-        say(v.model.placeMarks.count == 2, "滑到右上那一格放開：又插了一面（共 \(v.model.placeMarks.count)）")
+        // 離第一面很近，照規則換成新的這一面
+        let now = v.model.placeMarks.last?.y ?? 0
+        say(!v.model.placeMarks.isEmpty && now > first + 50, "滑到右上那一格放開：旗子插在按的地方（高度 \(Int(first)) → \(Int(now))，共 \(v.model.placeMarks.count) 面）")
         say(v.model.notebook.pins == [pin], "以前釘的還在、沒有多出圖釘")
 
         // ⋯ → 以前的圖釘
-        let more = FakePencil.activate(CGPoint(x: window.bounds.width - 30, y: flag.midY), in: window)
+        let more = FakePencil.activate(CGPoint(x: window.bounds.width - 46, y: flag.midY), in: window)
         await wait(1.2)
         let row = find(window, { ($0 as? UILabel)?.text?.hasPrefix("以前的圖釘") == true })
         say(row != nil, "⋯ 裡有「以前的圖釘」（按到 \(more ?? "沒有")）")

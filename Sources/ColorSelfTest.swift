@@ -156,7 +156,9 @@ enum ColorSelfTest {
 
         // 4. 收起面板；上一步三次回到原本，選取框跟著；重做
         await tap(CGPoint(x: 60, y: window.bounds.height - 200), window)
-        say(panel(window) == nil && v.shapeEditor === editor, "點旁邊：面板收起來，選取框還在")
+        var slow = 0.0                                    // 雲端機器忙的時候，面板收起來的動畫會慢一點
+        while panel(window) != nil, slow < 2 { await wait(0.1); slow += 0.1 }
+        say(panel(window) == nil && v.shapeEditor === editor, "點旁邊：面板收起來（多等 \(Int((slow * 1000).rounded())) 毫秒）\(panel(window) == nil ? "" : "——沒有收")，選取框\(v.shapeEditor === editor ? "還在" : "不見了")")
         still("收起面板")
         v.history.undo()
         await wait(0.5)

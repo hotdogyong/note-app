@@ -14018,6 +14018,9 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         finishZoom()
     }
 
+    /// 自動測試：跟點兩下、雙指縮放一樣走動畫縮過去
+    func selfTestZoom(to z: CGFloat) { animateZoom(to: clampZoom(z)) }
+
     /// 看現在的縮放決定要不要用筆跡圖；要的話，圖蓋不住畫面就在背景重畫一張
     func refreshInkOverview(force: Bool = false) {
         guard isBoard, let page = model.notebook.rows.first?.pages.first, let pv = pageViews[page.id],

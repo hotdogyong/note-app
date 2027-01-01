@@ -484,6 +484,20 @@ enum SelfTest {
                 }
                 Store.finishPendingSaves()
                 library.openNotebook = library.notebook(meta.id) ?? meta
+            case "inkgone":
+                // v12.20.2：筆跡突然不見、動一下才回來
+                let meta = library.addNotebook(in: nil, title: "筆跡不見測試")
+                var data = Store.loadNotebook(meta.id)
+                data.rows = (0 ..< 30).map { _ in PageRow(pages: [NotePage()], mainIndex: 0) }
+                Store.saveNotebook(data, id: meta.id)
+                InkGone.fill(meta.id, count: 500, markers: false)
+                library.openNotebook = library.notebook(meta.id) ?? meta
+            case "inkgonepdf":
+                if let url = makeOutlinePDF(), library.importPDF(from: url, into: nil),
+                   let meta = library.library.notebooks.first(where: { $0.title.hasPrefix("目錄測試") }) {
+                    InkGone.fill(meta.id, count: 300, markers: true)
+                    library.openNotebook = meta
+                }
             case "pdfink":
                 // v12.17.69：PDF 頁有螢光筆才分兩層
                 if let url = makeOutlinePDF(), library.importPDF(from: url, into: nil),
@@ -1067,6 +1081,11 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak view] in
                 if scene == "inkheavy" { view?.selfTestInkHeavy { show($0) } } else { view?.selfTestZoom300 { show($0) } }
             }
+            return
+        }
+        if scene == "inkgone" || scene == "inkgonepdf", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in view?.selfTestInkGone { show($0) } }
             return
         }
         if scene == "pageflip" || scene == "pdfink", !view.model.isBoard, !view.model.embedded, !sceneDone {

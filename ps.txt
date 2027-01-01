@@ -1,0 +1,46 @@
+{ 80.66 166.40 145.67 }
+%CPU RSS  %CPU    RSS COMM
+31.5 326656 SpringBoard
+28.9 10880  28.9  10880 launchd_sim
+14.7 41680 diskimagesiod
+14.1 8608 cfprefsd
+12.5 62080 ValidUpdater
+10.5 28048 apsd
+8.5 14448 logd
+5.8 75232 spindump
+5.5 133776 com.apple.MapKit.SnapshotService
+5.4 38544 BackgroundShortcutRunner
+4.5 67152 backboardd
+3.7 18784 dasd
+3.1 40864 ManagedSettingsAgent
+3.0 114368 chronod
+3.0 20880 launchd
+2.8 12240 AccessibilityUIServer
+2.8 54144 duetexpertd
+2.6 22928 ScreenTimeWidgetExtension
+2.5 34624 BackgroundShortcutRunner
+2.3 84128 callservicesd
+2.3 36096 siriactionsd
+2.1 223104 GeneralMapsWidget
+2.0 1600 bash
+2.0 5840 com.apple.geod
+1.9 7136 voicebankingd
+1.9 18288 AuthenticationServicesAgent
+1.8 37856 trustd
+1.7 8688 PridePosterExtension
+1.7 1600 bash
+1.6 11152 parsec-fbf
+1.6 7888 PhotosPosterProvider
+1.5 34432 donotdisturbd
+1.4 6672 CalendarWidgetExtension
+1.4 25664 mediaremoted
+1.4 91632 profiled
+1.4 8416 jetpackassetd
+1.3 5104 FitnessWidget
+1.2 7552 ImagePlaygroundPosterExtension
+1.1 8160 GradientPosterExtension
+1.1 6704 fseventsd
+1.1 6016 IntentsExtension
+1.1 35216 iconservicesagent
+1.0 16000 runningboardd
+0.9 6048 systemstatusd

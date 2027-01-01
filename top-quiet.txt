@@ -1,0 +1,57 @@
+Processes: 623 total, 130 running, 45 stuck, 448 sleeping, 2179 threads 
+2027/01/01 13:15:47
+Load Avg: 266.98, 260.93, 166.31 
+CPU usage: 58.19% user, 41.80% sys, 0.0% idle 
+SharedLibs: 30M resident, 5040K data, 3760K linkedit.
+MemRegions: 67672 total, 196M resident, 38M private, 364M shared.
+PhysMem: 7063M used (5611M wired, 922M compressor), 83M unused.
+VM: 280T vsize, 57G framework vsize, 1353(0) swapins, 45524(0) swapouts.
+Networks: packets: 367324/499M in, 33123/7026K out.
+Disks: 559013/19G read, 199070/6809M written.
+
+PID   COMMAND          %CPU MEM  
+7566  SimRenderServer  0.0  4533M
+7653  SimMetalHost     0.0  251M 
+7663  SpringBoard      0.0  92M  
+1074  Runner.Worker    0.0  86M  
+8895  MercuryPosterExt 0.0  75M  
+1058  Runner.Listener  0.0  73M  
+7655  SimMetalHost     0.0  59M  
+8822  MercuryPosterExt 0.0  58M  
+8824  MercuryPosterExt 0.0  58M  
+161   WindowServer     0.0  57M  
+1307  diskimagesiod    0.0  48M  
+1458  Siri AI          0.0  47M  
+8950  WeatherPoster    0.0  36M  
+211   syspolicyd       0.0  31M  
+7825  NewsToday2       0.0  30M  
+407   ControlCenter    0.0  27M  
+409   Finder           0.0  27M  
+123   mds              0.0  26M  
+8918  WeatherPoster    0.0  25M  
+8920  PridePosterExten 0.0  25M  
+8928  PridePosterExten 0.0  25M  
+8769  PridePosterExten 0.0  25M  
+7728  PosterBoard      0.0  24M  
+7765  Spotlight        0.0  24M  
+8899  Unity2025Poster  0.0  23M  
+8859  Unity2025Poster  0.0  23M  
+8897  Unity2025Poster  0.0  23M  
+7759  WidgetRenderer_D 0.0  23M  
+267   softwareupdated  0.0  23M  
+1302  diskimagesiod    0.0  22M  
+8937  WeatherPoster    0.0  22M  
+7762  MercuryPosterExt 0.0  22M  
+7789  CalendarWidgetEx 0.0  22M  
+1329  diskimagesiod    0.0  22M  
+1317  diskimagesiod    0.0  22M  
+8876  EmojiPosterExten 0.0  21M  
+8850  EmojiPosterExten 0.0  21M  
+7668  backboardd       0.0  21M  
+8741  GradientPosterEx 0.0  21M  
+8820  EmojiPosterExten 0.0  21M  
+8739  GradientPosterEx 0.0  20M  
+405   Dock             0.0  20M  
+8751  GradientPosterEx 0.0  20M  
+1     launchd          0.0  20M  
+9045  ExtragalacticPos 0.0  20M  

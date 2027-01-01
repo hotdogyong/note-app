@@ -1,0 +1,57 @@
+Processes: 662 total, 147 running, 1 stuck, 514 sleeping, 2351 threads 
+2027/01/01 11:40:14
+Load Avg: 206.16, 155.60, 86.97 
+CPU usage: 70.37% user, 29.62% sys, 0.0% idle 
+SharedLibs: 180M resident, 46M data, 47M linkedit.
+MemRegions: 70411 total, 687M resident, 209M private, 686M shared.
+PhysMem: 7090M used (4099M wired, 1305M compressor), 68M unused.
+VM: 298T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 346917/481M in, 24074/4721K out.
+Disks: 453175/13G read, 161823/5662M written.
+
+PID    COMMAND          %CPU MEM 
+7500   SimRenderServer  0.0  952M
+7571   SimMetalHost     0.0  137M
+1062   Runner.Worker    0.0  97M 
+7612   SpringBoard      0.0  81M 
+1054   Runner.Listener  0.0  76M 
+7573   SimMetalHost     0.0  74M 
+9809   UnityPoster      0.0  65M 
+166    WindowServer     0.0  65M 
+1380   Siri AI          0.0  50M 
+1243   diskimagesiod    0.0  48M 
+9810   AegirPoster      0.0  37M 
+241    syspolicyd       0.0  31M 
+7834   NewsToday2       0.0  31M 
+123    mds              0.0  31M 
+372    ControlCenter    0.0  28M 
+375    Finder           0.0  27M 
+7689   PosterBoard      0.0  26M 
+9922   WeatherPoster    0.0  26M 
+9827   RhizomePoster    0.0  25M 
+9921   PridePosterExten 0.0  25M 
+10016  RhizomePoster    0.0  25M 
+10020  Unity2025Poster  0.0  24M 
+7717   Spotlight        0.0  24M 
+272    softwareupdated  0.0  24M 
+7712   WidgetRenderer_D 0.0  23M 
+1235   diskimagesiod    0.0  22M 
+9953   WeatherPoster    0.0  22M 
+7828   MercuryPosterExt 0.0  22M 
+9815   GradientPosterEx 0.0  22M 
+1306   diskimagesiod    0.0  22M 
+1268   diskimagesiod    0.0  22M 
+9955   EmojiPosterExten 0.0  22M 
+7815   CalendarWidgetEx 0.0  21M 
+9968   EmojiPosterExten 0.0  21M 
+9811   MercuryPosterExt 0.0  21M 
+9996   GradientPosterEx 0.0  21M 
+9927   GradientPosterEx 0.0  21M 
+371    Dock             0.0  21M 
+9851   KaleidoscopePost 0.0  21M 
+9985   ExtragalacticPos 0.0  21M 
+9974   EmojiPosterExten 0.0  21M 
+9821   MercuryPosterExt 0.0  20M 
+7617   backboardd       0.0  20M 
+9998   PhotosPosterProv 0.0  20M 
+1      launchd          0.0  20M 

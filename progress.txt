@@ -1,0 +1,10 @@
+11:32:17 先開一次，登記 149 個不要開的服務
+11:40:23 太久了，不等它：bash -c xargs -P 8 -I{} xcrun simctl spawn "$0" launchctl disable "system/{}" < shots/quiet-list.txt
+11:40:23 登記好了，關機
+11:41:54 太久了，不等它：xcrun simctl shutdown
+11:42:00 boot
+11:42:05 bootstatus
+11:43:15 開好了：負載 { 282.82 386.24 244.13 }
+11:43:38 正在跑的服務 151 個，其中該關沒關掉的 91 個
+11:46:02 負載 532
+11:47:32 install

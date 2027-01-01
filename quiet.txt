@@ -1,0 +1,177 @@
+com.apple.CoreSimulator.SimRuntime.iOS-27-0：337 個服務，關 149 個
+Warning: Please switch to user/foreground/com.apple.AssetCacheLocatorService service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.FamilyControlsAgent service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.ClipServices.clipserviced service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.GenerativeFunctions.agentstored service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.Maps.mapspushd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.Maps.geocorrectiond service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.GameController.gamecontrollerd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.Maps.mapssyncd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.SafariBookmarksSyncAgent service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.RemoteManagementAgent service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.ScreenTimeSettingsAgent service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.WebBookmarks.webbookmarksd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.UsageTrackingAgent service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.ScreenTimeAgent service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.activitysharingd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.amsaccountsd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.ap.adprivacyd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.accessibility.axassetsd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.accountsd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.akd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.amsengagementd service identifier (rdar://78126471)
+11:40:23 太久了，不等它：bash -c xargs -P 8 -I{} xcrun simctl spawn "$0" launchctl disable "system/{}" < shots/quiet-list.txt
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.AF1AB73E-9A53-4501-B2F1-8FAF1E704E40
+Warning: Please switch to user/foreground/com.apple.devicesharingd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.email.maild service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.dmd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.diagnosticextensionsd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.exchangesyncd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.facetimemessagestored service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.familycircled service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.familynotification service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.feedbackd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.fileindexerd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.financed service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.fitcore service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.fitcore.session service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.findmy.findmylocated service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.fitnesscoachingd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.finhealthd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.fitnessintelligenced service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.followupd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.healthcontentd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.geod service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.generativeexperiencesd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.healthd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.gamed service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.healtheventsd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.healthappd service identifier (rdar://78126471)
+Warning: Please switch to user/foreground/com.apple.geoanalyticsd service identifier (rdar://78126471)

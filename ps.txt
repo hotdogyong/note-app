@@ -1,0 +1,46 @@
+{ 401.04 397.41 314.38 }
+%CPU RSS  %CPU    RSS COMM
+100.0 38624 apsd
+98.8 2032  98.8   2032 aslmanager
+98.2 86736 PosterBoard
+0.7 53152 Runner.Listener
+0.6 51856 cloudd
+0.1 77664 chronod
+0.0 5568   0.0   5568 (seputil)
+0.0 1536   0.0   1536 sed
+0.0 1552   0.0   1552 sed
+0.0 1520   0.0   1520 grep
+0.0 12384   0.0  12384 diskutil
+0.0 1504 bash
+0.0 1648   0.0   1648 xpcproxy
+0.0 9728 mediaanalysisd
+0.0 8384 distnoted
+0.0 8656 online-auth-agent
+0.0 21088 simctl
+0.0 2144 bash
+0.0 1168   0.0   1168 xpcproxy_sim
+0.0 1008   0.0   1008 xpcproxy_sim
+0.0 1008 SleepWidgetExtension
+0.0 1168 GeneralMapsWidget
+0.0 23472 replayd
+0.0 13776 assessmentagent
+0.0 14448 simctl
+0.0 14048 simctl
+0.0 14192 simctl
+0.0 14128 simctl
+0.0 14000 simctl
+0.0 14224 simctl
+0.0 14096 simctl
+0.0 14240 simctl
+0.0 2896 feedbackd
+0.0 26256 com.apple.MapKit.SnapshotService
+0.0 234912 healthappd
+0.0 25440 geoanalyticsd
+0.0 10992 DayStreamProcessorService
+0.0 9856 HistoricalAnalyzerService
+0.0 20512 hybridsearchd
+0.0 19248 SetStoreUpdateService
+0.0 8112 SeymourAssetService
+0.0 10592 STExtractionService
+0.0 43104 icloudmailagent
+0.0 19776 storekitd

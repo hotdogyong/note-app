@@ -1,0 +1,57 @@
+Processes: 630 total, 114 running, 64 stuck, 452 sleeping, 2330 threads 
+2027/01/01 11:43:26
+Load Avg: 271.26, 378.64, 243.90 
+CPU usage: 70.1% user, 29.98% sys, 0.0% idle 
+SharedLibs: 216M resident, 62M data, 64M linkedit.
+MemRegions: 59970 total, 791M resident, 313M private, 629M shared.
+PhysMem: 7047M used (1644M wired, 515M compressor), 110M unused.
+VM: 283T vsize, 57G framework vsize, 11586(0) swapins, 33336(0) swapouts.
+Networks: packets: 402920/561M in, 29368/5296K out.
+Disks: 611753/21G read, 202110/5897M written.
+
+PID   COMMAND          %CPU MEM 
+6274  SimRenderServer  0.0  154M
+6426  SimMetalHost     0.0  150M
+1053  Runner.Worker    0.0  87M 
+1048  Runner.Listener  0.0  81M 
+6432  SpringBoard      0.0  76M 
+168   WindowServer     0.0  57M 
+1218  diskimagesiod    0.0  48M 
+1284  Siri AI          0.0  47M 
+248   syspolicyd       0.0  31M 
+363   Finder           0.0  27M 
+123   mds              0.0  26M 
+361   ControlCenter    0.0  26M 
+6746  WidgetRenderer_D 0.0  24M 
+272   softwareupdated  0.0  23M 
+1212  diskimagesiod    0.0  22M 
+6721  homed            0.0  22M 
+6747  MercuryPosterExt 0.0  22M 
+1226  diskimagesiod    0.0  22M 
+1237  diskimagesiod    0.0  22M 
+6748  Spotlight        0.0  21M 
+358   Dock             0.0  20M 
+6804  NewsToday2       0.0  20M 
+6622  PosterBoard      0.0  20M 
+1     launchd          0.0  19M 
+6429  launchd_sim      0.0  19M 
+6453  backboardd       0.0  18M 
+164   loginwindow      0.0  18M 
+1034  provjobd10142288 0.0  18M 
+6552  chronod          0.0  18M 
+381   com.apple.dock.e 0.0  18M 
+6427  SimMetalHost     0.0  16M 
+6802  CalendarWidgetEx 0.0  16M 
+6933  PhotosReliveWidg 0.0  16M 
+6745  DockFolderViewSe 0.0  16M 
+6434  assistantd       0.0  15M 
+6598  callservicesd    0.0  15M 
+356   MenuBarAgent     0.0  15M 
+429   TextInputMenuAge 0.0  14M 
+6850  assetsd          0.0  14M 
+6765  suggestd         0.0  14M 
+6856  financed         0.0  14M 
+6440  routined         0.0  14M 
+580   siriactionsd     0.0  14M 
+6842  PhotosPosterProv 0.0  14M 
+467   chronod          0.0  14M 

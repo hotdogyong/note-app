@@ -1,0 +1,57 @@
+Processes: 605 total, 156 running, 449 sleeping, 2223 threads 
+2027/01/01 08:35:41
+Load Avg: 212.18, 275.02, 161.28 
+CPU usage: 57.33% user, 42.66% sys, 0.0% idle 
+SharedLibs: 214M resident, 52M data, 55M linkedit.
+MemRegions: 54155 total, 749M resident, 312M private, 561M shared.
+PhysMem: 7059M used (1547M wired, 734M compressor), 98M unused.
+VM: 273T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 369078/503M in, 36745/7119K out.
+Disks: 478203/14G read, 135349/5718M written.
+
+PID   COMMAND          %CPU MEM 
+8785  SimRenderServer  0.0  159M
+8850  SimMetalHost     0.0  148M
+1071  Runner.Worker    0.0  97M 
+1064  Runner.Listener  0.0  79M 
+8911  SpringBoard      0.0  67M 
+166   WindowServer     0.0  65M 
+1512  Siri AI          0.0  52M 
+1306  diskimagesiod    0.0  48M 
+243   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+372   ControlCenter    0.0  28M 
+377   Finder           0.0  27M 
+278   softwareupdated  0.0  23M 
+8998  WidgetRenderer_D 0.0  22M 
+1301  diskimagesiod    0.0  22M 
+1327  diskimagesiod    0.0  22M 
+1315  diskimagesiod    0.0  22M 
+9002  MercuryPosterExt 0.0  22M 
+366   Dock             0.0  21M 
+1     launchd          0.0  20M 
+9136  NewsToday2       0.0  20M 
+165   loginwindow      0.0  19M 
+9003  Spotlight        0.0  19M 
+403   com.apple.dock.e 0.0  18M 
+1055  provjobd33518867 0.0  18M 
+8916  backboardd       0.0  17M 
+9066  CalendarWidgetEx 0.0  17M 
+8970  PosterBoard      0.0  17M 
+8871  SimMetalHost     0.0  17M 
+9074  RemindersWidgetE 0.0  16M 
+453   TextInputMenuAge 0.0  16M 
+8996  DockFolderViewSe 0.0  16M 
+9123  GeneralMapsWidge 0.0  16M 
+8964  chronod          0.0  15M 
+350   MenuBarAgent     0.0  15M 
+94    logd             0.0  15M 
+346   WindowManager    0.0  14M 
+473   chronod          0.0  14M 
+470   AccessibilityUIS 0.0  14M 
+1515  corespotlightd   0.0  14M 
+393   callservicesd    0.0  13M 
+430   routined         0.0  13M 
+9128  PhotosReliveWidg 0.0  13M 
+8965  callservicesd    0.0  13M 
+445   sharingd         0.0  13M 

@@ -1,0 +1,32 @@
+對：深灰：白紙 #1D1C1D　黑 #E5E0D6　紅 #31B9B5　藍 #D29C30　綠 #D26AA8　螢光筆 #1D3EBF（最多差 0%）
+對：純黑：白紙 #000000　黑 #EDEDED　紅 #18BEC2　藍 #D69A18　綠 #D65FB2　螢光筆 #002ACF（最多差 0%）
+對：暖棕：白紙 #2A2119　黑 #EBDBBF　紅 #3EB6A1　藍 #D79A2A　綠 #D76B95　螢光筆 #2A42AA（最多差 0%）
+對：深藍：白紙 #121C2E　黑 #D9E3F2　紅 #26BBCF　藍 #C59E42　綠 #C56CC1　螢光筆 #123FDA（最多差 0%）
+對：黑板綠：白紙 #162E28　黑 #E8F0E0　紅 #2CC9BF　藍 #D3AC3C　綠 #D37BB3　螢光筆 #1650C9（最多差 0%）
+對：深灰、彩色照原本的：白紙 #1D1C1D　黑 #E5E0D6　紅 #EF605A　藍 #4575D6　綠 #7ADA8F　螢光筆 #A98300（最多差 0%）
+對：深灰：紅筆還是紅的、藍筆還是藍的
+對：純黑、彩色照原本的：白紙 #000000　黑 #EDEDED　紅 #F8524E　藍 #306BED　綠 #6EE593　螢光筆 #A67C00（最多差 0%）
+對：純黑：紅筆還是紅的、藍筆還是藍的
+對：暖棕、彩色照原本的：白紙 #2A2119　黑 #EBDBBF　紅 #F36250　藍 #5175BF　綠 #84D580　螢光筆 #B18300（最多差 0%）
+對：暖棕：紅筆還是紅的、藍筆還是藍的
+對：深藍、彩色照原本的：白紙 #121C2E　黑 #D9E3F2　紅 #E2616E　藍 #3A76F3　綠 #6EDCA7　螢光筆 #9D840C（最多差 0%）
+對：深藍：紅筆還是紅的、藍筆還是藍的
+對：黑板綠、彩色照原本的：白紙 #162E29　黑 #E8F0E0　紅 #F27165　藍 #4086E1　綠 #78E99A　螢光筆 #A99309（最多差 0%）
+對：黑板綠：紅筆還是紅的、藍筆還是藍的
+結束圖片選取：筆跡復原紀錄 沒有
+對：選取框在反相那幾層上面
+結束圖片選取：筆跡復原紀錄 沒有
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+對：點一下：關掉
+對：再點一下：打開，用上次選的那一種
+對：長按：出清單，放開不算點（_TtCGC7SwiftUI32NavigationStackHostingControllerVS_7AnyView_P10$1ca66e02c11HostingView → _TtC5UIKitP33_16E38C3EF9606AC9561890FE936F72FF33SwiftUIGestureRecognizerContainer）
+對：清單按「深藍」：馬上換、清單留著（按到 字、深藍）
+對：清單按「不反相」（按到 字、不反相）
+對：再按「深灰」：打開（按到 字、深灰）
+反相：不對的 0 項
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+objc[17226]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x125a20398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x125b14310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 17226

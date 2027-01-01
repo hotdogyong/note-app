@@ -1,0 +1,24 @@
+objc[18701]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x11e378398) and /Library/Developer/CoreSimulator/Volumes/iOS_24A434/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x11fc7c310). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+筆跡預覽：範圍 (8151.0, 5667.0, 213.0, 9.0)、倍數 3.8924369747899075
+亮起來的圖：457×60，114 毫秒
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 有 3 筆
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+結束圖片選取：筆跡復原紀錄 沒有
+方塊上的紅線跟著動：(200, 40)（應該 +200, +40）；白線沒動：是
+上一步：方塊回去 是、紅線回去 是
+下一步：方塊又過去 是、紅線又過去 是
+刪圖片：圖 刪了、筆跡 3 → 2（應該少 1）
+上一步：圖 回來、筆跡 3（應該 3）
+下一步：圖 又刪了、筆跡 2（應該 2）
+拖接上的方塊：吸過去 是、中線差 0.00（應該 0）、對齊線 1 條
+插旗子：共 1 個
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[場景結果]
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+堆疊最多用到 320 KB（上限 1008 KB；iPad 平常是 1008 KB 的 31%）
+[畫面好了]
+com.yuan.noteapp: 18701

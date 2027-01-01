@@ -1,0 +1,57 @@
+Processes: 586 total, 93 running, 493 sleeping, 2070 threads 
+2027/01/01 10:34:54
+Load Avg: 253.19, 224.64, 134.62 
+CPU usage: 34.37% user, 65.62% sys, 0.0% idle 
+SharedLibs: 179M resident, 39M data, 66M linkedit.
+MemRegions: 55729 total, 428M resident, 114M private, 415M shared.
+PhysMem: 4916M used (1593M wired, 232M compressor), 2242M unused.
+VM: 265T vsize, 57G framework vsize, 18095(0) swapins, 102348(0) swapouts.
+Networks: packets: 358144/496M in, 28132/5327K out.
+Disks: 634725/21G read, 223908/7898M written.
+
+PID    COMMAND          %CPU MEM  
+8971   SimRenderServer  0.0  1043M
+8977   SimMetalHost     0.0  144M 
+1090   Runner.Worker    0.0  89M  
+1081   Runner.Listener  0.0  81M  
+8988   SpringBoard      0.0  78M  
+8978   SimMetalHost     0.0  74M  
+166    WindowServer     0.0  58M  
+1492   Siri AI          0.0  49M  
+1290   diskimagesiod    0.0  48M  
+246    syspolicyd       0.0  32M  
+123    mds              0.0  30M  
+9312   NewsToday2       0.0  30M  
+365    Finder           0.0  26M  
+361    ControlCenter    0.0  26M  
+1310   diskimagesiod    0.0  24M  
+9109   Spotlight        0.0  24M  
+9099   WidgetRenderer_D 0.0  24M  
+9068   PosterBoard      0.0  23M  
+275    softwareupdated  0.0  23M  
+1258   diskimagesiod    0.0  22M  
+9103   MercuryPosterExt 0.0  22M  
+1299   diskimagesiod    0.0  22M  
+9151   CalendarWidgetEx 0.0  22M  
+1      launchd          0.0  21M  
+360    Dock             0.0  20M  
+8993   backboardd       0.0  20M  
+9150   RemindersWidgetE 0.0  19M  
+9058   chronod          0.0  18M  
+165    loginwindow      0.0  18M  
+390    com.apple.dock.e 0.0  18M  
+1076   provjobd42056784 0.0  18M  
+10347  GeneralMapsWidge 0.0  16M  
+464    chronod          0.0  16M  
+94     logd             0.0  15M  
+9094   DockFolderViewSe 0.0  15M  
+8990   runningboardd    0.0  15M  
+353    MenuBarAgent     0.0  15M  
+448    TextInputMenuAge 0.0  15M  
+9057   InputUI          0.0  14M  
+9059   callservicesd    0.0  14M  
+1491   corespotlightd   0.0  14M  
+9161   EmojiPosterExten 0.0  14M  
+567    NewsToday2       0.0  13M  
+421    AccessibilityUIS 0.0  13M  
+424    routined         0.0  13M  

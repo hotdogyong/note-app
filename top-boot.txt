@@ -1,0 +1,57 @@
+Processes: 525 total, 110 running, 2 stuck, 413 sleeping, 1979 threads 
+2027/01/01 11:10:33
+Load Avg: 241.42, 344.60, 213.90 
+CPU usage: 78.61% user, 21.38% sys, 0.0% idle 
+SharedLibs: 213M resident, 66M data, 59M linkedit.
+MemRegions: 51843 total, 880M resident, 361M private, 570M shared.
+PhysMem: 7041M used (1538M wired, 401M compressor), 116M unused.
+VM: 236T vsize, 57G framework vsize, 19263(0) swapins, 43216(0) swapouts.
+Networks: packets: 462085/642M in, 36275/6243K out.
+Disks: 664583/23G read, 205918/7136M written.
+
+PID    COMMAND          %CPU MEM 
+9513   SimRenderServer  0.0  154M
+9642   SimMetalHost     0.0  125M
+1073   Runner.Worker    0.0  97M 
+1061   Runner.Listener  0.0  79M 
+9652   SpringBoard      0.0  68M 
+168    WindowServer     0.0  57M 
+1246   diskimagesiod    0.0  48M 
+1345   Siri AI          0.0  47M 
+222    syspolicyd       0.0  31M 
+354    Finder           0.0  26M 
+351    ControlCenter    0.0  26M 
+9798   NewsToday2       0.0  26M 
+123    mds              0.0  26M 
+268    softwareupdated  0.0  24M 
+9771   WidgetRenderer_D 0.0  23M 
+1255   diskimagesiod    0.0  23M 
+9777   Spotlight        0.0  23M 
+9776   MercuryPosterExt 0.0  22M 
+1241   diskimagesiod    0.0  22M 
+1267   diskimagesiod    0.0  22M 
+1      launchd          0.0  20M 
+350    Dock             0.0  20M 
+549    StocksWidget     0.0  18M 
+9795   CalendarWidgetEx 0.0  18M 
+558    NewsTag          0.0  18M 
+9828   RemindersWidgetE 0.0  18M 
+165    loginwindow      0.0  17M 
+596    NewsToday2       0.0  17M 
+1055   provjobd13845547 0.0  17M 
+9729   chronod          0.0  17M 
+9739   PosterBoard      0.0  17M 
+384    com.apple.dock.e 0.0  17M 
+451    chronod          0.0  16M 
+9643   SimMetalHost     0.0  16M 
+9769   DockFolderViewSe 0.0  16M 
+9657   backboardd       0.0  16M 
+10327  SleepWidgetExten 0.0  16M 
+9923   ShortcutsWidgetE 0.0  15M 
+10344  SafariWidgetExte 0.0  15M 
+341    MenuBarAgent     0.0  15M 
+94     logd             0.0  15M 
+420    TextInputMenuAge 0.0  15M 
+9732   callservicesd    0.0  14M 
+10246  PeopleWidget_iOS 0.0  14M 
+9823   EmojiPosterExten 0.0  14M 

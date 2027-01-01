@@ -1,0 +1,57 @@
+Processes: 487 total, 12 running, 19 stuck, 456 sleeping, 1777 threads 
+2027/01/01 11:12:58
+Load Avg: 214.28, 296.08, 214.44 
+CPU usage: 35.29% user, 49.1% sys, 15.68% idle 
+SharedLibs: 261M resident, 51M data, 67M linkedit.
+MemRegions: 49453 total, 512M resident, 133M private, 400M shared.
+PhysMem: 4005M used (1574M wired, 283M compressor), 3152M unused.
+VM: 219T vsize, 57G framework vsize, 29534(0) swapins, 74472(0) swapouts.
+Networks: packets: 466552/644M in, 40233/7129K out.
+Disks: 772767/28G read, 253854/8224M written.
+
+PID    COMMAND          %CPU MEM 
+9513   SimRenderServer  0.0  198M
+9642   SimMetalHost     0.0  135M
+1073   Runner.Worker    0.0  92M 
+1061   Runner.Listener  0.0  79M 
+9652   SpringBoard      0.0  78M 
+168    WindowServer     0.0  57M 
+1345   Siri AI          0.0  48M 
+1246   diskimagesiod    0.0  48M 
+9643   SimMetalHost     0.0  44M 
+222    syspolicyd       0.0  31M 
+9798   NewsToday2       0.0  29M 
+354    Finder           0.0  26M 
+351    ControlCenter    0.0  26M 
+123    mds              0.0  26M 
+9771   WidgetRenderer_D 0.0  24M 
+9777   Spotlight        0.0  24M 
+268    softwareupdated  0.0  24M 
+1255   diskimagesiod    0.0  23M 
+9739   PosterBoard      0.0  23M 
+1241   diskimagesiod    0.0  22M 
+9776   MercuryPosterExt 0.0  22M 
+1267   diskimagesiod    0.0  22M 
+1      launchd          0.0  20M 
+350    Dock             0.0  20M 
+9657   backboardd       0.0  20M 
+9828   RemindersWidgetE 0.0  19M 
+9729   chronod          0.0  19M 
+549    StocksWidget     0.0  18M 
+9795   CalendarWidgetEx 0.0  18M 
+558    NewsTag          0.0  18M 
+165    loginwindow      0.0  17M 
+596    NewsToday2       0.0  17M 
+1055   provjobd13845547 0.0  17M 
+10327  SleepWidgetExten 0.0  17M 
+384    com.apple.dock.e 0.0  17M 
+10344  SafariWidgetExte 0.0  16M 
+451    chronod          0.0  16M 
+9769   DockFolderViewSe 0.0  16M 
+9923   ShortcutsWidgetE 0.0  16M 
+10246  PeopleWidget_iOS 0.0  16M 
+178    mobileassetd     0.0  15M 
+94     logd             0.0  15M 
+10227  PassbookWidgetsE 0.0  15M 
+341    MenuBarAgent     0.0  15M 
+2979   spindump         0.0  15M 

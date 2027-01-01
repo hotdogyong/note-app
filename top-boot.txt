@@ -1,0 +1,57 @@
+Processes: 592 total, 106 running, 6 stuck, 480 sleeping, 2032 threads 
+2027/01/01 07:53:17
+Load Avg: 188.45, 201.95, 113.25 
+CPU usage: 54.5% user, 45.94% sys, 0.0% idle 
+SharedLibs: 231M resident, 58M data, 57M linkedit.
+MemRegions: 54425 total, 903M resident, 354M private, 569M shared.
+PhysMem: 7051M used (1536M wired, 654M compressor), 106M unused.
+VM: 267T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 388562/527M in, 35506/7580K out.
+Disks: 445851/13G read, 135411/5325M written.
+
+PID   COMMAND          %CPU MEM 
+8270  SimRenderServer  0.0  156M
+8334  SimMetalHost     0.0  126M
+1080  Runner.Worker    0.0  96M 
+1067  Runner.Listener  0.0  79M 
+8343  SpringBoard      0.0  68M 
+165   WindowServer     0.0  65M 
+1340  Siri AI          0.0  53M 
+1278  diskimagesiod    0.0  48M 
+237   syspolicyd       0.0  32M 
+123   mds              0.0  31M 
+353   ControlCenter    0.0  28M 
+358   Finder           0.0  27M 
+8522  NewsToday2       0.0  26M 
+282   softwareupdated  0.0  23M 
+8486  WidgetRenderer_D 0.0  23M 
+1273  diskimagesiod    0.0  22M 
+8493  Spotlight        0.0  22M 
+1298  diskimagesiod    0.0  22M 
+1287  diskimagesiod    0.0  22M 
+8488  MercuryPosterExt 0.0  22M 
+352   Dock             0.0  21M 
+164   loginwindow      0.0  20M 
+1     launchd          0.0  20M 
+8456  PosterBoard      0.0  18M 
+8613  CalendarWidgetEx 0.0  18M 
+386   com.apple.dock.e 0.0  18M 
+8590  RemindersWidgetE 0.0  18M 
+8336  SimMetalHost     0.0  16M 
+434   TextInputMenuAge 0.0  16M 
+8482  DockFolderViewSe 0.0  16M 
+1059  provjobd22294697 0.0  16M 
+8348  backboardd       0.0  16M 
+8447  chronod          0.0  15M 
+354   MenuBarAgent     0.0  15M 
+94    logd             0.0  14M 
+468   chronod          0.0  14M 
+1339  corespotlightd   0.0  14M 
+342   WindowManager    0.0  14M 
+8450  callservicesd    0.0  14M 
+506   AccessibilityUIS 0.0  14M 
+589   siriactionsd     0.0  14M 
+374   callservicesd    0.0  13M 
+409   routined         0.0  13M 
+355   WallpaperAgent   0.0  13M 
+943   BackgroundShortc 0.0  13M 

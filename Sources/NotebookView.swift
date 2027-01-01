@@ -1365,6 +1365,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         NotificationCenter.default.addObserver(self, selector: #selector(drawingRecovered(_:)),
                                                name: Store.drawingRecovered, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(memoryTrimmed), name: MemoryTrim.trimmed, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(cameBack), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(voiceModelNews(_:)), name: VoiceModels.news, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardFrameChanged(_:)),
                                                name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
@@ -1431,6 +1432,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
 
     func restoreDrawing(pageID: UUID, to drawing: PKDrawing, reselect: Bool = false) {
+        if !isBoard { inkWatch.touched("上一步、重做") }
         dismissShapeEditor()
         let current: PKDrawing
         let now = drawing.strokes                                 // 兩邊的筆跡各拿一次（每讀一次都是整頁重新轉一遍）
@@ -11915,6 +11917,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
     /// 一列左右移動了（手指拖、動畫、程式設的都會來）：露出來的旁頁馬上建
     func rowOffsetChanged(_ rv: PageRowView) {
+        if !isBoard, positionRestored, !isPinching { inkWatch.touched("左右換頁") }
         guard positionRestored, !isBoard, !isPinching, !waitingPages.isEmpty,
               waitingPages.contains(where: { $0.row == rv.rowID }),
               let row = model.notebook.rows.first(where: { $0.id == rv.rowID }) else { return }
@@ -12116,7 +12119,13 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         return true
     }
 
+    /// 停手之後看筆跡有沒有真的畫出來（v12.20.2，InkWatch.swift）
+    private(set) lazy var inkWatch = InkWatch(self)
+    /// 現在沒有在縮放、圈選、拖東西
+    var inkWatchCalm: Bool { !isPinching && !boardPinching && shapeEditor == nil && !outer.isTracking && !outer.isDecelerating }
+
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if scrollView === outer, !isBoard { inkWatch.touched("捲動") }
         if imageTextPill != nil, !imageTextPressing { clearImageTextSelection() }   // 捲動了：拷貝鈕會對不上，收起來
         guard scrollView === outer else { return }
         if outer.isTracking || outer.isDecelerating {          // 寵物：在翻頁（v12.17.71）；讀書時間：有在動（v12.17.76）
@@ -14124,6 +14133,10 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         overviewDirty = true
     }
 
+    @objc private func cameBack() {
+        if !isBoard, window != nil { inkWatch.touched("回到 App") }
+    }
+
     /// 白板的內容改了要重畫筆跡圖：第一次縮放時開始聽
     private func watchHistory() {
         guard !observingHistory else { return }
@@ -14426,6 +14439,7 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         PerfLog.measure("圖片換清楚度") { for pv in pageViews.values { pv.refreshImageResolution() } }      // v12.17.16：放大後圖片重新解碼得更清楚
         updatePageZoomHUD()
         isPinching = false
+        if !isBoard { inkWatch.touched("縮放") }
         // v12.17.69：共用的水平位置照手指下那一列（以前是隨便一列）；要在建新進來的頁之前算好，那些頁才會對齊
         let rows = model.notebook.rows
         let ids = [zoomVerticalAnchor?.0, rows.indices.contains(focusRow) ? rows[focusRow].id : nil].compactMap { $0 }

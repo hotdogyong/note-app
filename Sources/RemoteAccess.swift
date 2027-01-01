@@ -399,6 +399,7 @@ enum RemoteAPI {
                 // ?stack=5 現在錄 5 秒，看主執行緒停在哪些函式（請他照平常操作的時候叫）
                 if let m = Double(r.query["margin"] ?? "") { NotebookView.boardMargin = min(max(m, 0.05), 0.6) }
                 var out = PerfLog.report(clear: r.query["clear"] == "1")
+                out["inkGone"] = InkWatch.report                 // 筆跡沒畫出來（v12.20.2）
                 out["power"] = PowerLog.report(all: r.query["power"] == "all")
                 out["boardMargin"] = NotebookView.boardMargin
                 if r.query["metric"] == "1" { out["metric"] = PowerLog.metricFiles() }

@@ -1787,6 +1787,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         host?.pencilActivity(down: false)
         PowerLog.strokes += 1
+        if host?.isBoard == false { host?.inkWatch.touched(canvasView.tool is PKInkingTool ? "寫字" : "橡皮擦") }
         let usedMarker = (canvasView.tool as? PKInkingTool).map { isHighlighterInk($0.inkType, $0.color) } ?? false
         toolActive = false
         if changedDuringTool {                         // 這一次下筆的所有變化合成一步
@@ -2007,6 +2008,17 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 let made = self.inkMoves
                 try? await Task.sleep(for: .seconds(2.5))        // 系統沒有可靠的「畫好了」：模擬器上最久 1.3 秒
                 guard !Task.isCancelled else { return }
+                // v12.20.2（使用者：筆跡有時候突然不見、動一下才回來）：時間到了不代表畫好了。筆記本先看一次，沒畫好再等，還是沒有就不換
+                if let host = self.host, !host.isBoard, self.inkMoves == made, self.spare === fresh {
+                    let r = host.inkUndrawn(self, on: fresh)
+                    if InkWatch.isGone(r) {
+                        try? await Task.sleep(for: .seconds(2.5))
+                        guard !Task.isCancelled else { return }
+                        let ok = self.inkMoves == made && self.spare === fresh && !InkWatch.isGone(host.inkUndrawn(self, on: fresh))
+                        InkWatch.lateSpare(r, swapped: ok)
+                        if !ok { self.dropSpare(); return }
+                    }
+                }
                 if self.inkMoves == made, !self.toolActive, self.spare === fresh, self.window != nil, !self.canvas.isHidden,
                    fresh.frame == self.canvas.frame, fresh.zoomScale == self.canvas.zoomScale, fresh.contentOffset == self.canvas.contentOffset {
                     self.useSpare(fresh)
@@ -2039,6 +2051,30 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         canvas = fresh
         old.removeFromSuperview()
         CATransaction.commit()
+        if host?.isBoard == false { host?.inkWatch.touched("換了清殘影的畫布") }
+    }
+
+    /// 正在寫
+    var isInking: Bool { toolActive }
+
+    /// 現在就換一張新的畫布（筆跡沒畫出來、動一下也沒用的時候；v12.20.2）。這段時間又動過就不換
+    func renewCanvas() async -> Bool {
+        spareTask?.cancel()
+        dropSpare()
+        let made = inkMoves
+        let fresh = makeCanvas(like: canvas, showing: canvas.drawing)
+        fresh.alpha = 0.02
+        fresh.isUserInteractionEnabled = false
+        insertSubview(fresh, belowSubview: canvas)
+        spare = fresh
+        try? await Task.sleep(for: .seconds(1.5))
+        guard spare === fresh else { return false }
+        guard inkMoves == made, !toolActive, window != nil, fresh.frame == canvas.frame, fresh.zoomScale == canvas.zoomScale else {
+            dropSpare()
+            return false
+        }
+        useSpare(fresh)
+        return true
     }
 
     private func makeCanvas(like old: NoteCanvas, showing drawing: PKDrawing) -> NoteCanvas {

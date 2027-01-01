@@ -133,6 +133,21 @@ extension NotebookView {
             await wait(0.5)
             NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: UIApplication.shared)
             await look("假裝退到背景再回來", 4)
+            lines.append("自動檢查看了 \(InkWatch.checks) 次，最久 \(String(format: "%.1f", InkWatch.worstMs)) ms，說沒畫出來的 \(InkWatch.notes.count) 次")
+            if !InkWatch.notes.isEmpty { bad += 1 }
+            // 假裝系統沒畫：把畫布裡面的東西藏起來，要自己發現、換一張畫布救回來
+            if let pv = current() {
+                let old = pv.canvas
+                old.subviews.forEach { $0.isHidden = true }
+                await wait(0.5)
+                let hidden = self.inkMissing()
+                self.outer.contentOffset.y += 2
+                await wait(6)
+                let now = self.inkMissing()
+                let ok = hidden.gone > 20 && now.gone == 0 && now.all > 20 && pv.canvas !== old
+                if !ok { bad += 1 }
+                lines.append("\(ok ? "對" : "不對")：假裝沒畫出來：\(hidden.gone)/\(hidden.all) → \(now.gone)/\(now.all)；紀錄：\(InkWatch.notes.last.map { "\($0.what)，\($0.gone)/\($0.all)，\($0.fixed)" } ?? "沒有")")
+            }
             lines.append("清殘影換了 \(NotePageView.spareSwaps) 次")
             lines.append("====== 結果：不對的 \(bad) 項")
             done(lines.joined(separator: "\n"))

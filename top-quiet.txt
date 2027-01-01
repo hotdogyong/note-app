@@ -1,0 +1,57 @@
+Processes: 611 total, 172 running, 3 stuck, 436 sleeping, 2107 threads 
+2027/01/01 11:36:43
+Load Avg: 278.90, 267.47, 173.25 
+CPU usage: 60.51% user, 39.48% sys, 0.0% idle 
+SharedLibs: 58M resident, 16M data, 11M linkedit.
+MemRegions: 65077 total, 252M resident, 69M private, 401M shared.
+PhysMem: 7034M used (4187M wired, 1701M compressor), 122M unused.
+VM: 275T vsize, 57G framework vsize, 1222(0) swapins, 52592(0) swapouts.
+Networks: packets: 361751/496M in, 31698/6164K out.
+Disks: 548070/17G read, 205876/7218M written.
+
+PID    COMMAND          %CPU MEM  
+8588   SimRenderServer  0.0  5472M
+8620   SimMetalHost     0.0  184M 
+1391   visualintelligen 0.0  139M 
+8702   SpringBoard      0.0  98M  
+1076   Runner.Worker    0.0  93M  
+1065   Runner.Listener  0.0  75M  
+8627   SimMetalHost     0.0  59M  
+167    WindowServer     0.0  58M  
+9868   MercuryPosterExt 0.0  58M  
+9894   MercuryPosterExt 0.0  58M  
+1273   diskimagesiod    0.0  48M  
+1650   Siri AI          0.0  46M  
+224    syspolicyd       0.0  32M  
+8814   NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+9996   WeatherPoster    0.0  27M  
+385    Finder           0.0  27M  
+380    ControlCenter    0.0  26M  
+9887   MercuryPosterExt 0.0  26M  
+9987   WeatherPoster    0.0  26M  
+8756   PosterBoard      0.0  25M  
+8782   Spotlight        0.0  24M  
+9913   Unity2025Poster  0.0  24M  
+10090  Unity2025Poster  0.0  23M  
+9966   Unity2025Poster  0.0  23M  
+1293   diskimagesiod    0.0  23M  
+258    softwareupdated  0.0  23M  
+8777   WidgetRenderer_D 0.0  23M  
+9764   AegirPoster      0.0  23M  
+1267   diskimagesiod    0.0  22M  
+8781   MercuryPosterExt 0.0  22M  
+9968   AegirPoster      0.0  22M  
+9768   GradientPosterEx 0.0  22M  
+10024  WeatherPoster    0.0  22M  
+1281   diskimagesiod    0.0  22M  
+8801   CalendarWidgetEx 0.0  21M  
+9761   EmojiPosterExten 0.0  21M  
+9867   EmojiPosterExten 0.0  21M  
+9784   GradientPosterEx 0.0  21M  
+9777   EmojiPosterExten 0.0  21M  
+9763   GradientPosterEx 0.0  21M  
+8707   backboardd       0.0  21M  
+379    Dock             0.0  21M  
+9939   ExtragalacticPos 0.0  20M  
+1      launchd          0.0  20M  

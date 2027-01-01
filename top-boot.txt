@@ -1,0 +1,57 @@
+Processes: 587 total, 118 running, 34 stuck, 435 sleeping, 2154 threads 
+2027/01/01 11:34:23
+Load Avg: 248.32, 274.35, 159.29 
+CPU usage: 41.79% user, 58.20% sys, 0.0% idle 
+SharedLibs: 202M resident, 51M data, 54M linkedit.
+MemRegions: 54025 total, 855M resident, 301M private, 556M shared.
+PhysMem: 7077M used (1536M wired, 693M compressor), 80M unused.
+VM: 265T vsize, 57G framework vsize, 0(0) swapins, 16(0) swapouts.
+Networks: packets: 357855/494M in, 28195/5382K out.
+Disks: 489012/14G read, 135470/5706M written.
+
+PID   COMMAND          %CPU MEM 
+8588  SimRenderServer  0.0  157M
+8620  SimMetalHost     0.0  156M
+1391  visualintelligen 0.0  139M
+1076  Runner.Worker    0.0  95M 
+1065  Runner.Listener  0.0  76M 
+167   WindowServer     0.0  66M 
+8702  SpringBoard      0.0  65M 
+1650  Siri AI          0.0  48M 
+1273  diskimagesiod    0.0  48M 
+224   syspolicyd       0.0  32M 
+123   mds              0.0  31M 
+380   ControlCenter    0.0  28M 
+385   Finder           0.0  27M 
+1293  diskimagesiod    0.0  23M 
+258   softwareupdated  0.0  23M 
+8814  NewsToday2       0.0  23M 
+8781  MercuryPosterExt 0.0  23M 
+8777  WidgetRenderer_D 0.0  22M 
+1267  diskimagesiod    0.0  22M 
+1281  diskimagesiod    0.0  22M 
+379   Dock             0.0  21M 
+8756  PosterBoard      0.0  21M 
+8782  Spotlight        0.0  20M 
+164   loginwindow      0.0  20M 
+1     launchd          0.0  20M 
+596   hybridsearchd    0.0  18M 
+8707  backboardd       0.0  18M 
+415   com.apple.dock.e 0.0  18M 
+1057  provjobd29256417 0.0  17M 
+8801  CalendarWidgetEx 0.0  17M 
+8840  RemindersWidgetE 0.0  17M 
+8627  SimMetalHost     0.0  16M 
+464   TextInputMenuAge 0.0  16M 
+8776  DockFolderViewSe 0.0  15M 
+8750  chronod          0.0  15M 
+381   MenuBarAgent     0.0  15M 
+473   chronod          0.0  14M 
+369   WindowManager    0.0  14M 
+94    logd             0.0  14M 
+508   AccessibilityUIS 0.0  14M 
+580   siriactionsd     0.0  14M 
+404   callservicesd    0.0  14M 
+8821  EmojiPosterExten 0.0  13M 
+438   routined         0.0  13M 
+384   WallpaperAgent   0.0  13M 

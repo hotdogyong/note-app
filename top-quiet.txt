@@ -1,0 +1,57 @@
+Processes: 653 total, 39 running, 142 stuck, 472 sleeping, 2335 threads 
+2027/01/01 12:04:42
+Load Avg: 312.00, 262.81, 164.44 
+CPU usage: 67.89% user, 32.10% sys, 0.0% idle 
+SharedLibs: 75M resident, 21M data, 35M linkedit.
+MemRegions: 71443 total, 209M resident, 51M private, 446M shared.
+PhysMem: 6999M used (4410M wired, 536M compressor), 158M unused.
+VM: 294T vsize, 57G framework vsize, 5943(0) swapins, 65420(0) swapouts.
+Networks: packets: 393351/536M in, 33264/7097K out.
+Disks: 698282/23G read, 213559/7606M written.
+
+PID    COMMAND          %CPU MEM  
+10877  SimRenderServer  0.0  3949M
+10880  SimMetalHost     0.0  143M 
+10890  SpringBoard      0.0  94M  
+1102   Runner.Worker    0.0  86M  
+1090   Runner.Listener  0.0  75M  
+165    WindowServer     0.0  58M  
+1316   diskimagesiod    0.0  48M  
+2838   Siri AI          0.0  47M  
+10881  SimMetalHost     0.0  47M  
+12440  WeatherPoster    0.0  40M  
+10895  backboardd       0.0  39M  
+231    syspolicyd       0.0  31M  
+11189  NewsToday2       0.0  30M  
+123    mds              0.0  27M  
+373    Finder           0.0  27M  
+12056  WeatherPoster    0.0  26M  
+370    ControlCenter    0.0  26M  
+12250  MercuryPosterExt 0.0  26M  
+12331  MercuryPosterExt 0.0  25M  
+12353  RhizomePoster    0.0  25M  
+12351  RhizomePoster    0.0  25M  
+12348  RhizomePoster    0.0  24M  
+11015  Spotlight        0.0  24M  
+11006  WidgetRenderer_D 0.0  24M  
+10975  PosterBoard      0.0  24M  
+275    softwareupdated  0.0  23M  
+1309   diskimagesiod    0.0  22M  
+11012  MercuryPosterExt 0.0  22M  
+1336   diskimagesiod    0.0  22M  
+1324   diskimagesiod    0.0  22M  
+11037  CalendarWidgetEx 0.0  21M  
+1      launchd          0.0  21M  
+12226  GradientPosterEx 0.0  21M  
+368    Dock             0.0  21M  
+12065  EmojiPosterExten 0.0  20M  
+12213  EmojiPosterExten 0.0  20M  
+12073  EmojiPosterExten 0.0  20M  
+12211  GradientPosterEx 0.0  20M  
+12219  GradientPosterEx 0.0  20M  
+12079  KaleidoscopePost 0.0  20M  
+12296  KaleidoscopePost 0.0  20M  
+12307  KaleidoscopePost 0.0  19M  
+11124  RemindersWidgetE 0.0  19M  
+12225  ExtragalacticPos 0.0  19M  
+12070  ExtragalacticPos 0.0  19M  

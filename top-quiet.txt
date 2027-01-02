@@ -1,0 +1,57 @@
+Processes: 719 total, 144 running, 4 stuck, 571 sleeping, 2464 threads 
+2027/01/02 03:17:25
+Load Avg: 303.66, 239.93, 146.19 
+CPU usage: 62.40% user, 37.59% sys, 0.0% idle 
+SharedLibs: 18M resident, 3632K data, 3008K linkedit.
+MemRegions: 74646 total, 226M resident, 52M private, 264M shared.
+PhysMem: 7064M used (5589M wired, 935M compressor), 91M unused.
+VM: 324T vsize, 57G framework vsize, 256(0) swapins, 39976(0) swapouts.
+Networks: packets: 597719/833M in, 31569/6588K out.
+Disks: 580491/18G read, 203570/7488M written.
+
+PID    COMMAND          %CPU MEM  
+10124  SimRenderServer  0.0  3961M
+10152  SimMetalHost     0.0  140M 
+10251  SpringBoard      0.0  92M  
+1091   Runner.Worker    0.0  89M  
+1086   Runner.Listener  0.0  75M  
+166    WindowServer     0.0  66M  
+12413  AegirPoster      0.0  53M  
+1309   diskimagesiod    0.0  48M  
+2681   Siri AI          0.0  46M  
+10159  SimMetalHost     0.0  42M  
+227    syspolicyd       0.0  31M  
+10466  NewsToday2       0.0  30M  
+351    ControlCenter    0.0  28M  
+12335  RhizomePoster    0.0  28M  
+12409  MercuryPosterExt 0.0  28M  
+12431  MercuryPosterExt 0.0  27M  
+123    mds              0.0  27M  
+356    Finder           0.0  27M  
+12434  WeatherPoster    0.0  27M  
+12375  PridePosterExten 0.0  26M  
+10329  PosterBoard      0.0  26M  
+12385  Unity2025Poster  0.0  25M  
+12330  EmojiPosterExten 0.0  25M  
+277    softwareupdated  0.0  24M  
+12350  EmojiPosterExten 0.0  24M  
+12332  GradientPosterEx 0.0  24M  
+10362  Spotlight        0.0  24M  
+12341  EmojiPosterExten 0.0  23M  
+10359  WidgetRenderer_D 0.0  23M  
+12353  KaleidoscopePost 0.0  23M  
+12347  GradientPosterEx 0.0  22M  
+1302   diskimagesiod    0.0  22M  
+10473  MercuryPosterExt 0.0  22M  
+12436  WeatherPoster    0.0  22M  
+1329   diskimagesiod    0.0  22M  
+12424  KaleidoscopePost 0.0  22M  
+1317   diskimagesiod    0.0  22M  
+10388  CalendarWidgetEx 0.0  21M  
+12373  GradientPosterEx 0.0  21M  
+1      launchd          0.0  21M  
+349    Dock             0.0  21M  
+12437  AegirPoster      0.0  21M  
+10256  backboardd       0.0  21M  
+12331  ExtragalacticPos 0.0  20M  
+164    loginwindow      0.0  20M  

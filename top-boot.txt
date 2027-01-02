@@ -1,0 +1,57 @@
+Processes: 591 total, 61 running, 44 stuck, 486 sleeping, 2081 threads 
+2027/01/02 03:13:30
+Load Avg: 200.39, 236.32, 132.49 
+CPU usage: 36.53% user, 63.46% sys, 0.0% idle 
+SharedLibs: 208M resident, 48M data, 55M linkedit.
+MemRegions: 53397 total, 697M resident, 241M private, 512M shared.
+PhysMem: 6733M used (1540M wired, 753M compressor), 424M unused.
+VM: 267T vsize, 57G framework vsize, 0(0) swapins, 160(0) swapouts.
+Networks: packets: 351658/486M in, 23105/4881K out.
+Disks: 482662/14G read, 130432/5399M written.
+
+PID   COMMAND          %CPU MEM 
+8801  SimRenderServer  0.0  157M
+8822  SimMetalHost     0.0  126M
+1066  Runner.Worker    0.0  98M 
+1056  Runner.Listener  0.0  77M 
+8950  SpringBoard      0.0  75M 
+165   WindowServer     0.0  65M 
+1503  Siri AI          0.0  55M 
+1302  diskimagesiod    0.0  48M 
+210   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+365   ControlCenter    0.0  28M 
+369   Finder           0.0  27M 
+9087  NewsToday2       0.0  23M 
+263   softwareupdated  0.0  23M 
+9064  WidgetRenderer_D 0.0  23M 
+1297  diskimagesiod    0.0  22M 
+1322  diskimagesiod    0.0  22M 
+9067  MercuryPosterExt 0.0  22M 
+1310  diskimagesiod    0.0  22M 
+363   Dock             0.0  21M 
+9069  Spotlight        0.0  21M 
+9029  PosterBoard      0.0  20M 
+164   loginwindow      0.0  20M 
+1     launchd          0.0  20M 
+9022  chronod          0.0  18M 
+8957  backboardd       0.0  18M 
+9084  CalendarWidgetEx 0.0  18M 
+400   com.apple.dock.e 0.0  18M 
+1047  provjobd23753349 0.0  17M 
+8824  SimMetalHost     0.0  17M 
+442   TextInputMenuAge 0.0  16M 
+9063  DockFolderViewSe 0.0  16M 
+366   MenuBarAgent     0.0  15M 
+9023  callservicesd    0.0  15M 
+457   chronod          0.0  14M 
+94    logd             0.0  14M 
+355   WindowManager    0.0  14M 
+483   AccessibilityUIS 0.0  14M 
+9113  EmojiPosterExten 0.0  14M 
+9082  PhotosReliveWidg 0.0  14M 
+9021  InputUI          0.0  14M 
+415   routined         0.0  14M 
+1506  corespotlightd   0.0  13M 
+386   callservicesd    0.0  13M 
+8959  locationd        0.0  13M 

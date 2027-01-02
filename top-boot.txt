@@ -1,0 +1,57 @@
+Processes: 579 total, 96 running, 483 sleeping, 2075 threads 
+2027/01/02 03:37:47
+Load Avg: 223.21, 180.15, 87.01 
+CPU usage: 78.15% user, 21.84% sys, 0.0% idle 
+SharedLibs: 261M resident, 62M data, 63M linkedit.
+MemRegions: 52415 total, 780M resident, 333M private, 548M shared.
+PhysMem: 7065M used (1529M wired, 679M compressor), 93M unused.
+VM: 262T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 396471/558M in, 20998/3749K out.
+Disks: 408720/29G read, 128244/5238M written.
+
+PID   COMMAND          %CPU MEM 
+6606  SimRenderServer  0.0  142M
+6662  SimMetalHost     0.0  116M
+1057  Runner.Worker    0.0  96M 
+1049  Runner.Listener  0.0  79M 
+6751  SpringBoard      0.0  65M 
+166   WindowServer     0.0  64M 
+1345  Siri AI          0.0  53M 
+249   syspolicyd       0.0  31M 
+123   mds              0.0  30M 
+443   ControlCenter    0.0  28M 
+446   Finder           0.0  27M 
+1242  diskimagesiod    0.0  25M 
+6964  NewsToday2       0.0  24M 
+274   softwareupdated  0.0  24M 
+6892  Spotlight        0.0  22M 
+1236  diskimagesiod    0.0  22M 
+1314  diskimagesiod    0.0  22M 
+1258  diskimagesiod    0.0  22M 
+542   amsengagementd   0.0  21M 
+6888  WidgetRenderer_D 0.0  21M 
+441   Dock             0.0  21M 
+165   loginwindow      0.0  20M 
+1     launchd          0.0  20M 
+456   com.apple.dock.e 0.0  20M 
+6891  MercuryPosterExt 0.0  19M 
+6860  PosterBoard      0.0  18M 
+6663  SimMetalHost     0.0  17M 
+6960  CalendarWidgetEx 0.0  17M 
+1039  provjobd20686473 0.0  16M 
+491   TextInputMenuAge 0.0  16M 
+6759  backboardd       0.0  16M 
+362   MenuBarAgent     0.0  15M 
+6885  DockFolderViewSe 0.0  15M 
+6854  chronod          0.0  15M 
+348   WindowManager    0.0  14M 
+380   chronod          0.0  14M 
+1348  corespotlightd   0.0  14M 
+516   AccessibilityUIS 0.0  14M 
+94    logd             0.0  14M 
+406   callservicesd    0.0  14M 
+358   WallpaperAgent   0.0  13M 
+6857  callservicesd    0.0  13M 
+547   siriactionsd     0.0  13M 
+379   sharingd         0.0  13M 
+376   MTLCompilerServi 0.0  13M 

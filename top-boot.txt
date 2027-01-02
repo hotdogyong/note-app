@@ -1,0 +1,57 @@
+Processes: 597 total, 64 running, 52 stuck, 481 sleeping, 2134 threads 
+2027/01/02 03:54:41
+Load Avg: 218.72, 198.75, 100.46 
+CPU usage: 60.0% user, 40.0% sys, 0.0% idle 
+SharedLibs: 248M resident, 59M data, 52M linkedit.
+MemRegions: 54046 total, 754M resident, 280M private, 635M shared.
+PhysMem: 7067M used (1612M wired, 708M compressor), 90M unused.
+VM: 270T vsize, 57G framework vsize, 0(0) swapins, 560(0) swapouts.
+Networks: packets: 351215/492M in, 22606/4049K out.
+Disks: 471803/14G read, 131200/5480M written.
+
+PID   COMMAND          %CPU MEM 
+7388  SimRenderServer  0.0  226M
+7420  SimMetalHost     0.0  187M
+1050  Runner.Worker    0.0  98M 
+1042  Runner.Listener  0.0  79M 
+7455  SpringBoard      0.0  72M 
+166   WindowServer     0.0  64M 
+1348  Siri AI          0.0  54M 
+1295  diskimagesiod    0.0  48M 
+249   syspolicyd       0.0  33M 
+123   mds              0.0  29M 
+618   amsengagementd   0.0  28M 
+355   ControlCenter    0.0  28M 
+358   Finder           0.0  27M 
+280   softwareupdated  0.0  24M 
+7574  NewsToday2       0.0  22M 
+1289  diskimagesiod    0.0  22M 
+7549  Spotlight        0.0  22M 
+1303  diskimagesiod    0.0  22M 
+1315  diskimagesiod    0.0  22M 
+7546  WidgetRenderer_D 0.0  21M 
+354   Dock             0.0  21M 
+7517  PosterBoard      0.0  20M 
+1     launchd          0.0  20M 
+7547  MercuryPosterExt 0.0  19M 
+7573  RemindersWidgetE 0.0  18M 
+375   com.apple.dock.e 0.0  17M 
+7575  CalendarWidgetEx 0.0  17M 
+7462  backboardd       0.0  17M 
+7421  SimMetalHost     0.0  17M 
+165   loginwindow      0.0  17M 
+1037  provjobd61955464 0.0  16M 
+429   TextInputMenuAge 0.0  16M 
+3771  spindump         0.0  15M 
+7510  chronod          0.0  15M 
+345   MenuBarAgent     0.0  15M 
+7545  DockFolderViewSe 0.0  14M 
+1347  corespotlightd   0.0  14M 
+338   WindowManager    0.0  14M 
+472   chronod          0.0  14M 
+94    logd             0.0  14M 
+435   AccessibilityUIS 0.0  14M 
+7595  EmojiPosterExten 0.0  14M 
+381   callservicesd    0.0  13M 
+343   WallpaperAgent   0.0  13M 
+7513  callservicesd    0.0  13M 

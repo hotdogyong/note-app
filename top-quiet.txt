@@ -1,0 +1,57 @@
+Processes: 573 total, 17 running, 46 stuck, 510 sleeping, 1949 threads 
+2027/01/02 02:41:21
+Load Avg: 200.69, 247.00, 157.21 
+CPU usage: 46.26% user, 53.73% sys, 0.0% idle 
+SharedLibs: 248M resident, 44M data, 57M linkedit.
+MemRegions: 55752 total, 464M resident, 130M private, 390M shared.
+PhysMem: 3536M used (1587M wired, 240M compressor), 3621M unused.
+VM: 258T vsize, 57G framework vsize, 22225(0) swapins, 82248(0) swapouts.
+Networks: packets: 390635/540M in, 27023/5565K out.
+Disks: 562796/45G read, 211841/7145M written.
+
+PID   COMMAND          %CPU MEM 
+7402  SimRenderServer  0.0  181M
+7504  SimMetalHost     0.0  135M
+1092  Runner.Worker    0.0  87M 
+1080  Runner.Listener  0.0  78M 
+7540  SpringBoard      0.0  78M 
+161   WindowServer     0.0  57M 
+1538  Siri AI          0.0  48M 
+7505  SimMetalHost     0.0  41M 
+248   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+7815  NewsToday2       0.0  30M 
+356   Finder           0.0  26M 
+349   ControlCenter    0.0  26M 
+7733  Spotlight        0.0  25M 
+1307  diskimagesiod    0.0  24M 
+1326  diskimagesiod    0.0  24M 
+275   softwareupdated  0.0  24M 
+7724  WidgetRenderer_D 0.0  24M 
+7697  PosterBoard      0.0  24M 
+7822  CalendarWidgetEx 0.0  22M 
+1301  diskimagesiod    0.0  22M 
+7732  MercuryPosterExt 0.0  22M 
+1315  diskimagesiod    0.0  22M 
+348   Dock             0.0  20M 
+1     launchd          0.0  20M 
+7546  backboardd       0.0  20M 
+371   com.apple.dock.e 0.0  20M 
+7689  chronod          0.0  19M 
+7757  RemindersWidgetE 0.0  18M 
+1073  provjobd79724656 0.0  18M 
+164   loginwindow      0.0  18M 
+7872  HealthMedication 0.0  16M 
+7722  DockFolderViewSe 0.0  16M 
+593   HomeEnergyWidget 0.0  16M 
+463   chronod          0.0  16M 
+7894  HealthCycleTrack 0.0  16M 
+7895  FitnessWidget    0.0  15M 
+94    logd             0.0  15M 
+7883  PassbookWidgetsE 0.0  15M 
+7691  callservicesd    0.0  15M 
+350   MenuBarAgent     0.0  15M 
+7820  PhotosReliveWidg 0.0  15M 
+7871  HealthMentalHeal 0.0  15M 
+429   TextInputMenuAge 0.0  15M 
+7690  InputUI          0.0  14M 

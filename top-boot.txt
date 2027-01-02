@@ -1,0 +1,57 @@
+Processes: 593 total, 94 running, 9 stuck, 490 sleeping, 2130 threads 
+2027/01/02 02:38:41
+Load Avg: 255.66, 271.12, 145.44 
+CPU usage: 81.2% user, 18.97% sys, 0.0% idle 
+SharedLibs: 257M resident, 64M data, 64M linkedit.
+MemRegions: 53900 total, 751M resident, 315M private, 559M shared.
+PhysMem: 7068M used (1511M wired, 704M compressor), 90M unused.
+VM: 268T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 384898/537M in, 21866/4392K out.
+Disks: 426913/29G read, 126772/5050M written.
+
+PID   COMMAND          %CPU MEM 
+7402  SimRenderServer  0.0  140M
+7504  SimMetalHost     0.0  114M
+1092  Runner.Worker    0.0  94M 
+1080  Runner.Listener  0.0  76M 
+7540  SpringBoard      0.0  65M 
+161   WindowServer     0.0  65M 
+1538  Siri AI          0.0  51M 
+123   mds              0.0  31M 
+248   syspolicyd       0.0  31M 
+349   ControlCenter    0.0  28M 
+356   Finder           0.0  27M 
+1326  diskimagesiod    0.0  24M 
+1307  diskimagesiod    0.0  24M 
+275   softwareupdated  0.0  24M 
+1301  diskimagesiod    0.0  22M 
+7733  Spotlight        0.0  22M 
+1315  diskimagesiod    0.0  22M 
+348   Dock             0.0  21M 
+1     launchd          0.0  20M 
+164   loginwindow      0.0  20M 
+7724  WidgetRenderer_D 0.0  20M 
+7732  MercuryPosterExt 0.0  20M 
+371   com.apple.dock.e 0.0  20M 
+571   hybridsearchd    0.0  18M 
+1073  provjobd79724656 0.0  18M 
+7697  PosterBoard      0.0  17M 
+7505  SimMetalHost     0.0  17M 
+7757  RemindersWidgetE 0.0  17M 
+463   chronod          0.0  16M 
+593   HomeEnergyWidget 0.0  16M 
+429   TextInputMenuAge 0.0  16M 
+7546  backboardd       0.0  16M 
+350   MenuBarAgent     0.0  15M 
+94    logd             0.0  15M 
+7689  chronod          0.0  15M 
+7722  DockFolderViewSe 0.0  14M 
+339   WindowManager    0.0  14M 
+526   siriactionsd     0.0  14M 
+7691  callservicesd    0.0  14M 
+506   AccessibilityUIS 0.0  14M 
+585   NewsToday2       0.0  13M 
+377   callservicesd    0.0  13M 
+570   NewsTag          0.0  13M 
+603   ScreenTimeWidget 0.0  13M 
+346   WallpaperAgent   0.0  13M 

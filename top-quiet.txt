@@ -1,0 +1,57 @@
+Processes: 602 total, 104 running, 21 stuck, 477 sleeping, 2068 threads 
+2027/01/02 03:15:44
+Load Avg: 258.19, 276.47, 174.81 
+CPU usage: 65.32% user, 34.67% sys, 0.0% idle 
+SharedLibs: 61M resident, 16M data, 11M linkedit.
+MemRegions: 57571 total, 235M resident, 39M private, 347M shared.
+PhysMem: 6892M used (4152M wired, 1751M compressor), 266M unused.
+VM: 272T vsize, 57G framework vsize, 2190(0) swapins, 54876(0) swapouts.
+Networks: packets: 415981/572M in, 34374/6799K out.
+Disks: 509705/36G read, 209263/6913M written.
+
+PID   COMMAND          %CPU MEM  
+8946  SimRenderServer  0.0  5087M
+9005  SimMetalHost     0.0  261M 
+9045  SpringBoard      0.0  112M 
+1091  Runner.Worker    0.0  94M  
+1083  Runner.Listener  0.0  76M  
+164   WindowServer     0.0  58M  
+1517  Siri AI          0.0  49M  
+9006  SimMetalHost     0.0  43M  
+210   syspolicyd       0.0  31M  
+9460  NewsToday2       0.0  31M  
+123   mds              0.0  31M  
+357   Finder           0.0  27M  
+9171  PosterBoard      0.0  26M  
+354   ControlCenter    0.0  26M  
+9203  Spotlight        0.0  25M  
+1318  diskimagesiod    0.0  24M  
+9201  WidgetRenderer_D 0.0  24M  
+513   amsengagementd   0.0  23M  
+1299  diskimagesiod    0.0  23M  
+278   softwareupdated  0.0  23M  
+1292  diskimagesiod    0.0  22M  
+9202  MercuryPosterExt 0.0  22M  
+1307  diskimagesiod    0.0  22M  
+1     launchd          0.0  21M  
+352   Dock             0.0  20M  
+9050  backboardd       0.0  20M  
+384   com.apple.dock.e 0.0  20M  
+9279  RemindersWidgetE 0.0  19M  
+9165  chronod          0.0  19M  
+206   mobileassetd     0.0  19M  
+9229  CalendarWidgetEx 0.0  19M  
+9350  GeneralMapsWidge 0.0  18M  
+165   loginwindow      0.0  18M  
+1839  homed            0.0  18M  
+1076  provjobd40576485 0.0  17M  
+451   chronod          0.0  16M  
+94    logd             0.0  16M  
+9198  DockFolderViewSe 0.0  16M  
+1947  assistantd       0.0  15M  
+9168  callservicesd    0.0  15M  
+1519  corespotlightd   0.0  15M  
+9166  InputUI          0.0  15M  
+355   MenuBarAgent     0.0  15M  
+9228  PhotosReliveWidg 0.0  15M  
+433   TextInputMenuAge 0.0  15M  

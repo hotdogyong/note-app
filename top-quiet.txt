@@ -1,0 +1,57 @@
+Processes: 656 total, 143 running, 17 stuck, 496 sleeping, 2306 threads 
+2027/01/02 02:45:38
+Load Avg: 278.53, 288.62, 189.18 
+CPU usage: 48.0% user, 52.0% sys, 0.0% idle 
+SharedLibs: 70M resident, 15M data, 14M linkedit.
+MemRegions: 68211 total, 507M resident, 115M private, 454M shared.
+PhysMem: 5020M used (2429M wired, 723M compressor), 2137M unused.
+VM: 296T vsize, 57G framework vsize, 444(0) swapins, 28188(0) swapouts.
+Networks: packets: 403597/552M in, 36841/7039K out.
+Disks: 622805/20G read, 205465/6965M written.
+
+PID    COMMAND          %CPU MEM 
+10166  SimRenderServer  0.0  621M
+10194  SimMetalHost     0.0  468M
+10275  SpringBoard      0.0  93M 
+1072   Runner.Worker    0.0  90M 
+1062   Runner.Listener  0.0  80M 
+10196  SimMetalHost     0.0  62M 
+169    WindowServer     0.0  59M 
+11509  MercuryPosterExt 0.0  58M 
+11543  MercuryPosterExt 0.0  58M 
+11504  MercuryPosterExt 0.0  57M 
+2932   Siri AI          0.0  48M 
+1294   diskimagesiod    0.0  48M 
+232    syspolicyd       0.0  32M 
+10456  NewsToday2       0.0  30M 
+123    mds              0.0  27M 
+359    Finder           0.0  27M 
+357    ControlCenter    0.0  26M 
+11356  PridePosterExten 0.0  25M 
+11498  RhizomePoster    0.0  25M 
+271    softwareupdated  0.0  24M 
+11366  PridePosterExten 0.0  24M 
+11373  Unity2025Poster  0.0  24M 
+11358  PridePosterExten 0.0  24M 
+11653  RhizomePoster    0.0  24M 
+10383  Spotlight        0.0  24M 
+10343  PosterBoard      0.0  24M 
+11527  Unity2025Poster  0.0  23M 
+1314   diskimagesiod    0.0  23M 
+11371  Unity2025Poster  0.0  23M 
+10380  WidgetRenderer_D 0.0  23M 
+1288   diskimagesiod    0.0  22M 
+10382  MercuryPosterExt 0.0  22M 
+1302   diskimagesiod    0.0  22M 
+10397  CalendarWidgetEx 0.0  22M 
+11352  EmojiPosterExten 0.0  21M 
+11353  EmojiPosterExten 0.0  21M 
+1      launchd          0.0  21M 
+11550  EmojiPosterExten 0.0  21M 
+355    Dock             0.0  20M 
+11495  KaleidoscopePost 0.0  20M 
+10281  backboardd       0.0  20M 
+11351  KaleidoscopePost 0.0  20M 
+11552  UnityPoster      0.0  19M 
+567    hybridsearchd    0.0  18M 
+10336  chronod          0.0  18M 

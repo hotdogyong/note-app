@@ -2020,7 +2020,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 try? await Task.sleep(for: .seconds(2.5))        // 系統沒有可靠的「畫好了」：模擬器上最久 1.3 秒
                 guard !Task.isCancelled else { return }
                 // v12.20.2（使用者：筆跡有時候突然不見、動一下才回來）：時間到了不代表畫好了。筆記本先看一次，沒畫好再等，還是沒有就不換
-                if let host = self.host, !host.isBoard, self.inkMoves == made, self.spare === fresh {
+                if let host = self.host, !host.isBoard, !Self.oldCanvasOrder, self.inkMoves == made, self.spare === fresh {
                     let r = await host.inkUndrawn(self, on: fresh) { [weak self] in self?.inkMoves == made }
                     guard !Task.isCancelled else { return }
                     if r.isGone {
@@ -2119,12 +2119,13 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
             fresh.minimumZoomScale = old.minimumZoomScale
             fresh.maximumZoomScale = old.maximumZoomScale
             fresh.zoomScale = old.zoomScale
+            fresh.drawing = drawing                              // 要在設內容大小之前放，才跟 v12.20.3 一樣
             fresh.contentSize = old.contentSize
         } else {
             placeCanvas(fresh, in: old.frame, full: CGRect(origin: .zero, size: old.contentSize), scale: old.zoomScale)
         }
         fresh.contentOffset = old.contentOffset
-        fresh.drawing = drawing
+        if !Self.oldCanvasOrder { fresh.drawing = drawing }
         return fresh
     }
 

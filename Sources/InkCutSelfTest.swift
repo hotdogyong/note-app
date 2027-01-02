@@ -114,6 +114,7 @@ extension NotebookView {
             say(left == 0, "寫完馬上縮放 16 輪，停下來之後還有沒畫的 \(left) 輪")
 
             // 2.5 真正的原因：縮小的時候按上一步，停手之後在底下換了一張新畫布，右邊、下面就少一塊（舊的順序也跑一次，證明測得出來）
+            InkWatch.paused = true                               // 不要讓自動補救幫忙，看換畫布本身對不對
             for old in [true, false] {
                 NotePageView.oldCanvasOrder = old
                 await pinch(1.508)
@@ -129,9 +130,10 @@ extension NotebookView {
                 await wait(0.8)
                 let b = self.inkHoles(pv)
                 let t = "縮小時按上一步、換了新畫布\(swapped ? "" : "（沒有換）")：沒畫 \(a.gone)/\(a.all)，在頁面 \(a.area.isNull ? "沒有" : "\(Int(a.area.minX))～\(Int(a.area.maxX))、\(Int(a.area.minY))～\(Int(a.area.maxY))")；再縮放 \(b.gone)/\(b.all)"
-                if old { say(nil, "舊的順序：" + t) } else { say(swapped && a.gone == 0 && a.all > 30 && b.gone == 0, t) }
+                if old { say(swapped && a.gone > 10 && a.area.maxX > 500, "舊的順序真的會少一塊：" + t) } else { say(swapped && a.gone == 0 && a.all > 30 && b.gone == 0, t) }
             }
             NotePageView.oldCanvasOrder = false
+            InkWatch.paused = false
 
             // 3. 故意讓系統漏掉整頁（縮放的時候不准它畫）：動外面沒有用，動畫布自己才有用
             let off = NSSelectorFromString("setDisableTileRendering:")

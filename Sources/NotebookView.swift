@@ -14027,6 +14027,28 @@ final class NotebookView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         finishZoom()
     }
 
+    /// 自動測試：第一列推到最左、最右
+    func selfTestRowEdge(right: Bool) {
+        guard let id = model.notebook.rows.first?.id, let rv = rowViews[id], let r = rv.ranges.first else { return }
+        rv.contentOffset.x = right ? r.hi : r.lo
+    }
+
+    /// 自動測試：兩根手指縮放的每一步（跟 handlePinch 一樣），放在 p 那一點
+    func selfTestPinch(to z: CGFloat, at p: CGPoint, steps: Int = 12) async {
+        isPinching = true
+        pinchStartZoom = zoom
+        captureZoomAnchors(at: p)
+        setScrolling(false)
+        startPagePinch(at: p)
+        let from = zoom, to = clampZoom(z)
+        for k in 1 ... steps {
+            moveBoardPinch(zoom: from + (to - from) * CGFloat(k) / CGFloat(steps), at: p)
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        setScrolling(true)
+        endPinchTogether()
+    }
+
     /// 自動測試：跟點兩下、雙指縮放一樣走動畫縮過去
     func selfTestZoom(to z: CGFloat) { animateZoom(to: clampZoom(z)) }
 

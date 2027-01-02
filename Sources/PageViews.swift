@@ -2001,7 +2001,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 guard self.inkMoves == start, !self.toolActive, self.window != nil, !self.canvas.isHidden,
                       self.pinchInkView?.superview == nil else { continue }
                 let fresh = self.makeCanvas(like: self.canvas, showing: self.canvas.drawing)
-                fresh.alpha = 0.02                               // 看不到，但系統照樣會畫
+                fresh.alpha = 0.05                               // 看不到，但系統照樣會畫（太淡的話檢查時看不出細線）
                 fresh.isUserInteractionEnabled = false
                 self.insertSubview(fresh, belowSubview: self.canvas)
                 self.spare = fresh
@@ -2012,13 +2012,13 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 if let host = self.host, !host.isBoard, self.inkMoves == made, self.spare === fresh {
                     let r = await host.inkUndrawn(self, on: fresh) { [weak self] in self?.inkMoves == made }
                     guard !Task.isCancelled else { return }
-                    if InkWatch.isGone(r) {
+                    if r.isGone {
                         try? await Task.sleep(for: .seconds(2.5))
                         guard !Task.isCancelled else { return }
                         let again = await host.inkUndrawn(self, on: fresh) { [weak self] in self?.inkMoves == made }
                         guard !Task.isCancelled else { return }
                         guard self.inkMoves == made, self.spare === fresh else { self.dropSpare(); continue }    // 又寫了：重新等
-                        let ok = !InkWatch.isGone(again)
+                        let ok = !again.isGone
                         InkWatch.lateSpare(r, swapped: ok)
                         if !ok { self.dropSpare(); return }
                     }
@@ -2067,11 +2067,15 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         dropSpare()
         let made = inkMoves
         let fresh = makeCanvas(like: canvas, showing: canvas.drawing)
-        fresh.alpha = 0.02
+        fresh.alpha = 0.05
         fresh.isUserInteractionEnabled = false
         insertSubview(fresh, belowSubview: canvas)
         spare = fresh
-        try? await Task.sleep(for: .seconds(1.5))
+        for _ in 0 ..< 4 {                                       // 畫好就換，最多等 2 秒左右
+            try? await Task.sleep(for: .milliseconds(350))
+            guard spare === fresh, inkMoves == made else { break }
+            if let host, await !host.inkUndrawn(self, on: fresh, carry: { [weak self] in self?.inkMoves == made }).isGone { break }
+        }
         guard spare === fresh else { return false }
         guard inkMoves == made, !toolActive, window != nil, fresh.frame == canvas.frame, fresh.zoomScale == canvas.zoomScale else {
             dropSpare()
@@ -2079,6 +2083,16 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         }
         useSpare(fresh)
         return true
+    }
+
+    /// 畫布自己捲半點再捲回來：系統只有在畫布自己捲動、縮放時才會看有沒有哪一格還沒畫（v12.20.4）
+    func nudgeCanvas() {
+        for c in [canvas, inkOverlay].compactMap({ $0 }) {
+            let at = c.contentOffset
+            c.contentOffset = CGPoint(x: at.x, y: at.y + 0.5)
+            c.layoutIfNeeded()
+            c.contentOffset = at
+        }
     }
 
     private func makeCanvas(like old: NoteCanvas, showing drawing: PKDrawing) -> NoteCanvas {

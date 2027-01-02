@@ -7,9 +7,20 @@ import UIKit
 // 筆跡的資料一直都在，是系統的手寫畫布（PencilKit）有時候沒有把它畫出來，也不會通知 App。模擬器重現不出來。
 // 所以停手之後自己看一次：挑幾塊有筆跡的地方，看畫布上有沒有東西；少了就先動一下（跟手指捲一點點一樣），
 // 還是沒有就換一張新的畫布。每一次都記下當時剛做了什麼，`/perf` 的 inkGone 讀得到，才查得到是哪個動作造成的。
-// 停手 1.2 秒看一次、6 秒再看一次就停，不會一直耗電；白板不看（畫布自己會跟著畫面換位置）。
+// 停手 1.2 秒（縮放完 0.5 秒）看一次、6 秒再看一次就停，不會一直耗電；白板不看（畫布自己會跟著畫面換位置）。
+//
+// v12.20.4（使用者的截圖：縮到 44%，右邊一整條沒畫，這裡卻說沒問題）：系統把一頁切成幾大格各畫各的，漏的是邊邊那一格。
+// 以前每一區只看最靠中間的一小塊，剛好看不到；現在每一筆看三個點，從最邊邊的開始挑。
+// 系統只看畫布「自己」有沒有捲動、縮放，捲整本筆記本它不知道，所以動一下要動畫布自己（NotePageView.nudgeCanvas）
 @MainActor
 final class InkWatch {
+    /// 看了幾個點、幾個是空的、幾小塊整塊是空的
+    struct Look {
+        var all = 0, gone = 0, bad = 0
+        var isGone: Bool { bad > 0 || (gone >= 2 && gone * 5 >= all) }
+    }
+    static var paused = false                                    // 自動測試：先不要自己救
+
     struct Note: Codable, Sendable {
         var at = Date()
         var what = ""                 // 剛做了什麼（新的在後面）
@@ -42,7 +53,7 @@ final class InkWatch {
     private var last = CACurrentMediaTime()
     private var recent: [String] = []
     private var job: Task<Void, Never>?
-    private var nudging = false
+    private var stuck: [UUID: Int] = [:]                         // 換了畫布還是說沒有的頁（多半是看錯）：筆跡沒動過就不再換
     private var stage = 0                                        // 0：還沒看、1：看過一次、2：都看完了
 
     init(_ host: NotebookView) { self.host = host }
@@ -50,7 +61,6 @@ final class InkWatch {
 
     /// 動過了：停手之後再看
     func touched(_ what: String) {
-        guard !nudging else { return }
         last = CACurrentMediaTime()
         stage = 0
         if recent.last != what { recent = Array((recent + [what]).suffix(4)) }
@@ -58,7 +68,7 @@ final class InkWatch {
         job = Task { [weak self] in
             while !Task.isCancelled {
                 guard let stage = self?.stage, stage < 2, let last = self?.last else { break }
-                let wait = stage == 0 ? 1.2 : 6.0
+                let wait = stage > 0 ? 6.0 : self?.recent.last == "縮放" ? 0.5 : 1.2
                 let left = wait - (CACurrentMediaTime() - last)
                 if left > 0 { try? await Task.sleep(for: .seconds(max(left, 0.05))); continue }    // 這段時間不抓著筆記本
                 self?.stage += 1
@@ -69,44 +79,39 @@ final class InkWatch {
     }
 
     private func check(idle: Double) async {
-        guard let host, UIApplication.shared.applicationState == .active else { return }
+        guard !Self.paused, let host, UIApplication.shared.applicationState == .active else { return }
         let start = last
         for pv in host.inkWatchPages() {
             let r = await host.inkUndrawn(pv) { [weak self, weak host] in self?.last == start && host?.inkWatchCalm == true && !pv.isInking }
             Self.checks += 1
-            guard Self.isGone(r) else { continue }
+            guard r.isGone, stuck[pv.page.id] != pv.inkMoves else { continue }
             var n = Note(what: recent.joined(separator: " → "), idle: idle, gone: r.gone, all: r.all, zoom: Double(host.zoom), memory: Int(PerfLog.footprintMB()))
             n.fixed = await heal(pv)
+            stuck[pv.page.id] = n.fixed == "換了畫布還是沒有" ? pv.inkMoves : nil
             Self.keep(n)
             print("筆跡沒畫出來：\(n.what)，停 \(idle) 秒，\(n.gone)/\(n.all)，\(n.fixed)")
         }
     }
 
     /// 清殘影的新畫布還沒畫好，先不換
-    static func lateSpare(_ r: (all: Int, gone: Int), swapped: Bool) {
+    static func lateSpare(_ r: Look, swapped: Bool) {
         var n = Note(what: "準備清殘影的畫布", idle: 3.7, gone: r.gone, all: r.all, memory: Int(PerfLog.footprintMB()))
         n.fixed = swapped ? "多等一下就畫好了" : "一直沒畫好，不換"
         keep(n)
         print("清殘影的新畫布沒畫好：\(r.gone)/\(r.all)，\(n.fixed)")
     }
 
-    static func isGone(_ r: (all: Int, gone: Int)) -> Bool { r.gone >= 2 && r.gone * 5 >= r.all }
-
     /// 先動一下，不行再換一張畫布
     private func heal(_ pv: NotePageView) async -> String {
         guard let host else { return "關掉了" }
         let start = last
-        nudging = true
-        host.inkNudge(0.5)
-        try? await Task.sleep(for: .milliseconds(60))
-        host.inkNudge(-0.5)
-        nudging = false
-        try? await Task.sleep(for: .milliseconds(700))
+        pv.nudgeCanvas()
+        try? await Task.sleep(for: .milliseconds(350))
         guard last == start, pv.window != nil else { return "又動了" }
-        if !Self.isGone(await host.inkUndrawn(pv)) { return "動一下就好" }
+        if await !host.inkUndrawn(pv).isGone { return "動一下就好" }
         guard await pv.renewCanvas() else { return "又動了，沒有換" }
         try? await Task.sleep(for: .milliseconds(300))
-        return Self.isGone(await host.inkUndrawn(pv)) ? "換了畫布還是沒有" : "換畫布就好"
+        return await host.inkUndrawn(pv).isGone ? "換了畫布還是沒有" : "換畫布就好"
     }
 }
 
@@ -119,51 +124,54 @@ extension NotebookView {
         }
     }
 
-    /// 捲一點點
-    func inkNudge(_ dy: CGFloat) {
-        let y = outer.contentOffset.y
-        outer.contentOffset.y = y + (dy > 0 && y + dy > outer.contentSize.height - outer.bounds.height && y > 1 ? -dy : dy)
-    }
-
-    /// 看得到的筆跡有沒有畫出來。畫面分六格，每格挑一小塊有筆跡的地方拍下來看（只拍畫布那一層，圖片、方塊、紙膠帶蓋住不影響）。
+    /// 看得到的筆跡有沒有畫出來：挑幾小塊有筆跡的地方拍下來看（只拍畫布那一層，圖片、方塊、紙膠帶蓋住不影響）。
     /// 整個畫面一次拍會停很久（模擬器 60～90 毫秒），所以一次只拍一塊、中間讓畫面先動；carry 回 false 就不看了
-    func inkUndrawn(_ pv: NotePageView, on other: PKCanvasView? = nil, carry: () -> Bool = { true }) async -> (all: Int, gone: Int) {
+    func inkUndrawn(_ pv: NotePageView, on other: PKCanvasView? = nil, carry: () -> Bool = { true }) async -> InkWatch.Look {
         let canvas = other ?? pv.canvas
+        var out = InkWatch.Look()
         let seen = pv.convert(outer.bounds, from: outer).intersection(pv.bounds)
         let s = pv.bounds.width / max(pv.page.spec.width, 1)
-        guard !seen.isNull, seen.width > 20, seen.height > 20, s > 0 else { return (0, 0) }
+        guard !seen.isNull, seen.width > 20, seen.height > 20, s > 0 else { return out }
         var spots: [CGPoint] = []
         let inner = seen.insetBy(dx: 6, dy: 6)
-        for stroke in canvas.drawing.strokes where stroke.mask == nil && stroke.path.count > 1 {
+        let strokes = canvas.drawing.strokes
+        let parts: [CGFloat] = strokes.count > 1500 ? [0.5] : [0.2, 0.5, 0.8]
+        for stroke in strokes where stroke.mask == nil && stroke.path.count > 1 {
             let box = stroke.renderBounds
             guard inner.intersects(CGRect(x: box.minX * s, y: box.minY * s, width: box.width * s, height: box.height * s)) else { continue }
-            let p = stroke.path.interpolatedPoint(at: CGFloat(stroke.path.count - 1) / 2)
-            guard p.opacity > 0.3 else { continue }
-            let at = p.location.applying(stroke.transform)
-            let q = CGPoint(x: at.x * s, y: at.y * s)
-            if inner.contains(q) { spots.append(q) }
+            for part in parts {
+                let p = stroke.path.interpolatedPoint(at: CGFloat(stroke.path.count - 1) * part)
+                guard p.opacity > 0.3 else { continue }
+                let at = p.location.applying(stroke.transform)
+                let q = CGPoint(x: at.x * s, y: at.y * s)
+                if inner.contains(q) { spots.append(q) }
+            }
         }
-        guard spots.count >= 2 else { return (spots.count, 0) }
+        // 從最邊邊的那一點開始，每次挑離看過的最遠的：漏一格的時候，四個邊一定先看到
+        let side: CGFloat = 120
         var blocks: [CGRect] = []
-        for k in 0 ..< 6 {
-            let cell = CGRect(x: inner.minX + inner.width / 2 * CGFloat(k % 2), y: inner.minY + inner.height / 3 * CGFloat(k / 2), width: inner.width / 2, height: inner.height / 3)
-            let c = CGPoint(x: cell.midX, y: cell.midY)
-            guard let q = spots.filter({ cell.contains($0) }).min(by: { hypot($0.x - c.x, $0.y - c.y) < hypot($1.x - c.x, $1.y - c.y) }) else { continue }
-            let b = CGRect(x: (q.x - 50).rounded(), y: (q.y - 50).rounded(), width: 100, height: 100)
-            if !blocks.contains(where: { $0.intersects(b) && hypot($0.midX - b.midX, $0.midY - b.midY) < 60 }) { blocks.append(b) }
+        let mid = CGPoint(x: inner.midX, y: inner.midY)
+        var far = spots.map { hypot($0.x - mid.x, $0.y - mid.y) }
+        while blocks.count < 10, let k = far.indices.max(by: { far[$0] < far[$1] }), far[k] > (blocks.isEmpty ? -1 : side * 0.45) {
+            let q = spots[k]
+            blocks.append(CGRect(x: (q.x - side / 2).rounded(), y: (q.y - side / 2).rounded(), width: side, height: side))
+            for i in far.indices {
+                let d = hypot(spots[i].x - q.x, spots[i].y - q.y)
+                far[i] = blocks.count == 1 ? d : min(far[i], d)
+            }
         }
-        var all = 0, gone = 0
         for (k, b) in blocks.enumerated() {
             if k > 0 { try? await Task.sleep(for: .milliseconds(40)) }
-            guard carry(), canvas.window != nil, !Task.isCancelled else { return (0, 0) }
+            guard carry(), canvas.window != nil, !Task.isCancelled else { return InkWatch.Look() }
             let t = CACurrentMediaTime()
             let mine = spots.filter { b.insetBy(dx: 4, dy: 4).contains($0) }
             let missing = inkMissing(mine, in: b, on: canvas)
             InkWatch.worstMs = max(InkWatch.worstMs, (CACurrentMediaTime() - t) * 1000)
-            all += mine.count
-            gone += missing
+            out.all += mine.count
+            out.gone += missing
+            if missing >= 2, missing == mine.count || (missing >= 6 && missing * 3 >= mine.count) { out.bad += 1 }
         }
-        return (all, gone)
+        return out
     }
 
     /// 拍畫布的一小塊，看這幾個位置有幾個是空的

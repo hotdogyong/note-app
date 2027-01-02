@@ -507,6 +507,14 @@ enum SelfTest {
                 Store.saveNotebook(data, id: meta.id)
                 InkGone.fill(meta.id, count: 500, markers: false)
                 library.openNotebook = library.notebook(meta.id) ?? meta
+            case "inkcut":
+                // v12.20.4：縮小之後右邊一條沒畫（使用者的截圖）
+                let meta = library.addNotebook(in: nil, title: "筆跡切掉測試")
+                var data = Store.loadNotebook(meta.id)
+                data.rows = (0 ..< 4).map { _ in PageRow(pages: [NotePage()], mainIndex: 0) }
+                Store.saveNotebook(data, id: meta.id)
+                InkGone.fill(meta.id, count: 260, markers: false)
+                library.openNotebook = library.notebook(meta.id) ?? meta
             case "inkgonepdf":
                 if let url = makeOutlinePDF(), library.importPDF(from: url, into: nil),
                    let meta = library.library.notebooks.first(where: { $0.title.hasPrefix("目錄測試") }) {
@@ -1101,6 +1109,11 @@ enum SelfTest {
         if scene == "inkgone" || scene == "inkgonepdf", !view.model.isBoard, !view.model.embedded, !sceneDone {
             sceneDone = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in view?.selfTestInkGone { show($0) } }
+            return
+        }
+        if scene == "inkcut", !view.model.isBoard, !view.model.embedded, !sceneDone {
+            sceneDone = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak view] in view?.selfTestInkCut { show($0) } }
             return
         }
         if scene == "pageflip" || scene == "pdfink", !view.model.isBoard, !view.model.embedded, !sceneDone {

@@ -1,0 +1,30 @@
+2027-01-02 03:25:04.843 appintentsmetadataprocessor[4358:15854] Starting appintentsmetadataprocessor export
+2027-01-02 03:25:04.865 appintentsmetadataprocessor[4358:15854] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+AppIntentsSSUTraining (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/Info.plist --temp-dir-path /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/ssu --bundle-id com.yuan.noteapp --product-path /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app --extracted-metadata-path /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/Metadata.appintents --metadata-file-list /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/NoteApp.build/Debug-iphonesimulator/NoteApp.build/NoteApp.DependencyMetadataFileList --source-file /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app/Info.plist --archive-ssu-assets
+2027-01-02 03:25:04.952 appintentsnltrainingprocessor[4359:15856] Parsing options for appintentsnltrainingprocessor
+2027-01-02 03:25:04.954 appintentsnltrainingprocessor[4359:15856] Starting AppIntents SSU YAML Generation
+2027-01-02 03:25:04.982 appintentsnltrainingprocessor[4359:15856] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-RegisterExecutionPolicyException /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app
+
+Validate /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    builtin-validationUtility /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app (in target 'NoteApp' from project 'NoteApp')
+    cd /Users/runner/work/note-app/note-app
+    /usr/bin/touch -c /Users/runner/work/note-app/note-app/simbuild/Build/Products/Debug-iphonesimulator/NoteApp.app
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/simbuild/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/note-app/note-app/simbuild/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+** BUILD SUCCEEDED **
+

@@ -1,0 +1,17 @@
+Sources/Store.swift:1160:5: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'ImageMemory', consider removing it
+     |     `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'ImageMemory', consider removing it
+Sources/PackSelfTest.swift:121:13: warning: initialization of immutable value 'afterInk' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+    |             `- warning: initialization of immutable value 'afterInk' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+329 |                 self?.update(time: time, error: code)
+Sources/Video.swift:420:29: warning: main actor-isolated property 'fullscreenState' can not be referenced from a Sendable closure
+    |                             `- warning: main actor-isolated property 'fullscreenState' can not be referenced from a Sendable closure
+Sources/ExportSelfTest.swift:184:109: warning: left side of nil coalescing operator '??' has non-optional type 'Int', so the right side is never used
+    |                                                                                                             `- warning: left side of nil coalescing operator '??' has non-optional type 'Int', so the right side is never used
+Sources/ExportSelfTest.swift:290:105: warning: left side of nil coalescing operator '??' has non-optional type 'Int', so the right side is never used
+    |                                                                                                         `- warning: left side of nil coalescing operator '??' has non-optional type 'Int', so the right side is never used
+Sources/InkTieSelfTest.swift:163:13: warning: variable 'gone' was never mutated; consider changing to 'let' constant [#VariableNeverMutated]
+    |             `- warning: variable 'gone' was never mutated; consider changing to 'let' constant [#VariableNeverMutated]
+Sources/PageViews.swift:2615:52: warning: capture of 'k' with non-Sendable type 'NSString' in a '@Sendable' closure [#SendableClosureCaptures]
+     |                                                    `- warning: capture of 'k' with non-Sendable type 'NSString' in a '@Sendable' closure [#SendableClosureCaptures]
+Sources/PageViews.swift:2615:52: warning: capture of 'k' with non-Sendable type 'NSString' in an isolated closure
+     |                                                    `- warning: capture of 'k' with non-Sendable type 'NSString' in an isolated closure

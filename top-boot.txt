@@ -1,0 +1,57 @@
+Processes: 637 total, 114 running, 35 stuck, 488 sleeping, 2332 threads 
+2027/01/02 02:43:26
+Load Avg: 282.50, 304.56, 177.68 
+CPU usage: 39.18% user, 60.81% sys, 0.0% idle 
+SharedLibs: 280M resident, 59M data, 56M linkedit.
+MemRegions: 57181 total, 755M resident, 253M private, 553M shared.
+PhysMem: 7064M used (1576M wired, 786M compressor), 94M unused.
+VM: 288T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 400262/551M in, 33835/6340K out.
+Disks: 541751/15G read, 148487/5953M written.
+
+PID    COMMAND          %CPU MEM 
+10194  SimMetalHost     0.0  162M
+10166  SimRenderServer  0.0  156M
+1072   Runner.Worker    0.0  96M 
+1062   Runner.Listener  0.0  81M 
+10275  SpringBoard      0.0  77M 
+169    WindowServer     0.0  66M 
+2932   Siri AI          0.0  48M 
+1294   diskimagesiod    0.0  48M 
+232    syspolicyd       0.0  32M 
+357    ControlCenter    0.0  28M 
+359    Finder           0.0  27M 
+10456  NewsToday2       0.0  27M 
+123    mds              0.0  27M 
+271    softwareupdated  0.0  24M 
+10383  Spotlight        0.0  24M 
+1314   diskimagesiod    0.0  23M 
+10382  MercuryPosterExt 0.0  22M 
+10380  WidgetRenderer_D 0.0  22M 
+1288   diskimagesiod    0.0  22M 
+1302   diskimagesiod    0.0  22M 
+355    Dock             0.0  21M 
+10343  PosterBoard      0.0  21M 
+1      launchd          0.0  21M 
+163    loginwindow      0.0  20M 
+10397  CalendarWidgetEx 0.0  19M 
+567    hybridsearchd    0.0  18M 
+10336  chronod          0.0  18M 
+397    com.apple.dock.e 0.0  18M 
+4083   homed            0.0  17M 
+94     logd             0.0  16M 
+10196  SimMetalHost     0.0  16M 
+10379  DockFolderViewSe 0.0  16M 
+431    TextInputMenuAge 0.0  16M 
+10337  callservicesd    0.0  16M 
+1055   provjobd10182713 0.0  16M 
+10281  backboardd       0.0  16M 
+339    MenuBarAgent     0.0  15M 
+329    WindowManager    0.0  15M 
+4081   assistantd       0.0  14M 
+387    chronod          0.0  14M 
+10422  EmojiPosterExten 0.0  14M 
+10335  InputUI          0.0  14M 
+551    siriactionsd     0.0  14M 
+399    AccessibilityUIS 0.0  14M 
+404    callservicesd    0.0  13M 

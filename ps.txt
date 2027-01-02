@@ -1,0 +1,46 @@
+{ 55.27 160.08 132.68 }
+%CPU RSS  %CPU    RSS COMM
+60.8 17344  60.8  17344 launchd_sim
+58.5 154272 ValidUpdater
+25.3 23632 logd
+15.1 131920 GeneralMapsWidget
+13.4 36928 apsd
+13.2 393456 NoteApp
+11.2 79936 com.apple.MapKit.SnapshotService
+8.8 42352 searchpartyuseragent
+2.7 9440 akd
+2.6 5040 securityd_system
+2.4 22528 MessagesBlastDoorService
+2.0 1552 bash
+1.7 41520 tipsd
+1.6 17840 BiomeAgent
+1.3 28992 photoanalysisd
+1.3 14592 secd
+1.3 20624 findmydevice-user-agent
+1.2 38704 trustd
+1.0 39216 diskimagesiod
+1.0 30496 businessservicesd
+0.9 10480 contactsd
+0.9 8896 com.apple.Virtualization.AppleVirtualPlatformIdentity
+0.9 39648 mediaanalysisd
+0.9 4880 adid
+0.9 18256 nsurlsessiond
+0.8 19616 dasd
+0.7 21104 launchd
+0.7 14608 usernoted
+0.7 30336 cloudd
+0.6 16224 cfprefsd
+0.6 40176 securityd
+0.6 38080 logd
+0.6 76592 backboardd
+0.6 12384 symptomsd
+0.6 1616 bash
+0.6 10256 UsageTrackingAgent
+0.6 10976 trustd
+0.6 18416 ctkd
+0.5 5744 notifyd
+0.5 34048 Runner.Worker
+0.5 14592 mds
+0.4 6432 fseventsd
+0.4 11264 com.apple.CoreSimulator.CoreSimulatorService
+0.4 15696 locationd

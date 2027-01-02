@@ -44,6 +44,9 @@ final class InkWatch {
                 }]
     }
 
+    /// 自動測試：從頭算
+    static func forget() { notes = [] }
+
     private static func keep(_ n: Note) {
         notes = Array((notes + [n]).suffix(60))
         do { try JSONEncoder().encode(notes).write(to: file, options: .atomic) } catch { print("筆跡沒畫出來的紀錄存不進去：\(error)") }

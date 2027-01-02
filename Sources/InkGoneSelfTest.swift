@@ -52,6 +52,7 @@ extension NotebookView {
     func selfTestInkGone(_ done: @escaping (String) -> Void) {
         Task { @MainActor [weak self] in
             guard let self else { return }
+            InkWatch.forget()                                    // 紀錄會存檔：同一台上前一個場景故意弄壞的不要算進來
             var lines: [String] = [], bad = 0
             @MainActor func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
             /// 停下來之後每隔一段看一次；最後還是不見的話，動一下再看會不會回來

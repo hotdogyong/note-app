@@ -1,0 +1,57 @@
+Processes: 706 total, 182 running, 15 stuck, 509 sleeping, 2614 threads 
+2027/01/02 03:45:49
+Load Avg: 338.54, 227.28, 128.83 
+CPU usage: 25.87% user, 74.11% sys, 0.0% idle 
+SharedLibs: 36M resident, 8912K data, 7568K linkedit.
+MemRegions: 78001 total, 187M resident, 52M private, 296M shared.
+PhysMem: 7071M used (5204M wired, 1102M compressor), 85M unused.
+VM: 317T vsize, 57G framework vsize, 1524(0) swapins, 40484(0) swapouts.
+Networks: packets: 364216/487M in, 31486/6800K out.
+Disks: 542908/16G read, 192616/6795M written.
+
+PID    COMMAND          %CPU MEM  
+8510   SimRenderServer  0.0  4310M
+8563   SimMetalHost     0.0  186M 
+8571   SpringBoard      0.0  89M  
+1083   Runner.Worker    0.0  87M  
+1078   Runner.Listener  0.0  73M  
+166    WindowServer     0.0  65M  
+1272   diskimagesiod    0.0  48M  
+10182  Unity2025Poster  0.0  48M  
+2721   Siri AI          0.0  47M  
+8564   SimMetalHost     0.0  36M  
+123    mds              0.0  31M  
+222    syspolicyd       0.0  31M  
+10227  MercuryPosterExt 0.0  27M  
+10413  MercuryPosterExt 0.0  27M  
+10143  WeatherPoster    0.0  27M  
+374    Finder           0.0  26M  
+8649   PosterBoard      0.0  26M  
+369    ControlCenter    0.0  26M  
+10208  PridePosterExten 0.0  26M  
+10309  MercuryPosterExt 0.0  25M  
+10230  PridePosterExten 0.0  24M  
+10313  RhizomePoster    0.0  24M  
+10319  RhizomePoster    0.0  24M  
+10373  RhizomePoster    0.0  24M  
+10390  Unity2025Poster  0.0  24M  
+10125  EmojiPosterExten 0.0  23M  
+8681   WidgetRenderer_D 0.0  23M  
+10417  Unity2025Poster  0.0  23M  
+252    softwareupdated  0.0  23M  
+10130  AegirPoster      0.0  23M  
+10126  GradientPosterEx 0.0  23M  
+10146  EmojiPosterExten 0.0  22M  
+1265   diskimagesiod    0.0  22M  
+10112  EmojiPosterExten 0.0  22M  
+8776   MercuryPosterExt 0.0  22M  
+1295   diskimagesiod    0.0  22M  
+1281   diskimagesiod    0.0  22M  
+10337  WeatherPoster    0.0  22M  
+8683   Spotlight        0.0  21M  
+10134  GradientPosterEx 0.0  21M  
+10184  GradientPosterEx 0.0  21M  
+10139  AegirPoster      0.0  21M  
+8577   backboardd       0.0  21M  
+1      launchd          0.0  21M  
+10282  PhotosPosterProv 0.0  20M  

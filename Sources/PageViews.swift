@@ -1988,6 +1988,21 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         return n
     }
     static var oldSwap = false                                   // 自動測試比較用
+    static var oldCanvasOrder = false                            // 自動測試比較用：v12.20.3 以前換畫布的順序
+    private var spareHolder: UIView?
+
+    /// 在底下準備一張新畫布。v12.20.4：放在幾乎透明的盒子裡，畫布自己不透明，檢查有沒有畫好才看得準
+    private func makeSpare() -> NoteCanvas {
+        let fresh = makeCanvas(like: canvas, showing: canvas.drawing)
+        let holder = UIView(frame: bounds)
+        holder.alpha = 0.02                                      // 看不到，但系統照樣會畫
+        holder.isUserInteractionEnabled = false
+        holder.addSubview(fresh)
+        insertSubview(holder, belowSubview: canvas)
+        spareHolder = holder
+        spare = fresh
+        return fresh
+    }
     static var spareSwaps = 0
 
     private func refreshCanvasWhenIdle() {
@@ -2000,11 +2015,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
                 guard !Task.isCancelled, let self else { return }
                 guard self.inkMoves == start, !self.toolActive, self.window != nil, !self.canvas.isHidden,
                       self.pinchInkView?.superview == nil else { continue }
-                let fresh = self.makeCanvas(like: self.canvas, showing: self.canvas.drawing)
-                fresh.alpha = 0.05                               // 看不到，但系統照樣會畫（太淡的話檢查時看不出細線）
-                fresh.isUserInteractionEnabled = false
-                self.insertSubview(fresh, belowSubview: self.canvas)
-                self.spare = fresh
+                let fresh = self.makeSpare()
                 let made = self.inkMoves
                 try? await Task.sleep(for: .seconds(2.5))        // 系統沒有可靠的「畫好了」：模擬器上最久 1.3 秒
                 guard !Task.isCancelled else { return }
@@ -2034,7 +2045,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
     }
 
     private func dropSpare() {
-        spare?.removeFromSuperview()
+        spareHolder?.removeFromSuperview()
+        spareHolder = nil
         spare = nil
     }
 
@@ -2054,6 +2066,8 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         insertSubview(fresh, belowSubview: old)
         canvas = fresh
         old.removeFromSuperview()
+        spareHolder?.removeFromSuperview()
+        spareHolder = nil
         CATransaction.commit()
         if host?.isBoard == false { host?.inkWatch.touched("換了清殘影的畫布") }
     }
@@ -2066,11 +2080,7 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         spareTask?.cancel()
         dropSpare()
         let made = inkMoves
-        let fresh = makeCanvas(like: canvas, showing: canvas.drawing)
-        fresh.alpha = 0.05
-        fresh.isUserInteractionEnabled = false
-        insertSubview(fresh, belowSubview: canvas)
-        spare = fresh
+        let fresh = makeSpare()
         for _ in 0 ..< 4 {                                       // 畫好就換，最多等 2 秒左右
             try? await Task.sleep(for: .milliseconds(350))
             guard spare === fresh, inkMoves == made else { break }
@@ -2102,13 +2112,19 @@ final class NotePageView: UIView, PKCanvasViewDelegate {
         fresh.drawingGestureRecognizer.isEnabled = old.drawingGestureRecognizer.isEnabled
         fresh.isHidden = old.isHidden
         fresh.transform = old.transform
-        fresh.frame = old.frame
-        fresh.minimumZoomScale = old.minimumZoomScale
-        fresh.maximumZoomScale = old.maximumZoomScale
-        fresh.zoomScale = old.zoomScale
-        fresh.drawing = drawing
-        fresh.contentSize = old.contentSize
+        // v12.20.4（使用者：筆跡突然不見，縮放一下才回來；v12.17.45 起就有）：一定要先設縮放、再設大小。
+        // 反過來的話，系統把縮放後的寬高當成整頁的寬高：縮到 84% 時右邊、下面各 16% 的筆跡都不畫，要等下次縮放才會算對
+        if Self.oldCanvasOrder {
+            fresh.frame = old.frame
+            fresh.minimumZoomScale = old.minimumZoomScale
+            fresh.maximumZoomScale = old.maximumZoomScale
+            fresh.zoomScale = old.zoomScale
+            fresh.contentSize = old.contentSize
+        } else {
+            placeCanvas(fresh, in: old.frame, full: CGRect(origin: .zero, size: old.contentSize), scale: old.zoomScale)
+        }
         fresh.contentOffset = old.contentOffset
+        fresh.drawing = drawing
         return fresh
     }
 

@@ -9,8 +9,8 @@ import UIKit
 // 還是沒有就換一張新的畫布。每一次都記下當時剛做了什麼，`/perf` 的 inkGone 讀得到，才查得到是哪個動作造成的。
 // 停手 1.2 秒（縮放完 0.5 秒）看一次、6 秒再看一次就停，不會一直耗電；白板不看（畫布自己會跟著畫面換位置）。
 //
-// v12.20.4（使用者的截圖：縮到 44%，右邊一整條沒畫，這裡卻說沒問題）：系統把一頁切成幾大格各畫各的，漏的是邊邊那一格。
-// 以前每一區只看最靠中間的一小塊，剛好看不到；現在每一筆看三個點，從最邊邊的開始挑。
+// v12.20.4（使用者的截圖：縮到 44%，右邊一整條沒畫，這裡卻說沒問題）：原因是換畫布時順序寫反（NotePageView.makeCanvas），已經修好。
+// 這裡留著當保險：以前每一區只看最靠中間的一小塊，邊邊少了看不到；現在每一筆看三個點，從最邊邊的開始挑。
 // 系統只看畫布「自己」有沒有捲動、縮放，捲整本筆記本它不知道，所以動一下要動畫布自己（NotePageView.nudgeCanvas）
 @MainActor
 final class InkWatch {
@@ -152,7 +152,7 @@ extension NotebookView {
         var blocks: [CGRect] = []
         let mid = CGPoint(x: inner.midX, y: inner.midY)
         var far = spots.map { hypot($0.x - mid.x, $0.y - mid.y) }
-        while blocks.count < 10, let k = far.indices.max(by: { far[$0] < far[$1] }), far[k] > (blocks.isEmpty ? -1 : side * 0.45) {
+        while blocks.count < 6, let k = far.indices.max(by: { far[$0] < far[$1] }), far[k] > (blocks.isEmpty ? -1 : side * 0.45) {
             let q = spots[k]
             blocks.append(CGRect(x: (q.x - side / 2).rounded(), y: (q.y - side / 2).rounded(), width: side, height: side))
             for i in far.indices {
@@ -169,7 +169,10 @@ extension NotebookView {
             InkWatch.worstMs = max(InkWatch.worstMs, (CACurrentMediaTime() - t) * 1000)
             out.all += mine.count
             out.gone += missing
-            if missing >= 2, missing == mine.count || (missing >= 6 && missing * 3 >= mine.count) { out.bad += 1 }
+            if missing >= 2, missing == mine.count || (missing >= 6 && missing * 3 >= mine.count) {
+                out.bad += 1
+                return out                                         // 找到一塊就夠了
+            }
         }
         return out
     }

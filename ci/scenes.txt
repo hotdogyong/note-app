@@ -1,1 +1,10 @@
-board notebook plain winsplit plain2 plaindie plainhome sidemove overviewlook copypage
+board
+notebook
+plain
+winsplit
+plain2
+plaindie
+plainhome
+inkcut
+inkback
+sidemove

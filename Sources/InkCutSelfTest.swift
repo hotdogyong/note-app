@@ -113,6 +113,26 @@ extension NotebookView {
             }
             say(left == 0, "寫完馬上縮放 16 輪，停下來之後還有沒畫的 \(left) 輪")
 
+            // 2.5 真正的原因：縮小的時候按上一步，停手之後在底下換了一張新畫布，右邊、下面就少一塊（舊的順序也跑一次，證明測得出來）
+            for old in [true, false] {
+                NotePageView.oldCanvasOrder = old
+                await pinch(1.508)
+                await pinch(0.838)
+                pv.setDrawingRecorded(pv.canvas.drawing.addingStrokes(InkGone.strokes(3, seed: 77, in: CGRect(x: 200, y: 300, width: 100, height: 100))))
+                await wait(0.3)
+                self.undoManager?.undo()
+                let n = NotePageView.spareSwaps, t0 = Date()
+                while NotePageView.spareSwaps == n, Date().timeIntervalSince(t0) < 14 { await wait(0.3) }
+                await wait(1.5)
+                let a = self.inkHoles(pv), swapped = NotePageView.spareSwaps > n
+                await pinch(0.5)
+                await wait(0.8)
+                let b = self.inkHoles(pv)
+                let t = "縮小時按上一步、換了新畫布\(swapped ? "" : "（沒有換）")：沒畫 \(a.gone)/\(a.all)，在頁面 \(a.area.isNull ? "沒有" : "\(Int(a.area.minX))～\(Int(a.area.maxX))、\(Int(a.area.minY))～\(Int(a.area.maxY))")；再縮放 \(b.gone)/\(b.all)"
+                if old { say(nil, "舊的順序：" + t) } else { say(swapped && a.gone == 0 && a.all > 30 && b.gone == 0, t) }
+            }
+            NotePageView.oldCanvasOrder = false
+
             // 3. 故意讓系統漏掉整頁（縮放的時候不准它畫）：動外面沒有用，動畫布自己才有用
             let off = NSSelectorFromString("setDisableTileRendering:")
             @MainActor func block(_ on: Bool) {
@@ -137,6 +157,7 @@ extension NotebookView {
             say(h0.gone == 0 || h2.gone == 0, "動畫布自己救得回來")
 
             // 4. 同樣漏掉，讓 App 自己發現
+            var hidden: [CALayer] = []
             @MainActor func auto(_ name: String, _ make: () async -> Void) async {
                 let n = InkWatch.notes.count
                 InkWatch.paused = false
@@ -151,6 +172,7 @@ extension NotebookView {
                 }
                 await wait(1)
                 let end = self.inkHoles(pv)
+                for l in hidden { l.isHidden = false }
                 let note = InkWatch.notes.count > n ? InkWatch.notes.last.map { "\($0.what)，停 \($0.idle) 秒，\($0.gone)/\($0.all)，\($0.fixed)" } ?? "" : "沒有紀錄"
                 say(first.gone > 0 && end.gone == 0 && end.all > 30 && InkWatch.notes.count > n,
                     String(format: "%@：%d/%d 沒畫（頁面 %d～%d）→ %.1f 秒後回來，現在 %d/%d；%@", name, first.gone, first.all, Int(first.area.minX), Int(first.area.maxX), back, end.gone, end.all, note))
@@ -170,7 +192,7 @@ extension NotebookView {
                 await pinch(0.838)
                 await wait(0.25)
                 let list = self.inkTiles(pv.canvas), edge = list.map { $0.frame.minX }.max() ?? 0
-                for t in list where abs(t.frame.minX - edge) < 2 { t.layer.isHidden = true }
+                for t in list where abs(t.frame.minX - edge) < 2 { t.layer.isHidden = true; hidden.append(t.layer) }
             }
 
             // 5. 沒漏的時候不可以說漏（說了會一直換畫布）

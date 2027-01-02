@@ -1,0 +1,46 @@
+{ 14.80 96.38 98.50 }
+%CPU RSS  %CPU    RSS COMM
+63.3 14080  63.3  14080 launchd_sim
+31.5 16528 logd
+21.0 117952 GeneralMapsWidget
+14.6 53824 com.apple.MapKit.SnapshotService
+7.8 4064 diskarbitrationd
+6.5 28480 apsd
+5.6 18656 launchd
+2.8 5840 authd
+1.3 13424 trustd
+1.2 1664 bash
+1.0 3440 notifyd
+1.0 11232 storagekitd
+0.7 38416 trustd
+0.7 4672 cfprefsd
+0.6 2192 bash
+0.6 18480 logd
+0.6 3984 notifyd
+0.6 454688 NoteApp
+0.4 12192 symptomsd
+0.4 8464 opendirectoryd
+0.4 30256 Runner.Worker
+0.3 8352 cfprefsd
+0.3 25968 securityd
+0.3 8336 analyticsd
+0.3 4480 syspolicyd
+0.2 6112 fseventsd
+0.2 12464 mds
+0.1 2144 distnoted
+0.1 5632 backgroundtaskmanagementd
+0.1 339168 SpringBoard
+0.1 3904 coreservicesd
+0.1 6672 mDNSResponder
+0.1 13168 com.apple.CoreSimulator.CoreSimulatorService
+0.1 4032 configd_sim
+0.0 22128 accessoryupdaterd
+0.0 15664 SetStoreUpdateService
+0.0 34128 tipsd
+0.0 18080 SiriSuggestionsBookkeepingService
+0.0 8064 sandboxd
+0.0 17936 inputanalyticsd
+0.0 15184 mapssyncd
+0.0 16096 com.apple.Safari.SafeBrowsing.Service
+0.0 10416 ExtensibleSSOSubscriber
+0.0 10544 ExtensibleSSOSubscriber

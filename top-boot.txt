@@ -1,0 +1,57 @@
+Processes: 648 total, 154 running, 1 stuck, 493 sleeping, 2403 threads 
+2027/01/02 03:12:24
+Load Avg: 233.89, 189.77, 100.91 
+CPU usage: 41.58% user, 58.41% sys, 0.0% idle 
+SharedLibs: 277M resident, 58M data, 55M linkedit.
+MemRegions: 59114 total, 740M resident, 237M private, 539M shared.
+PhysMem: 7079M used (1582M wired, 897M compressor), 78M unused.
+VM: 293T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 371178/512M in, 25797/5385K out.
+Disks: 480063/14G read, 134146/5687M written.
+
+PID   COMMAND          %CPU MEM 
+8476  SimRenderServer  0.0  156M
+8493  SimMetalHost     0.0  125M
+1106  Runner.Worker    0.0  97M 
+1098  Runner.Listener  0.0  77M 
+8570  SpringBoard      0.0  76M 
+166   WindowServer     0.0  65M 
+2594  Siri AI          0.0  48M 
+1287  diskimagesiod    0.0  48M 
+237   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+350   ControlCenter    0.0  28M 
+355   Finder           0.0  27M 
+1306  diskimagesiod    0.0  24M 
+8735  NewsToday2       0.0  24M 
+8658  Spotlight        0.0  24M 
+272   softwareupdated  0.0  23M 
+8655  WidgetRenderer_D 0.0  23M 
+8750  MercuryPosterExt 0.0  23M 
+1281  diskimagesiod    0.0  22M 
+1295  diskimagesiod    0.0  22M 
+1     launchd          0.0  21M 
+349   Dock             0.0  21M 
+164   loginwindow      0.0  20M 
+8819  GeneralMapsWidge 0.0  20M 
+8630  PosterBoard      0.0  19M 
+656   StocksWidget     0.0  19M 
+8683  CalendarWidgetEx 0.0  19M 
+594   hybridsearchd    0.0  19M 
+8622  chronod          0.0  18M 
+8745  RemindersWidgetE 0.0  18M 
+395   com.apple.dock.e 0.0  18M 
+8575  backboardd       0.0  17M 
+680   NewsToday2       0.0  17M 
+1091  provjobd39864035 0.0  17M 
+8520  SimMetalHost     0.0  17M 
+689   NewsTag          0.0  17M 
+94    logd             0.0  16M 
+467   chronod          0.0  16M 
+439   TextInputMenuAge 0.0  16M 
+685   HomeEnergyWidget 0.0  16M 
+8653  DockFolderViewSe 0.0  15M 
+351   MenuBarAgent     0.0  15M 
+8624  callservicesd    0.0  15M 
+337   WindowManager    0.0  14M 
+3755  assistantd       0.0  14M 

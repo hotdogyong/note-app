@@ -1,0 +1,57 @@
+Processes: 616 total, 93 running, 21 stuck, 502 sleeping, 2211 threads 
+2027/01/02 03:13:24
+Load Avg: 281.09, 301.37, 164.94 
+CPU usage: 58.10% user, 41.89% sys, 0.0% idle 
+SharedLibs: 273M resident, 68M data, 66M linkedit.
+MemRegions: 55805 total, 819M resident, 359M private, 572M shared.
+PhysMem: 7062M used (1559M wired, 726M compressor), 95M unused.
+VM: 278T vsize, 57G framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 410207/569M in, 29500/5696K out.
+Disks: 445520/30G read, 133012/5306M written.
+
+PID   COMMAND          %CPU MEM 
+9005  SimMetalHost     0.0  144M
+8946  SimRenderServer  0.0  143M
+1091  Runner.Worker    0.0  96M 
+1083  Runner.Listener  0.0  77M 
+9045  SpringBoard      0.0  65M 
+164   WindowServer     0.0  65M 
+1517  Siri AI          0.0  51M 
+210   syspolicyd       0.0  31M 
+123   mds              0.0  31M 
+354   ControlCenter    0.0  28M 
+357   Finder           0.0  27M 
+1318  diskimagesiod    0.0  24M 
+513   amsengagementd   0.0  23M 
+1299  diskimagesiod    0.0  23M 
+278   softwareupdated  0.0  23M 
+1292  diskimagesiod    0.0  22M 
+1307  diskimagesiod    0.0  22M 
+352   Dock             0.0  21M 
+9201  WidgetRenderer_D 0.0  21M 
+1     launchd          0.0  21M 
+9460  NewsToday2       0.0  20M 
+165   loginwindow      0.0  20M 
+9203  Spotlight        0.0  20M 
+384   com.apple.dock.e 0.0  20M 
+9202  MercuryPosterExt 0.0  20M 
+9171  PosterBoard      0.0  18M 
+1839  homed            0.0  17M 
+1076  provjobd40576485 0.0  17M 
+9279  RemindersWidgetE 0.0  17M 
+9229  CalendarWidgetEx 0.0  17M 
+433   TextInputMenuAge 0.0  16M 
+9006  SimMetalHost     0.0  16M 
+451   chronod          0.0  16M 
+9350  GeneralMapsWidge 0.0  15M 
+9050  backboardd       0.0  15M 
+94    logd             0.0  15M 
+355   MenuBarAgent     0.0  15M 
+9165  chronod          0.0  15M 
+1947  assistantd       0.0  14M 
+336   WindowManager    0.0  14M 
+9198  DockFolderViewSe 0.0  14M 
+1519  corespotlightd   0.0  14M 
+608   siriactionsd     0.0  14M 
+480   AccessibilityUIS 0.0  14M 
+9228  PhotosReliveWidg 0.0  13M 
